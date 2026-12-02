@@ -404,7 +404,12 @@
           </h2>
           <p class="text-xs sm:text-sm text-[#dff6ff] font-semibold mt-0.5">選擇版本與對戰模式，開始建造愛琴海白色城邦</p>
         </div>
-        <button id="btnCloseSetup" class="hidden btn-storybook btn-cream w-9 h-9 rounded-xl flex items-center justify-center font-black text-base shrink-0">✕</button>
+        <div class="flex flex-wrap items-center justify-end gap-2 shrink-0">
+          <button type="button" id="btnSetupHistory" aria-haspopup="dialog" class="btn-storybook btn-cream px-3 py-2 rounded-xl text-xs sm:text-sm font-black">
+            對戰紀錄
+          </button>
+          <button id="btnCloseSetup" class="hidden btn-storybook btn-cream w-9 h-9 rounded-xl flex items-center justify-center font-black text-base shrink-0">✕</button>
+        </div>
       </div>
 
       <!-- Body -->
@@ -581,11 +586,11 @@
   </div>
 
   <!-- Match History & Win-Rate Statistics Modal -->
-  <div id="historyModal" class="hidden modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-5">
+  <div id="historyModal" role="dialog" aria-modal="true" aria-labelledby="historyTitle" class="hidden modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-5">
     <div class="storybook-card rounded-3xl w-full max-w-3xl max-h-[92dvh] flex flex-col overflow-hidden">
       <div class="bg-gradient-to-r from-[#135da8] via-[#1c7cd6] to-[#1798b8] px-5 py-3.5 border-b-2 border-[#163245] flex items-center justify-between gap-2">
         <div>
-          <h2 class="font-black text-lg sm:text-xl text-white">🏆 遊玩紀錄與勝率統計</h2>
+          <h2 id="historyTitle" class="font-black text-lg sm:text-xl text-white">🏆 遊玩紀錄與勝率統計</h2>
           <p class="text-xs text-[#dff6ff] font-semibold">自動記錄每場對局・依玩家名稱與神明統計勝率</p>
         </div>
         <button id="btnCloseHistory" class="btn-storybook btn-cream w-9 h-9 rounded-xl flex items-center justify-center font-black text-base shrink-0">✕</button>
@@ -4387,6 +4392,7 @@
       document.getElementById('historyModal').classList.remove('hidden');
     };
     document.getElementById('btnHistory').addEventListener('click', openHistory);
+    document.getElementById('btnSetupHistory').addEventListener('click', openHistory);
     document.getElementById('btnVictoryHistory').addEventListener('click', () => {
       document.getElementById('victoryModal').classList.add('hidden');
       openHistory();
