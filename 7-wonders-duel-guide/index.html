@@ -15,6 +15,34 @@
   <script defer src="app.js"></script>
 <link rel="stylesheet" href="reading-support.css">
 <script src="reading-support.js" defer></script>
+
+<style>
+  .duel-example{margin:1rem 0;padding:clamp(.8rem,3vw,1.4rem);border:1px solid #caba91;border-radius:12px;background:#f7efdb;color:#213a31}
+  .duel-example figcaption{font:700 1.25rem var(--serif,serif);color:#174439;margin:0 0 .65rem}
+  .duel-example p{margin:.7rem 0 0;line-height:1.65}
+  .duel-steps,.duel-layouts,.duel-seats{display:grid;grid-template-columns:repeat(var(--duel-cols,3),minmax(0,1fr));gap:.55rem;margin:0;padding:0;list-style:none}
+  .duel-steps>li,.duel-layouts>div,.duel-seats>li{min-width:0;border:1px solid #caba91;border-radius:8px;padding:.65rem;background:#fffbef;line-height:1.55}
+  .duel-steps strong,.duel-layouts strong,.duel-seats strong{display:block;color:#174439;margin-bottom:.2rem}
+  .duel-layouts>div,.duel-seats>li{text-align:center}
+  .duel-seats{--duel-cols:6}
+  .duel-cards-row{display:flex;justify-content:center;gap:3px;margin:3px 0}
+  .duel-card{box-sizing:border-box;display:inline-grid;place-items:center;width:clamp(11px,2.45vw,19px);aspect-ratio:4/5;border:1px solid #76582d;border-radius:3px;background:#fffdf5}
+  .duel-card.down{background:repeating-linear-gradient(135deg,#745236,#745236 3px,#966e46 3px,#966e46 6px)}
+  .duel-card.edge{margin-inline:calc(clamp(11px,2.45vw,19px) + 3px)}
+  .duel-legend{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}
+  .duel-pdf{margin:.65rem 0;padding:.7rem .85rem;border:1px solid #caba91;border-radius:8px;background:#fffbef}
+  .duel-pdf summary{cursor:pointer;font-weight:700;padding:.2rem 0;color:#174439}
+  .duel-pdf a,.duel-source a{display:inline-block;margin:.2rem .75rem .15rem 0;overflow-wrap:anywhere}
+  .duel-pdf iframe{width:100%;height:min(68vh,580px);border:1px solid #caba91;border-radius:5px}
+  .duel-source{padding:.3rem .1rem;margin:.5rem 0 1rem}
+  @media(max-width:600px){
+    .duel-steps{grid-template-columns:1fr}
+    .duel-layouts{gap:.3rem}
+    .duel-layouts>div{padding:.45rem .1rem}
+    .duel-seats{--duel-cols:3}
+  }
+  @media(max-width:320px){.duel-layouts{grid-template-columns:1fr}}
+</style>
 </head>
 <body><div class="sp-return-bar" role="navigation" aria-label="返回故事星球"><a class="sp-return-link" href="https://journeys-on-earth.wyverner.chatgpt.site/#boardgameShelf">返回故事星球</a><a class="sp-return-link" href="../7-wonders-duel/">開啟網頁遊戲</a></div>
 <header class="masthead">
@@ -111,29 +139,34 @@
   </section>
 
   <section id="rules" class="page" hidden>
-    <header class="section-head"><div><p class="eyebrow">Ⅲ / RULEBOOK</p><h2>原版與擴充規則</h2></div><p>桌上查閱用繁中速查</p></header>
+    <header class="section-head"><div><p class="eyebrow">Ⅲ / RULEBOOK</p><h2>原版與擴充規則</h2></div><p>依版本查圖解、回合流程與官方手冊</p></header>
     <div class="rule-tabs" role="group" aria-label="選擇規則版本">
       <button type="button" class="secondary" data-rule="base" aria-controls="rule-base" aria-pressed="true">本體原版</button>
       <button type="button" class="secondary" data-rule="leaders" aria-controls="rule-leaders" aria-pressed="false">Leaders</button>
       <button type="button" class="secondary" data-rule="pantheon" aria-controls="rule-pantheon" aria-pressed="false">萬神殿 Pantheon</button>
       <button type="button" class="secondary" data-rule="agora" aria-controls="rule-agora" aria-pressed="false">Agora</button>
+      <button type="button" class="secondary" data-rule="combined" aria-controls="rule-combined" aria-pressed="false">萬神殿 ＋ Agora</button>
+      <button type="button" class="secondary" data-rule="solo" aria-controls="rule-solo" aria-pressed="false">官方單人</button>
     </div>
     <div id="rule-base" class="rule-panel">
       <div class="rule-intro panel"><span class="rule-icon" aria-hidden="true">Ⅶ</span><div><h3>本體原版規則</h3><p>兩人各自建城，依序經過三個時代。隨時可能以軍事或科技取勝，否則在第三時代完結時比較分數。</p></div></div>
+      <figure class="duel-example"><figcaption>三個時代的牌陣</figcaption><div class="duel-layouts"><div><strong>時代 I</strong><div role="img" aria-label="由上到下 2 張面朝上、3 張面朝下、4 張面朝上、5 張面朝下、6 張面朝上"><div class="duel-cards-row"><span class="duel-card"></span><span class="duel-card"></span></div><div class="duel-cards-row"><span class="duel-card down"></span><span class="duel-card down"></span><span class="duel-card down"></span></div><div class="duel-cards-row"><span class="duel-card"></span><span class="duel-card"></span><span class="duel-card"></span><span class="duel-card"></span></div><div class="duel-cards-row"><span class="duel-card down"></span><span class="duel-card down"></span><span class="duel-card down"></span><span class="duel-card down"></span><span class="duel-card down"></span></div><div class="duel-cards-row"><span class="duel-card"></span><span class="duel-card"></span><span class="duel-card"></span><span class="duel-card"></span><span class="duel-card"></span><span class="duel-card"></span></div></div></div><div><strong>時代 II</strong><div role="img" aria-label="由上到下 6 張面朝上、5 張面朝下、4 張面朝上、3 張面朝下、2 張面朝上"><div class="duel-cards-row"><span class="duel-card"></span><span class="duel-card"></span><span class="duel-card"></span><span class="duel-card"></span><span class="duel-card"></span><span class="duel-card"></span></div><div class="duel-cards-row"><span class="duel-card down"></span><span class="duel-card down"></span><span class="duel-card down"></span><span class="duel-card down"></span><span class="duel-card down"></span></div><div class="duel-cards-row"><span class="duel-card"></span><span class="duel-card"></span><span class="duel-card"></span><span class="duel-card"></span></div><div class="duel-cards-row"><span class="duel-card down"></span><span class="duel-card down"></span><span class="duel-card down"></span></div><div class="duel-cards-row"><span class="duel-card"></span><span class="duel-card"></span></div></div></div><div><strong>時代 III</strong><div role="img" aria-label="由上到下 2 張面朝上、3 張面朝下、4 張面朝上、2 張面朝下、4 張面朝上、3 張面朝下、2 張面朝上"><div class="duel-cards-row"><span class="duel-card"></span><span class="duel-card"></span></div><div class="duel-cards-row"><span class="duel-card down"></span><span class="duel-card down"></span><span class="duel-card down"></span></div><div class="duel-cards-row"><span class="duel-card"></span><span class="duel-card"></span><span class="duel-card"></span><span class="duel-card"></span></div><div class="duel-cards-row"><span class="duel-card down edge"></span><span class="duel-card down edge"></span></div><div class="duel-cards-row"><span class="duel-card"></span><span class="duel-card"></span><span class="duel-card"></span><span class="duel-card"></span></div><div class="duel-cards-row"><span class="duel-card down"></span><span class="duel-card down"></span><span class="duel-card down"></span></div><div class="duel-cards-row"><span class="duel-card"></span><span class="duel-card"></span></div></div></div></div><p class="duel-legend"><span class="duel-card" aria-hidden="true"></span> 面朝上 <span class="duel-card down" aria-hidden="true"></span> 面朝下</p><p>每個時代各 20 張。底排起初可拿，其他牌要等覆蓋它的牌全拿走。第 III 時代中間那一排的兩張牌分列兩側。</p></figure><details class="duel-pdf"><summary>官方規則書：三個時代的牌陣</summary><p><a href="https://cdn.svc.asmodee.net/production-rprod/storage/downloads/games/7wonders-duel/en/7du-rules-us-15990558193s5I6.pdf#page=20" target="_blank" rel="noopener">另開官方 PDF，第 20 頁</a> <a href="https://cdn.svc.asmodee.net/production-rprod/storage/downloads/games/7wonders-duel/en/7du-rules-us-15990558193s5I6.pdf#page=8" target="_blank" rel="noopener">遊戲設置 · 第 8 頁</a> <a href="https://cdn.svc.asmodee.net/production-rprod/storage/downloads/games/7wonders-duel/en/7du-rules-us-15990558193s5I6.pdf#page=10" target="_blank" rel="noopener">取牌與回合 · 第 10 頁</a></p><iframe src="https://cdn.svc.asmodee.net/production-rprod/storage/downloads/games/7wonders-duel/en/7du-rules-us-15990558193s5I6.pdf#page=20" title="官方規則書：三個時代的牌陣" loading="lazy"></iframe></details><figure class="duel-example"><figcaption>選一張可拿的牌，決定怎麼用</figcaption><ol class="duel-steps" style="--duel-cols:3"><li><strong>蓋建築</strong>付這張牌的成本，放進你的城市。</li><li><strong>棄牌換金</strong>若你有 2 張黃牌，就從銀行拿 2 ＋ 2 ＝ 4 金。</li><li><strong>蓋奇蹟</strong>付奇蹟的成本，把選到的牌面朝下壓在奇蹟下。</li></ol><p>結算行動後，翻開剛完全露出的蓋牌。奇蹟若給你額外回合，先翻牌再行動。</p></figure>
       <div class="rules-grid">
         <article class="rule panel"><h3>設置與奇蹟輪抽</h3><p>每人拿 7 金，讓衝突棋從軍事軌中央出發，放上四枚軍事標記。隨機抽五枚發展標記放在圖板。奇蹟先翻四座，第一位玩家選一座，對手選兩座，第一位拿最後一座。第二批四座交換先後，每人共四座。</p></article>
         <article class="rule panel"><h3>三個時代的牌陣</h3><p>每個時代開始前，從該時代的建築牌隨機移出三張。第三時代另外從七張公會隨機混入三張，再依官方規則書末頁排牌。被覆蓋的牌不能取走。只有完全露出時，才翻開原本面朝下的牌。</p></article>
         <article class="rule panel"><h3>每回合三擇一</h3><p>從完全露出的牌選一張。支付成本建造這張建築、把它棄掉從銀行領取 2 金加自己城市每張黃卡 1 金，或把它蓋在奇蹟下並支付該奇蹟的成本。先建滿第七座奇蹟後，第八座移出遊戲。</p></article>
-        <article class="rule panel"><h3>資源、交易與連鎖</h3><p>建築提供的資源每回合可用於支付一次建造。缺少的每份資源向銀行購買，價格為 2 金加對手棕卡、灰卡產出的該資源數。黃卡有特殊固定價格時用該價格。若已擁有成本旁所需的連鎖符號，該建築可免費建造。</p></article>
-        <article class="rule panel"><h3>換時代與即時勝利</h3><p>牌陣取空後結束該時代，由軍事較弱的一方選下一時代先手。衝突棋在正中央時，由剛完成最後回合的玩家選擇。衝突棋進入對手首都立刻取得軍事霸權；蒐齊六種不同科技符號立刻取得科技霸權。每次湊出一對相同科技符號，可選一枚圖板上的發展標記。</p></article>
+        <article class="rule panel"><h3>資源、交易與連鎖</h3><p>建築提供的資源可用於支付建造，之後仍能繼續使用。缺少的每份資源向銀行購買，價格為 2 金加對手棕卡、灰卡產出的該資源數。黃卡有特殊固定價格時用該價格。若已擁有成本旁所需的連鎖符號，該建築可免費建造。</p></article>
+        <article class="rule panel"><h3>換時代與即時勝利</h3><p>牌陣取空後結束該時代，由軍事較弱的一方選下一時代先手。衝突棋在正中央時，由剛完成最後回合的玩家選擇。衝突棋進入對手首都立刻取得軍事霸權；蒐齊六種不同科技符號立刻取得科技霸權。湊出一對相同科技符號時，可從圖板選一枚發展標記。</p></article>
         <article class="rule panel"><h3>終局結算與平手</h3><p>計算軍事位置分數、建築與奇蹟、發展標記，以及每三金一分。總分較高者獲勝，若平手先比藍卡的分數，再平手則共享勝利。</p></article>
       </div>
-      <p><a href="https://cdn.svc.asmodee.net/production-rprod/storage/downloads/games/7wonders-duel/en/7du-rules-us-15990558193s5I6.pdf#page=20" target="_blank" rel="noopener">開啟官方三個時代的牌陣圖</a> · <a href="#cards">依時代查卡圖</a></p>
+      <p><a href="#cards">依時代查卡圖</a></p>
+    <figure class="duel-example"><figcaption>怎麼贏</figcaption><ol class="duel-steps" style="--duel-cols:3"><li><strong>軍事霸權</strong>衝突棋到達對手首都，立即獲勝。</li><li><strong>科技霸權</strong>集齊 6 種不同科技符號，立即獲勝。兩個相同符號可換一枚發展標記。</li><li><strong>文明勝利</strong>打完時代 III 後比總分。總分相同先比藍牌分，仍相同就共享勝利。</li></ol><p>例：你缺 1 木，對手的棕牌產 2 木，這 1 木要向銀行付 4 金。每次建造時，自己生產的資源可重新使用。</p></figure>
     </div>
     <div id="rule-leaders" class="rule-panel" hidden>
     <p class="muted">Michael Gallo 設計的玩家自製擴充 · v1.2</p>
-    <div class="rule-intro panel"><span class="rule-icon" aria-hidden="true">Ⅶ</span><div><h3>每個時代，招募一位領袖</h3><p>Leaders 在選奇蹟之前加入領袖輪抽，並在每個時代佈置牌陣前加入招募。領袖能改變資源、軍事、科技策略，也可能提供終局加分。</p></div></div>
-    <div class="rules-grid">
+    <div class="rule-intro panel"><span class="rule-icon" aria-hidden="true">Ⅶ</span><div><h3>每個時代，選一位領袖</h3><p>Leaders 在選奇蹟之前加入領袖輪抽，並在每個時代佈置牌陣前加入招募。領袖能改變資源、軍事、科技策略，也可能提供終局加分。</p></div></div>
+    <figure class="duel-example"><figcaption>領袖輪抽與招募</figcaption><ol class="duel-steps" style="--duel-cols:3"><li><strong>開局前</strong>公開兩批，各 4 張。兩批交換先選順序，每人拿到 4 張。</li><li><strong>每個時代開始前</strong>各自蓋選 1 張，雙方同時翻開。</li><li><strong>付費招募或棄牌</strong>招募支付牌面費用。棄牌從銀行拿 2 金。</li></ol><p>其他未招募領袖留到下一個時代。領袖階段結束後才佈置該時代的牌陣。</p></figure>
+      <div class="rules-grid">
       <article class="rule panel"><span class="chapter">01</span><h3>準備與輪抽</h3><p>每人起始 <strong>10 金</strong>。羅馬與阿布辛貝混入原有 12 張奇蹟。先決定第一玩家，再輪抽領袖，之後選奇蹟時沿用這位第一玩家。</p><ol><li>翻開 4 張領袖。第二玩家選 1 張，第一玩家選 2 張，第二玩家拿最後 1 張。</li><li>再翻開 4 張，改由第一玩家先選 1 張，第二玩家選 2 張，第一玩家拿最後 1 張。</li><li>各有 4 張領袖，面朝上公開。只有在招募選牌時暫時保密。</li></ol></article>
       <article class="rule panel"><span class="chapter">02</span><h3>時代開始前招募</h3><p>第 I、II、III 時代都在<strong>佈置牌陣之前</strong>招募。雙方各選 1 張未招募的領袖蓋牌，再同時翻開並各自宣布處置。</p><ol><li><strong>招募</strong>。向銀行支付牌面費用，將領袖放進遊玩區，並依時機結算能力。</li><li><strong>棄牌</strong>。領袖回盒，從銀行拿 2 金。黃牌不增加這筆金額。</li><li>未被選中的領袖恢復公開，留到下一個時代。可以用標記區分已招募者。</li></ol></article>
       <article class="rule panel"><span class="chapter">03</span><h3>能力結算順序</h3><p>先取得棄牌的 2 金，才結算對手的能力。凱撒、漢尼拔、大流士和戴克里先造成的扣金，在對手支付本次招募費後才生效。</p><p>若領袖效果有先後之分，下一時代的先行玩家，或有權決定誰先行的玩家，先結算。此時達成軍事或科技霸權，立即結束。</p></article>
@@ -144,25 +177,41 @@
       <article class="rule panel wonder"><span class="wonder-mark">Ⅱ</span><h3>羅馬 <small>Rome</small></h3><p>從本局未使用的領袖隨機抽 2 張，加入可用領袖。可立即從所有可用領袖中免費招募 1 張，也可放棄。羅馬值 <strong>2 分</strong>。</p></article>
       <article class="rule panel wonder"><span class="wonder-mark">×2</span><h3>阿布辛貝 <small>Abu Simbel</small></h3><p>埋葬 1 張已招募領袖，得其<strong>牌面費用的 2 倍</strong>，並立即再行動一次。被埋葬者失去後續能力與自身終局分，已發生的效果保留。</p></article>
     </div>
+    <article class="rule panel"><h3>哪些領袖可進牌池？</h3>
+<p>以下依本站連結的網頁遊戲。勾選 Leaders 才啟用領袖輪抽；各組合先決定可用名單，再從牌池抽牌。</p>
+<ul>
+<li><strong>Leaders ＋ 萬神殿</strong>。移出依賴公會計分的希蘭（Hiram），混入萬神殿專用領袖。科妮莉亞（Cornelia）、恩赫杜安娜（Enheduanna）、尼托克里斯（Nitocris）、芙里尼（Phryne）和羅克珊娜（Roxana）從時代 II 起才可招募。</li>
+<li><strong>Leaders ＋ Agora</strong>。混入布魯圖斯（Brutus）、西塞羅（Cicero）、莉薇婭（Livia）和提比略（Tiberius）。若也開啟萬神殿，再混入使用神話標記的阿奎莉雅（Aquilia）。</li>
+</ul>
+<p>紙本玩家擴充可依各作者的牌池與相容說明選牌。萬神殿補充包也有可在未加入萬神殿時選用的領袖。</p></article><p class="duel-source">
+<a href="https://boardgamegeek.com/filepage/177744/7-wonders-duel-leaders-rulebook-v12" target="_blank" rel="noopener">Leaders 作者規則 v1.2</a>
+<a href="https://boardgamegeek.com/filepage/189728/7-wonders-duel-leaders-pantheon-rulebook-v10" target="_blank" rel="noopener">Leaders × 萬神殿作者補充規則</a>
+<a href="https://boardgamegeek.com/thread/2811927/7-wonders-duel-leaders-agora" target="_blank" rel="noopener">Leaders × Agora 玩家補充規則</a></p>
     </div>
     <div id="rule-pantheon" class="rule-panel" hidden>
       <div class="rule-intro panel"><span class="rule-icon" aria-hidden="true">☀</span><div><h3>萬神殿 Pantheon</h3><p>第 I 時代邀請神祇入席，第 II 時代起可用整個回合祈求神祇。第 III 時代用大神殿取代公會。</p></div></div>
+      <figure class="duel-example"><figcaption>萬神殿的三個時代</figcaption><ol class="duel-steps" style="--duel-cols:3"><li><strong>時代 I · 邀請</strong>翻開有神話標記的牌時，取標記、看對應神話的兩張牌，挑一位神祇面朝下入席。</li><li><strong>時代 II · 召喚</strong>翻開神祇、放入門。花金幣或供品召喚，使用這個回合的主要行動。</li><li><strong>時代 III · 建大神殿</strong>用 3 張大神殿取代公會。持對應神話標記可免費建造並保留標記。</li></ol></figure><details class="duel-pdf"><summary>官方規則書：召喚神祇與費用範例</summary><p><a href="https://cdn.svc.asmodee.net/production-rprod/storage/downloads/games/7wonders-duel-pantheon/en/7dpa-rules-en-1624535175WPszB.pdf#page=9" target="_blank" rel="noopener">另開官方 PDF，第 9 頁</a> <a href="https://cdn.svc.asmodee.net/production-rprod/storage/downloads/games/7wonders-duel-pantheon/en/7dpa-rules-en-1624535175WPszB.pdf#page=6" target="_blank" rel="noopener">時代 I 設置 · 第 6 頁</a> <a href="https://cdn.svc.asmodee.net/production-rprod/storage/downloads/games/7wonders-duel-pantheon/en/7dpa-rules-en-1624535175WPszB.pdf#page=8" target="_blank" rel="noopener">時代 II 與 III 設置 · 第 8 頁</a> <a href="https://cdn.svc.asmodee.net/production-rprod/storage/downloads/games/7wonders-duel-pantheon/en/7dpa-rules-en-1624535175WPszB.pdf#page=10" target="_blank" rel="noopener">大神殿與終局 · 第 10 頁</a></p><iframe src="https://cdn.svc.asmodee.net/production-rprod/storage/downloads/games/7wonders-duel-pantheon/en/7dpa-rules-en-1624535175WPszB.pdf#page=9" title="官方規則書：召喚神祇與費用範例" loading="lazy"></iframe></details>
       <div class="rules-grid">
         <article class="rule panel"><span class="chapter">01</span><h3>準備與第 I 時代</h3><p>放上萬神殿圖板，按神話體系分好神祇牌。混入擴充的奇蹟和進步指示物，依官方牌陣圖在第 I 時代放置 5 枚神話標記。</p><p>當你翻開帶有標記的牌時，先取得標記，從對應牌庫看 2 張神祇，選 1 張面朝下放進任一空位，另 1 張面朝下放回該牌庫頂。</p></article>
         <article class="rule panel"><span class="chapter">02</span><h3>第 II 時代起召喚</h3><p>將門放入最後的空位，翻開神祇，並在第 II 時代牌陣放置 3 枚供品標記。你翻開帶標記的牌時取得供品，之後可一次性折抵召喚費。</p><p>召喚是回合行動。支付該位置靠你這側的費用，拿走神祇並立即結算，這個回合不從牌陣拿牌。門的費用是該位置費用的兩倍，可從各神話牌庫頂翻出的神祇中選 1 位免費召喚。</p></article>
         <article class="rule panel"><span class="chapter">03</span><h3>第 III 時代的大神殿</h3><p>不使用公會牌，隨機加入 3 張大神殿。可依牌面付費建造，或持對應神話標記免費建造。免費建造時保留該標記。</p><p>終局建成 1／2／3 座依序得 <strong>5／12／21 分</strong>，在計分表填座數即可。</p></article>
         <article class="rule panel"><span class="chapter">04</span><h3>神祇、科技與終局</h3><p>神祇的終局分另填在「神祇」。例如阿斯塔特牌上剩餘金幣每枚得 1 分，請留在神祇欄，不併入國庫。</p><p>神祇提供的科技符號照常參與配對及科技霸權判定。軍事與科技霸權仍會立即結束遊戲。</p></article>
       </div>
+    <figure class="duel-example"><figcaption>大神殿分數是合計</figcaption><ol class="duel-steps" style="--duel-cols:3"><li><strong>建成 1 座</strong>共 5 分</li><li><strong>建成 2 座</strong>共 12 分</li><li><strong>建成 3 座</strong>共 21 分</li></ol></figure>
     </div>
     <div id="rule-agora" class="rule-panel" hidden>
       <div class="rule-intro panel"><span class="rule-icon" aria-hidden="true">Ⅵ</span><div><h3>Agora 元老院</h3><p>透過元老牌和陰謀爭取六個議席。掌控議席可使用政令，也能在終局得分。</p></div></div>
+      <figure class="duel-example"><figcaption>陰謀從抽牌到發動</figcaption><ol class="duel-steps" style="--duel-cols:3"><li><strong>取得陰謀</strong>招募陰謀家時，可抽 2 張陰謀並保留 1 張。</li><li><strong>用一回合準備</strong>拿一張可用牌，面朝下壓在陰謀的準備區。</li><li><strong>之後的回合開頭</strong>可發動最多 1 張已準備的陰謀，結算後繼續當回合。</li></ol></figure><details class="duel-pdf"><summary>官方規則書：Agora 的牌陣</summary><p><a href="https://cdn.svc.asmodee.net/production-rprod/storage/downloads/games/7wonders-duel-agora/en/7dag-rules-en-1624535505VDrdL.pdf#page=8" target="_blank" rel="noopener">另開官方 PDF，第 8 頁</a> <a href="https://cdn.svc.asmodee.net/production-rprod/storage/downloads/games/7wonders-duel-agora/en/7dag-rules-en-1624535505VDrdL.pdf#page=7" target="_blank" rel="noopener">圖板與設置 · 第 7 頁</a> <a href="https://cdn.svc.asmodee.net/production-rprod/storage/downloads/games/7wonders-duel-agora/en/7dag-rules-en-1624535505VDrdL.pdf#page=9" target="_blank" rel="noopener">政治家放置與移動範例 · 第 9 頁</a> <a href="https://cdn.svc.asmodee.net/production-rprod/storage/downloads/games/7wonders-duel-agora/en/7dag-rules-en-1624535505VDrdL.pdf#page=11" target="_blank" rel="noopener">陰謀準備與發動 · 第 11 頁</a> <a href="https://cdn.svc.asmodee.net/production-rprod/storage/downloads/games/7wonders-duel-agora/en/7dag-rules-en-1624535505VDrdL.pdf#page=12" target="_blank" rel="noopener">議席控制 · 第 12 頁</a></p><iframe src="https://cdn.svc.asmodee.net/production-rprod/storage/downloads/games/7wonders-duel-agora/en/7dag-rules-en-1624535505VDrdL.pdf#page=8" title="官方規則書：Agora 的牌陣" loading="lazy"></iframe></details>
       <div class="rules-grid">
-        <article class="rule panel"><span class="chapter">01</span><h3>元老院與準備</h3><p>放上元老院圖板，依圖示放置 6 枚政令標記，備妥陰謀牌庫，並使用 Agora 的軍事標記。每人拿 12 枚影響力方塊。</p><p>各時代照常移除 3 張建築牌，再隨機混入 <strong>5／5／3 張元老牌</strong>。混入新奇蹟和進步指示物，並按玩家輔助卡使用對應的牌陣。</p><p>軍事標記可讓你放入己方方塊或移除對手方塊，依標記圖示處理。</p></article>
+        <article class="rule panel"><span class="chapter">01</span><h3>元老院與準備</h3><p>放上元老院圖板，依圖示放置 6 枚政令標記，備妥陰謀牌庫，並使用 Agora 的軍事標記。每人拿 12 枚影響力方塊。</p><p>各時代照常移除 3 張建築牌，再隨機混入 <strong>5／5／3 張元老牌</strong>。混入新奇蹟和進步指示物，並按玩家輔助卡使用對應的牌陣。</p><p>進入軍事區域時使用 Agora 的軍事標記，依標記圖示處理影響力。</p></article>
         <article class="rule panel"><span class="chapter">02</span><h3>招募元老與影響力</h3><p>招募費等於城中已有的元老數量，所以前 3 位依序是 0、1、2 金。</p><p>招募政治家時，藍牌有 0–1、2–3、4 張以上，依序可做 1、2、3 次元老院行動。每次可在牌上指定區域放 1 枚方塊，或把任一己方方塊移到相鄰議席。</p><p>招募陰謀家時，選擇在任一議席放 1 枚方塊，或抽 2 張陰謀牌，選 1 張面朝下保留，另一張放回牌庫頂或底。</p></article>
         <article class="rule panel"><span class="chapter">03</span><h3>準備與發動陰謀</h3><p>用當回合從牌陣拿到的 1 張牌蓋牌在陰謀上，即完成準備並結束回合。之後在自己回合開始時，可翻開並結算最多 1 張準備好的陰謀，再進行正常行動。</p><p>同時使用萬神殿時，依雙擴充的牌陣圖設置。回合先選擇是否發動陰謀，之後才從牌陣拿牌或召喚萬神殿牌。</p></article>
         <article class="rule panel"><span class="chapter">04</span><h3>控制、議席分與政治霸權</h3><p>首次放入影響力時翻開仍蓋著的政令。方塊嚴格多於對手才算控制該議席，並享有當地政令。放到控制格的方塊仍計入多數，平手時雙方都不控制。</p><p>從左到右六席值 <strong>1／2／3／3／2／1 分</strong>。文明結算時加入控制席的分數。任何時點同時控制六席，立刻以政治霸權獲勝。</p><p>克諾索斯若已建成，其 3 分填入奇蹟欄。</p></article>
       </div>
+    <figure class="duel-example"><figcaption>議席控制與分數</figcaption><ol class="duel-seats"><li><strong>左外</strong>1 分</li><li><strong>左內</strong>2 分</li><li><strong>中左</strong>3 分</li><li><strong>中右</strong>3 分</li><li><strong>右內</strong>2 分</li><li><strong>右外</strong>1 分</li></ol><p>例如同一席你有 2 枚方塊，對手有 1 枚，你控制該席；若雙方都是 2 枚，該席無人控制。控制全部 6 席立即獲勝。</p></figure>
     </div>
+<div id="rule-combined" class="rule-panel" hidden><div class="rule-intro panel"><div><h3>萬神殿 ＋ Agora</h3><p>開局使用 Agora 玩家輔助卡的雙擴充牌陣。時代 I 放神話標記，時代 II 放供品標記，時代 III 以大神殿取代公會，仍加入當時代的元老牌。</p></div></div><figure class="duel-example"><figcaption>兩擴充一起玩的回合順序</figcaption><ol class="duel-steps" style="--duel-cols:2"><li><strong>先決定是否發動陰謀</strong>自己回合開始時，可發動一張已準備的陰謀。</li><li><strong>接著完成一次主要行動</strong>從牌陣拿牌並使用它，或從時代 II 起召喚萬神殿的神祇或門。</li></ol><p>例：你可以先發動陰謀改變議席控制，再支付金幣召喚神祇。如果陰謀已讓你達成霸權，遊戲立即結束。</p></figure><details class="duel-pdf"><summary>官方規則書：雙擴充合用與終局</summary><p><a href="https://cdn.svc.asmodee.net/production-rprod/storage/downloads/games/7wonders-duel-agora/en/7dag-rules-en-1624535505VDrdL.pdf#page=13" target="_blank" rel="noopener">另開官方 PDF，第 13 頁</a> <a href="https://cdn.svc.asmodee.net/production-rprod/storage/downloads/games/7wonders-duel-agora/en/7dag-rules-en-1624535505VDrdL.pdf#page=5" target="_blank" rel="noopener">玩家輔助卡說明 · 第 5 頁</a></p><iframe src="https://cdn.svc.asmodee.net/production-rprod/storage/downloads/games/7wonders-duel-agora/en/7dag-rules-en-1624535505VDrdL.pdf#page=13" title="官方規則書：雙擴充合用與終局" loading="lazy"></iframe></details></div>
+<div id="rule-solo" class="rule-panel" hidden><div class="rule-intro panel"><div><h3>官方單人模式 Solo</h3><p>以本體對戰一位由決策牌驅動的領袖。可從五位對手中選擇，或隨機抽一位。</p></div></div><figure class="duel-example"><figcaption>你與單人領袖怎麼輪流</figcaption><ol class="duel-steps" style="--duel-cols:3"><li><strong>準備對手</strong>放好領袖牌及它的起始發展標記，洗好決策牌。你起始 7 金，領袖起始 0 金。</li><li><strong>輪到領袖</strong>翻一張決策牌，依顏色優先序、箭頭方向與領袖牌上的特殊符號處理拿牌及額外回合。</li><li><strong>輪到你</strong>照本體規則行動。買資源時依領袖城市的生產量算交易費。</li></ol><p>仍以軍事、科技或第三時代末的文明分決勝。</p></figure><p class="duel-source"><a href="https://print-and-play.asmodee.fun/en/game/7-wonders-duel" target="_blank" rel="noopener">Asmodee 官方單人模式規則與列印卡</a></p></div>
     <div class="rule-links panel">
       <h3>查閱來源</h3>
       <a href="https://boardgamegeek.com/filepage/177744/7-wonders-duel-leaders-rulebook-v12" target="_blank" rel="noopener">Leaders 英文原版規則 v1.2 ↗</a>
