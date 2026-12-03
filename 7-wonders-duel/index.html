@@ -44,17 +44,43 @@
       min-height: 100dvh;
     }
     .font-classical { font-family: 'Cinzel', 'Noto Serif TC', Georgia, serif; }
-    .res-svg { display: inline-block; width: 1.05em; height: 1.05em; vertical-align: -0.18em; flex-shrink: 0; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.55)); }
+    /* Repos Production artwork from the BGA high-resolution sprite sheet. */
+    .resource-icon {
+      --resource-size: 1.2em; display: inline-block; flex: none; vertical-align: -0.2em;
+      width: var(--resource-size); height: var(--resource-size);
+      background: url('https://raw.githubusercontent.com/koenheltzel/bga-sevenwondersduel/f023693fa764eedbfea5f858749a09253e6064f3/img/sprites%402X.png') no-repeat;
+      background-size: 581.818% 581.818%;
+    }
+    .resource-wood { background-position: 85.8491% 21.6981%; }
+    .resource-clay { background-position: 64.6226% 42.9245%; }
+    .resource-stone { background-position: 64.6226% 21.6981%; }
+    .resource-glass { background-position: 78.7736% 0.471698%; }
+    .resource-papyrus { background-position: 21.6981% 79.5294%; }
+    .resource-coin { background-position: 40.4867% 94.6903%; background-size: 853.333% 853.333%; }
     #art-settings { color: var(--text-main); }
     #art-settings::backdrop { background: rgba(0, 0, 0, 0.75); }
-    .card-cost { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.4rem; }
+    .card-cost { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.5rem; }
     .card-cost-item { display: inline-flex; align-items: center; gap: 0.15rem; white-space: nowrap; }
-    .card-cost-item .res-svg { width: 1.35rem; height: 1.35rem; }
-    .card-cost-item b { font-size: 0.84rem; }
-    .card-cost-overlay { width: auto; max-width: calc(100% - 0.5rem); gap: 0.2rem 0.28rem; }
-    .card-cost-overlay .res-svg { width: 1.1rem; height: 1.1rem; }
-    .card-cost-overlay b { font-size: 0.72rem; }
-    .card-payment .res-svg { width: 1.25em; height: 1.25em; }
+    .card-cost-item .resource-icon { --resource-size: 1.7rem; }
+    .card-cost-item b { font-size: 0.95rem; }
+    .resource-comparison { width: 100%; table-layout: fixed; border-spacing: 0 0.2rem; text-align: center; }
+    .resource-comparison caption { text-align: left; font-weight: 800; margin-bottom: 0.25rem; }
+    .resource-comparison thead .resource-icon { --resource-size: 1.65rem; }
+    .resource-comparison thead th:first-child { width: 3.25rem; }
+    .resource-comparison th[scope="row"] { font-size: 0.75rem; }
+    .resource-comparison tbody th, .resource-comparison td { padding: 0.25rem 0.1rem; }
+    .resource-comparison td { font-size: 1.12rem; font-variant-numeric: tabular-nums; font-weight: 800; }
+    .resource-comparison .own { background: rgb(16 185 129 / 0.16); }
+    .resource-comparison .opponent { background: rgb(244 63 94 / 0.16); }
+    .resource-comparison .own th[scope="row"] { color: #6ee7b7; }
+    .resource-comparison .opponent th[scope="row"] { color: #fda4af; }
+    body.theme-parchment .resource-comparison .own th[scope="row"] { color: #065f46; }
+    body.theme-parchment .resource-comparison .opponent th[scope="row"] { color: #9f1239; }
+    .resource-comparison .zero { opacity: 0.56; }
+    .resource-wild { text-align: left; }
+    .resource-wild small { font-size: 0.7rem; padding-inline: 0.3rem; }
+    .resource-wild .resource-icon { --resource-size: 1.05rem; }
+    .city-resources .resource-icon { --resource-size: 1.4rem; }
     .progress-icon { display: inline-flex; align-items: center; justify-content: center; flex: none;
       width: 1.65rem; height: 1.65rem; border-radius: 50%; object-fit: cover; vertical-align: middle; }
     .progress-icon-large { width: 2.65rem; height: 2.65rem; }
@@ -119,7 +145,7 @@
     }
     .p-card.covered { filter: brightness(0.62) saturate(0.82); cursor: default; }
     .p-card.face-down { filter: brightness(0.86); }
-    .p-card-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; }
+    .p-card-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; z-index: 0; }
     .card-nameplate {
       background: linear-gradient(180deg, rgba(246, 234, 208, 0.95) 0%, rgba(226, 206, 168, 0.96) 100%);
       color: #26180d; border-top: 1px solid rgba(154, 110, 48, 0.7); text-shadow: none;
@@ -211,6 +237,7 @@
           <!-- Center Main Tabletop -->
           <div id="board-center" class="flex flex-col gap-2 min-w-0">
         <div id="hud-opponent" class="panel rounded-xl px-2.5 py-2"></div>
+        <div id="resource-comparison" class="panel rounded-xl px-2.5 py-2"></div>
 
         <!-- Conflict Track + Progress Tokens -->
         <div class="panel rounded-xl px-2.5 py-2 flex flex-col gap-2">
@@ -223,11 +250,11 @@
             <div id="military-track" class="grid gap-[2px] items-center p-1 rounded-lg bg-black/30 border border-amber-500/25"></div>
             <div class="flex items-center justify-between text-[13px] mt-1 px-0.5" style="color:var(--text-muted)">
               <span class="font-bold text-rose-300">⚔️壓制</span>
-              <span id="loot-opp-5" class="px-1.5 py-0.5 rounded-full bg-rose-950/90 border border-amber-400/40 text-amber-200 font-bold">-5<svg class="res-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#eab308" stroke="#713f12" stroke-width="1.6"/><circle cx="12" cy="12" r="2.6" fill="#713f12"/></svg></span>
-              <span id="loot-opp-2" class="px-1.5 py-0.5 rounded-full bg-rose-950/90 border border-amber-400/40 text-amber-200 font-bold">-2<svg class="res-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#eab308" stroke="#713f12" stroke-width="1.6"/><circle cx="12" cy="12" r="2.6" fill="#713f12"/></svg></span>
+              <span id="loot-opp-5" class="px-1.5 py-0.5 rounded-full bg-rose-950/90 border border-amber-400/40 text-amber-200 font-bold">-5<span class="resource-icon resource-coin" role="img" aria-label="金幣"></span></span>
+              <span id="loot-opp-2" class="px-1.5 py-0.5 rounded-full bg-rose-950/90 border border-amber-400/40 text-amber-200 font-bold">-2<span class="resource-icon resource-coin" role="img" aria-label="金幣"></span></span>
               <span class="font-classical">中立</span>
-              <span id="loot-you-2" class="px-1.5 py-0.5 rounded-full bg-emerald-950/90 border border-amber-400/40 text-amber-200 font-bold">-2<svg class="res-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#eab308" stroke="#713f12" stroke-width="1.6"/><circle cx="12" cy="12" r="2.6" fill="#713f12"/></svg></span>
-              <span id="loot-you-5" class="px-1.5 py-0.5 rounded-full bg-emerald-950/90 border border-amber-400/40 text-amber-200 font-bold">-5<svg class="res-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#eab308" stroke="#713f12" stroke-width="1.6"/><circle cx="12" cy="12" r="2.6" fill="#713f12"/></svg></span>
+              <span id="loot-you-2" class="px-1.5 py-0.5 rounded-full bg-emerald-950/90 border border-amber-400/40 text-amber-200 font-bold">-2<span class="resource-icon resource-coin" role="img" aria-label="金幣"></span></span>
+              <span id="loot-you-5" class="px-1.5 py-0.5 rounded-full bg-emerald-950/90 border border-amber-400/40 text-amber-200 font-bold">-5<span class="resource-icon resource-coin" role="img" aria-label="金幣"></span></span>
               <span class="font-bold text-emerald-300">壓制⚔️</span>
             </div>
           </div>
@@ -390,24 +417,14 @@
     // =========================================================================
     // 1. STATIC GAME DATA (Base + Leaders + Pantheon + Agora)
     // =========================================================================
-    // Official 7 Wonders Duel Style Vector Icons (Coin, Wood, Clay, Stone, Glass, Papyrus)
-    const SVG_ICONS = {
-      coin: `<svg class="res-svg" viewBox="0 0 24 24" aria-label="金幣"><defs><radialGradient id="gCoin" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#fef08a"/><stop offset="55%" stop-color="#eab308"/><stop offset="100%" stop-color="#a16207"/></radialGradient></defs><circle cx="12" cy="12" r="10.5" fill="url(#gCoin)" stroke="#713f12" stroke-width="1.5"/><circle cx="12" cy="12" r="7.2" fill="none" stroke="#fef9c3" stroke-width="1" stroke-dasharray="2 1.2" opacity="0.85"/><circle cx="12" cy="12" r="2.6" fill="#713f12" stroke="#fef08a" stroke-width="0.9"/></svg>`,
-      wood: `<svg class="res-svg" viewBox="0 0 24 24" aria-label="木頭"><rect x="1.5" y="1.5" width="21" height="21" rx="4.5" fill="#6b3b18" stroke="#d9a066" stroke-width="1.4"/><g transform="rotate(-22 12 12)"><rect x="3.5" y="7" width="15.5" height="4.8" rx="2.2" fill="#a16207" stroke="#451a03" stroke-width="1"/><ellipse cx="18.2" cy="9.4" rx="1.6" ry="2.2" fill="#fde68a" stroke="#78350f" stroke-width="0.9"/><rect x="4.8" y="12.2" width="15.5" height="4.8" rx="2.2" fill="#854d0e" stroke="#451a03" stroke-width="1"/><ellipse cx="19.5" cy="14.6" rx="1.6" ry="2.2" fill="#fcd34d" stroke="#78350f" stroke-width="0.9"/></g></svg>`,
-      clay: `<svg class="res-svg" viewBox="0 0 24 24" aria-label="磚頭"><rect x="1.5" y="1.5" width="21" height="21" rx="4.5" fill="#7c2d12" stroke="#fdba74" stroke-width="1.4"/><polygon points="4,15.5 11.5,11.5 19.5,14.5 12,18.8" fill="#ea580c" stroke="#431407" stroke-width="0.9"/><polygon points="4,15.5 12,18.8 12,21 4,17.8" fill="#9a3412" stroke="#431407" stroke-width="0.8"/><polygon points="12,18.8 19.5,14.5 19.5,16.8 12,21" fill="#c2410c" stroke="#431407" stroke-width="0.8"/><polygon points="5.5,10.2 12.5,6.5 19,9.2 12,13" fill="#f97316" stroke="#431407" stroke-width="0.9"/><polygon points="5.5,10.2 12,13 12,15.3 5.5,12.5" fill="#9a3412" stroke="#431407" stroke-width="0.8"/><polygon points="12,13 19,9.2 19,11.5 12,15.3" fill="#c2410c" stroke="#431407" stroke-width="0.8"/></svg>`,
-      stone: `<svg class="res-svg" viewBox="0 0 24 24" aria-label="石頭"><rect x="1.5" y="1.5" width="21" height="21" rx="4.5" fill="#475569" stroke="#cbd5e1" stroke-width="1.4"/><polygon points="5,10 12.5,5.5 19.5,9 12,13.5" fill="#e2e8f0" stroke="#334155" stroke-width="0.9"/><polygon points="5,10 12,13.5 12,19.2 5,15.8" fill="#94a3b8" stroke="#334155" stroke-width="0.9"/><polygon points="12,13.5 19.5,9 19.5,14.8 12,19.2" fill="#64748b" stroke="#334155" stroke-width="0.9"/><path d="M9,9 L11.5,10.5 M14.5,12.5 L16.8,14" stroke="#475569" stroke-width="0.9" stroke-linecap="round"/></svg>`,
-      glass: `<svg class="res-svg" viewBox="0 0 24 24" aria-label="玻璃"><circle cx="12" cy="12" r="10.5" fill="#4b5563" stroke="#e2e8f0" stroke-width="1.4"/><path d="M10,4.5 L14,4.5 L13.5,8.5 C16.3,10 17.5,12.8 16.8,15.8 C16.2,18.2 14.3,19.5 12,19.5 C9.7,19.5 7.8,18.2 7.2,15.8 C6.5,12.8 7.7,10 10.5,8.5 Z" fill="#38bdf8" stroke="#0c4a6e" stroke-width="1.1"/><path d="M9.6,12.5 C9.2,14.2 9.7,16 10.8,17" fill="none" stroke="#e0f2fe" stroke-width="1.3" stroke-linecap="round"/><rect x="9.3" y="4" width="5.4" height="1.6" rx="0.7" fill="#bae6fd" stroke="#0c4a6e" stroke-width="0.8"/></svg>`,
-      papyrus: `<svg class="res-svg" viewBox="0 0 24 24" aria-label="莎草紙"><circle cx="12" cy="12" r="10.5" fill="#4b5563" stroke="#e2e8f0" stroke-width="1.4"/><rect x="6.5" y="6.2" width="11" height="11.6" rx="1.2" fill="#fef3c7" stroke="#78350f" stroke-width="1"/><rect x="5" y="5" width="14" height="2.8" rx="1.4" fill="#d97706" stroke="#451a03" stroke-width="0.9"/><rect x="5" y="16.2" width="14" height="2.8" rx="1.4" fill="#d97706" stroke="#451a03" stroke-width="0.9"/><path d="M8.8,10.2 L15.2,10.2 M8.8,12.6 L14.4,12.6 M8.8,14.8 L13.2,14.8" stroke="#92400e" stroke-width="1" stroke-linecap="round"/></svg>`
-    };
-    const COIN_ICON = SVG_ICONS.coin;
+    function resourceIcon(id, label) {
+      return `<span class="resource-icon resource-${id}" role="img" aria-label="${label}"></span>`;
+    }
+    const COIN_ICON = resourceIcon('coin', '金幣');
 
-    const RES_META = {
-      wood:    { name: '木材', icon: SVG_ICONS.wood },
-      clay:    { name: '黏土', icon: SVG_ICONS.clay },
-      stone:   { name: '石材', icon: SVG_ICONS.stone },
-      glass:   { name: '玻璃', icon: SVG_ICONS.glass },
-      papyrus: { name: '莎草', icon: SVG_ICONS.papyrus }
-    };
+    const RES_META = Object.fromEntries(Object.entries({
+      wood: '木材', clay: '黏土', stone: '石材', glass: '玻璃', papyrus: '莎草紙'
+    }).map(([id, name]) => [id, { name, icon: resourceIcon(id, name) }]));
 
     const SCI_META = {
       globe:   { name: '渾天儀', icon: '🌐' },
@@ -1484,7 +1501,7 @@
       const c = p.conspiracies.splice(cIdx, 1)[0];
       if (!c) return;
       Sound.military();
-      showToast(`🗡️ ${p.name} 發動陰謀【${c.name}】：${c.desc}`, 'rose');
+      showToast(`🗡️ ${p.name} 發動陰謀【${c.name}】`, 'rose');
       if (c.type === 'stealCoins') {
         const amt = Math.min(opp.coins, c.amt);
         opp.coins -= amt; p.coins += amt;
@@ -1839,7 +1856,7 @@
       ov.classList.add('hidden'); ov.classList.remove('flex');
     }
 
-    function openCardZoom({ title, subtitle = '', artUrl = '', badge = '', costHtml = '', desc = '' }) {
+    function openCardZoom({ title, subtitle = '', artUrl = '', badge = '', costHtml = '' }) {
       Sound.tap();
       const ov = document.getElementById('card-zoom-overlay');
       const box = document.getElementById('card-zoom-box');
@@ -1861,7 +1878,6 @@
             ${badge ? `<span class="text-xs font-bold px-2 py-0.5 rounded-lg elevated text-amber-300">${badge}</span>` : '<span></span>'}
             ${costHtml ? `<div class="text-xs">${costHtml}</div>` : ''}
           </div>
-          ${desc ? `<div class="text-sm leading-relaxed font-semibold">${desc}</div>` : ''}
         </div>
         <div class="text-xs text-white/55">點擊任意空白處關閉放大檢視</div>
       `;
@@ -1893,7 +1909,6 @@
               </div>
               <div>
                 <div class="font-bold text-sm">${g.name} <span class="text-[12px] opacity-70">${g.en}</span></div>
-                <div class="text-xs" style="color:var(--text-muted)">${g.desc}</div>
               </div>
             </button>
           `).join('')}
@@ -1944,7 +1959,7 @@
         <div class="grid grid-cols-2 gap-2 mt-2">
           ${targets.map(c => `
             <button data-destroy-id="${c.id}" type="button" class="card-${c.color} border rounded-xl overflow-hidden text-left text-white">
-              <div class="hdr-${c.color} px-2 py-1 text-xs font-bold">${formatEffectShort(c)}</div>
+              ${ArtPack.hasCustom(artIdForCard(c)) ? `<img src="${ArtPack.get(artIdForCard(c))}" alt="" class="w-full h-24 object-contain" />` : ''}
               <div class="card-nameplate px-2 py-1.5 text-xs font-black">${c.name}</div>
             </button>
           `).join('')}
@@ -1970,7 +1985,7 @@
         <div class="grid grid-cols-2 gap-2 max-h-72 overflow-y-auto mt-2">
           ${state.discardPile.map((c, i) => `
             <button data-maus-idx="${i}" type="button" class="card-${c.color} border rounded-xl overflow-hidden text-left text-white">
-              <div class="hdr-${c.color} px-2 py-1 text-xs font-bold">${formatEffectShort(c)}</div>
+              ${ArtPack.hasCustom(artIdForCard(c)) ? `<img src="${ArtPack.get(artIdForCard(c))}" alt="" class="w-full h-24 object-contain" />` : ''}
               <div class="card-nameplate px-2 py-1.5 text-xs font-black">${c.name}</div>
             </button>
           `).join('')}
@@ -2042,7 +2057,7 @@
         : `<span aria-hidden="true" class="progress-icon progress-medallion${sizeClass}">${token.icon}</span>`;
     }
 
-    function formatCostHtml(cost, chainIn = null, overlay = false) {
+    function formatCostHtml(cost, chainIn = null) {
       const parts = [];
       const costItem = (icon, amount, name, alwaysShowAmount = false) =>
         `<span class="card-cost-item" title="${name} ×${amount}">${icon}${amount > 1 || alwaysShowAmount ? `<b>${amount}</b>` : ''}</span>`;
@@ -2050,30 +2065,11 @@
       for (const [id, resource] of Object.entries(RES_META)) {
         if (cost?.[id]) parts.push(costItem(resource.icon, cost[id], resource.name));
       }
-      if (!parts.length && !overlay) parts.push('<span class="text-emerald-300 font-bold">免費</span>');
+      if (!parts.length) parts.push('<span class="text-emerald-300 font-bold">免費</span>');
       if (chainIn) {
-        parts.push(`<span class="card-cost-item text-sky-300 font-bold">${overlay ? '' : '或 '}${CHAIN_META[chainIn] || '🔗'}免費</span>`);
+        parts.push(`<span class="card-cost-item text-sky-300 font-bold">或 ${CHAIN_META[chainIn] || '🔗'}免費</span>`);
       }
-      if (!parts.length) return '';
-      const overlayClass = overlay ? 'card-cost-overlay relative z-10 self-start ml-1 my-auto bg-stone-950/85 border border-amber-300/40 rounded px-1 py-0.5 leading-none' : '';
-      return `<span class="card-cost ${overlayClass}">${parts.join('')}</span>`;
-    }
-
-    function formatEffectShort(card) {
-      if (card.color === 'senator') return card.senatorType === 'politician' ? `🏛️進駐${card.chamber + 1}區` : '🗡️陰謀+影響';
-      if (card.grandTemple) return `${MYTH_META[card.myth].icon}大神廟`;
-      const out = [];
-      if (card.prod) Object.entries(card.prod).forEach(([k, v]) => out.push(RES_META[k].icon.repeat(v)));
-      if (card.wild) out.push(card.wild.map(r => RES_META[r].icon).join('/'));
-      if (card.discount) out.push(`${card.discount.map(r => RES_META[r].icon).join('')}1金`);
-      if (card.shields) out.push('🛡️'.repeat(card.shields));
-      if (card.science) out.push(SCI_META[card.science].icon);
-      if (card.vp) out.push(`🏛️${card.vp}`);
-      if (card.coins) out.push(`${COIN_ICON}+${card.coins}`);
-      if (card.coinPerOwn) out.push(`+${card.coinPerOwn.amt}${COIN_ICON}`);
-      if (card.guild) out.push(`+${card.guild.vpEnd}分`);
-      if (card.chainOut) out.push(`${CHAIN_META[card.chainOut]}`);
-      return out.join(' ');
+      return `<span class="card-cost">${parts.join('')}</span>`;
     }
 
     function openCardSheet(slotUid) {
@@ -2090,20 +2086,13 @@
         + (hasLeaderPassive(pIdx, 'discardPlus1') ? 1 : 0)
         + (controlsDecree(pIdx, 'decree_discard') ? 1 : 0);
       const artUrl = ArtPack.get(artIdForCard(card), card.color === 'senator' ? 'purple' : card.color);
-      const ribbon = formatCostHtml(card.cost, card.chainIn, true);
       const wondersLeft = canBuildAnotherWonder(pIdx) ? p.wonders.filter(w => !w.built) : [];
 
       document.getElementById('card-sheet-content').innerHTML = `
         <div class="flex gap-3 items-stretch mb-4">
           <button id="btn-sheet-zoom-card" type="button" title="點擊放大卡圖" class="w-28 h-40 rounded-xl card-${card.color} border-2 relative overflow-hidden shrink-0 shadow-xl flex flex-col justify-between text-white active:scale-95 transition">
-            ${artUrl ? `<img src="${artUrl}" alt="${card.name}" class="absolute inset-0 w-full h-full object-cover" />` : ''}
-            <div class="relative z-10 hdr-${card.color} px-1.5 py-1 flex items-center justify-center text-xs font-black tracking-tight shadow">${formatEffectShort(card)}</div>
-            ${ribbon || '<div class="flex-1"></div>'}
-            <div class="relative z-10 card-nameplate px-1.5 py-1 text-center">
-              <div class="text-[13px] font-classical font-black leading-tight truncate">${card.name}</div>
-              <div class="text-[12px] opacity-75 truncate">${card.en}</div>
-            </div>
-          <span class="absolute bottom-10 right-1 z-10 text-[10px] bg-black/80 text-amber-200 px-1.5 py-0.5 rounded-md border border-amber-400/50">🔍放大</span></button>
+            ${artUrl ? `<img src="${artUrl}" alt="${card.name}" class="absolute inset-0 w-full h-full object-contain" />` : ''}
+          </button>
           <div class="flex-1 min-w-0 flex flex-col justify-between">
             <div>
               <div class="flex items-center justify-between gap-2">
@@ -2111,7 +2100,6 @@
                 <span class="text-[12px] px-1.5 py-0.5 rounded elevated shrink-0">${COLOR_LABEL[card.color]}</span>
               </div>
               <div class="text-xs mt-1.5 flex flex-wrap items-center gap-1"><span style="color:var(--text-muted)">建造成本：</span>${formatCostHtml(card.cost, card.chainIn)}</div>
-              <div class="text-xs mt-1.5 leading-relaxed"><span style="color:var(--text-muted)">效果：</span><strong>${formatEffectShort(card)}</strong></div>
               ${slot.mythToken ? `<div class="text-[13px] mt-1 text-sky-300 font-bold">⚡ 附帶神話標記：${MYTH_META[slot.mythToken].icon} ${MYTH_META[slot.mythToken].name}</div>` : ''}
               ${slot.offeringToken ? `<div class="text-[13px] mt-1 text-amber-300 font-bold">✨ 附帶祭品標記：神祇折扣 -${slot.offeringToken} 金</div>` : ''}
             </div>
@@ -2144,9 +2132,9 @@
                 return `
                   <button data-build-wonder="${w.id}" type="button" ${wc.canAfford ? '' : 'disabled'}
                     class="elevated rounded-xl p-2 text-left flex items-center justify-between gap-2 transition ${wc.canAfford ? 'hover:border-amber-400 active:scale-[0.99]' : 'opacity-45 cursor-not-allowed'}">
-                    <img data-zoom-wonder="${w.id}" src="${ArtPack.get(w.id, 'wonder')}" alt="${w.name}" title="點圖放大" class="w-16 h-11 rounded-lg object-cover border border-amber-400/60 shrink-0 cursor-zoom-in" />
+                    <img data-zoom-wonder="${w.id}" src="${ArtPack.get(w.id, 'wonder')}" alt="${w.name}" title="點圖放大" class="w-16 h-11 rounded-lg object-contain border border-amber-400/60 shrink-0 cursor-zoom-in" />
                     <div class="min-w-0 flex-1">
-                      <div class="font-bold text-xs truncate">${w.name} <span class="font-normal opacity-75">(${w.desc})</span></div>
+                      <div class="font-bold text-xs truncate">${w.name}</div>
                       <div class="text-[13px] mt-0.5">${formatCostHtml(w.cost)}</div>
                     </div>
                     <span class="shrink-0 text-xs font-black px-2 py-1 rounded-lg ${wc.canAfford ? 'bg-amber-500 text-stone-950' : 'bg-white/10'}">${wc.total === 0 ? '免費' : `-${wc.total}金`}</span>
@@ -2162,8 +2150,7 @@
         title: card.name, subtitle: card.en || '',
         artUrl: artUrl,
         badge: `${COLOR_LABEL[card.color]} · 時代 ${card.age === 1 ? 'I' : card.age === 2 ? 'II' : 'III'}`,
-        costHtml: formatCostHtml(card.cost, card.chainIn),
-        desc: `效果：${formatEffectShort(card)}`
+        costHtml: formatCostHtml(card.cost, card.chainIn)
       }));
       document.getElementById('act-build').addEventListener('click', () => executeAction(slotUid, 'build'));
       document.getElementById('act-discard').addEventListener('click', () => executeAction(slotUid, 'discard'));
@@ -2171,7 +2158,7 @@
         img.addEventListener('click', ev => {
           ev.stopPropagation();
           const w = ALL_WONDERS.find(x => x.id === img.dataset.zoomWonder);
-          if (w) openCardZoom({ title: w.name, subtitle: w.en, artUrl: ArtPack.get(w.id, 'wonder'), badge: '奇蹟 Wonder', costHtml: formatCostHtml(w.cost), desc: w.desc });
+          if (w) openCardZoom({ title: w.name, subtitle: w.en, artUrl: ArtPack.get(w.id, 'wonder'), badge: '奇蹟 Wonder', costHtml: formatCostHtml(w.cost) });
         });
       });
       document.querySelectorAll('[data-build-wonder]').forEach(btn => {
@@ -2218,7 +2205,6 @@
     function renderPlayerHud(pIdx, containerId) {
       const p = state.players[pIdx];
       const isTurn = ['leader_draft','draft','recruit','playing'].includes(state.phase) && state.turn === pIdx;
-      const prod = getBrownGreyProd(pIdx);
       const sci = getScienceCounts(pIdx);
       const score = computeScoreBreakdown(pIdx);
       const builtW = p.wonders.filter(w => w.built).length;
@@ -2241,12 +2227,36 @@
             <span class="text-amber-200">🏆${score.total}</span>
           </div>
         </div>
-        <div class="flex items-center justify-between gap-2 mt-1 text-[13px] flex-wrap">
-          <div class="flex items-center gap-1">
-            ${['wood','clay','stone','glass','papyrus'].map(r => `<span class="px-1 rounded ${prod[r] > 0 ? 'bg-amber-500/15 border border-amber-400/25 font-bold' : 'opacity-40'}">${RES_META[r].icon}${prod[r]}</span>`).join('')}
-          </div>
-          <div class="text-[12px] font-bold text-amber-300">${badges.join(' · ')}</div>
-        </div>
+        ${badges.length ? `<div class="mt-1 text-right text-[12px] font-bold text-amber-300">${badges.join(' · ')}</div>` : ''}
+      `;
+    }
+
+    function renderResourceComparison() {
+      const resources = Object.entries(RES_META);
+      const rows = [
+        { index: 0, label: '我方', color: 'own' },
+        { index: 1, label: '對手', color: 'opponent' }
+      ];
+      document.getElementById('resource-comparison').innerHTML = `
+        <table class="resource-comparison">
+          <caption class="text-xs">固定資源產量</caption>
+          <thead>
+            <tr><th scope="col"><span class="sr-only">玩家</span></th>
+              ${resources.map(([, resource]) => `<th scope="col" title="${resource.name}">${resource.icon}</th>`).join('')}
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map(({ index, label, color }) => {
+              const prod = getBrownGreyProd(index);
+              const wilds = getWildProducers(index);
+              return `<tr class="${color}"><th scope="row">${label}</th>
+                ${resources.map(([id]) => `<td class="${prod[id] ? '' : 'zero'}">${prod[id]}</td>`).join('')}
+              </tr>${wilds.length ? `<tr class="${color}"><th scope="row">可選產出</th>
+                <td colspan="5" class="resource-wild">${wilds.map(ids =>
+                  `<small>${ids.map(id => RES_META[id].icon).join(' / ')}</small>`).join('')}</td></tr>` : ''}`;
+            }).join('')}
+          </tbody>
+        </table>
       `;
     }
 
@@ -2312,7 +2322,7 @@
             const idx = Number(btn.dataset.invokeSlot);
             const g = state.pantheonSlots[idx];
             if (!g) return;
-            if (!canInvoke) { showToast(`⚡ ${g.name}（${g.desc}）— 時代 II 起可召喚`, 'amber'); return; }
+            if (!canInvoke) { showToast(`⚡ ${g.name}— 時代 II 起可召喚`, 'amber'); return; }
             invokeDivinity(idx, false);
           });
         });
@@ -2457,7 +2467,6 @@
                     </div>
                     <div class="card-nameplate px-1.5 py-1.5">
                       <div class="font-classical font-black text-xs truncate">${l.name}</div>
-                      <div class="text-[11px] leading-snug opacity-90">${l.desc}</div>
                     </div>
                   </button>
                 `;
@@ -2495,7 +2504,6 @@
                     </div>
                     <div class="card-nameplate px-1.5 py-1">
                       <div class="font-classical font-black text-xs truncate">${l.name}</div>
-                      <div class="text-[11px] leading-tight opacity-90">${l.desc}</div>
                     </div>
                     <div class="grid grid-cols-2 gap-1 p-1 bg-stone-950/70">
                       <button data-rec-hire="${l.id}" type="button" ${canAfford ? '' : 'disabled'} class="py-1.5 rounded-lg text-[11px] font-black ${canAfford ? 'bg-emerald-500 text-stone-950' : 'bg-white/10 opacity-40'}">招募</button>
@@ -2531,13 +2539,9 @@
                   <button data-draft-id="${w.id}" type="button" class="card-wonder border-2 rounded-xl overflow-hidden text-left text-white active:scale-95 transition flex flex-col justify-between shadow-lg">
                     <div class="w-full aspect-[16/10] relative overflow-hidden bg-stone-950 flex items-center justify-center">
                       ${art ? `<img src="${art}" alt="${w.name}" class="w-full h-full object-contain" />` : ''}
-                      <div class="absolute top-1 left-1 right-1 flex items-center justify-between gap-1">
-                        <span class="font-classical font-black text-[12px] px-1.5 py-0.5 rounded bg-stone-950/80 border border-amber-400/50 truncate">${w.name}</span>
-                        ${w.vp ? `<span class="text-[12px] font-black px-1 py-0.5 rounded bg-amber-500 text-stone-950 shrink-0">🏛️${w.vp}</span>` : ''}
-                      </div>
                     </div>
+                    <div class="card-nameplate px-2 py-1 text-xs font-bold">${w.name}</div>
                     <div class="px-2 py-1 text-[12px] bg-stone-950/75 border-t border-amber-400/25">${formatCostHtml(w.cost)}</div>
-                    <div class="card-nameplate px-2 py-1 text-[12px] font-bold leading-snug">${w.desc}</div>
                   </button>
                 `;
               }).join('')}
@@ -2592,20 +2596,12 @@
           `;
         } else {
           const art = ArtPack.get(artIdForCard(card), card.color === 'senator' ? 'purple' : card.color);
-          const costInfo = computeBuildCost(state.turn, card, false);
-          const costBadge = costInfo.freeByChain ? '🔗免' : costInfo.total === 0 ? '免費' : `${COIN_ICON}${costInfo.total}`;
-          const badgeClass = costInfo.canAfford ? 'bg-stone-950/85 text-amber-300 border-amber-400/50' : 'bg-rose-950/90 text-rose-300 border-rose-400/40';
           html += `
-            <button data-slot-uid="${slot.uid}" type="button"
+            <button data-slot-uid="${slot.uid}" type="button" aria-label="${card.name}"
               class="p-card card-${card.color} ${avail ? 'available' : 'covered'}"
               style="left:${left}px;top:${top}px;width:${cardW}px;height:${cardH}px;z-index:${z};">
               ${art ? `<img src="${art}" alt="${card.name}" class="p-card-art" />` : ''}
-              <div class="relative z-10 hdr-${card.color} px-1 py-[2px] flex items-center justify-center text-[12px] font-black leading-none shadow-sm truncate">${formatEffectShort(card)}</div>
-              <div class="relative z-10 flex items-start justify-between px-1 pt-0.5 flex-1">
-                <span class="card-payment text-[12px] font-black px-1 py-[1px] rounded border ${badgeClass}">${costBadge}</span>
-                ${slot.mythToken ? `<span class="text-[13px] bg-sky-950/90 rounded-full px-0.5">${MYTH_META[slot.mythToken].icon}</span>` : card.chainIn ? `<span class="text-[12px] bg-sky-950/85 border border-sky-300/50 rounded px-0.5">${CHAIN_META[card.chainIn]}</span>` : ''}
-              </div>
-              <div class="relative z-10 card-nameplate px-0.5 py-[2px] text-[13px] font-classical font-black leading-tight truncate text-center">${card.name}</div>
+              ${slot.mythToken ? `<span class="absolute bottom-0.5 right-0.5 z-10 text-[12px] bg-sky-950/90 rounded-full px-0.5" role="img" aria-label="${MYTH_META[slot.mythToken].name}神話標記">${MYTH_META[slot.mythToken].icon}</span>` : ''}
             </button>
           `;
         }
@@ -2629,8 +2625,7 @@
             subtitle: `${c.en || ''}（目前被下排卡牌壓住，尚不可拿取）`,
             artUrl: ArtPack.get(artIdForCard(c), c.color === 'senator' ? 'purple' : c.color),
             badge: `${COLOR_LABEL[c.color]} · 時代 ${c.age === 1 ? 'I' : c.age === 2 ? 'II' : 'III'}`,
-            costHtml: formatCostHtml(c.cost, c.chainIn),
-            desc: `效果：${formatEffectShort(c)}`
+            costHtml: formatCostHtml(c.cost, c.chainIn)
           });
         }
       }));
@@ -2661,7 +2656,6 @@
                 </div>
                 <div class="p-1.5">
                   <div class="font-classical font-bold text-xs truncate">${w.name}</div>
-                  <div class="text-[11px] opacity-85 leading-snug">${w.desc}</div>
                 </div>
               </button>
             `).join('')}
@@ -2675,7 +2669,7 @@
             <h2 class="text-xs font-classical font-black">${p.name} 資源與買價</h2>
             <span class="text-xs font-extrabold text-amber-400">預估 ${score.total} 分</span>
           </div>
-          <div class="grid grid-cols-5 gap-1 text-center text-[12px]">
+          <div class="city-resources grid grid-cols-5 gap-1 text-center text-[12px]">
             ${['wood','clay','stone','glass','papyrus'].map(r => `<div class="elevated rounded-lg py-1"><div>${RES_META[r].icon}${prod[r]}</div><div class="text-[10px]" style="color:var(--text-muted)">${getTradePrice(pIdx, r)}金</div></div>`).join('')}
           </div>
         </div>
@@ -2707,7 +2701,7 @@
           <div class="panel rounded-xl p-3">
             <h3 class="text-xs font-classical font-bold mb-2">⚡ 已召喚神祇（${p.divinities.length}）</h3>
             <div class="flex flex-wrap gap-1.5">
-              ${p.divinities.map(d => `<span class="hdr-god text-white text-[13px] font-bold px-2 py-1 rounded-lg">${MYTH_META[d.myth].icon} ${d.name} (${d.desc})</span>`).join('')}
+              ${p.divinities.map(d => `<span class="hdr-god text-white text-[13px] font-bold px-2 py-1 rounded-lg">${MYTH_META[d.myth].icon} ${d.name}</span>`).join('')}
             </div>
           </div>
         ` : ''}
@@ -2724,7 +2718,7 @@
               ${colors.map(col => {
                 const list = p.cards.filter(c => c.color === col);
                 if (!list.length) return '';
-                return `<div><div class="text-[13px] font-bold mb-1" style="color:var(--text-muted)">${COLOR_LABEL[col]}（${list.length}）</div><div class="flex flex-wrap gap-1.5">${list.map(c => `<span class="hdr-${c.color} border border-amber-300/30 text-white text-[13px] font-bold px-2 py-1 rounded-lg">${c.name} ${formatEffectShort(c)}</span>`).join('')}</div></div>`;
+                return `<div><div class="text-[13px] font-bold mb-1" style="color:var(--text-muted)">${COLOR_LABEL[col]}（${list.length}）</div><div class="flex flex-wrap gap-1.5">${list.map(c => `<span class="hdr-${c.color} border border-amber-300/30 text-white text-[13px] font-bold px-2 py-1 rounded-lg">${c.name}</span>`).join('')}</div></div>`;
               }).join('')}
             </div>
           `}
@@ -2733,13 +2727,13 @@
       el.querySelectorAll('[data-city-zoom-leader]').forEach(btn => {
         btn.addEventListener('click', () => {
           const l = LEADERS.find(x => x.id === btn.dataset.cityZoomLeader);
-          if (l) openCardZoom({ title: l.name, subtitle: l.en, artUrl: ArtPack.get(l.id, 'wonder'), badge: `領袖 · ${COIN_ICON}${l.cost}`, desc: l.desc });
+          if (l) openCardZoom({ title: l.name, subtitle: l.en, artUrl: ArtPack.get(l.id, 'wonder'), badge: `領袖 · ${COIN_ICON}${l.cost}` });
         });
       });
       el.querySelectorAll('[data-city-zoom-wonder]').forEach(btn => {
         btn.addEventListener('click', () => {
           const w = ALL_WONDERS.find(x => x.id === btn.dataset.cityZoomWonder);
-          if (w) openCardZoom({ title: w.name, subtitle: w.en, artUrl: ArtPack.get(w.id, 'wonder'), badge: '奇蹟 Wonder', costHtml: formatCostHtml(w.cost), desc: w.desc });
+          if (w) openCardZoom({ title: w.name, subtitle: w.en, artUrl: ArtPack.get(w.id, 'wonder'), badge: '奇蹟 Wonder', costHtml: formatCostHtml(w.cost) });
         });
       });
     }
@@ -2782,8 +2776,7 @@
             title: c.name, subtitle: `${c.en || ''} (${c.id})`,
             artUrl: url,
             badge: COLOR_LABEL[c.color] || '圖卡',
-            costHtml: c.cost && typeof c.cost === 'object' ? formatCostHtml(c.cost, c.chainIn) : '',
-            desc: c.desc || formatEffectShort(c) || ''
+            costHtml: c.cost && typeof c.cost === 'object' ? formatCostHtml(c.cost, c.chainIn) : ''
           });
         });
       });
@@ -2814,6 +2807,7 @@
       renderHeader();
       renderPlayerHud(1, 'hud-opponent');
       renderPlayerHud(0, 'hud-player');
+      renderResourceComparison();
       renderMilitaryAndProgress();
       renderExpansionPanels();
       renderCenterStage();
