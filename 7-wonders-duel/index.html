@@ -214,44 +214,77 @@
     .pb-nav { padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px)); }
     .bottom-nav { padding-bottom: env(safe-area-inset-bottom, 0px); }
 
-    /* Desktop / iPad Widescreen Tabletop Mode */
-    body.layout-wide #app {
-      max-width: 1380px !important;
+    body.layout-wide #app { max-width: 1640px !important; }
+    body.layout-wide #card-sheet-panel { max-width: 580px !important; }
+
+    /* Keep the desktop table in one view. City card collections scroll inside their own columns. */
+    .wide-tabletop #app { height: 100dvh; }
+    .wide-tabletop #app > main { min-height: 0; padding-bottom: 66px; }
+    .wide-tabletop #view-board, .wide-tabletop #board-grid { flex: 1; min-height: 0; }
+    .wide-tabletop #board-grid {
+      display: grid; grid-template-columns: minmax(214px, 1fr) minmax(380px, 2.2fr) minmax(214px, 1fr);
+      gap: 10px; align-items: stretch;
     }
-    body.layout-wide #board-grid {
-      display: grid;
-      grid-template-columns: minmax(250px, 295px) minmax(460px, 1fr) minmax(250px, 295px);
-      gap: 12px;
-      align-items: start;
+    .wide-tabletop #board-center {
+      min-height: 0; overflow-y: auto; gap: 5px; scrollbar-width: thin;
     }
-    body.layout-wide #side-my-city,
-    body.layout-wide #side-opp-city {
-      display: flex !important;
-      flex-direction: column;
-      gap: 8px;
-      position: sticky;
-      top: 64px;
-      max-height: calc(100dvh - 140px);
-      overflow-y: auto;
+    .wide-tabletop #board-center > * { flex: none; }
+    .wide-tabletop .wide-side {
+      display: flex; flex-direction: column; min-width: 0; min-height: 0; gap: 6px;
     }
-    body.layout-wide nav.bottom-nav {
-      max-width: 640px !important;
-      border-radius: 16px 16px 0 0;
-      border-left: 1px solid var(--border-gold);
-      border-right: 1px solid var(--border-gold);
+    .wide-tabletop .wide-city-scroll {
+      min-height: 0; overflow-y: auto; scrollbar-width: thin; display: grid; gap: 6px; padding-right: 2px;
     }
-    body.layout-wide #card-sheet-panel {
-      max-width: 580px !important;
+    .wide-tabletop .wide-expansion-dock:empty, .wide-tabletop .wide-expansion-dock:has(> .hidden), .wide-tabletop #pantheon-home:empty, .wide-tabletop #senate-home:empty { display: none; }
+    #pantheon-home, #senate-home { display: contents; }
+    .wide-tabletop #resource-comparison { display: none; }
+    .wide-tabletop #progress-token-area { border: 0; padding-top: 0; }
+    .wide-tabletop #progress-tokens-strip { width: min(100%, 330px); margin-inline: auto; }
+    .wide-tabletop #progress-tokens-strip .progress-token-button { width: min(100%, 38px); }
+    .wide-tabletop #conflict-and-progress { gap: 4px; padding-block: 5px; }
+    .wide-tabletop #military-marker-note { font-size: .57rem; margin-top: 1px; }
+    .wide-tabletop #military-track { padding: .16rem; }
+    .wide-tabletop .war-cell { min-height: .95rem; }
+    .wide-tabletop #hud-opponent, .wide-tabletop #hud-player { padding-block: 2px; }
+    .wide-tabletop .laurel-score { width: 1.62rem; height: 1.62rem; }
+    .wide-tabletop .hud-expansion-note { font-size: .56rem; margin: 0; white-space: nowrap; }
+    .wide-tabletop #duel-activity:not(.hidden) {
+      display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+      gap: 4px; position: relative; z-index: 1; padding-block: 2px;
     }
-    @media (max-width: 960px) {
-      body.layout-wide #board-grid {
-        grid-template-columns: 1fr;
-      }
-      body.layout-wide #side-my-city,
-      body.layout-wide #side-opp-city {
-        display: none !important;
-      }
+    .wide-tabletop #duel-last-action button { padding-block: 2px; }
+    .wide-tabletop #duel-last-action img { height: 25px; width: 20px; }
+    .wide-tabletop #duel-action-history { margin: 0; }
+    .wide-tabletop #duel-action-list {
+      position: absolute; z-index: 1; top: 100%; right: 0; width: min(22rem, 100%);
+      max-height: 160px; padding: 6px; background: var(--bg-panel); border: 1px solid var(--border-gold);
+      border-radius: .5rem; box-shadow: 0 4px 12px #0007;
     }
+    .wide-tabletop #pantheon-board-panel, .wide-tabletop #agora-senate-panel { padding: 0; border: 0; }
+    .wide-tabletop .expansion-board { padding: .38rem; }
+    .wide-tabletop .pantheon-row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .26rem; }
+    .wide-tabletop .pantheon-slot, .wide-tabletop .senate-section { margin-top: 0; }
+    .wide-tabletop .pantheon-slot { grid-template-columns: 1fr 1fr; gap: 2px; }
+    .wide-tabletop .pantheon-slot > :nth-child(2) { grid-area: 1 / 1 / 2 / 3; }
+    .wide-tabletop .pantheon-slot > :first-child { grid-area: 2 / 1; }
+    .wide-tabletop .pantheon-slot > :last-child { grid-area: 2 / 2; }
+    .wide-tabletop .pantheon-slot .inspect-card img, .wide-tabletop .pantheon-socket {
+      aspect-ratio: auto; height: clamp(24px, 4.5dvh, 47px); min-height: 0;
+    }
+    .wide-tabletop .pantheon-slot .inspect-card span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .wide-tabletop .pantheon-slot .pantheon-fee { font-size: .55rem; }
+    .wide-tabletop .senate-chambers { grid-template-columns: 1fr; }
+    .wide-tabletop .senate-chamber { grid-template-columns: 1fr 1fr; gap: .12rem; }
+    .wide-tabletop .senate-chamber > :last-child { grid-area: 1 / 2; }
+    .wide-tabletop .senate-chamber > strong { font-size: .65rem; }
+    .wide-tabletop .wide-summary-resources { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; text-align: center; }
+    .wide-tabletop .wide-summary-resources .resource-icon { --resource-size: 19px; }
+    .wide-tabletop .wide-summary-resources small { display: block; font-size: .56rem; color: var(--text-muted); }
+    .wide-tabletop .wide-wonder-art { max-height: clamp(36px, 7.25dvh, 78px); }
+
+    .laurel-score { position: relative; display: inline-grid; place-items: center; width: 2.1rem; height: 2.1rem; flex: none; color: var(--text-main); font-size: .72rem; font-weight: 900; cursor: pointer; }
+    .laurel-score .resource-laurel { position: absolute; inset: 0; --resource-size: 100%; background-size: 556.522% 556.522%; background-position: 62.381% 78.571%; }
+    .laurel-score .laurel-value { position: relative; }
 
     .war-track { display:grid; grid-template-columns:repeat(19,minmax(0,1fr)); gap:0.18rem 2px; padding:0.3rem; }
     .war-cell { position:relative; min-height:1.45rem; border:1px solid #ffffff24; border-radius:0.22rem; background:#382c21; }
@@ -324,15 +357,19 @@
       <section id="view-board" class="flex flex-col gap-2">
         <div id="board-grid" class="flex flex-col gap-2">
           <!-- Left Sidebar (Visible in Desktop / iPad Widescreen Mode) -->
-          <aside id="side-my-city" class="hidden no-scrollbar"></aside>
+          <aside id="wide-my-side" class="wide-side hidden" aria-label="我方城市">
+            <div id="wide-my-summary"></div>
+            <div id="wide-pantheon-dock" class="wide-expansion-dock"></div>
+            <div id="side-my-city" class="wide-city-scroll"></div>
+          </aside>
 
           <!-- Center Main Tabletop -->
           <div id="board-center" class="flex flex-col gap-2 min-w-0">
         <div id="resource-comparison" class="panel rounded-xl px-2.5 py-2"></div>
 
         <!-- Conflict Track + Progress Tokens -->
-        <div class="panel rounded-xl px-2.5 py-2 flex flex-col gap-2">
-          <div>
+        <div id="conflict-and-progress" class="panel rounded-xl px-2.5 py-2 flex flex-col gap-2">
+          <div id="war-area">
             <div class="flex items-center justify-between text-[12px] mb-1">
               <span class="font-bold text-rose-400">⚔️ 對手攻勢</span>
               <span id="military-status-text" class="font-classical font-bold" style="color:var(--gold)">戰局均衡 (0)</span>
@@ -342,16 +379,16 @@
             <p id="military-marker-note" class="text-[11px] mt-1" style="color:var(--text-muted)"></p>
           </div>
 
-          <div class="pt-1.5 border-t border-amber-500/20">
+          <div id="progress-token-area" class="pt-1.5 border-t border-amber-500/20">
             <div id="progress-tokens-strip" class="progress-token-grid" role="group" aria-label="發展標記"></div>
           </div>
         </div>
 
         <!-- Expansion Strip: Pantheon Board (Visible when Pantheon enabled) -->
-        <div id="pantheon-board-panel" class="hidden panel rounded-xl px-2.5 py-2"></div>
+        <div id="pantheon-home"><div id="pantheon-board-panel" class="hidden panel rounded-xl px-2.5 py-2"></div></div>
 
         <!-- Expansion Strip: Agora Senate Board (Visible when Agora enabled) -->
-        <div id="agora-senate-panel" class="hidden panel rounded-xl px-2.5 py-2"></div>
+        <div id="senate-home"><div id="agora-senate-panel" class="hidden panel rounded-xl px-2.5 py-2"></div></div>
 
         <section id="duel-activity" class="hidden panel rounded-xl px-2.5 py-2" aria-label="對局紀錄">
           <div id="duel-last-action" aria-live="polite"></div>
@@ -371,7 +408,11 @@
           </div>
 
           <!-- Right Sidebar (Visible in Desktop / iPad Widescreen Mode) -->
-          <aside id="side-opp-city" class="hidden no-scrollbar"></aside>
+          <aside id="wide-opp-side" class="wide-side hidden" aria-label="對手城市">
+            <div id="wide-opp-summary"></div>
+            <div id="wide-senate-dock" class="wide-expansion-dock"></div>
+            <div id="side-opp-city" class="wide-city-scroll"></div>
+          </aside>
         </div>
       </section>
 
@@ -3055,6 +3096,52 @@
       setTimeout(() => el.remove(), 2550);
     }
 
+    function wideScreenEnabled() {
+      return document.body.classList.contains('layout-wide') && window.innerWidth >= 1024;
+    }
+
+    function syncWideTabletop() {
+      const enabled = wideScreenEnabled() && activeTab === 'board' && state?.phase !== 'setup';
+      document.body.classList.toggle('wide-tabletop', enabled);
+      const war = document.getElementById('war-area');
+      const progress = document.getElementById('progress-token-area');
+      if (enabled && war.previousElementSibling !== progress) war.before(progress);
+      else if (!enabled && war.nextElementSibling !== progress) war.after(progress);
+      for (const [panelId, desktopId, mobileId] of [
+        ['pantheon-board-panel', 'wide-pantheon-dock', 'pantheon-home'],
+        ['agora-senate-panel', 'wide-senate-dock', 'senate-home']
+      ]) {
+        const panel = document.getElementById(panelId);
+        const host = document.getElementById(enabled ? desktopId : mobileId);
+        if (panel.parentElement !== host) host.append(panel);
+      }
+    }
+
+    function laurelScore(pIdx, score) {
+      const label = state.phase === 'gameover' ? '終局分數' : '目前分數';
+      return `<button type="button" class="laurel-score" data-score-player="${pIdx}"
+        aria-label="${escapeHtml(state.players[pIdx].name)} ${label} ${score.total} 分，查看計分" title="${label} ${score.total} 分，點開看明細">
+        <span class="resource-icon resource-laurel" aria-hidden="true"></span>
+        <span class="laurel-value">${score.total}</span>
+      </button>`;
+    }
+
+    function showPlayerScore(pIdx) {
+      const player = state.players[pIdx];
+      const score = computeScoreBreakdown(pIdx);
+      const rows = [
+        ['建築', score.blue + score.green + score.yellow + score.purple],
+        ['奇蹟', score.wonder], ['發展標記', score.progress], ['軍事', score.militaryVP], ['擴充', score.expVP]
+      ];
+      showBoardInfo(`${escapeHtml(player.name)} · ${state.phase === 'gameover' ? '終局' : '目前'} ${score.total} 分`, `
+        <dl class="grid grid-cols-[1fr_auto] gap-1 text-sm">
+          <dt>金幣（目前持有 ${player.coins} 金）</dt><dd class="font-bold">${score.coinsVP} 分</dd>
+          ${rows.map(([name, points]) => `<dt>${name}</dt><dd>${points} 分</dd>`).join('')}
+        </dl>
+        <p class="mt-2 text-xs" style="color:var(--text-muted)">每滿 3 金折 1 分。對局中花掉金幣，這部分的分數也會改變。</p>
+      `);
+    }
+
     function renderPlayerHud(pIdx, containerId) {
       const p = state.players[pIdx];
       const isTurn = ['leader_draft','draft','recruit','playing'].includes(state.phase) && state.turn === pIdx;
@@ -3077,10 +3164,11 @@
             <span class="text-amber-400">${COIN_ICON}${p.coins}</span>
             <span class="text-emerald-400">🔬${Object.keys(sci).length}/6</span>
             <span class="text-sky-300">🏛️${builtW}/${p.wonders.length}</span>
-            <span class="inline-flex items-center whitespace-nowrap rounded-md border border-amber-400/40 px-1.5 py-0.5" style="color:var(--text-main)" data-hud-score title="${state.phase === 'gameover' ? '終局分數' : '目前預估分數'}">🏆 ${score.total} 分</span>
+            ${wideScreenEnabled() && badges.length ? `<span class="hud-expansion-note">${badges.join(' · ')}</span>` : ''}
+            ${wideScreenEnabled() ? laurelScore(pIdx, score) : `<span class="inline-flex items-center whitespace-nowrap rounded-md border border-amber-400/40 px-1.5 py-0.5" style="color:var(--text-main)" data-hud-score title="${state.phase === 'gameover' ? '終局分數' : '目前預估分數'}">🏆 ${score.total} 分</span>`}
           </div>
         </div>
-        ${badges.length ? `<div class="mt-1 text-right text-[12px] font-bold text-amber-300">${badges.join(' · ')}</div>` : ''}
+        ${badges.length && !wideScreenEnabled() ? `<div class="mt-1 text-right text-[12px] font-bold text-amber-300">${badges.join(' · ')}</div>` : ''}
       `;
     }
 
@@ -3556,11 +3644,19 @@
       const maxRow = state.age === 3 ? 6 : 4;
       const stageWidth = Math.max(1, stage.clientWidth - 16);
       const gap = 4;
-      const isWide = document.body.classList.contains('layout-wide');
-      const maxCardW = isWide ? 104 : 74;
+      const isWide = document.body.classList.contains('wide-tabletop');
+      const rowRatio = state.age === 3 ? 0.56 : 0.62;
+      let maxCardW = document.body.classList.contains('layout-wide') ? 104 : 74;
+      if (isWide) {
+        const center = document.getElementById('board-center');
+        const stageTop = stage.getBoundingClientRect().top - center.getBoundingClientRect().top + center.scrollTop;
+        const playerHeight = document.getElementById('hud-player').offsetHeight;
+        const available = center.clientHeight - stageTop - playerHeight - (state.phase === 'gameover' ? 74 : 32);
+        maxCardW = Math.max(38, Math.min(104, (available - 6) / (1.44 * (1 + maxRow * rowRatio))));
+      }
       const cardW = Math.max(1, Math.floor(Math.min(maxCardW, (stageWidth - gap * (numCols - 1)) / numCols)));
       const cardH = Math.floor(cardW * 1.44);
-      const rowStep = Math.floor(cardH * (state.age === 3 ? 0.56 : 0.62));
+      const rowStep = Math.floor(cardH * rowRatio);
       const totalW = numCols * cardW + (numCols - 1) * gap;
       const totalH = maxRow * rowStep + cardH + 6;
       const offsetX = Math.max(0, Math.floor((stageWidth - totalW) / 2));
@@ -3649,6 +3745,19 @@
       const p = state.players[pIdx];
       const el = document.getElementById(containerId);
       const isSidebar = containerId === 'side-my-city' || containerId === 'side-opp-city';
+      if (isSidebar) {
+        const summary = document.getElementById(pIdx ? 'wide-opp-summary' : 'wide-my-summary');
+        const items = Object.entries(RES_META);
+        const fixed = getBrownGreyProd(pIdx);
+        summary.innerHTML = `<section class="panel rounded-xl p-2">
+          <h2 class="text-xs font-bold truncate mb-1">${escapeHtml(p.name)} · 資源與買價</h2>
+          <div class="wide-summary-resources">
+            ${items.map(([id, resource]) => `<div title="${resource.name}：產量 ${fixed[id]}，購買價 ${getTradePrice(pIdx, id)} 金">${resource.icon}<strong class="block text-xs">${fixed[id]}</strong><small>${getTradePrice(pIdx, id)}金</small></div>`).join('')}
+            <div title="目前金幣">${COIN_ICON}<strong class="block text-xs">${p.coins}</strong></div>
+          </div>
+          ${getWildProducers(pIdx).map(ids => `<p class="resource-wild mt-1 text-[11px]">可選 1 份 ${ids.map(id => RES_META[id].icon).join('／')}</p>`).join('')}
+        </section>`;
+      }
       const colors = ['brown','grey','yellow','blue','green','red','purple','senator'];
       const prod = getBrownGreyProd(pIdx);
       const score = computeScoreBreakdown(pIdx);
@@ -3657,12 +3766,12 @@
         <div class="panel rounded-xl p-2.5">
           <div class="flex items-center justify-between mb-2">
             <h3 class="text-xs font-classical font-black text-amber-300">✨ ${escapeHtml(p.name)}的奇蹟（${p.wonders.filter(w => w.built).length}/${p.wonders.length}）</h3>
-            ${isSidebar ? `<span class="text-[11px] font-extrabold text-amber-400">🏆${score.total}分</span>` : ''}
+
           </div>
-          <div class="grid ${isSidebar ? 'grid-cols-1 gap-2' : 'grid-cols-2 gap-2'}">
+          <div class="grid grid-cols-2 gap-2">
             ${p.wonders.length === 0 ? `<div class="col-span-full text-xs" style="color:var(--text-muted)">開局選秀後將顯示 4 座奇蹟卡</div>` : p.wonders.map(w => `
               <button data-city-zoom-wonder="${w.id}" type="button" class="rounded-xl border overflow-hidden text-left active:scale-95 transition ${w.built ? 'card-wonder text-white ring-1 ring-emerald-400/70' : 'elevated opacity-95'}">
-                <div class="w-full aspect-[16/10] relative overflow-hidden bg-stone-950 flex items-center justify-center">
+                <div class="w-full aspect-[16/10] relative overflow-hidden bg-stone-950 flex items-center justify-center ${isSidebar ? 'wide-wonder-art' : ''}">
                   <img src="${ArtPack.get(w.id, 'wonder')}" alt="${w.name}" class="w-full h-full object-contain ${w.built ? '' : 'opacity-85'}" />
                   <span class="absolute top-1 right-1 text-[11px] px-1.5 py-0.5 rounded ${w.built ? 'bg-emerald-500 text-stone-950 font-black' : 'bg-stone-950/85 text-amber-200 border border-amber-400/40'}">${w.built ? '✓ 已建成' : '未建'}</span>
                 </div>
@@ -3679,7 +3788,7 @@
         <div class="panel rounded-xl p-2.5">
           <div class="flex items-center justify-between mb-1.5">
             <h2 class="text-xs font-classical font-black">${escapeHtml(p.name)} 資源與買價</h2>
-            <span class="text-xs font-extrabold text-amber-400">預估 ${score.total} 分</span>
+            ${wideScreenEnabled() ? laurelScore(pIdx, score) : `<span class="text-xs font-extrabold text-amber-400">預估 ${score.total} 分</span>`}
           </div>
           <div class="city-resources grid grid-cols-5 gap-1 text-center text-[12px]">
             ${['wood','clay','stone','glass','papyrus'].map(r => `<div class="elevated rounded-lg py-1"><div>${RES_META[r].icon}${prod[r]}</div><div class="text-[10px]" style="color:var(--text-muted)">${getTradePrice(pIdx, r)}金</div></div>`).join('')}
@@ -3706,7 +3815,7 @@
       ` : '';
 
       el.innerHTML = `
-        ${isSidebar ? wondersBlock + overviewBlock : overviewBlock + wondersBlock}
+        ${isSidebar ? wondersBlock : overviewBlock + wondersBlock}
         ${leadersBlock}
 
         ${state.exp.pantheon && p.divinities.length > 0 ? `
@@ -3834,6 +3943,7 @@
     }
 
     function renderAll() {
+      syncWideTabletop();
       renderHeader();
       renderDuelActivity();
       renderPlayerHud(1, 'hud-opponent');
@@ -3865,6 +3975,7 @@
         btn.classList.toggle('font-bold', active);
         btn.style.color = active ? '' : 'var(--text-muted)';
       });
+      syncWideTabletop();
       if (tab === 'board') renderCenterStage();
     }
 
@@ -3905,7 +4016,7 @@
         const lb = document.getElementById('btn-layout-mode');
         if (lb) lb.textContent = isWideMode ? '📱 手機版' : '🖥️ 大螢幕';
         if (state && activeTab === 'board') {
-          requestAnimationFrame(() => renderCenterStage());
+          requestAnimationFrame(() => { syncWideTabletop(); renderAll(); });
         }
       };
       applyLayoutMode();
@@ -3981,7 +4092,18 @@
         b.classList.toggle('text-stone-950', window._filterWondersOnly);
         renderArtSlots();
       });
-      window.addEventListener('resize', () => { if (state && ['playing', 'gameover'].includes(state.phase) && activeTab === 'board') renderCenterStage(); });
+      window.addEventListener('resize', () => {
+        if (!state || activeTab !== 'board') return;
+        if (document.body.classList.contains('wide-tabletop') || wideScreenEnabled()) renderAll();
+        else if (['playing', 'gameover'].includes(state.phase)) renderCenterStage();
+      });
+      document.getElementById('duel-action-history').addEventListener('toggle', () => {
+        if (document.body.classList.contains('wide-tabletop') && ['playing', 'gameover'].includes(state?.phase)) renderCenterStage();
+      });
+      document.getElementById('app').addEventListener('click', event => {
+        const score = event.target.closest('[data-score-player]');
+        if (score) showPlayerScore(Number(score.dataset.scorePlayer));
+      });
 
       loadMatchSettings();
       initHomeState();
