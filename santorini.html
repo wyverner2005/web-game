@@ -267,17 +267,18 @@
     <section id="boardStage" class="relative flex-1 min-h-0 min-w-0 flex items-center justify-center">
       <canvas id="gameCanvas" class="w-full h-full block cursor-pointer touch-none"></canvas>
 
-      <!-- Live Active God Power & Passive Restriction Strip -->
-      <div id="powerBanner" class="hidden absolute top-1.5 sm:top-2 left-1/2 -translate-x-1/2 z-20 max-w-[95%] sm:max-w-[82%] pointer-events-none">
-        <div id="powerBannerInner" class="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-[#fffdf5]/95 border-2 border-[#e0a826] shadow-[0_3px_0_rgba(12,42,66,0.28)] text-xs sm:text-sm font-extrabold text-[#163245]">
+      <div class="absolute inset-x-0 top-1.5 sm:top-2 z-20 flex flex-col items-center gap-2 px-3 pointer-events-none">
+      <div id="powerBanner" class="hidden max-w-lg">
+        <div id="powerBannerInner" class="flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-[#fffdf5]/95 border-2 border-[#e0a826] shadow-[0_3px_0_rgba(12,42,66,0.28)] text-xs sm:text-sm font-extrabold text-[#163245]">
           <span id="powerBannerIcon" class="text-base shrink-0">⚡</span>
-          <span id="powerBannerText" class="leading-snug"></span>
+          <span id="powerBannerText" class="leading-snug line-clamp-2"></span>
         </div>
       </div>
 
       <!-- Floating Contextual Action Controls -->
-      <div id="floatingActions" class="hidden absolute top-12 sm:top-14 left-1/2 -translate-x-1/2 z-20 flex flex-wrap justify-center items-center gap-2 w-[94%] sm:w-auto">
+      <div id="floatingActions" class="hidden flex flex-wrap justify-center items-center gap-2 pointer-events-auto">
         <!-- Dynamically populated -->
+      </div>
       </div>
 
       <!-- Cinematic God Power Trigger Banner -->
@@ -1171,7 +1172,7 @@
       board: createEmptyBoard(),
       supply: { ...INITIAL_SUPPLY },
       workers: [],
-      currentPlayer: 1,
+      currentPlayer: getPlayerGod(2) === 10 ? 2 : 1,
       phase: 'PLACE',
       selectedWorkerId: null,
       movedWorkerId: null,
@@ -1258,12 +1259,22 @@
         if (!isAdjacent(worker.r, worker.c, r, c, wrap)) continue;
         const cell = s.board[r][c];
         if (cell.dome) continue;
+        const occ = getWorkerAt(s, r, c);
+        if (god === 18 && occ) {
+          const jr = r + (r - worker.r), jc = c + (c - worker.c);
+          const landing = s.board[jr]?.[jc];
+          if (landing && !landing.dome && !getWorkerAt(s, jr, jc) &&
+              (!cannotMoveUp || landing.level <= curLevel) &&
+              (!cannotMoveDown || landing.level >= curLevel)) {
+            moves.push({ r: jr, c: jc, irisJump: true });
+          }
+          continue;
+        }
         if (cell.level > curLevel + maxStepUp) continue;
         if (cannotMoveUp && cell.level > curLevel) continue;
         if (cannotMoveDown && cell.level < curLevel) continue;
         if (isExtra && god === 3 && s.moveOrigin && s.moveOrigin.r === r && s.moveOrigin.c === c) continue; // Artemis(3)
 
-        const occ = getWorkerAt(s, r, c);
         if (occ) {
           if (occ.player !== worker.player) {
             if (god === 1 && cell.level <= curLevel) { // Apollo(1) 2nd Ed: same or lower
@@ -1273,17 +1284,6 @@
               const pc = c + (c - worker.c);
               if (pr >= 0 && pr < 5 && pc >= 0 && pc < 5 && !s.board[pr][pc].dome && !getWorkerAt(s, pr, pc)) {
                 moves.push({ r, c, swapWith: null, pushWith: occ.id, pushTo: { r: pr, c: pc } });
-              }
-            }
-          }
-          // Iris(18): jump over any adjacent worker to empty space straight behind (any height, respects Athena/Hades!)
-          if (god === 18) {
-            const jr = r + (r - worker.r);
-            const jc = c + (c - worker.c);
-            if (jr >= 0 && jr < 5 && jc >= 0 && jc < 5 && !s.board[jr][jc].dome && !getWorkerAt(s, jr, jc)) {
-              const targetLv = s.board[jr][jc].level;
-              if ((!cannotMoveUp || targetLv <= curLevel) && (!cannotMoveDown || targetLv >= curLevel)) {
-                moves.push({ r: jr, c: jc, swapWith: null, pushWith: null, pushTo: null, irisJump: true });
               }
             }
           }
@@ -1325,6 +1325,8 @@
     const wrap = (god === 100); // Urania(100)
     const builds = [];
 
+    const canPlaceBlock = (r, c) => oppGod !== 19 || !isAdjacentToPlayer(s, r, c, opp);
+
     // Hephaestus(75) 2nd build: ONLY on same firstBuildPos, no dome
     if (isExtra && god === 75) {
       if (s.firstBuildPos) {
@@ -1354,7 +1356,7 @@
       for (let c = 0; c < 5; c++) {
         const isSelf = (r === worker.r && c === worker.c);
         if (isSelf) {
-          if (god === 32 && !forceDome) { // Zeus(32): build block under self
+          if (god === 32 && !forceDome && canPlaceBlock(r, c)) { // Zeus(32): build block under self
             const cell = s.board[r][c];
             if (!cell.dome && cell.level < 3 && s.supply[cell.level + 1] > 0) {
               builds.push({ r, c, targetLevel: cell.level + 1 });
@@ -1369,7 +1371,7 @@
         const occ = getWorkerAt(s, r, c);
         if (occ) {
           // Asklepios(86): may build a block (no dome) under an adjacent worker
-          if (god === 86 && !forceDome && !isExtra && cell.level < 3 && s.supply[cell.level + 1] > 0) {
+          if (god === 86 && !forceDome && !isExtra && canPlaceBlock(r, c) && cell.level < 3 && s.supply[cell.level + 1] > 0) {
             builds.push({ r, c, targetLevel: cell.level + 1 });
           }
           continue;
@@ -1379,12 +1381,33 @@
 
         const targetLevel = forceDome ? 4 : (cell.level + 1);
         // Limus(19): opponent cannot build adjacent to Limus's workers EXCEPT domes
-        if (oppGod === 19 && targetLevel !== 4 && isAdjacentToPlayer(s, r, c, opp)) continue;
+        if (targetLevel !== 4 && !canPlaceBlock(r, c)) continue;
         if (s.supply[targetLevel] <= 0) continue;
         builds.push({ r, c, targetLevel });
       }
     }
     return builds;
+  }
+
+  function getPrometheusPreBuilds(s, worker) {
+    if (!worker) return [];
+    const opp = worker.player === 1 ? 2 : 1;
+    if (getPlayerGod(opp) === 45 && s.workers.some(w => w.player === worker.player &&
+        getValidMoves(s, w).some(m => s.board[m.r][m.c].level > s.board[w.r][w.c].level))) return [];
+    return getValidBuilds(s, worker).filter(build => {
+      const sim = cloneState(s);
+      sim.prometheusPreBuilt = true;
+      sim.selectedWorkerId = worker.id;
+      sim.supply[build.targetLevel] -= 1;
+      if (build.targetLevel === 4) sim.board[build.r][build.c].dome = true;
+      else sim.board[build.r][build.c].level = build.targetLevel;
+      const mover = getWorkerById(sim, worker.id);
+      return getValidMoves(sim, mover).some(move => {
+        mover.r = move.r;
+        mover.c = move.c;
+        return getValidBuilds(sim, mover).length > 0;
+      });
+    });
   }
 
   function getValidAresRemovals(s, unmovedWorker) {
@@ -1404,7 +1427,10 @@
 
   // Charon(35): adjacent opponent workers that can be pulled to exact opposite space across Charon
   function getValidCharonPulls(s, worker) {
-    if (!worker) return [];
+    if (!worker || isHypnusBlocked(s, worker)) return [];
+    const opp = worker.player === 1 ? 2 : 1;
+    if (getPlayerGod(opp) === 45 && s.workers.some(w => w.player === worker.player &&
+        getValidMoves(s, w).some(m => s.board[m.r][m.c].level > s.board[w.r][w.c].level))) return [];
     const list = [];
     for (const ow of s.workers) {
       if (ow.player === worker.player) continue;
@@ -1444,15 +1470,16 @@
 
   // Theseus(98): once per game, end of turn remove opponent worker adjacent & >=2 levels higher
   function getValidTheseusTargets(s, player) {
-    if (s.usedOnce && s.usedOnce[player]) return [];
+    if (s.usedOnce[player] && !s.theseusFirstAttack) return [];
     const myW = s.workers.filter(w => w.player === player);
     const list = [];
     for (const ow of s.workers) {
       if (ow.player === player) continue;
       const oLv = s.board[ow.r][ow.c].level;
-      if (myW.some(mw => isAdjacent(mw.r, mw.c, ow.r, ow.c) && (oLv - s.board[mw.r][mw.c].level) >= 2)) {
-        list.push({ r: ow.r, c: ow.c, targetId: ow.id });
-      }
+      const attackers = myW.filter(mw => isAdjacent(mw.r, mw.c, ow.r, ow.c) &&
+        oLv - s.board[mw.r][mw.c].level >= 2 &&
+        (!s.theseusFirstAttack || s.theseusFirstAttack.some(id => id !== mw.id)));
+      if (attackers.length) list.push({ r: ow.r, c: ow.c, targetId: ow.id, attackers: attackers.map(w => w.id) });
     }
     return list;
   }
@@ -1495,8 +1522,17 @@
     }, 2100);
   }
 
+  function canSelectWorker(s, worker) {
+    if (getValidMoves(s, worker).length > 0) return true;
+    const god = getPlayerGod(worker.player);
+    if (god === 9 && !s.usedOnce[worker.player]) {
+      return getValidMoves({ ...s, bellerophonActive: true }, worker).length > 0;
+    }
+    return god === 35 && getValidCharonPulls(s, worker).length > 0;
+  }
+
   function hasAnyLegalMove(s, player) {
-    return s.workers.filter(w => w.player === player).some(w => getValidMoves(s, w, false).length > 0);
+    return s.workers.some(w => w.player === player && canSelectWorker(s, w));
   }
 
   function checkMoveWin(s, worker, fromLevel, toLevel, toR, toC) {
@@ -1578,10 +1614,12 @@
     s.prometheusPreBuilt = false;
     s.bellerophonActive = false;
     s.atalantaActive = false;
+    s.aiExtraRoute = null;
+    s._aiPlannedBuild = null;
     s.scyllaVacated = null;
     s.movedDownThisTurn = false;
     s.poseidonBuildsLeft = 0;
-    s.tritonSteps = 0;
+    s.theseusFirstAttack = null;
 
     const nextPlayer = s.currentPlayer === 1 ? 2 : 1;
     if (s.athenaBlockedFor === s.currentPlayer) s.athenaBlockedFor = null;
@@ -1709,7 +1747,7 @@
     spawnBuildDrop(r, c, 0.5, false);
 
     if (count + 1 === 2) {
-      if (p === 1) state.currentPlayer = 2;
+      if (state.workers.length < 4) state.currentPlayer = p === 1 ? 2 : 1;
       else { state.currentPlayer = 1; state.phase = 'MOVE'; }
     }
     syncUI();
@@ -1725,7 +1763,7 @@
     const chosen = valid.find(m => m.r === toR && m.c === toC);
     if (!chosen) return false;
 
-    if (!isExtra) pushHistory();
+    if (!isExtra && !state.prometheusPreBuilt) pushHistory();
 
     const fromR = w.r, fromC = w.c;
     const fromLevel = state.board[fromR][fromC].level;
@@ -1781,6 +1819,10 @@
       flashGodPower(6, '向上爬升！對手下回合禁止往上移動！');
     }
 
+    if (isExtra && getPlayerGod(w.player) === 5 && !state.usedOnce[w.player]) {
+      state.usedOnce[w.player] = true;
+      flashGodPower(5, '疾跑！同一位工人可繼續移動。');
+    }
     const winRes = checkMoveWin(state, w, fromLevel, toLevel, toR, toC);
     if (winRes.won) {
       state.phase = 'GAMEOVER';
@@ -1811,9 +1853,8 @@
         return true;
       }
     } else if (myGod === 31 && isPerimeter(toR, toC)) {
-      state.tritonSteps = (state.tritonSteps || 0) + 1;
-      if (getValidMoves(state, w, true).length > 0 && state.tritonSteps < 8) {
-        flashGodPower(31, '踏上外圈！可再額外移動一步！');
+      if (getValidMoves(state, w, true).length > 0) {
+        flashGodPower(31, '踏上外圈！可繼續移動，或停下建造。');
         state.phase = 'MOVE_EXTRA';
         syncUI();
         scheduleAI();
@@ -1978,7 +2019,6 @@
       return true;
     }
 
-    state.tritonSteps = 0;
     finishTurn(state);
     syncUI();
     if (state.phase === 'GAMEOVER') triggerVictory();
@@ -2000,12 +2040,43 @@
     AudioSFX.build(Math.max(1, removedLv - 1));
     spawnBuildDrop(r, c, cell.level + 0.5, false);
 
-    state.tritonSteps = 0;
     finishTurn(state);
     syncUI();
     if (state.phase === 'GAMEOVER') triggerVictory();
     else scheduleAI();
     return true;
+  }
+
+  function performCharonPull(worker, pull) {
+    pushHistory();
+    const target = getWorkerById(state, pull.targetId);
+    spawnWorkerJump(target.id, target.r, target.c, state.board[target.r][target.c].level,
+      pull.toR, pull.toC, state.board[pull.toR][pull.toC].level);
+    target.r = pull.toR;
+    target.c = pull.toC;
+    AudioSFX.move();
+    flashGodPower(35, '將對手工人拉至正對面空格！');
+    state.movedWorkerId = worker.id;
+    enterBuildPhase();
+  }
+
+  function performTheseusAttack(hit) {
+    state.usedOnce[state.currentPlayer] = true;
+    state.workers = state.workers.filter(w => w.id !== hit.targetId);
+    AudioSFX.dome();
+    spawnBuildDrop(hit.r, hit.c, state.board[hit.r][hit.c].level, true);
+    flashGodPower(98, '移除相鄰且至少高兩層的對手工人！');
+    if (!state.theseusFirstAttack) {
+      state.theseusFirstAttack = hit.attackers;
+      if (getValidTheseusTargets(state, state.currentPlayer).length) {
+        syncUI();
+        scheduleAI();
+        return;
+      }
+    }
+    finishTurn(state);
+    syncUI();
+    if (state.phase === 'GAMEOVER') triggerVictory(); else scheduleAI();
   }
 
   function handleTileClick(r, c) {
@@ -2020,9 +2091,8 @@
 
     if (state.phase === 'PRE_BUILD') {
       const w = getWorkerById(state, state.selectedWorkerId);
-      const valid = getValidBuilds(state, w, false, false);
-      const chosen = valid.find(b => b.r === r && b.c === c);
-      if (!chosen) { showToast('請點擊發光的藍綠色格子進行移動前建造！'); return; }
+      const chosen = getPrometheusPreBuilds(state, w).find(b => b.r === r && b.c === c);
+      if (!chosen) { showToast('請選擇仍能完成移動及第二次建造的發光格。'); return; }
       pushHistory();
       const cell = state.board[r][c];
       if (chosen.targetLevel === 4) {
@@ -2048,7 +2118,7 @@
           syncUI();
           return;
         }
-        if (getValidMoves(state, clickedWorker, false).length === 0) {
+        if (!canSelectWorker(state, clickedWorker)) {
           showToast('這名建築師目前無法移動，請選另一名！');
           return;
         }
@@ -2091,16 +2161,7 @@
       const w = getWorkerById(state, state.selectedWorkerId);
       const hit = getValidCharonPulls(state, w).find(p => p.r === r && p.c === c);
       if (!hit) { showToast('請點選紫色發光的對手工人拉到對面，或點上方取消！'); return; }
-      pushHistory();
-      const ow = getWorkerById(state, hit.targetId);
-      const fromLv = state.board[ow.r][ow.c].level;
-      const toLv = state.board[hit.toR][hit.toC].level;
-      spawnWorkerJump(ow.id, ow.r, ow.c, fromLv, hit.toR, hit.toC, toLv);
-      ow.r = hit.toR; ow.c = hit.toC;
-      AudioSFX.move();
-      flashGodPower(35, '冥河渡船！將對手工人拉至正對面空格！');
-      state.movedWorkerId = w.id;
-      enterBuildPhase();
+      performCharonPull(w, hit);
       return;
     }
     if (state.phase === 'SCYLLA_PULL') {
@@ -2146,13 +2207,7 @@
     if (state.phase === 'THESEUS_KILL') {
       const hit = getValidTheseusTargets(state, state.currentPlayer).find(p => p.r === r && p.c === c);
       if (!hit) { showToast('請點選橘紅發光的對手工人移除，或點上方跳過！'); return; }
-      state.usedOnce[state.currentPlayer] = true;
-      state.workers = state.workers.filter(x => x.id !== hit.targetId);
-      AudioSFX.dome();
-      spawnBuildDrop(r, c, state.board[r][c].level, true);
-      flashGodPower(98, '英雄斬殺！移除高處的對手工人（本局一次）！');
-      finishTurn(state); syncUI();
-      if (state.phase === 'GAMEOVER') triggerVictory(); else scheduleAI();
+      performTheseusAttack(hit);
       return;
     }
     if (state.phase === 'REMOVE') {
@@ -2170,7 +2225,7 @@
       if (!state || state.phase === 'GAMEOVER' || !isAIPlayer(state.currentPlayer)) return;
       if (state.phase === 'PLACE') runAIPlace();
       else if (state.phase === 'MOVE') runAIMove();
-      else if (state.phase === 'MOVE_EXTRA') runAIArtemisExtra();
+      else if (state.phase === 'MOVE_EXTRA') runAIExtraMove();
       else if (state.phase === 'BUILD') runAIBuild();
       else if (state.phase === 'BUILD_EXTRA') runAIDemeterExtra();
       else if (state.phase === 'REMOVE') runAIAresRemove();
@@ -2185,7 +2240,11 @@
         }
         finishTurn(state); syncUI(); if (state.phase === 'GAMEOVER') triggerVictory();
       }
-      else if (state.phase === 'DOME_ANY' || state.phase === 'POLYPHEMUS_OPT' || state.phase === 'PHOBOS_PUSH' || state.phase === 'THESEUS_KILL') {
+      else if (state.phase === 'THESEUS_KILL') {
+        const target = getValidTheseusTargets(state, state.currentPlayer)[0];
+        if (target) performTheseusAttack(target);
+      }
+      else if (state.phase === 'DOME_ANY' || state.phase === 'POLYPHEMUS_OPT' || state.phase === 'PHOBOS_PUSH') {
         finishTurn(state); syncUI(); if (state.phase === 'GAMEOVER') triggerVictory();
       }
     }, 520);
@@ -2240,11 +2299,27 @@
     let bestPlan = null;
     let bestScore = -Infinity;
 
+    const god = getPlayerGod(aiPlayer);
+    const bellAvailable = god === 9 && !state.usedOnce[aiPlayer];
+    const moveState = bellAvailable ? { ...state, bellerophonActive: true } : state;
+
+    if (god === 31) {
+      for (const w of myWorkers) {
+        for (const move of getValidMoves(state, w)) {
+          if (isPerimeter(move.r, move.c) && findTritonRoute(state, w, move, isWinningMove).length) {
+            performMove(w.id, move.r, move.c);
+            return;
+          }
+        }
+      }
+    }
+
     for (const w of myWorkers) {
-      for (const m of getValidMoves(state, w, false)) {
+      for (const m of getValidMoves(moveState, w, false)) {
         const fromLv = state.board[w.r][w.c].level;
         const toLv = state.board[m.r][m.c].level;
         if (checkMoveWin(state, w, fromLv, toLv, m.r, m.c).won) {
+          state.bellerophonActive = bellAvailable && toLv - fromLv === 2;
           performMove(w.id, m.r, m.c);
           return;
         }
@@ -2283,17 +2358,61 @@
 
     if (bestPlan) {
       state._aiPlannedBuild = bestPlan.build;
+      const worker = getWorkerById(state, bestPlan.workerId);
+      state.bellerophonActive = bellAvailable &&
+        state.board[bestPlan.move.r][bestPlan.move.c].level - state.board[worker.r][worker.c].level === 2;
       performMove(bestPlan.workerId, bestPlan.move.r, bestPlan.move.c);
     } else {
       for (const w of myWorkers) {
-        const moves = getValidMoves(state, w, false);
-        if (moves.length > 0) { performMove(w.id, moves[0].r, moves[0].c); return; }
+        const pull = god === 35 ? getValidCharonPulls(state, w)[0] : null;
+        if (pull) { performCharonPull(w, pull); return; }
+        const move = getValidMoves(moveState, w)[0];
+        if (move) {
+          state.bellerophonActive = bellAvailable &&
+            state.board[move.r][move.c].level - state.board[w.r][w.c].level === 2;
+          performMove(w.id, move.r, move.c);
+          return;
+        }
       }
     }
   }
 
-  function runAIArtemisExtra() {
+  function isWinningMove(s, worker, move) {
+    return checkMoveWin(s, worker, s.board[worker.r][worker.c].level,
+      s.board[move.r][move.c].level, move.r, move.c).won;
+  }
+
+  function findTritonRoute(s, worker, start, goal) {
+    const scan = { ...s };
+    const queue = [{ pos: start, path: [] }];
+    const visited = new Set([`${start.r},${start.c}`]);
+    while (queue.length) {
+      const { pos, path } = queue.shift();
+      const mover = { ...worker, r: pos.r, c: pos.c };
+      scan.workers = s.workers.map(w => w.id === worker.id ? mover : w);
+      for (const move of getValidMoves(scan, mover, true)) {
+        if (goal(scan, mover, move)) return [...path, move];
+        const key = `${move.r},${move.c}`;
+        if (isPerimeter(move.r, move.c) && !visited.has(key)) {
+          visited.add(key);
+          queue.push({ pos: move, path: [...path, move] });
+        }
+      }
+    }
+    return [];
+  }
+
+  function runAIExtraMove() {
     const w = getWorkerById(state, state.movedWorkerId);
+    if (getPlayerGod(w.player) === 31) {
+      const route = state.aiExtraRoute?.length ? state.aiExtraRoute : findTritonRoute(state, w, w, isWinningMove);
+      if (route.length) {
+        state.aiExtraRoute = route.slice(1);
+        state._aiPlannedBuild = null;
+        performMove(w.id, route[0].r, route[0].c);
+        return;
+      }
+    }
     const extraMoves = getValidMoves(state, w, true);
     const curLv = state.board[w.r][w.c].level;
     for (const m of extraMoves) {
@@ -2302,7 +2421,7 @@
       }
     }
     const higher = extraMoves.find(m => state.board[m.r][m.c].level > curLv);
-    if (higher && config.mode === 'ai-hard' && (state.tritonSteps || 0) < 3) {
+    if (higher && config.mode === 'ai-hard') {
       state._aiPlannedBuild = null;
       performMove(w.id, higher.r, higher.c);
       return;
@@ -2364,7 +2483,6 @@
     }
     if (best) performAresRemove(best.r, best.c);
     else {
-      state.tritonSteps = 0;
       finishTurn(state); syncUI();
       if (state.phase === 'GAMEOVER') triggerVictory();
     }
@@ -3147,7 +3265,7 @@
       for (const m of getValidMoves(state, w, true)) map[`${m.r},${m.c}`] = 'move';
         } else if (state.phase === 'PRE_BUILD' && state.selectedWorkerId) {
       const w = getWorkerById(state, state.selectedWorkerId);
-      for (const b of getValidBuilds(state, w, false, false)) {
+      for (const b of getPrometheusPreBuilds(state, w)) {
         map[`${b.r},${b.c}`] = b.targetLevel === 4 ? 'dome' : 'build';
       }
     } else if (state.phase === 'BUILD' || state.phase === 'BUILD_EXTRA') {
@@ -3549,7 +3667,9 @@
       }
     } else if (state.phase === 'MOVE_EXTRA') {
       const gName = GODS[String(getPlayerGod(state.currentPlayer))].name;
-      msg = `${pLabel}（${gName}）：可再移 1 步`;
+      msg = getPlayerGod(state.currentPlayer) === 31
+        ? '🔱 特里同：繼續移動或建造'
+        : `${pLabel}（${gName}）：可繼續移動`;
       hint = '點擊發光格額外移動，或點上方按鈕直接進入建造。';
         } else if (state.phase === 'PRE_BUILD') {
       msg = `${pLabel}（普羅米修斯）：移動前先建造`;
@@ -3570,6 +3690,18 @@
     } else if (state.phase === 'GAMEOVER') {
       msg = `${state.winner === 1 ? '藍方 P1' : '紅方 P2'} 獲勝！`;
       hint = state.winReason;
+    } else {
+      const prompts = {
+        CHARON_PULL: '選擇要拉動的對手工人',
+        SCYLLA_PULL: '可將對手工人拉入起點',
+        DOME_ANY: '可選空格加蓋圓頂',
+        POLYPHEMUS_OPT: '可發動獨眼巨人',
+        MEDUSA_PETRIFY: '可選擇較低的對手工人石化',
+        PHOBOS_PUSH: '可選擇要嚇退的對手工人',
+        THESEUS_KILL: '可選擇高處的對手工人移除'
+      };
+      msg = `${pLabel}：${prompts[state.phase] || '選擇神力操作'}`;
+      hint = msg;
     }
 
     const dotColor = isP1 ? '#1d75d8' : '#e05a3a';
@@ -3603,14 +3735,20 @@
       if (oppGId === 2) alerts.push('💗 阿芙蘿黛蒂：原相鄰者須維持相鄰');
 
       const inner = document.getElementById('powerBannerInner');
-      if (alerts.length > 0) {
+      if (curG.id === 31 && ['MOVE', 'MOVE_EXTRA'].includes(state.phase) && alerts.length === 0) {
+        document.getElementById('powerBannerIcon').textContent = '🔱';
+        document.getElementById('powerBannerText').textContent = state.phase === 'MOVE'
+          ? '移到棋盤外圈，即可由同一工人再走一步。'
+          : '選金色格繼續走。再到外圈可續走，進內圈就開始建造。';
+        inner.className = 'flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-[#fffdf5]/95 border-2 border-[#e0a826] text-xs sm:text-sm font-extrabold text-[#163245]';
+      } else if (alerts.length > 0) {
         document.getElementById('powerBannerIcon').textContent = '⚠️';
         document.getElementById('powerBannerText').textContent = `${alerts.join(' ｜ ')} ｜ 己方【${curG.name}】：${curG.desc}`;
-        inner.className = 'pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-[#fff7e0]/95 border-2 border-[#e05a3a] shadow-[0_3px_0_rgba(12,42,66,0.28)] text-xs sm:text-sm font-extrabold text-[#7a230d]';
+        inner.className = 'flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-[#fff7e0]/95 border-2 border-[#e05a3a] shadow-[0_3px_0_rgba(12,42,66,0.28)] text-xs sm:text-sm font-extrabold text-[#7a230d]';
       } else {
         document.getElementById('powerBannerIcon').textContent = curG.automated ? '⚡' : '🃏';
         document.getElementById('powerBannerText').textContent = `【${curG.name}・${curG.timing}】${curG.desc}`;
-        inner.className = 'pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-[#fffdf5]/95 border-2 border-[#e0a826] shadow-[0_3px_0_rgba(12,42,66,0.28)] text-xs sm:text-sm font-extrabold text-[#163245]';
+        inner.className = 'flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-[#fffdf5]/95 border-2 border-[#e0a826] shadow-[0_3px_0_rgba(12,42,66,0.28)] text-xs sm:text-sm font-extrabold text-[#163245]';
       }
       pBanner.classList.remove('hidden');
     }
@@ -3630,7 +3768,7 @@
 
     if (state.phase === 'MOVE' && state.selectedWorkerId && !state.prometheusPreBuilt) {
       box.classList.remove('hidden');
-      const other = state.workers.find(x => x.player === state.currentPlayer && x.id !== state.selectedWorkerId && getValidMoves(state, x, false).length > 0);
+      const other = state.workers.find(x => x.player === state.currentPlayer && x.id !== state.selectedWorkerId && canSelectWorker(state, x));
       if (other) {
         const btnSwitch = document.createElement('button');
         btnSwitch.className = 'btn-storybook btn-cream px-3.5 py-2 rounded-full text-xs sm:text-sm font-black';
@@ -3653,7 +3791,7 @@
       box.appendChild(btnCancel);
 
       const selW = getWorkerById(state, state.selectedWorkerId);
-      if (god === 96 && selW && getValidBuilds(state, selW, false, false).length > 0) {
+      if (god === 96 && selW && getPrometheusPreBuilds(state, selW).length > 0) {
         const btnProm = document.createElement('button');
         btnProm.className = 'btn-storybook btn-gold px-3.5 py-2 rounded-full text-xs sm:text-sm font-black';
         btnProm.textContent = '🔥 移動前先建造';
@@ -3673,7 +3811,6 @@
         btnAta.textContent = state.atalantaActive ? '🏃 疾跑已啟動（可連走多步）' : '🏃 啟動阿塔蘭塔疾跑（本局一次）';
         btnAta.addEventListener('click', () => {
           state.atalantaActive = !state.atalantaActive;
-          if (state.atalantaActive) state.usedOnce[state.currentPlayer] = true;
           AudioSFX.select(); syncUI();
         });
         box.appendChild(btnAta);
@@ -3782,7 +3919,6 @@
       btn.className = 'btn-storybook btn-gold px-5 py-2.5 rounded-full text-sm sm:text-base font-black';
       btn.textContent = god === 75 ? '🔨 跳過加蓋，結束回合' : '🌾 跳過第 2 次建造，結束回合';
       btn.addEventListener('click', () => {
-        state.tritonSteps = 0;
         finishTurn(state); syncUI();
         if (state.phase === 'GAMEOVER') triggerVictory();
         else scheduleAI();
@@ -3815,7 +3951,6 @@
       btn.className = 'btn-storybook btn-gold px-5 py-2.5 rounded-full text-sm sm:text-base font-black';
       btn.textContent = '⚔️ 跳過拆除，結束回合';
       btn.addEventListener('click', () => {
-        state.tritonSteps = 0;
         finishTurn(state); syncUI();
         if (state.phase === 'GAMEOVER') triggerVictory();
         else scheduleAI();
@@ -3973,7 +4108,7 @@
 
     const totalInEd = config.edition === 'gods' ? 32 : 100;
     document.getElementById('godPoolCount').textContent =
-      `顯示 ${list.length} / 官方收錄 ${totalInEd} 位神明（⚙️ 自動引擎 ${list.filter(g => g.automated).length} 位，其餘附官方原版規則卡與骰子輔助）`;
+      `顯示 ${list.length} / 官方收錄 ${totalInEd} 位神明（⚙️ 自動引擎 ${list.filter(g => g.automated).length} 位，其餘僅供查閱規則）`;
 
     list.forEach(g => {
       const card = document.createElement('button');
@@ -4003,6 +4138,10 @@
       `;
 
       card.addEventListener('click', () => {
+        if (!g.automated) {
+          showToast(`${g.name}的神力尚未實作，請選擇標有「自動」的神明。`);
+          return;
+        }
         AudioSFX.select();
         if (setupTab === 1) {
           if (String(config.p2God) === g.key) config.p2God = config.p1God;
@@ -4190,6 +4329,7 @@
     AudioSFX.place();
     resizeCanvas();
     syncUI();
+    scheduleAI();
   }
 
   function bindEvents() {
@@ -4353,7 +4493,7 @@
       renderSetupUI();
     });
     document.getElementById('btnPantheonDraft').addEventListener('click', () => {
-      const pool = [...PANTHEON_GOD_IDS];
+      const pool = PANTHEON_GOD_IDS.filter(id => GODS[id].automated);
       for (let i = pool.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -4493,7 +4633,7 @@
 
     document.getElementById('btnRandomGods').addEventListener('click', () => {
       let pool = [...getActiveEditionPool()];
-      if (config.onlyAuto) pool = pool.filter(id => GODS[id].automated);
+      pool = pool.filter(id => GODS[id].automated);
       for (let i = pool.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [pool[i], pool[j]] = [pool[j], pool[i]];
