@@ -1,0 +1,1849 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>GWENT 巫師之昆特牌｜官方風格完整互動攻略（Gwentfinity 終極版）</title>
+<style>
+  :root {
+    --bg: #0c0e12;
+    --bg-elev: #151820;
+    --bg-card: #1b1f29;
+    --bg-card-hover: #222836;
+    --border: rgba(212, 168, 75, 0.24);
+    --border-strong: rgba(212, 168, 75, 0.52);
+    --text: #ede6d6;
+    --text-muted: #a9a295;
+    --gold: #d4a84b;
+    --gold-bright: #f0ca72;
+    --teal: #38b2ac;
+    --crimson: #e05a52;
+    --violet: #9f7aea;
+    --emerald: #48bb78;
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    --radius: 14px;
+    --sidebar-w: 252px;
+    --font-sans: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+    --font-serif: "Noto Serif TC", "PMingLiU", Georgia, serif;
+  }
+
+  [data-theme="light"] {
+    --bg: #f4efe2;
+    --bg-elev: #ebe4d3;
+    --bg-card: #fbf8f0;
+    --bg-card-hover: #f3ede0;
+    --border: rgba(154, 112, 30, 0.25);
+    --border-strong: rgba(154, 112, 30, 0.55);
+    --text: #241f18;
+    --text-muted: #5f5648;
+    --gold: #9a6e18;
+    --gold-bright: #b88420;
+    --teal: #1d7c77;
+    --crimson: #b83832;
+    --violet: #6b46c1;
+    --emerald: #27794a;
+    --shadow: 0 10px 26px rgba(45, 34, 16, 0.1);
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: var(--font-sans);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.72;
+    font-size: 16px;
+    overflow-x: hidden;
+    transition: background 0.25s ease, color 0.25s ease;
+  }
+
+  /* 閱讀進度條 */
+  #progress-bar {
+    position: fixed;
+    top: 0; left: 0;
+    height: 4px;
+    width: 0%;
+    background: linear-gradient(90deg, var(--teal), var(--gold-bright), var(--crimson));
+    z-index: 1000;
+    transition: width 0.08s linear;
+  }
+
+  /* 頂部控制列 */
+  .topbar {
+    position: fixed;
+    top: 12px;
+    right: 16px;
+    z-index: 900;
+    display: flex;
+    gap: 8px;
+  }
+  .btn-pill {
+    background: var(--bg-card);
+    color: var(--text);
+    border: 1px solid var(--border-strong);
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.2s ease;
+  }
+  .btn-pill:hover {
+    border-color: var(--gold-bright);
+    transform: translateY(-1px);
+  }
+
+  /* 版面容器 */
+  .layout {
+    display: flex;
+    min-height: 100vh;
+  }
+
+  /* 左側固定目錄 */
+  .sidebar {
+    position: fixed;
+    top: 0; left: 0;
+    width: var(--sidebar-w);
+    height: 100vh;
+    background: var(--bg-elev);
+    border-right: 1px solid var(--border);
+    padding: 24px 16px 28px;
+    overflow-y: auto;
+    z-index: 800;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .brand-emblem {
+    width: 36px; height: 36px;
+    flex-shrink: 0;
+  }
+  .brand-title {
+    font-family: var(--font-serif);
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--gold-bright);
+    line-height: 1.25;
+  }
+  .brand-sub {
+    font-size: 11px;
+    color: var(--text-muted);
+    letter-spacing: 0.04em;
+  }
+  .toc-list {
+    list-style: none;
+    padding: 0; margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .toc-list a {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 11px;
+    border-radius: 9px;
+    color: var(--text-muted);
+    text-decoration: none;
+    font-size: 13.5px;
+    font-weight: 500;
+    transition: all 0.18s ease;
+  }
+  .toc-list a:hover, .toc-list a.active {
+    background: rgba(212, 168, 75, 0.14);
+    color: var(--gold-bright);
+  }
+  .toc-num {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--gold);
+    width: 20px;
+  }
+  .sidebar-progress {
+    margin-top: auto;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    font-size: 12.5px;
+  }
+  .mini-bar-wrap {
+    height: 7px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 99px;
+    overflow: hidden;
+    margin-top: 6px;
+  }
+  [data-theme="light"] .mini-bar-wrap { background: rgba(0,0,0,0.08); }
+  .mini-bar-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--teal), var(--gold-bright));
+    transition: width 0.3s ease;
+  }
+
+  /* 主內容區 */
+  .main {
+    margin-left: var(--sidebar-w);
+    flex: 1;
+    min-width: 0;
+    padding: 28px 36px 84px;
+    max-width: calc(1080px + var(--sidebar-w));
+  }
+
+  /* Hero 區塊 */
+  .hero {
+    position: relative;
+    border-radius: 18px;
+    overflow: hidden;
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow);
+    background: var(--bg-card);
+    margin-bottom: 30px;
+  }
+  .hero-media {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 21 / 9;
+    min-height: 230px;
+    max-height: 390px;
+    overflow: hidden;
+    background: #101319;
+  }
+  .hero-media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .hero-media::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, rgba(12,14,18,0.96) 5%, rgba(12,14,18,0.45) 55%, rgba(12,14,18,0.18) 100%);
+  }
+  .hero-overlay {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    padding: 26px 28px 24px;
+    z-index: 2;
+    color: #f4efe2;
+  }
+  .hero-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    border: 1px solid rgba(240, 202, 114, 0.45);
+    background: rgba(15, 18, 25, 0.72);
+    color: #f0ca72;
+  }
+  .badge-teal {
+    border-color: rgba(56, 178, 172, 0.55);
+    color: #6ce3dc;
+  }
+  .badge-crimson {
+    border-color: rgba(224, 90, 82, 0.55);
+    color: #ff9c96;
+  }
+  .hero h1 {
+    margin: 0 0 8px;
+    font-family: var(--font-serif);
+    font-size: clamp(24px, 3.6vw, 38px);
+    line-height: 1.22;
+    letter-spacing: 0.02em;
+    text-shadow: 0 3px 14px rgba(0,0,0,0.75);
+  }
+  .hero p {
+    margin: 0;
+    font-size: 15px;
+    color: #dfd8c8;
+    max-width: 760px;
+  }
+
+  /* KPI 列 */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    padding: 18px 22px 22px;
+    background: var(--bg-card);
+  }
+  .kpi-item {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 13px 14px;
+  }
+  .kpi-label {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+  }
+  .kpi-val {
+    font-family: var(--font-serif);
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--gold-bright);
+    line-height: 1.25;
+  }
+  .kpi-note {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    margin-top: 3px;
+  }
+
+  /* 章節外框 */
+  section.chapter {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px 28px 26px;
+    margin-bottom: 26px;
+    box-shadow: var(--shadow);
+  }
+  .chapter-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .chapter-num {
+    width: 34px; height: 34px;
+    border-radius: 9px;
+    background: linear-gradient(135deg, var(--gold), #8f6414);
+    color: #12100b;
+    font-weight: 800;
+    font-size: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .chapter h2 {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: clamp(19px, 2.2vw, 24px);
+    color: var(--gold-bright);
+  }
+  h3 {
+    margin: 22px 0 10px;
+    font-size: 17px;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  h3::before {
+    content: "◆";
+    color: var(--gold);
+    font-size: 12px;
+  }
+  p { margin: 0 0 12px; }
+  a { color: var(--teal); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* 卡片網格 */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+    margin: 14px 0;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin: 14px 0;
+  }
+  .subcard {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    transition: border-color 0.2s ease, transform 0.2s ease;
+  }
+  .subcard:hover {
+    border-color: var(--border-strong);
+  }
+  .subcard-title {
+    font-weight: 700;
+    font-size: 15.5px;
+    color: var(--gold-bright);
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .subcard ul {
+    margin: 6px 0 0;
+    padding-left: 18px;
+  }
+  .subcard li { margin-bottom: 5px; font-size: 14.5px; }
+
+  /* 提醒框 */
+  .callout {
+    border-left: 4px solid var(--gold);
+    background: rgba(212, 168, 75, 0.08);
+    padding: 13px 16px;
+    border-radius: 0 10px 10px 0;
+    margin: 14px 0;
+    font-size: 14.5px;
+  }
+  .callout.teal {
+    border-left-color: var(--teal);
+    background: rgba(56, 178, 172, 0.09);
+  }
+  .callout.crimson {
+    border-left-color: var(--crimson);
+    background: rgba(224, 90, 82, 0.1);
+  }
+
+  /* 篩選按鈕組 */
+  .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 14px 0 18px;
+  }
+  .filter-btn {
+    background: var(--bg-elev);
+    color: var(--text-muted);
+    border: 1px solid var(--border);
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .filter-btn:hover { color: var(--text); border-color: var(--gold); }
+  .filter-btn.active {
+    background: var(--gold);
+    color: #13100b;
+    border-color: var(--gold);
+  }
+
+  /* 陣營卡片 */
+  .faction-card {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-top: 4px solid var(--gold);
+    border-radius: 12px;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .faction-card[data-faction="mo"] { border-top-color: #d9534f; }
+  .faction-card[data-faction="nr"] { border-top-color: #3b82f6; }
+  .faction-card[data-faction="st"] { border-top-color: #38a169; }
+  .faction-card[data-faction="sk"] { border-top-color: #805ad5; }
+  .faction-card[data-faction="ng"] { border-top-color: #d4a84b; }
+  .faction-card[data-faction="sy"] { border-top-color: #dd6b20; }
+  .faction-card.hidden { display: none; }
+  .faction-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .faction-name {
+    font-family: var(--font-serif);
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .tag-chip {
+    font-size: 11.5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(212,168,75,0.14);
+    color: var(--gold-bright);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .kw-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .kw {
+    font-size: 12px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+  }
+
+  /* SVG 容器 */
+  .svg-box {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    margin: 18px 0;
+  }
+  .svg-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .svg-title {
+    font-weight: 700;
+    font-size: 14.5px;
+    color: var(--gold-bright);
+  }
+  .svg-hint {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .svg-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .svg-scroll svg {
+    width: 100%;
+    height: auto;
+    min-width: 560px;
+    display: block;
+    cursor: zoom-in;
+  }
+
+  /* 響應式表格（手機卡片堆疊） */
+  .table-wrap {
+    margin: 14px 0;
+    overflow-x: auto;
+  }
+  table.gwent-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14.5px;
+  }
+  table.gwent-table th {
+    text-align: left;
+    background: rgba(212, 168, 75, 0.14);
+    color: var(--gold-bright);
+    padding: 11px 12px;
+    border-bottom: 2px solid var(--border-strong);
+    font-weight: 700;
+  }
+  table.gwent-table td {
+    padding: 11px 12px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  table.gwent-table tr:hover td {
+    background: rgba(212, 168, 75, 0.05);
+  }
+
+  /* 劇情頁籤 */
+  .tabs-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+    margin-bottom: 16px;
+  }
+  .tab-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    padding: 8px 15px;
+    border-radius: 9px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .tab-btn.active {
+    background: rgba(212, 168, 75, 0.18);
+    border-color: var(--gold-bright);
+    color: var(--gold-bright);
+  }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; animation: fadeIn 0.25s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+  /* 防雷開關與模糊區 */
+  .spoiler-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    background: rgba(224, 90, 82, 0.12);
+    border: 1px solid rgba(224, 90, 82, 0.45);
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+  }
+  .spoiler-toggle {
+    background: var(--crimson);
+    color: #fff;
+    border: none;
+    padding: 8px 15px;
+    border-radius: 8px;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .spoiler-content {
+    transition: filter 0.28s ease, opacity 0.28s ease;
+  }
+  .spoiler-content.blurred {
+    filter: blur(8px);
+    opacity: 0.45;
+    user-select: none;
+    pointer-events: none;
+  }
+
+  /* 官方視覺畫廊 */
+  .gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+    margin-top: 14px;
+  }
+  .gallery-card {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: transform 0.2s ease, border-color 0.2s ease;
+  }
+  .gallery-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--gold-bright);
+  }
+  .gallery-img-wrap {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: #101319;
+    overflow: hidden;
+  }
+  .gallery-img-wrap img {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .gallery-cap {
+    padding: 10px 14px;
+    font-size: 13.5px;
+    color: var(--text-muted);
+  }
+  .gallery-cap strong {
+    display: block;
+    color: var(--text);
+    margin-bottom: 2px;
+  }
+
+  /* 互動 Checklist */
+  .checklist-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .check-group-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--teal);
+    margin: 16px 0 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .check-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 9px;
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    margin-bottom: 8px;
+    cursor: pointer;
+    transition: background 0.18s ease;
+  }
+  .check-item:hover { background: var(--bg-card-hover); }
+  .check-item input[type="checkbox"] {
+    width: 18px; height: 18px;
+    margin-top: 2px;
+    accent-color: var(--gold);
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+  .check-item.done span {
+    text-decoration: line-through;
+    color: var(--text-muted);
+  }
+
+  /* 參考來源列 */
+  .source-list {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    list-style: none;
+    padding: 0;
+    margin: 12px 0 0;
+  }
+  .source-list li {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 10px 13px;
+    font-size: 13.5px;
+  }
+
+  /* 燈箱 */
+  .lightbox {
+    position: fixed;
+    inset: 0;
+    background: rgba(8, 10, 14, 0.9);
+    z-index: 1200;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .lightbox.open { display: flex; }
+  .lightbox-inner {
+    max-width: 94vw;
+    max-height: 90vh;
+    background: var(--bg-card);
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    padding: 14px;
+    overflow: auto;
+    position: relative;
+  }
+  .lightbox-inner img, .lightbox-inner svg {
+    max-width: 100%;
+    max-height: 78vh;
+    display: block;
+    margin: 0 auto;
+  }
+  .lightbox-close {
+    position: sticky;
+    top: 0;
+    float: right;
+    background: var(--crimson);
+    color: #fff;
+    border: none;
+    border-radius: 999px;
+    width: 32px; height: 32px;
+    font-size: 18px;
+    cursor: pointer;
+  }
+
+  /* 手機版右下角目錄按鈕 */
+  .mobile-toc-btn {
+    display: none;
+    position: fixed;
+    right: 16px;
+    bottom: 20px;
+    z-index: 950;
+    background: var(--gold);
+    color: #14110b;
+    border: none;
+    border-radius: 999px;
+    padding: 11px 16px;
+    font-weight: 800;
+    font-size: 14px;
+    box-shadow: 0 8px 22px rgba(0,0,0,0.45);
+    cursor: pointer;
+  }
+  .sidebar-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.6);
+    z-index: 790;
+  }
+
+  /* RWD 響應式設計 */
+  @media (max-width: 980px) {
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .grid-3 { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  @media (max-width: 720px) {
+    .sidebar {
+      transform: translateX(-100%);
+      transition: transform 0.25s ease;
+      width: 270px;
+    }
+    .sidebar.open { transform: translateX(0); }
+    .sidebar-backdrop.open { display: block; }
+    .mobile-toc-btn { display: inline-flex; align-items: center; gap: 6px; }
+    .main {
+      margin-left: 0;
+      padding: 58px 14px 86px;
+    }
+    .topbar { top: 10px; right: 12px; }
+    section.chapter { padding: 20px 16px 18px; }
+    .hero-media { aspect-ratio: 16 / 10; min-height: 200px; }
+    .hero-overlay { padding: 16px; }
+    .kpi-grid, .grid-2, .grid-3, .gallery-grid, .source-list {
+      grid-template-columns: 1fr;
+    }
+    .svg-scroll svg { min-width: 480px; }
+
+    /* 手機版表格自動卡片堆疊 */
+    table.gwent-table thead { display: none; }
+    table.gwent-table, table.gwent-table tbody, table.gwent-table tr, table.gwent-table td {
+      display: block;
+      width: 100%;
+    }
+    table.gwent-table tr {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 12px;
+      padding: 8px 12px;
+    }
+    table.gwent-table td {
+      border-bottom: 1px dashed var(--border);
+      padding: 8px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    table.gwent-table td:last-child { border-bottom: none; }
+    table.gwent-table td::before {
+      content: attr(data-label);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--gold-bright);
+    }
+  }
+</style>
+</head>
+<body>
+<div id="progress-bar"></div>
+
+<div class="topbar">
+  <button class="btn-pill" id="themeBtn" title="切換深色／護眼淺色模式">🌙 深色模式</button>
+</div>
+
+<div class="sidebar-backdrop" id="backdrop"></div>
+<button class="mobile-toc-btn" id="mobileTocBtn">☰ 目錄導覽</button>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <svg class="brand-emblem" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <polygon points="32,4 58,18 58,46 32,60 6,46 6,18" fill="#1b1f29" stroke="#d4a84b" stroke-width="3"/>
+        <polygon points="32,12 50,22 50,42 32,52 14,42 14,22" fill="none" stroke="#38b2ac" stroke-width="1.8" opacity="0.8"/>
+        <path d="M22 24 L32 17 L42 24 L38 43 L32 48 L26 43 Z" fill="#d4a84b" opacity="0.9"/>
+        <circle cx="28" cy="29" r="2.2" fill="#0c0e12"/>
+        <circle cx="36" cy="29" r="2.2" fill="#0c0e12"/>
+      </svg>
+      <div>
+        <div class="brand-title">GWENT 昆特牌</div>
+        <div class="brand-sub">Gwentfinity 終極版攻略</div>
+      </div>
+    </div>
+
+    <ul class="toc-list" id="tocList">
+      <li><a href="#sec-basics"><span class="toc-num">01</span>新手攻略與核心系統</a></li>
+      <li><a href="#sec-factions"><span class="toc-num">02</span>六大陣營與流派篩選</a></li>
+      <li><a href="#sec-tools"><span class="toc-num">03</span>互動工具與平衡理事會</a></li>
+      <li><a href="#sec-progression"><span class="toc-num">04</span>遊玩順序與三回合節奏</a></li>
+      <li><a href="#sec-lore"><span class="toc-num">05</span>人物劇情與世界觀脈絡</a></li>
+      <li><a href="#sec-endings"><span class="toc-num">06</span>結局分歧與防雷專區</a></li>
+      <li><a href="#sec-gallery"><span class="toc-num">07</span>官方視覺與實機畫廊</a></li>
+      <li><a href="#sec-checklist"><span class="toc-num">08</span>實用技巧與 100% 清單</a></li>
+    </ul>
+
+    <div class="sidebar-progress">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong>攻略清單進度</strong>
+        <span id="sideProgressText" style="color:var(--gold-bright);font-weight:700;">0%</span>
+      </div>
+      <div class="mini-bar-wrap"><div class="mini-bar-fill" id="sideProgressBar"></div></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <!-- Hero 區塊 -->
+    <header class="hero">
+      <div class="hero-media">
+        <img
+          src="https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1284410/header.jpg?t=1749200860"
+          alt="GWENT 巫師之昆特牌官方主視覺"
+          onerror="fallbackImg(this, 'GWENT 巫師之昆特牌', 'CD PROJEKT RED 官方戰術卡牌對戰')"
+        />
+        <div class="hero-overlay">
+          <div class="hero-badges">
+            <span class="badge">👑 Gwentfinity 終極版</span>
+            <span class="badge badge-teal">⚔️ 三局兩勝戰術卡牌</span>
+            <span class="badge badge-crimson">📖 含王權的隕落／流浪法師</span>
+          </div>
+          <h1>GWENT 巫師之昆特牌｜官方風格完整互動攻略</h1>
+          <p>沒有法力水晶、極低運氣依賴的純粹心理博弈。從新手組牌鐵律、六大陣營流派、平衡理事會現況，到《王權的隕落》與《流浪法師》全劇情結局一次掌握。</p>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-item">
+          <div class="kpi-label">陣營與卡牌規模</div>
+          <div class="kpi-val">6 大陣營</div>
+          <div class="kpi-note">約 1,200 張卡／200+ 可玩流派</div>
+        </div>
+        <div class="kpi-item">
+          <div class="kpi-label">營運狀態（2023.10 起）</div>
+          <div class="kpi-val">Gwentfinity</div>
+          <div class="kpi-note">社群每月投票調整 40 項平衡</div>
+        </div>
+        <div class="kpi-item">
+          <div class="kpi-label">課金友善度</div>
+          <div class="kpi-val">零課上傳說</div>
+          <div class="kpi-note">獎勵冊資源極豐富，1 個月組 T1</div>
+        </div>
+        <div class="kpi-item">
+          <div class="kpi-label">單人劇情延伸</div>
+          <div class="kpi-val">2 部衍生作</div>
+          <div class="kpi-note">王權的隕落（連動閃卡）／流浪法師</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- 一、新手攻略與系統基礎 -->
+    <section class="chapter" id="sec-basics">
+      <div class="chapter-head">
+        <div class="chapter-num">1</div>
+        <h2>新手攻略與核心系統基礎</h2>
+      </div>
+      <p>《巫師之昆特牌》與傳統集換式卡牌（如爐石、魔法風雲會）最大的差異在於<strong>「沒有法力費用限制」</strong>：每回合固定打出一張牌，誰在<strong>三局兩勝制（Best of 3）</strong>中拿下兩小局即獲勝。由於資源（手牌數量）跨回合延續，勝負關鍵不在於每回合出滿水晶，而在於<strong>何時「讓過（Pass）」保存戰力</strong>。</p>
+
+      <div class="grid-2">
+        <div class="subcard">
+          <div class="subcard-title">⚔️ 核心對戰機制 <span>必懂規則</span></div>
+          <ul>
+            <li><strong>開局抽 10 張手牌</strong>：進入 R2 與 R3 各抽 3 張（手牌上限 10 張，超過會轉化為額外換牌次數）。</li>
+            <li><strong>先手（Blue Coin）劣勢補償</strong>：先手玩家開局獲得一張 5 點增益的<strong>戰術優勢（Tactical Advantage）</strong>或其他先手神器，用來彌補後手玩家容易「平卡贏」的優勢。</li>
+            <li><strong>手牌優勢（Card Advantage）與最後一手（Last Say）</strong>：在決勝局 R3 擁有最後出牌權極為關鍵，能確保終結技大怪不被對手的「傑洛特／熱浪」反殺。</li>
+            <li><strong>兩排站位（近戰／遠程）</strong>：部分效果具「近戰／遠程」限定，站位也可防範單排傷害與移動干擾。</li>
+          </ul>
+        </div>
+        <div class="subcard">
+          <div class="subcard-title">🧩 構組牌組 5 大鐵律 <span>新手必看</span></div>
+          <ul>
+            <li><strong>剛好 25 張、0 剩餘人口（Provision）</strong>：多塞牌只會稀釋抽到金卡的機率，並浪費總人口上限。</li>
+            <li><strong>牌組兩極化（Polarization）</strong>：整場對局通常會剩 5～9 張牌沒抽到，因此應放入 <strong>6 張以上 4P 低費銅卡</strong>當「換牌棄置池」，把高人口集中在核心金卡上。</li>
+            <li><strong>穩定濾牌與檢索</strong>：中立神卡<strong>夢境占卜（Oneiromancy）</strong>具有「回響（Echo）」可檢索牌庫任意卡牌，是萬用穩定度核心。</li>
+            <li><strong>必備 2～3 張控制解牌</strong>：即便是自閉點數牌組，也建議帶上鎖定（如免費送的<strong>多瑞加雷 Dorregaray</strong>）或大怪去除（如<strong>科拉茲熱浪 Korathi Heatwave</strong>）。</li>
+            <li><strong>低費針對卡（Tech Cards）</strong>：4P 的<strong>松鼠（Squirrel）</strong>放逐墳場回響卡、4P 的<strong>巫醫（Pellar）</strong>淨化衛士與中毒，用不到時直接換牌洗掉零成本。</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3>開局五大資源與獎勵冊（Reward Book）策略</h3>
+      <div class="table-wrap">
+        <table class="gwent-table">
+          <thead>
+            <tr>
+              <th>資源類型</th>
+              <th>主要用途</th>
+              <th>最佳取得途徑</th>
+              <th>新手避坑與效率建議</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td data-label="資源類型"><strong>獎勵點（RP／鑰匙）</strong></td>
+              <td data-label="主要用途">解鎖獎勵冊節點換取礦石、碎片、卡桶與外觀</td>
+              <td data-label="最佳取得途徑">每日任務、旅程（Journey）升級、成就委託、賽季結算</td>
+              <td data-label="新手避坑與效率建議"><strong>優先點「常駐獎勵樹」的劇情節點（羊皮紙圖示）</strong>，花 20 鑰匙可換約 1,400 礦石，效率最高；前期別碰限時月樹的高難度任務。</td>
+            </tr>
+            <tr>
+              <td data-label="資源類型"><strong>礦石（Ore）</strong></td>
+              <td data-label="主要用途">商店購買卡桶（100 礦石＝1 桶）</td>
+              <td data-label="最佳取得途徑">獎勵冊、每日任務、對戰 GG 獎勵</td>
+              <td data-label="新手避坑與效率建議"><strong>集中購買「單一主力陣營卡桶」</strong>直到集齊該陣營大部分銅卡，再用溢出分解的碎片直接合缺的金卡。</td>
+            </tr>
+            <tr>
+              <td data-label="資源類型"><strong>碎片（Scraps）</strong></td>
+              <td data-label="主要用途">牌組編輯器直接合成指定卡牌（傳說金卡 800 碎片）</td>
+              <td data-label="最佳取得途徑">多餘卡牌自動分解、獎勵冊</td>
+              <td data-label="新手避坑與效率建議">自動分解設定建議選「標準模式」，保留 2 張同名銅卡與 1 張金卡，其餘全部轉成碎片加速組出第一套 T1 牌組。</td>
+            </tr>
+            <tr>
+              <td data-label="資源類型"><strong>隕塵（Meteorite Powder）</strong></td>
+              <td data-label="主要用途">將普通卡轉為動態閃卡、購買戰場／卡背外觀</td>
+              <td data-label="最佳取得途徑">獎勵冊、旅程獎勵</td>
+              <td data-label="新手避坑與效率建議">純外觀貨幣，不影響戰力。昆特牌閃卡為業界頂尖 3D 動態美術，建議留給最常打出的核心金卡。</td>
+            </tr>
+            <tr>
+              <td data-label="資源類型"><strong>皇冠碎片（CP）</strong></td>
+              <td data-label="主要用途">提升旅程（Journey）等級（每 24 片升 1 級）</td>
+              <td data-label="最佳取得途徑">每贏一小局 +1、每日額外獎勵前 14 小局雙倍、每週旅程任務</td>
+              <td data-label="新手避坑與效率建議">即使整場落敗，只要贏下 1 小局也能拿 1 片！所有舊旅程已常駐開放，可隨時自由切換推進。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 二、六大陣營深度解析 -->
+    <section class="chapter" id="sec-factions">
+      <div class="chapter-head">
+        <div class="chapter-num">2</div>
+        <h2>六大陣營深度解析與流派篩選</h2>
+      </div>
+      <p>新手起手牌組（Starter Decks）因為歷經多年重製而強度偏弱，建議<strong>先挑 1 個最合胃口的陣營集中開桶與升級</strong>。使用下方篩選按鈕快速尋找最適合你的陣營：</p>
+
+      <div class="filter-bar" id="factionFilter">
+        <button class="filter-btn active" data-filter="all">全部六大陣營</button>
+        <button class="filter-btn" data-filter="beginner">⭐ 新手首推</button>
+        <button class="filter-btn" data-filter="engine">⚙️ 引擎營運</button>
+        <button class="filter-btn" data-filter="control">🎯 控制干擾</button>
+        <button class="filter-btn" data-filter="hard">🔥 高上限進階</button>
+      </div>
+
+      <div class="grid-2" id="factionGrid">
+        <!-- 怪獸 -->
+        <article class="faction-card" data-faction="mo" data-tags="beginner">
+          <div class="faction-head">
+            <div class="faction-name">👹 怪獸（Monsters / MO）</div>
+            <span class="tag-chip">新手最推・純粹暴力</span>
+          </div>
+          <p style="font-size:14.5px;margin:0;">互動最少、專注於堆疊己方超大點數與鋪場，操作直觀容錯率高，是新手上分最快的起手陣營。</p>
+          <div class="kw-list">
+            <span class="kw">成長 Thrive</span><span class="kw">遺願 Deathwish</span><span class="kw">吞噬 Consume</span><span class="kw">統治 Dominance</span><span class="kw">白霜 Frost</span>
+          </div>
+          <div style="font-size:13.5px;color:var(--text-muted);">
+            <strong>主流流派</strong>：純白霜狂獵（Devotion Frost）、遺願吞噬、吸血鬼流血。<br/>
+            <strong>優先合卡</strong>：歐茲瑞爾、老矛頭、狄拉夫：高等吸血鬼。
+          </div>
+        </article>
+
+        <!-- 北方領域 -->
+        <article class="faction-card" data-faction="nr" data-tags="engine">
+          <div class="faction-head">
+            <div class="faction-name">🛡️ 北方領域（Northern Realms / NR）</div>
+            <span class="tag-chip">引擎連鎖・長局霸主</span>
+          </div>
+          <p style="font-size:14.5px;margin:0;">擅長架設多組「引擎」每回合滾雪球產點，重視預判對手解牌並提前保護己方核心單位。</p>
+          <div class="kw-list">
+            <span class="kw">指令 Order</span><span class="kw">狂熱 Zeal</span><span class="kw">護甲 Armor</span><span class="kw">決鬥 Duel</span><span class="kw">優雅 Grace</span>
+          </div>
+          <div style="font-size:13.5px;color:var(--text-muted);">
+            <strong>主流流派</strong>：攻城器械（Stockpile Siege）、騎士優雅、北方獵魔士。<br/>
+            <strong>優先合卡</strong>：水陸兩棲突襲（Amphibious Assault）、拉多維德、攻城大師。
+          </div>
+        </article>
+
+        <!-- 松鼠黨 -->
+        <article class="faction-card" data-faction="st" data-tags="beginner engine">
+          <div class="faction-head">
+            <div class="faction-name">🏹 松鼠黨（Scoia'tael / ST）</div>
+            <span class="tag-chip">靈活多變・種族協同</span>
+          </div>
+          <p style="font-size:14.5px;margin:0;">集結精靈、矮人、樹精與龍族，擅長位移連擊、手牌增益、自然法術與覆蓋陷阱心理戰。</p>
+          <div class="kw-list">
+            <span class="kw">和諧 Harmony</span><span class="kw">共生 Symbiosis</span><span class="kw">位移 Movement</span><span class="kw">陷阱 Traps</span><span class="kw">手牌增益</span>
+          </div>
+          <div style="font-size:13.5px;color:var(--text-muted);">
+            <strong>主流流派</strong>：和諧種族、共生自然法術、精靈埋伏陷阱、瑪哈坎矮人。<br/>
+            <strong>優先合卡</strong>：森林呼喚、瑪哈坎隘口、備用計畫（Backup Plan）。
+          </div>
+        </article>
+
+        <!-- 史凱利格 -->
+        <article class="faction-card" data-faction="sk" data-tags="beginner control">
+          <div class="faction-head">
+            <div class="faction-name">🪓 史凱利格（Skellige / SK）</div>
+            <span class="tag-chip">攻守兼備・墓地復活</span>
+          </div>
+          <p style="font-size:14.5px;margin:0;">維京戰士與海盜風格，一邊造成傷害觸發嗜血，一邊透過棄牌濾抽與墓地復活實現極高穩定度。</p>
+          <div class="kw-list">
+            <span class="kw">嗜血 Bloodthirst</span><span class="kw">狂暴 Berserk</span><span class="kw">棄牌 Discard</span><span class="kw">復活 Resurrect</span><span class="kw">海盜護甲</span>
+          </div>
+          <div style="font-size:13.5px;color:var(--text-muted);">
+            <strong>主流流派</strong>：戰士突襲（Blaze of Glory / Patricidal Fury）、海盜與船隻、自殘德魯伊。<br/>
+            <strong>優先合卡</strong>：凱爾卓（Kaer Trolde）、芙蕾雅的祝福、血鷹（Blood Eagle）。
+          </div>
+        </article>
+
+        <!-- 尼弗迦德 -->
+        <article class="faction-card" data-faction="ng" data-tags="control">
+          <div class="faction-head">
+            <div class="faction-name">☀️ 尼弗迦德（Nilfgaard / NG）</div>
+            <span class="tag-chip">人氣最高・干擾與反制</span>
+          </div>
+          <p style="font-size:14.5px;margin:0;">帝國陰謀家，專精鎖定、毒殺、間諜、竊取與「複製對手牌組來打敗對手」，每場體驗都截然不同。</p>
+          <div class="kw-list">
+            <span class="kw">同化 Assimilate</span><span class="kw">鎖定 Lock</span><span class="kw">間諜 Spy</span><span class="kw">蠱毒 Poison</span><span class="kw">俘虜 Seize</span>
+          </div>
+          <div style="font-size:13.5px;color:var(--text-muted);">
+            <strong>主流流派</strong>：同化雙重十字（Double Cross）、貴族狀態舞會（Aristocrats）、士兵控制。<br/>
+            <strong>優先合卡</strong>：布拉森斯、阿托里烏斯·維戈、假面舞會（Masquerade Ball）。
+          </div>
+        </article>
+
+        <!-- 辛迪加 -->
+        <article class="faction-card" data-faction="sy" data-tags="hard control engine">
+          <div class="faction-head">
+            <div class="faction-name">💰 辛迪加（Syndicate / SY）</div>
+            <span class="tag-chip">最高難度・金幣經濟</span>
+          </div>
+          <p style="font-size:14.5px;margin:0;">諾維格瑞地下幫派，獨創「金幣（Coins）」次級資源系統（最多存 9 枚、跨局保留一半），極度考驗精算能力，不建議純新手第一套就碰。</p>
+          <div class="kw-list">
+            <span class="kw">利潤 Profit</span><span class="kw">費用 Fee</span><span class="kw">囤積 Hoard</span><span class="kw">懸賞 Bounty</span><span class="kw">罪行 Crime</span>
+          </div>
+          <div style="font-size:13.5px;color:var(--text-muted);">
+            <strong>主流流派</strong>：罪行惡習（Vice）、懸賞獵殺、火誓者鋪場、幫派聯盟。<br/>
+            <strong>優先合卡</strong>：維瓦爾第銀行、小霍森（Whoreson Junior）、雅各、魔術師蠟燭。
+          </div>
+        </article>
+      </div>
+
+      <!-- SVG 圖解 1：戰術三角光譜 -->
+      <div class="svg-box">
+        <div class="svg-header">
+          <span class="svg-title">📐 繁體中文圖解 1：昆特牌戰術克制三角與六大陣營定位</span>
+          <span class="svg-hint">點擊圖表可放大檢視（手機可左右滑動）</span>
+        </div>
+        <div class="svg-scroll">
+          <svg viewBox="0 0 760 360" xmlns="http://www.w3.org/2000/svg" onclick="openSvgLightbox(this)">
+            <defs>
+              <linearGradient id="triBg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#1e2430"/>
+                <stop offset="100%" stop-color="#141820"/>
+              </linearGradient>
+              <marker id="arrGold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#f0ca72"/>
+              </marker>
+            </defs>
+            <rect width="760" height="360" rx="14" fill="url(#triBg)" stroke="#d4a84b" stroke-opacity="0.35"/>
+
+            <!-- 三角形連線（克制方向：引擎 > 點數爆發 > 控制 > 引擎） -->
+            <path d="M 380 86 L 560 264" stroke="#f0ca72" stroke-width="2.5" stroke-dasharray="6 4" marker-end="url(#arrGold)"/>
+            <path d="M 526 286 L 234 286" stroke="#f0ca72" stroke-width="2.5" stroke-dasharray="6 4" marker-end="url(#arrGold)"/>
+            <path d="M 196 264 L 360 88" stroke="#f0ca72" stroke-width="2.5" stroke-dasharray="6 4" marker-end="url(#arrGold)"/>
+
+            <!-- 克制標籤 -->
+            <rect x="470" y="152" width="128" height="28" rx="14" fill="#252c3b" stroke="#38b2ac"/>
+            <text x="534" y="170" fill="#6ce3dc" font-size="12.5" font-weight="700" text-anchor="middle">長局滾雪球壓制</text>
+
+            <rect x="316" y="298" width="128" height="28" rx="14" fill="#252c3b" stroke="#e05a52"/>
+            <text x="380" y="316" fill="#ff9c96" font-size="12.5" font-weight="700" text-anchor="middle">短局純點數碾壓</text>
+
+            <rect x="164" y="152" width="128" height="28" rx="14" fill="#252c3b" stroke="#d4a84b"/>
+            <text x="228" y="170" fill="#f0ca72" font-size="12.5" font-weight="700" text-anchor="middle">鎖定／摧毀引擎</text>
+
+            <!-- 頂點 1：引擎營運 -->
+            <rect x="275" y="22" width="210" height="66" rx="12" fill="#1b2b3a" stroke="#3b82f6" stroke-width="2"/>
+            <text x="380" y="49" fill="#93c5fd" font-size="16" font-weight="700" text-anchor="middle">⚙️ 引擎營運（Engine）</text>
+            <text x="380" y="72" fill="#cbd5e1" font-size="12.5" text-anchor="middle">代表：北方領域 NR、松鼠黨 ST</text>
+
+            <!-- 頂點 2：點數爆發 -->
+            <rect x="505" y="246" width="224" height="66" rx="12" fill="#351d20" stroke="#e05a52" stroke-width="2"/>
+            <text x="617" y="273" fill="#fca5a5" font-size="16" font-weight="700" text-anchor="middle">💥 點數爆發（Pointslam）</text>
+            <text x="617" y="296" fill="#e2e8f0" font-size="12.5" text-anchor="middle">代表：怪獸 MO、史凱利格 SK</text>
+
+            <!-- 頂點 3：控制干擾 -->
+            <rect x="30" y="246" width="224" height="66" rx="12" fill="#2f2618" stroke="#d4a84b" stroke-width="2"/>
+            <text x="142" y="273" fill="#f0ca72" font-size="16" font-weight="700" text-anchor="middle">🎯 控制干擾（Control）</text>
+            <text x="142" y="296" fill="#e2e8f0" font-size="12.5" text-anchor="middle">代表：尼弗迦德 NG、辛迪加 SY</text>
+
+            <!-- 中央說明 -->
+            <circle cx="380" cy="210" r="54" fill="#171b24" stroke="#d4a84b" stroke-width="1.5" stroke-opacity="0.6"/>
+            <text x="380" y="204" fill="#f0ca72" font-size="13.5" font-weight="700" text-anchor="middle">回合長度</text>
+            <text x="380" y="224" fill="#a9a295" font-size="12" text-anchor="middle">決定克制走向</text>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- 三、互動工具與 Gwentfinity 生態 -->
+    <section class="chapter" id="sec-tools">
+      <div class="chapter-head">
+        <div class="chapter-num">3</div>
+        <h2>互動資料庫、牌組工具與 Gwentfinity 平衡理事會</h2>
+      </div>
+      <div class="callout teal">
+        <strong>什麼是 Gwentfinity（2023 年 10 月起）？</strong><br/>
+        CD PROJEKT RED 已將《巫師之昆特牌》轉交社群永續維護：<strong>不再推出新卡與技能重製</strong>，而是每月由達成門檻的玩家透過遊戲內<strong>「平衡理事會（Balance Council）」</strong>投票，針對 4 個類別（戰力 +1、戰力 -1、人口 +1、人口 -1）各選出 10 張卡進行微調（每月共 40 項改動），讓環境每個月都持續演變！
+      </div>
+
+      <div class="grid-3">
+        <div class="subcard">
+          <div class="subcard-title">📚 Gwent.one 卡牌庫</div>
+          <p style="font-size:13.5px;">最完整且每月隨平衡理事會即時更新的卡牌資料庫，內建全卡面原畫、領袖技能與角色原聲語音。</p>
+          <a href="https://gwent.one/en/cards/" target="_blank" rel="noopener">前往 Gwent.one 資料庫 →</a>
+        </div>
+        <div class="subcard">
+          <div class="subcard-title">🃏 PlayGwent 官方牌組庫</div>
+          <p style="font-size:13.5px;">官方牌組分享平台，登入 GOG 帳號後可直接「一鍵匯入牌組」至遊戲內，省去手動抄牌時間。</p>
+          <a href="https://www.playgwent.com/en/decks/" target="_blank" rel="noopener">前往 PlayGwent 牌組庫 →</a>
+        </div>
+        <div class="subcard">
+          <div class="subcard-title">📊 LerioHub 數學與版本評析</div>
+          <p style="font-size:13.5px;">頂尖職業選手 Lerio 持續更新至今的深度網站，包含每月平衡理事會 40 項改動解讀與新手必合卡指南。</p>
+          <a href="https://leriohub.com/" target="_blank" rel="noopener">前往 LerioHub 攻略站 →</a>
+        </div>
+        <div class="subcard">
+          <div class="subcard-title">📋 Shinmiri 全流派總表</div>
+          <p style="font-size:13.5px;">知名賽評 Shinmiri 維護的雲端試算表，收錄全陣營數十套現行可用流派與牌組連結（由 r/gwent 社群置頂推薦）。</p>
+          <a href="https://www.reddit.com/r/gwent/comments/1p1q0lr/shinmiris_master_decklist_spreadsheet/" target="_blank" rel="noopener">檢視 Shinmiri 總表貼文 →</a>
+        </div>
+        <div class="subcard">
+          <div class="subcard-title">💬 r/gwent 社群與投票聯盟</div>
+          <p style="font-size:13.5px;">每月結算前會由社群整理平衡理事會結果預告，並有大量新手健檢與最新牌組討論。</p>
+          <a href="https://www.reddit.com/r/gwent/" target="_blank" rel="noopener">前往 Reddit r/gwent →</a>
+        </div>
+        <div class="subcard">
+          <div class="subcard-title">🎮 Steam 官方商店頁面</div>
+          <p style="font-size:13.5px;">支援 PC（Steam／GOG）、iOS 與 Android 跨平台進度互通，隨時可在手機與電腦無縫接軌對戰。</p>
+          <a href="https://store.steampowered.com/app/1284410" target="_blank" rel="noopener">前往 Steam 商店頁 →</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 四、遊玩順序建議與三回合推進 -->
+    <section class="chapter" id="sec-progression">
+      <div class="chapter-head">
+        <div class="chapter-num">4</div>
+        <h2>新手成長順序與三回合對局節奏</h2>
+      </div>
+      <p>想從零開始順暢打進傳說段位（Pro Rank），既需要掌握長期的<strong>帳號養成順序</strong>，更要理解單局內的<strong>三回合（R1 → R2 → R3）戰術決策</strong>。</p>
+
+      <!-- SVG 圖解 2：三回合對局節奏決策圖 -->
+      <div class="svg-box">
+        <div class="svg-header">
+          <span class="svg-title">🧭 繁體中文圖解 2：三回合對局節奏與先後手決策流程</span>
+          <span class="svg-hint">點擊圖表可放大檢視（手機可左右滑動）</span>
+        </div>
+        <div class="svg-scroll">
+          <svg viewBox="0 0 780 340" xmlns="http://www.w3.org/2000/svg" onclick="openSvgLightbox(this)">
+            <defs>
+              <marker id="arrTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#38b2ac"/>
+              </marker>
+            </defs>
+            <rect width="780" height="340" rx="14" fill="#151922" stroke="#d4a84b" stroke-opacity="0.35"/>
+
+            <!-- R1 區塊 -->
+            <rect x="20" y="24" width="215" height="292" rx="12" fill="#1c222e" stroke="#3b82f6" stroke-width="1.8"/>
+            <text x="127" y="54" fill="#93c5fd" font-size="16" font-weight="700" text-anchor="middle">第一回合（R1）爭奪控制權</text>
+            <rect x="34" y="72" width="187" height="98" rx="8" fill="#151b26" stroke="#3b82f6" stroke-opacity="0.4"/>
+            <text x="127" y="95" fill="#f0ca72" font-size="13.5" font-weight="700" text-anchor="middle">🔵 先手（Blue Coin）</text>
+            <text x="127" y="117" fill="#d8d2c5" font-size="12" text-anchor="middle">運用戰術優勢建立節奏</text>
+            <text x="127" y="136" fill="#d8d2c5" font-size="12" text-anchor="middle">目標：迫使對手交金卡</text>
+            <text x="127" y="155" fill="#d8d2c5" font-size="12" text-anchor="middle">7 張手牌線可考慮主動讓過</text>
+
+            <rect x="34" y="186" width="187" height="110" rx="8" fill="#26181a" stroke="#e05a52" stroke-opacity="0.45"/>
+            <text x="127" y="209" fill="#fca5a5" font-size="13.5" font-weight="700" text-anchor="middle">🔴 後手（Red Coin）</text>
+            <text x="127" y="231" fill="#d8d2c5" font-size="12" text-anchor="middle">保持分數領先，爭取</text>
+            <text x="127" y="250" fill="#f0ca72" font-size="12.5" font-weight="700" text-anchor="middle">「平卡贏（Win on Even）」</text>
+            <text x="127" y="270" fill="#d8d2c5" font-size="12" text-anchor="middle">一旦平卡拿下 R1</text>
+            <text x="127" y="287" fill="#d8d2c5" font-size="12" text-anchor="middle">R2 逼牌將立於不敗之地</text>
+
+            <!-- 箭頭 R1 -> R2 -->
+            <line x1="235" y1="170" x2="274" y2="170" stroke="#38b2ac" stroke-width="2.5" marker-end="url(#arrTeal)"/>
+
+            <!-- R2 區塊 -->
+            <rect x="280" y="24" width="225" height="292" rx="12" fill="#1c222e" stroke="#d4a84b" stroke-width="1.8"/>
+            <text x="392" y="54" fill="#f0ca72" font-size="16" font-weight="700" text-anchor="middle">第二回合（R2）戰術分歧</text>
+            <text x="392" y="76" fill="#a9a295" font-size="12" text-anchor="middle">（由 R1 勝者主導本局長度）</text>
+
+            <rect x="294" y="92" width="197" height="96" rx="8" fill="#272116" stroke="#d4a84b" stroke-opacity="0.5"/>
+            <text x="392" y="115" fill="#f0ca72" font-size="13.5" font-weight="700" text-anchor="middle">🔥 逼牌（Bleed）</text>
+            <text x="392" y="137" fill="#d8d2c5" font-size="12" text-anchor="middle">對手為長局引擎／大招牌組</text>
+            <text x="392" y="156" fill="#d8d2c5" font-size="12" text-anchor="middle">強迫對方提前交出核心金卡</text>
+            <text x="392" y="175" fill="#6ce3dc" font-size="12" text-anchor="middle">將 R3 壓縮成 3～4 張短局</text>
+
+            <rect x="294" y="202" width="197" height="94" rx="8" fill="#172828" stroke="#38b2ac" stroke-opacity="0.5"/>
+            <text x="392" y="225" fill="#6ce3dc" font-size="13.5" font-weight="700" text-anchor="middle">❄️ 空過（Dry Pass）</text>
+            <text x="392" y="247" fill="#d8d2c5" font-size="12" text-anchor="middle">己方為長局強勢引擎牌組</text>
+            <text x="392" y="266" fill="#d8d2c5" font-size="12" text-anchor="middle">直接讓過逼對手交 1 張牌</text>
+            <text x="392" y="285" fill="#f0ca72" font-size="12" text-anchor="middle">鎖定 R3 10 張長局＋最後一手</text>
+
+            <!-- 箭頭 R2 -> R3 -->
+            <line x1="505" y1="170" x2="544" y2="170" stroke="#38b2ac" stroke-width="2.5" marker-end="url(#arrTeal)"/>
+
+            <!-- R3 區塊 -->
+            <rect x="550" y="24" width="210" height="292" rx="12" fill="#1c222e" stroke="#e05a52" stroke-width="1.8"/>
+            <text x="655" y="54" fill="#fca5a5" font-size="16" font-weight="700" text-anchor="middle">第三回合（R3）終局決戰</text>
+            <rect x="564" y="78" width="182" height="218" rx="8" fill="#25191d" stroke="#e05a52" stroke-opacity="0.45"/>
+            <text x="655" y="106" fill="#f0ca72" font-size="14" font-weight="700" text-anchor="middle">👑 全力傾瀉底牌</text>
+            <text x="655" y="136" fill="#d8d2c5" font-size="12.5" text-anchor="middle">• 善用「最後一手」保護</text>
+            <text x="655" y="156" fill="#d8d2c5" font-size="12.5" text-anchor="middle">  己方大點終結技</text>
+            <text x="655" y="186" fill="#d8d2c5" font-size="12.5" text-anchor="middle">• 若為長局：先下引擎</text>
+            <text x="655" y="206" fill="#d8d2c5" font-size="12.5" text-anchor="middle">  並用衛士（Defender）護航</text>
+            <text x="655" y="236" fill="#d8d2c5" font-size="12.5" text-anchor="middle">• 留存 1 張高爆發或解牌</text>
+            <text x="655" y="256" fill="#d8d2c5" font-size="12.5" text-anchor="middle">  防範對手最後一擊反殺</text>
+            <text x="655" y="282" fill="#6ce3dc" font-size="12" font-weight="700" text-anchor="middle">點數最高者奪下勝利！</text>
+          </svg>
+        </div>
+      </div>
+
+      <h3>新手 4 階段成長推進路線</h3>
+      <div class="grid-2">
+        <div class="subcard">
+          <div class="subcard-title">階段 1（第 1～3 天）｜熟悉規則與新手樹</div>
+          <p style="font-size:14.5px;margin:0;">打完教學關卡取得 6 套基礎牌組，先打標準模式（Classic／Rank 30～25）熟悉出牌節奏。將初期鑰匙全部投入<strong>藍頁新手獎勵樹</strong>，快速領取免費強勢金卡與陣營卡桶。</p>
+        </div>
+        <div class="subcard">
+          <div class="subcard-title">階段 2（第 1～2 週）｜專攻單一陣營成型</div>
+          <p style="font-size:14.5px;margin:0;">挑出最順手的 1 個陣營（新手首推怪獸或史凱利格），用礦石集中買該陣營卡桶，配合碎片依「先關鍵金卡、後濾牌卡」順序升級至完整 25 張極化配置。</p>
+        </div>
+        <div class="subcard">
+          <div class="subcard-title">階段 3（第 3～4 週）｜補齊中立泛用神卡</div>
+          <p style="font-size:14.5px;margin:0;">優先合成泛用中立核心：<strong>夢境占卜（Oneiromancy）</strong>、<strong>科拉茲熱浪（Korathi Heatwave）</strong>、<strong>松鼠（Squirrel）</strong>，即可無痛跨陣營組建第 2 套與第 3 套牌組，輕鬆衝刺 R7 至 R1。</p>
+        </div>
+        <div class="subcard">
+          <div class="subcard-title">階段 4（進階長期）｜傳說段位與平衡理事會</div>
+          <p style="font-size:14.5px;margin:0;">打上 Rank 0（Pro Rank）後，改以 4 個不同陣營各自打滿 25 場累積 <strong>fMMR</strong> 爭奪天梯排名；達成投票資格（Pro Rank 或當季贏得 25 場排位）即可參與每月<strong>平衡理事會</strong>投票！</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 五、人物劇情與世界觀 -->
+    <section class="chapter" id="sec-lore">
+      <div class="chapter-head">
+        <div class="chapter-num">5</div>
+        <h2>人物劇情、世界觀與單人衍生作脈絡</h2>
+      </div>
+      <p>《巫師之昆特牌》不只是酒館卡牌小遊戲，CDPR 透過本體的<strong>獎勵冊文本與旅程故事（Journeys）</strong>，以及兩部獨立單人劇情延伸作<strong>《王權的隕落（Thronebreaker）》</strong>與<strong>《流浪法師（Rogue Mage）》</strong>，大幅補完了獵魔士宇宙數百年的關鍵歷史。</p>
+
+      <div class="tabs-nav" id="loreTabs">
+        <button class="tab-btn active" data-tab="tab-gwent">🃏 昆特牌本體與旅程</button>
+        <button class="tab-btn" data-tab="tab-tb">👑 王權的隕落（米薇女王）</button>
+        <button class="tab-btn" data-tab="tab-rm">🧙 流浪法師（阿祖爾起源）</button>
+      </div>
+
+      <div class="tab-panel active" id="tab-gwent">
+        <div class="grid-2">
+          <div class="subcard">
+            <div class="subcard-title">📖 旅程（Journeys）常駐劇情</div>
+            <p style="font-size:14.5px;margin:0;">以每週章節插畫與故事補完經典角色幕後篇章，包含：<strong>傑洛特與丹德里恩</strong>的冒險、<strong>希里</strong>穿梭時空之旅、<strong>阿祖爾</strong>的煉金秘辛、<strong>葉奈法</strong>與<strong>特莉絲</strong>的法師往事、以及<strong>雷吉斯</strong>的吸血鬼過往。</p>
+          </div>
+          <div class="subcard">
+            <div class="subcard-title">📜 獎勵冊（Reward Book）隱藏檔案</div>
+            <p style="font-size:14.5px;margin:0;">每解鎖一個「羊皮紙劇情節點」，都會揭露《巫師 3》未曾詳述的陣營領袖秘辛（如拉多維德瘋狂的起因、恩希爾大帝的宮廷政變、史凱利格各氏族血仇與諾維格瑞黑幫崛起）。</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-panel" id="tab-tb">
+        <p><strong>《王權的隕落：巫師傳說》（Thronebreaker: The Witcher Tales）</strong>是一部長達 30 小時的單人 RPG 卡牌戰役，時間線位於《巫師 3》之前、第二次北方戰爭期間。購買並登入相同 GOG 帳號即可在《昆特牌》本體直接解鎖 <strong>20 張專屬普通卡</strong>，探索地圖寶箱更可額外解鎖<strong>全套動態閃卡與專屬頭像稱號</strong>！</p>
+        <div class="grid-2">
+          <div class="subcard">
+            <div class="subcard-title">主要角色關係</div>
+            <ul>
+              <li><strong>米薇女王（Queen Meve）</strong>：萊里亞與利維亞的「白女王」，在尼弗迦德鐵蹄入侵與宮廷背叛下率軍流亡並絕地反攻。</li>
+              <li><strong>雷納德·奧多（Reynard Odo）</strong>：忠心耿耿的資深副官，對米薇懷有深厚情誼，代表榮譽與紀律。</li>
+              <li><strong>加斯科（Gascon）</strong>：「野狗幫」年輕流寇首領（其實年僅 17 歲），出身沒落貴族，游走於灰色地帶卻屢建奇功。</li>
+              <li><strong>維勒姆王子（Prince Villem）</strong>：米薇的長子，為保王國免於屠城而與尼弗迦德妥協，引發母子決裂。</li>
+            </ul>
+          </div>
+          <div class="subcard">
+            <div class="subcard-title">五大戰役地圖推進</div>
+            <ul>
+              <li><strong>1. 萊里亞（Lyria）</strong>：開局清剿野狗幫並驚聞帝國入侵。</li>
+              <li><strong>2. 亞甸（Aedirn）</strong>：戰火焦土，決定對松鼠黨與非人種族的態度。</li>
+              <li><strong>3. 瑪哈坎（Mahakam）</strong>：求助矮人長老布羅瓦，直面巨龍凱爾圖里斯。</li>
+              <li><strong>4. 安格倫（Angren）</strong>：沼澤游擊戰，在這裡會與傑洛特於「亞魯加河大橋」歷史性重逢（原著橋上封爵名場面！）。</li>
+              <li><strong>5. 利維亞（Rivia）</strong>：最終反攻戰與多線結局收束。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-panel" id="tab-rm">
+        <p><strong>《巫師之昆特牌：流浪法師》（GWENT: Rogue Mage）</strong>為單人 Roguelike 卡牌構組衍生作，故事設定在《巫師》正傳的數百年前——「天球交會」後怪物橫行大陸的蠻荒時代。</p>
+        <div class="subcard">
+          <div class="subcard-title">🧪 阿祖爾（Alzur）與第一位獵魔士的誕生</div>
+          <p style="font-size:14.5px;margin:0;">傳奇法師<strong>阿祖爾</strong>與夥伴<strong>莉莉安娜（Lylianna）</strong>深知少數法師無法消滅遍布大陸的魔物，於是決定以禁忌突變藥劑創造「無懼恐懼與弱點的完美獵魔人」。玩家將率領阿祖爾在隨機生成的地圖中擊敗遠古魔物、蒐集突變原與強大法術，見證他歷經無數慘烈實驗失敗後，最終如何打造出首位成功存活的獵魔士原型。</p>
+        </div>
+      </div>
+
+      <!-- SVG 圖解 3：昆特牌宇宙時間軸 -->
+      <div class="svg-box">
+        <div class="svg-header">
+          <span class="svg-title">⏳ 繁體中文圖解 3：昆特牌宇宙時間軸與單人連動脈絡</span>
+          <span class="svg-hint">點擊圖表可放大檢視（手機可左右滑動）</span>
+        </div>
+        <div class="svg-scroll">
+          <svg viewBox="0 0 760 220" xmlns="http://www.w3.org/2000/svg" onclick="openSvgLightbox(this)">
+            <rect width="760" height="220" rx="14" fill="#151922" stroke="#d4a84b" stroke-opacity="0.35"/>
+            <line x1="65" y1="110" x2="695" y2="110" stroke="#d4a84b" stroke-width="3" stroke-opacity="0.6"/>
+
+            <!-- 節點 1 -->
+            <circle cx="135" cy="110" r="14" fill="#9f7aea" stroke="#ede6d6" stroke-width="2.5"/>
+            <rect x="42" y="24" width="186" height="64" rx="10" fill="#231c33" stroke="#9f7aea"/>
+            <text x="135" y="48" fill="#d6bcfa" font-size="14" font-weight="700" text-anchor="middle">流浪法師 Rogue Mage</text>
+            <text x="135" y="70" fill="#d8d2c5" font-size="12" text-anchor="middle">數百年前・阿祖爾創造獵魔士</text>
+            <text x="135" y="148" fill="#a9a295" font-size="12" text-anchor="middle">單人 Roguelike 構組</text>
+            <text x="135" y="166" fill="#a9a295" font-size="11.5" text-anchor="middle">解鎖突變實驗過場結局</text>
+
+            <!-- 節點 2 -->
+            <circle cx="380" cy="110" r="14" fill="#d4a84b" stroke="#ede6d6" stroke-width="2.5"/>
+            <rect x="282" y="24" width="196" height="64" rx="10" fill="#2b2316" stroke="#d4a84b"/>
+            <text x="380" y="48" fill="#f0ca72" font-size="14" font-weight="700" text-anchor="middle">王權的隕落 Thronebreaker</text>
+            <text x="380" y="70" fill="#d8d2c5" font-size="12" text-anchor="middle">第二次北方戰爭・米薇復國</text>
+            <text x="380" y="148" fill="#f0ca72" font-size="12" font-weight="700" text-anchor="middle">★ 直接連動昆特牌本體</text>
+            <text x="380" y="166" fill="#a9a295" font-size="11.5" text-anchor="middle">解鎖 20+ 張專屬閃卡與稱號</text>
+
+            <!-- 節點 3 -->
+            <circle cx="625" cy="110" r="14" fill="#38b2ac" stroke="#ede6d6" stroke-width="2.5"/>
+            <rect x="528" y="24" width="194" height="64" rx="10" fill="#172a2c" stroke="#38b2ac"/>
+            <text x="625" y="48" fill="#6ce3dc" font-size="14" font-weight="700" text-anchor="middle">GWENT 昆特牌本體</text>
+            <text x="625" y="70" fill="#d8d2c5" font-size="12" text-anchor="middle">全時代英雄齊聚酒館對弈</text>
+            <text x="625" y="148" fill="#6ce3dc" font-size="12" text-anchor="middle">Gwentfinity 永續對戰</text>
+            <text x="625" y="166" fill="#a9a295" font-size="11.5" text-anchor="middle">常駐旅程＋獎勵冊補完秘辛</text>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- 六、結局、隱藏分歧與防雷專區 -->
+    <section class="chapter" id="sec-endings">
+      <div class="chapter-head">
+        <div class="chapter-num">6</div>
+        <h2>結局、隱藏分歧與不可逆點（含防雷保護）</h2>
+      </div>
+
+      <div class="callout crimson">
+        <strong>有無不可逆點（Point of No Return）與是否需開新周目？</strong>
+        <ul style="margin:6px 0 0;padding-left:18px;">
+          <li><strong>GWENT 昆特牌本體</strong>：<strong>無任何不可逆劇情結局</strong>，所有獎勵冊與旅程皆可隨時自由切換補完。</li>
+          <li><strong>《王權的隕落》</strong>：<strong>有大量不可逆分歧點！</strong>採用單一自動存檔機制，一旦離開該章節地圖即無法回頭，關鍵抉擇會直接決定夥伴永久離隊、角色生死與超過 20 種結局幻燈片組合（想看全結局或全同伴結局需重開周目或提前備份存檔）。</li>
+          <li><strong>《流浪法師》</strong>：採 Roguelike 循環推進，無不可逆錯過要素，隨著累積勝利次數與等級逐步解鎖完整過場結局。</li>
+        </ul>
+      </div>
+
+      <div class="spoiler-bar">
+        <div>
+          <strong style="color:var(--crimson);">⚠️ 劇透防雷保護已開啟</strong>
+          <div style="font-size:13px;color:var(--text-muted);">下方包含《王權的隕落》全角色生死結局分歧與《流浪法師》真相結局。</div>
+        </div>
+        <button class="spoiler-toggle" id="spoilerBtn">👁️ 點擊解除防雷遮罩</button>
+      </div>
+
+      <div class="spoiler-content blurred" id="spoilerContent">
+        <h3>《王權的隕落》關鍵角色結局與離隊分歧總表</h3>
+        <div class="table-wrap">
+          <table class="gwent-table">
+            <thead>
+              <tr>
+                <th>角色／勢力</th>
+                <th>主要結局與隱藏分歧</th>
+                <th>關鍵觸發條件（不可逆抉擇）</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td data-label="角色／勢力"><strong>維勒姆王子（Villem）</strong></td>
+                <td data-label="主要結局與隱藏分歧">1. 英雄戰死（開城門助母復國）<br/>2. 存活繼承為優秀儲君</td>
+                <td data-label="關鍵觸發條件（不可逆抉擇）">在利維亞面對維勒姆的條件時，若拒絕其條件他會在最終攻城戰打開城門英勇犧牲；若在最終戰前保護並原諒他，則有機會與米薇和解繼承王位。</td>
+              </tr>
+              <tr>
+                <td data-label="角色／勢力"><strong>雷納德（Reynard）</strong></td>
+                <td data-label="主要結局與隱藏分歧">1. 成為米薇女王的王夫／伴侶<br/>2. 戰死犧牲</td>
+                <td data-label="關鍵觸發條件（不可逆抉擇）">若戰後詢問雷納德對未來的打算並表達超越君臣的情意，兩人將攜手統治王國多年；若在利維亞抉擇中未保住他則會壯烈犧牲。</td>
+              </tr>
+              <tr>
+                <td data-label="角色／勢力"><strong>加斯科（Gascon）</strong></td>
+                <td data-label="主要結局與隱藏分歧">1. 受封貴族後深夜悄然遠行<br/>2. 替米薇／維勒姆犧牲</td>
+                <td data-label="關鍵觸發條件（不可逆抉擇）">最終戰前的關鍵犧牲分配（與維勒姆／雷納德連動）；若存活且受封領地，他會過一陣子貴族生活後重新穿上盜賊裝備消失在夜色中。</td>
+              </tr>
+              <tr>
+                <td data-label="角色／勢力"><strong>艾克（Eyck of Denesle）</strong></td>
+                <td data-label="主要結局與隱藏分歧">留隊至終戰 vs. 憤而離隊／無法招募</td>
+                <td data-label="關鍵觸發條件（不可逆抉擇）">第一章若私吞修道院財寶將無法招募；在瑪哈坎面對巨龍<strong>凱爾圖里斯（Keltullis）</strong>時，若選擇饒恕巨龍，秉持屠龍信條的艾克會直接永久離隊。</td>
+              </tr>
+              <tr>
+                <td data-label="角色／勢力"><strong>黑蕾拉（Black Rayla）</strong></td>
+                <td data-label="主要結局與隱藏分歧">留隊至終戰 vs. 離隊</td>
+                <td data-label="關鍵觸發條件（不可逆抉擇）">須在對待松鼠黨與非人種族的 3 個關鍵事件中採強硬立場（允許懲罰非人、允許處決受傷精靈、拒絕安葬艾爾丹）才能留住她。</td>
+              </tr>
+              <tr>
+                <td data-label="角色／勢力"><strong>伊絲貝爾（Isbel）</strong></td>
+                <td data-label="主要結局與隱藏分歧">留隊治癒眾人 vs. 失望離去</td>
+                <td data-label="關鍵觸發條件（不可逆抉擇）">反感過度殘酷的屠殺；若在後期強硬驅逐尼弗迦德平民定居者，她會選擇離開隊伍（允許定居者留下並約定原屋主歸來時歸還財產即可留住她）。</td>
+              </tr>
+              <tr>
+                <td data-label="角色／勢力"><strong>尼弗迦德／松鼠黨評價</strong></td>
+                <td data-label="主要結局與隱藏分歧">畏懼「嗜血女王（Gvaelded）」vs. 敬重仁慈之君</td>
+                <td data-label="關鍵觸發條件（不可逆抉擇）">取決於整趟旅程中對待敵軍俘虜、定居者與逃亡松鼠黨的仁慈或鐵腕程度，直接改變尾聲旁白與大陸局勢評價。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>《流浪法師（Rogue Mage）》真相結局與宗師難度通關配置</h3>
+        <div class="subcard">
+          <p style="font-size:14.5px;margin-bottom:8px;"><strong>故事結局真相</strong>：阿祖爾先後在死刑犯、投毒者與年邁老騎士身上試驗突變藥劑皆告失敗——直到他在瘟疫肆虐的村莊救下一名瀕死男童，發現必須先以稀釋草藥引導並選擇<strong>年幼具可塑性的孩童</strong>才能承受劇烈突變。最終，他收養的少年奇蹟般挺過考驗，成為史上第一位獵魔士原型，奠定了後世青草試煉的殘酷傳統。</p>
+          <p style="font-size:14px;margin:0;color:var(--text-muted);"><strong>宗師（Grandmaster）通關推薦組合</strong>：初始牌組選<strong>蜂群思維（Hive Mind，Lv.25 解鎖）</strong>＋核心金卡<strong>米薇女王（Lv.49 解鎖）</strong>＋藥劑選<strong>煉獄精華（Hellfire Essence，Lv.70 解鎖，開局附隨機強力寶藏）</strong>；前期過渡則用大法師燒瓶（+25 起始能量），遇到高威脅敵人別省阿祖爾法術能量！</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 七、官方視覺與實機畫廊 -->
+    <section class="chapter" id="sec-gallery">
+      <div class="chapter-head">
+        <div class="chapter-num">7</div>
+        <h2>官方視覺與實機截圖畫廊</h2>
+      </div>
+      <p>點擊任一圖片皆可開啟燈箱放大檢視；所有圖片皆內建離線／斷連防破圖備援機制。</p>
+
+      <div class="gallery-grid">
+        <div class="gallery-card" onclick="openImgLightbox(this)">
+          <div class="gallery-img-wrap">
+            <img
+              src="https://www.cdprojekt.com/en/wp-content/uploads-en/2016/06/gwent_keyart_illustrated_1920x1080_en-2.jpg"
+              alt="GWENT 巫師之昆特牌酒館群像官方主視覺"
+              onerror="fallbackImg(this, '酒館群像官方主視覺', 'GWENT: The Witcher Card Game')"
+            />
+          </div>
+          <div class="gallery-cap">
+            <strong>酒館群像官方主視覺</strong>
+            傑洛特、葉奈法、特莉絲、丹德里恩與狂獵之王同桌打牌的經典宣傳海報。
+          </div>
+        </div>
+
+        <div class="gallery-card" onclick="openImgLightbox(this)">
+          <div class="gallery-img-wrap">
+            <img
+              src="https://interfaceingame.com/wp-content/uploads/gwent-the-witcher-card-game/gwent-the-witcher-card-game-board.jpg"
+              alt="GWENT 巫師之昆特牌對戰棋盤實機截圖"
+              onerror="fallbackImg(this, '3D 對戰棋盤實機畫面', '近戰／遠程雙排與領袖模型')"
+            />
+          </div>
+          <div class="gallery-cap">
+            <strong>實機對戰棋盤介面</strong>
+            展示近戰／遠程雙排戰場、3D 領袖模型、左側雙局勝敗寶石與右側分數計分器。
+          </div>
+        </div>
+
+        <div class="gallery-card" onclick="openImgLightbox(this)">
+          <div class="gallery-img-wrap">
+            <img
+              src="https://cdnb.artstation.com/p/assets/images/images/014/472/145/large/grzegorz-przybys-meve.jpg?1544091435"
+              alt="王權的隕落米薇女王官方原畫"
+              onerror="fallbackImg(this, '王權的隕落：白女王米薇', 'Thronebreaker: The Witcher Tales')"
+            />
+          </div>
+          <div class="gallery-cap">
+            <strong>《王權的隕落》米薇女王原畫</strong>
+            單人劇情戰役主角萊里亞與利維亞女王，與昆特牌本體直接連動解鎖多張閃卡。
+          </div>
+        </div>
+
+        <div class="gallery-card" onclick="openImgLightbox(this)">
+          <div class="gallery-img-wrap">
+            <img
+              src="https://www.candb.com/site/candb/images/artwork/Geralt-and-ciri_witcher-3_cd-projekt-red.jpg"
+              alt="傑洛特與希里官方概念原畫"
+              onerror="fallbackImg(this, '傑洛特與希里官方原畫', 'CD PROJEKT RED 經典角色')"
+            />
+          </div>
+          <div class="gallery-cap">
+            <strong>傑洛特與希里經典原畫</strong>
+            昆特牌兩大常駐旅程（Journey）與眾多中立神卡的核心靈魂人物。
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 八、實用技巧與 100% 互動進度清單 -->
+    <section class="chapter" id="sec-checklist">
+      <div class="chapter-head">
+        <div class="chapter-num">8</div>
+        <h2>實戰防呆建議與 100% 攻略互動清單</h2>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:20px;">
+        <div class="subcard">
+          <div class="subcard-title">🧠 高勝率實戰防呆提醒</div>
+          <ul>
+            <li><strong>嚴守 R1 的 7 張手牌線</strong>：若你在 R1 已經領先且手牌剩 7 張，直接讓過即使對手追上，進入 R2 你抽 3 張剛好補滿 10 張，絕不會爆牌虧卡！</li>
+            <li><strong>分散站位防伊格尼（Igni）</strong>：同排總戰力達 20（或以上）且有多張同點大怪時，務必分散擺放於近戰與遠程排，避免被對手一張燒光。</li>
+            <li><strong>打完記得按 GG</strong>：對戰結束點擊「Good Game」能互相贈送少許礦石或碎片，日積月累相當可觀。</li>
+          </ul>
+        </div>
+        <div class="subcard">
+          <div class="subcard-title">💡 新手最常犯的 3 個錯誤</div>
+          <ul>
+            <li><strong>把超過 25 張牌塞進牌組</strong>：覺得每張卡都好用結果塞了 30 張，導致關鍵金卡永遠沉底。</li>
+            <li><strong>R1 不計代價硬拚到底</strong>：為了贏下 R1 交光所有金卡與領袖技能，導致 R3 抽不到致勝點慘敗。</li>
+            <li><strong>太早合成冷門陣營閃卡</strong>：前期隕塵與碎片應以擴充主力牌組與泛用中立神卡為主。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="checklist-header">
+        <h3 style="margin:0;">✅ 互動式攻略進度清單（自動儲存於本機瀏覽器）</h3>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span id="mainProgressText" style="font-weight:700;color:var(--gold-bright);">0 / 16 完成</span>
+          <button class="filter-btn" id="resetChecklistBtn" style="padding:5px 11px;font-size:12.5px;">↺ 重置清單</button>
+        </div>
+      </div>
+
+      <div id="checklistContainer">
+        <div class="check-group-title">一、新手開局與資源設定</div>
+        <label class="check-item"><input type="checkbox" data-id="c1"/><span>完成新手教學並領取 6 大陣營起始牌組</span></label>
+        <label class="check-item"><input type="checkbox" data-id="c2"/><span>將牌組編輯器的「自動分解」設為標準模式，保留 2 張銅卡／1 張金卡</span></label>
+        <label class="check-item"><input type="checkbox" data-id="c3"/><span>點滿藍頁新手獎勵樹，領取免費強勢金卡與陣營卡桶</span></label>
+        <label class="check-item"><input type="checkbox" data-id="c4"/><span>選定 1 個主力陣營，集中用礦石購買該陣營卡桶至銅卡齊全</span></label>
+
+        <div class="check-group-title">二、構組與關鍵神卡收集</div>
+        <label class="check-item"><input type="checkbox" data-id="c5"/><span>打造第一套「剛好 25 張、0 剩餘人口、含 6 張以上 4P 銅卡」的極化牌組</span></label>
+        <label class="check-item"><input type="checkbox" data-id="c6"/><span>合成或解鎖萬用檢索神卡：夢境占卜（Oneiromancy）</span></label>
+        <label class="check-item"><input type="checkbox" data-id="c7"/><span>合成或解鎖萬用解場神卡：科拉茲熱浪（Korathi Heatwave）</span></label>
+        <label class="check-item"><input type="checkbox" data-id="c8"/><span>備齊 4P 針對卡：松鼠（Squirrel）與巫醫（Pellar）以備環境調整</span></label>
+
+        <div class="check-group-title">三、實戰心法與天梯推進</div>
+        <label class="check-item"><input type="checkbox" data-id="c9"/><span>實戰中成功運用「R1 七張手牌讓過線」避免爆牌並奪得卡差</span></label>
+        <label class="check-item"><input type="checkbox" data-id="c10"/><span>成功在後手（Red Coin）打出「平卡贏（Win on Even）」並於 R2 逼牌獲勝</span></label>
+        <label class="check-item"><input type="checkbox" data-id="c11"/><span>開啟並推進至少 1 條常駐旅程（Journey）領取大量鑰匙與外觀</span></label>
+        <label class="check-item"><input type="checkbox" data-id="c12"/><span>天梯打進 Rank 7 以上，進一步挑戰傳說段位 Pro Rank（Rank 0）</span></label>
+
+        <div class="check-group-title">四、Gwentfinity 與單人衍生作</div>
+        <label class="check-item"><input type="checkbox" data-id="c13"/><span>查閱 Gwent.one 與 LerioHub 掌握當月平衡理事會 40 項改動</span></label>
+        <label class="check-item"><input type="checkbox" data-id="c14"/><span>達成資格並在遊戲內參與一次「平衡理事會（Balance Council）」月度投票</span></label>
+        <label class="check-item"><input type="checkbox" data-id="c15"/><span>（選修）通關《王權的隕落》並透過 GOG 帳號連動領取 20+ 張專屬閃卡</span></label>
+        <label class="check-item"><input type="checkbox" data-id="c16"/><span>（選修）體驗《流浪法師》解鎖阿祖爾創造第一位獵魔士的完整過場結局</span></label>
+      </div>
+
+      <h3>外部權威攻略與資料來源</h3>
+      <ul class="source-list">
+        <li><a href="https://leriohub.com/gwent-factions-and-the-best-cards-to-craft-beginners-guide/" target="_blank" rel="noopener">LerioHub：Gwent 六大陣營與新手必合卡指南</a></li>
+        <li><a href="https://leriohub.com/the-best-gwent-decks-meta/" target="_blank" rel="noopener">LerioHub：Gwentfinity 環境分析與最佳牌組</a></li>
+        <li><a href="https://gwent.one/en/cards/" target="_blank" rel="noopener">Gwent.one：全卡牌數值、領袖與語音資料庫</a></li>
+        <li><a href="https://www.reddit.com/r/gwent/comments/1egjleh/gwent_beginner_guide_tips_and_tricks_for_your/" target="_blank" rel="noopener">Reddit r/gwent：新手組牌極化與回合控制教學</a></li>
+        <li><a href="https://forum.gamer.com.tw/C.php?bsn=7364&snA=14217" target="_blank" rel="noopener">巴哈姆特巫師哈啦板：昆特牌入坑資源運用指南</a></li>
+        <li><a href="https://www.ign.com/wikis/thronebreaker-gwent/Thronebreaker_Endings" target="_blank" rel="noopener">IGN Wiki：王權的隕落全角色結局分歧總覽</a></li>
+      </ul>
+    </section>
+  </main>
+</div>
+
+<!-- 燈箱視窗 -->
+<div class="lightbox" id="lightbox" onclick="closeLightbox(event)">
+  <div class="lightbox-inner" id="lightboxInner">
+    <button class="lightbox-close" onclick="closeLightbox(event, true)" aria-label="關閉">×</button>
+    <div id="lightboxBody"></div>
+  </div>
+</div>
+
+<script>
+  // 1. 防破圖備援機制：外部圖床失效時自動轉為內嵌繁體中文 SVG 紋章卡片
+  function fallbackImg(img, title, subtitle) {
+    if (img.dataset.fallbackDone) return;
+    img.dataset.fallbackDone = "1";
+    const svg = `
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450">
+        <defs>
+          <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#1c2230"/>
+            <stop offset="55%" stop-color="#131720"/>
+            <stop offset="100%" stop-color="#271f14"/>
+          </linearGradient>
+        </defs>
+        <rect width="800" height="450" fill="url(#g)"/>
+        <rect x="20" y="20" width="760" height="410" rx="16" fill="none" stroke="#d4a84b" stroke-width="2" stroke-opacity="0.55"/>
+        <polygon points="400,72 452,102 452,162 400,192 348,162 348,102" fill="#181d27" stroke="#d4a84b" stroke-width="3"/>
+        <path d="M380 112 L400 96 L420 112 L412 152 L400 164 L388 152 Z" fill="#d4a84b"/>
+        <text x="400" y="254" fill="#f0ca72" font-size="34" font-family="Noto Serif TC, serif" font-weight="700" text-anchor="middle">${title}</text>
+        <text x="400" y="298" fill="#a9a295" font-size="20" font-family="Noto Sans TC, sans-serif" text-anchor="middle">${subtitle}</text>
+        <text x="400" y="362" fill="#38b2ac" font-size="14" font-family="Noto Sans TC, sans-serif" text-anchor="middle">離線視覺紋章備援模式</text>
+      </svg>
+    `.trim();
+    img.src = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
+  }
+
+  // 2. 深淺模式切換
+  const themeBtn = document.getElementById("themeBtn");
+  const savedTheme = localStorage.getItem("gwent_guide_theme") || "dark";
+  document.documentElement.setAttribute("data-theme", savedTheme);
+  updateThemeBtn(savedTheme);
+
+  function updateThemeBtn(t) {
+    themeBtn.textContent = t === "dark" ? "☀️ 護眼淺色" : "🌙 深色模式";
+  }
+  themeBtn.addEventListener("click", () => {
+    const cur = document.documentElement.getAttribute("data-theme");
+    const next = cur === "dark" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    localStorage.setItem("gwent_guide_theme", next);
+    updateThemeBtn(next);
+  });
+
+  // 3. 閱讀進度條與目錄高亮
+  const progressBar = document.getElementById("progress-bar");
+  const sections = document.querySelectorAll("section.chapter");
+  const tocLinks = document.querySelectorAll("#tocList a");
+
+  window.addEventListener("scroll", () => {
+    const scrollTop = window.scrollY;
+    const docH = document.documentElement.scrollHeight - window.innerHeight;
+    progressBar.style.width = (docH > 0 ? (scrollTop / docH) * 100 : 0) + "%";
+
+    let current = "";
+    sections.forEach(sec => {
+      if (scrollTop >= sec.offsetTop - 130) current = sec.id;
+    });
+    tocLinks.forEach(a => {
+      a.classList.toggle("active", a.getAttribute("href") === "#" + current);
+    });
+  });
+
+  // 4. 手機版目錄開關
+  const sidebar = document.getElementById("sidebar");
+  const backdrop = document.getElementById("backdrop");
+  const mobileTocBtn = document.getElementById("mobileTocBtn");
+
+  function toggleSidebar(forceClose = false) {
+    const open = forceClose ? false : !sidebar.classList.contains("open");
+    sidebar.classList.toggle("open", open);
+    backdrop.classList.toggle("open", open);
+  }
+  mobileTocBtn.addEventListener("click", () => toggleSidebar());
+  backdrop.addEventListener("click", () => toggleSidebar(true));
+  tocLinks.forEach(a => a.addEventListener("click", () => toggleSidebar(true)));
+
+  // 5. 陣營分類篩選
+  const filterBtns = document.querySelectorAll("#factionFilter .filter-btn");
+  const factionCards = document.querySelectorAll("#factionGrid .faction-card");
+  filterBtns.forEach(btn => {
+    btn.addEventListener("click", () => {
+      filterBtns.forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      const filter = btn.dataset.filter;
+      factionCards.forEach(card => {
+        if (filter === "all") {
+          card.classList.remove("hidden");
+        } else {
+          const tags = (card.dataset.tags || "").split(" ");
+          card.classList.toggle("hidden", !tags.includes(filter));
+        }
+      });
+    });
+  });
+
+  // 6. 劇情頁籤切換
+  const tabBtns = document.querySelectorAll("#loreTabs .tab-btn");
+  const tabPanels = document.querySelectorAll(".tab-panel");
+  tabBtns.forEach(btn => {
+    btn.addEventListener("click", () => {
+      tabBtns.forEach(b => b.classList.remove("active"));
+      tabPanels.forEach(p => p.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById(btn.dataset.tab).classList.add("active");
+    });
+  });
+
+  // 7. 劇透防雷開關
+  const spoilerBtn = document.getElementById("spoilerBtn");
+  const spoilerContent = document.getElementById("spoilerContent");
+  spoilerBtn.addEventListener("click", () => {
+    const isBlurred = spoilerContent.classList.toggle("blurred");
+    spoilerBtn.textContent = isBlurred ? "👁️ 點擊解除防雷遮罩" : "🙈 重新隱藏劇透內容";
+  });
+
+  // 8. 互動式 Checklist（localStorage 存檔）
+  const STORAGE_KEY = "gwent_guide_checklist_v1";
+  const checkboxes = document.querySelectorAll('#checklistContainer input[type="checkbox"]');
+  const mainProgressText = document.getElementById("mainProgressText");
+  const sideProgressText = document.getElementById("sideProgressText");
+  const sideProgressBar = document.getElementById("sideProgressBar");
+
+  function loadChecklist() {
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); } catch (e) {}
+    checkboxes.forEach(cb => {
+      cb.checked = !!saved[cb.dataset.id];
+      cb.closest(".check-item").classList.toggle("done", cb.checked);
+    });
+    updateProgress();
+  }
+
+  function updateProgress() {
+    const state = {};
+    let done = 0;
+    checkboxes.forEach(cb => {
+      state[cb.dataset.id] = cb.checked;
+      cb.closest(".check-item").classList.toggle("done", cb.checked);
+      if (cb.checked) done++;
+    });
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const total = checkboxes.length;
+    const pct = Math.round((done / total) * 100);
+    mainProgressText.textContent = `${done} / ${total} 完成 (${pct}%)`;
+    sideProgressText.textContent = `${pct}%`;
+    sideProgressBar.style.width = `${pct}%`;
+  }
+
+  checkboxes.forEach(cb => cb.addEventListener("change", updateProgress));
+  document.getElementById("resetChecklistBtn").addEventListener("click", () => {
+    checkboxes.forEach(cb => cb.checked = false);
+    updateProgress();
+  });
+  loadChecklist();
+
+  // 9. 圖片與 SVG 燈箱放大
+  const lightbox = document.getElementById("lightbox");
+  const lightboxBody = document.getElementById("lightboxBody");
+
+  function openImgLightbox(card) {
+    const img = card.querySelector("img");
+    lightboxBody.innerHTML = `<img src="${img.src}" alt="${img.alt}" style="border-radius:8px;"/>`;
+    lightbox.classList.add("open");
+  }
+  function openSvgLightbox(svgEl) {
+    const clone = svgEl.cloneNode(true);
+    clone.removeAttribute("onclick");
+    clone.style.minWidth = "auto";
+    clone.style.width = "min(960px, 88vw)";
+    lightboxBody.innerHTML = "";
+    lightboxBody.appendChild(clone);
+    lightbox.classList.add("open");
+  }
+  function closeLightbox(e, force = false) {
+    if (force || e.target === lightbox) {
+      lightbox.classList.remove("open");
+      lightboxBody.innerHTML = "";
+    }
+  }
+</script>
+</body>
+</html>
