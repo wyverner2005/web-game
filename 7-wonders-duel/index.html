@@ -328,7 +328,6 @@
 
           <!-- Center Main Tabletop -->
           <div id="board-center" class="flex flex-col gap-2 min-w-0">
-        <div id="hud-opponent" class="panel rounded-xl px-2.5 py-2"></div>
         <div id="resource-comparison" class="panel rounded-xl px-2.5 py-2"></div>
 
         <!-- Conflict Track + Progress Tokens -->
@@ -361,6 +360,8 @@
             <ol id="duel-action-list" class="grid gap-1.5 max-h-64 overflow-y-auto pr-1"></ol>
           </details>
         </section>
+
+        <div id="hud-opponent" class="panel rounded-xl px-2.5 py-2"></div>
 
         <!-- Center Stage: Setup / Leader Draft / Wonder Draft / Recruitment / Pyramid -->
         <div id="center-stage" class="panel rounded-xl p-2 relative overflow-hidden"></div>
@@ -3076,7 +3077,7 @@
             <span class="text-amber-400">${COIN_ICON}${p.coins}</span>
             <span class="text-emerald-400">🔬${Object.keys(sci).length}/6</span>
             <span class="text-sky-300">🏛️${builtW}/${p.wonders.length}</span>
-            <span class="text-amber-200">🏆${score.total}</span>
+            <span class="inline-flex items-center whitespace-nowrap rounded-md border border-amber-400/40 px-1.5 py-0.5" style="color:var(--text-main)" data-hud-score title="${state.phase === 'gameover' ? '終局分數' : '目前預估分數'}">🏆 ${score.total} 分</span>
           </div>
         </div>
         ${badges.length ? `<div class="mt-1 text-right text-[12px] font-bold text-amber-300">${badges.join(' · ')}</div>` : ''}
