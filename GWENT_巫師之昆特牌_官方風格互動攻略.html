@@ -25,6 +25,7 @@
     --sidebar-w: 252px;
     --font-sans: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
     --font-serif: "Noto Serif TC", "PMingLiU", Georgia, serif;
+    --gwent-fs: 1.125;
   }
 
   [data-theme="light"] {
@@ -53,7 +54,7 @@
     background: var(--bg);
     color: var(--text);
     line-height: 1.72;
-    font-size: 16px;
+    font-size: calc(16px * var(--gwent-fs));
     overflow-x: hidden;
     transition: background 0.25s ease, color 0.25s ease;
   }
@@ -84,7 +85,7 @@
     border: 1px solid var(--border-strong);
     padding: 7px 14px;
     border-radius: 999px;
-    font-size: 13px;
+    font-size: calc(13px * var(--gwent-fs));
     font-weight: 600;
     cursor: pointer;
     box-shadow: var(--shadow);
@@ -132,13 +133,13 @@
   }
   .brand-title {
     font-family: var(--font-serif);
-    font-size: 16px;
+    font-size: calc(16px * var(--gwent-fs));
     font-weight: 700;
     color: var(--gold-bright);
     line-height: 1.25;
   }
   .brand-sub {
-    font-size: 11px;
+    font-size: calc(11px * var(--gwent-fs));
     color: var(--text-muted);
     letter-spacing: 0.04em;
   }
@@ -157,7 +158,7 @@
     border-radius: 9px;
     color: var(--text-muted);
     text-decoration: none;
-    font-size: 13.5px;
+    font-size: calc(13.5px * var(--gwent-fs));
     font-weight: 500;
     transition: all 0.18s ease;
   }
@@ -166,7 +167,7 @@
     color: var(--gold-bright);
   }
   .toc-num {
-    font-size: 11px;
+    font-size: calc(11px * var(--gwent-fs));
     font-weight: 700;
     color: var(--gold);
     width: 20px;
@@ -177,7 +178,7 @@
     border: 1px solid var(--border);
     border-radius: 10px;
     padding: 12px;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--gwent-fs));
   }
   .mini-bar-wrap {
     height: 7px;
@@ -253,7 +254,7 @@
     gap: 5px;
     padding: 3px 10px;
     border-radius: 999px;
-    font-size: 12px;
+    font-size: calc(12px * var(--gwent-fs));
     font-weight: 700;
     letter-spacing: 0.03em;
     border: 1px solid rgba(240, 202, 114, 0.45);
@@ -271,14 +272,14 @@
   .hero h1 {
     margin: 0 0 8px;
     font-family: var(--font-serif);
-    font-size: clamp(24px, 3.6vw, 38px);
+    font-size: clamp(calc(24px * var(--gwent-fs)), 3.6vw, calc(38px * var(--gwent-fs)));
     line-height: 1.22;
     letter-spacing: 0.02em;
     text-shadow: 0 3px 14px rgba(0,0,0,0.75);
   }
   .hero p {
     margin: 0;
-    font-size: 15px;
+    font-size: calc(15px * var(--gwent-fs));
     color: #dfd8c8;
     max-width: 760px;
   }
@@ -298,19 +299,19 @@
     padding: 13px 14px;
   }
   .kpi-label {
-    font-size: 12px;
+    font-size: calc(12px * var(--gwent-fs));
     color: var(--text-muted);
     margin-bottom: 4px;
   }
   .kpi-val {
     font-family: var(--font-serif);
-    font-size: 20px;
+    font-size: calc(20px * var(--gwent-fs));
     font-weight: 700;
     color: var(--gold-bright);
     line-height: 1.25;
   }
   .kpi-note {
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--gwent-fs));
     color: var(--text-muted);
     margin-top: 3px;
   }
@@ -338,7 +339,7 @@
     background: linear-gradient(135deg, var(--gold), #8f6414);
     color: #12100b;
     font-weight: 800;
-    font-size: 15px;
+    font-size: calc(15px * var(--gwent-fs));
     display: flex;
     align-items: center;
     justify-content: center;
@@ -347,12 +348,12 @@
   .chapter h2 {
     margin: 0;
     font-family: var(--font-serif);
-    font-size: clamp(19px, 2.2vw, 24px);
+    font-size: clamp(calc(19px * var(--gwent-fs)), 2.2vw, calc(24px * var(--gwent-fs)));
     color: var(--gold-bright);
   }
   h3 {
     margin: 22px 0 10px;
-    font-size: 17px;
+    font-size: calc(17px * var(--gwent-fs));
     color: var(--text);
     display: flex;
     align-items: center;
@@ -361,7 +362,7 @@
   h3::before {
     content: "◆";
     color: var(--gold);
-    font-size: 12px;
+    font-size: calc(12px * var(--gwent-fs));
   }
   p { margin: 0 0 12px; }
   a { color: var(--teal); text-decoration: none; }
@@ -392,7 +393,7 @@
   }
   .subcard-title {
     font-weight: 700;
-    font-size: 15.5px;
+    font-size: calc(15.5px * var(--gwent-fs));
     color: var(--gold-bright);
     margin-bottom: 8px;
     display: flex;
@@ -404,7 +405,7 @@
     margin: 6px 0 0;
     padding-left: 18px;
   }
-  .subcard li { margin-bottom: 5px; font-size: 14.5px; }
+  .subcard li { margin-bottom: 5px; font-size: calc(14.5px * var(--gwent-fs)); }
 
   /* 提醒框 */
   .callout {
@@ -413,7 +414,7 @@
     padding: 13px 16px;
     border-radius: 0 10px 10px 0;
     margin: 14px 0;
-    font-size: 14.5px;
+    font-size: calc(14.5px * var(--gwent-fs));
   }
   .callout.teal {
     border-left-color: var(--teal);
@@ -437,7 +438,7 @@
     border: 1px solid var(--border);
     padding: 7px 14px;
     border-radius: 999px;
-    font-size: 13.5px;
+    font-size: calc(13.5px * var(--gwent-fs));
     font-weight: 600;
     cursor: pointer;
     transition: all 0.18s ease;
@@ -475,12 +476,12 @@
   }
   .faction-name {
     font-family: var(--font-serif);
-    font-size: 17px;
+    font-size: calc(17px * var(--gwent-fs));
     font-weight: 700;
     color: var(--text);
   }
   .tag-chip {
-    font-size: 11.5px;
+    font-size: calc(11.5px * var(--gwent-fs));
     padding: 2px 8px;
     border-radius: 999px;
     background: rgba(212,168,75,0.14);
@@ -494,7 +495,7 @@
     gap: 6px;
   }
   .kw {
-    font-size: 12px;
+    font-size: calc(12px * var(--gwent-fs));
     padding: 2px 8px;
     border-radius: 6px;
     background: var(--bg-card);
@@ -520,11 +521,11 @@
   }
   .svg-title {
     font-weight: 700;
-    font-size: 14.5px;
+    font-size: calc(14.5px * var(--gwent-fs));
     color: var(--gold-bright);
   }
   .svg-hint {
-    font-size: 12px;
+    font-size: calc(12px * var(--gwent-fs));
     color: var(--text-muted);
   }
   .svg-scroll {
@@ -547,7 +548,7 @@
   table.gwent-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 14.5px;
+    font-size: calc(14.5px * var(--gwent-fs));
   }
   table.gwent-table th {
     text-align: left;
@@ -581,7 +582,7 @@
     color: var(--text-muted);
     padding: 8px 15px;
     border-radius: 9px;
-    font-size: 14px;
+    font-size: calc(14px * var(--gwent-fs));
     font-weight: 600;
     cursor: pointer;
     transition: all 0.2s ease;
@@ -614,7 +615,7 @@
     border: none;
     padding: 8px 15px;
     border-radius: 8px;
-    font-size: 13.5px;
+    font-size: calc(13.5px * var(--gwent-fs));
     font-weight: 700;
     cursor: pointer;
   }
@@ -660,7 +661,7 @@
   }
   .gallery-cap {
     padding: 10px 14px;
-    font-size: 13.5px;
+    font-size: calc(13.5px * var(--gwent-fs));
     color: var(--text-muted);
   }
   .gallery-cap strong {
@@ -679,7 +680,7 @@
     margin-bottom: 14px;
   }
   .check-group-title {
-    font-size: 14px;
+    font-size: calc(14px * var(--gwent-fs));
     font-weight: 700;
     color: var(--teal);
     margin: 16px 0 8px;
@@ -725,7 +726,7 @@
     border: 1px solid var(--border);
     border-radius: 9px;
     padding: 10px 13px;
-    font-size: 13.5px;
+    font-size: calc(13.5px * var(--gwent-fs));
   }
 
   /* 燈箱 */
@@ -765,7 +766,7 @@
     border: none;
     border-radius: 999px;
     width: 32px; height: 32px;
-    font-size: 18px;
+    font-size: calc(18px * var(--gwent-fs));
     cursor: pointer;
   }
 
@@ -782,7 +783,7 @@
     border-radius: 999px;
     padding: 11px 16px;
     font-weight: 800;
-    font-size: 14px;
+    font-size: calc(14px * var(--gwent-fs));
     box-shadow: 0 8px 22px rgba(0,0,0,0.45);
     cursor: pointer;
   }
@@ -845,7 +846,7 @@
     table.gwent-table td:last-child { border-bottom: none; }
     table.gwent-table td::before {
       content: attr(data-label);
-      font-size: 12px;
+      font-size: calc(12px * var(--gwent-fs));
       font-weight: 700;
       color: var(--gold-bright);
     }
@@ -856,6 +857,9 @@
 <div id="progress-bar"></div>
 
 <div class="topbar">
+  <button class="btn-pill" id="fontDecrease" title="字體縮小">A-</button>
+  <button class="btn-pill" id="fontReset" title="字體回到預設大小">A</button>
+  <button class="btn-pill" id="fontIncrease" title="字體放大">A+</button>
   <button class="btn-pill" id="themeBtn" title="切換深色／護眼淺色模式">🌙 深色模式</button>
 </div>
 
@@ -1042,11 +1046,11 @@
             <div class="faction-name">👹 怪獸（Monsters / MO）</div>
             <span class="tag-chip">新手最推・純粹暴力</span>
           </div>
-          <p style="font-size:14.5px;margin:0;">互動最少、專注於堆疊己方超大點數與鋪場，操作直觀容錯率高，是新手上分最快的起手陣營。</p>
+          <p style="font-size: calc(14.5px * var(--gwent-fs));margin:0;">互動最少、專注於堆疊己方超大點數與鋪場，操作直觀容錯率高，是新手上分最快的起手陣營。</p>
           <div class="kw-list">
             <span class="kw">成長 Thrive</span><span class="kw">遺願 Deathwish</span><span class="kw">吞噬 Consume</span><span class="kw">統治 Dominance</span><span class="kw">白霜 Frost</span>
           </div>
-          <div style="font-size:13.5px;color:var(--text-muted);">
+          <div style="font-size: calc(13.5px * var(--gwent-fs));color:var(--text-muted);">
             <strong>主流流派</strong>：純白霜狂獵（Devotion Frost）、遺願吞噬、吸血鬼流血。<br/>
             <strong>優先合卡</strong>：歐茲瑞爾、老矛頭、狄拉夫：高等吸血鬼。
           </div>
@@ -1058,11 +1062,11 @@
             <div class="faction-name">🛡️ 北方領域（Northern Realms / NR）</div>
             <span class="tag-chip">引擎連鎖・長局霸主</span>
           </div>
-          <p style="font-size:14.5px;margin:0;">擅長架設多組「引擎」每回合滾雪球產點，重視預判對手解牌並提前保護己方核心單位。</p>
+          <p style="font-size: calc(14.5px * var(--gwent-fs));margin:0;">擅長架設多組「引擎」每回合滾雪球產點，重視預判對手解牌並提前保護己方核心單位。</p>
           <div class="kw-list">
             <span class="kw">指令 Order</span><span class="kw">狂熱 Zeal</span><span class="kw">護甲 Armor</span><span class="kw">決鬥 Duel</span><span class="kw">優雅 Grace</span>
           </div>
-          <div style="font-size:13.5px;color:var(--text-muted);">
+          <div style="font-size: calc(13.5px * var(--gwent-fs));color:var(--text-muted);">
             <strong>主流流派</strong>：攻城器械（Stockpile Siege）、騎士優雅、北方獵魔士。<br/>
             <strong>優先合卡</strong>：水陸兩棲突襲（Amphibious Assault）、拉多維德、攻城大師。
           </div>
@@ -1074,11 +1078,11 @@
             <div class="faction-name">🏹 松鼠黨（Scoia'tael / ST）</div>
             <span class="tag-chip">靈活多變・種族協同</span>
           </div>
-          <p style="font-size:14.5px;margin:0;">集結精靈、矮人、樹精與龍族，擅長位移連擊、手牌增益、自然法術與覆蓋陷阱心理戰。</p>
+          <p style="font-size: calc(14.5px * var(--gwent-fs));margin:0;">集結精靈、矮人、樹精與龍族，擅長位移連擊、手牌增益、自然法術與覆蓋陷阱心理戰。</p>
           <div class="kw-list">
             <span class="kw">和諧 Harmony</span><span class="kw">共生 Symbiosis</span><span class="kw">位移 Movement</span><span class="kw">陷阱 Traps</span><span class="kw">手牌增益</span>
           </div>
-          <div style="font-size:13.5px;color:var(--text-muted);">
+          <div style="font-size: calc(13.5px * var(--gwent-fs));color:var(--text-muted);">
             <strong>主流流派</strong>：和諧種族、共生自然法術、精靈埋伏陷阱、瑪哈坎矮人。<br/>
             <strong>優先合卡</strong>：森林呼喚、瑪哈坎隘口、備用計畫（Backup Plan）。
           </div>
@@ -1090,11 +1094,11 @@
             <div class="faction-name">🪓 史凱利格（Skellige / SK）</div>
             <span class="tag-chip">攻守兼備・墓地復活</span>
           </div>
-          <p style="font-size:14.5px;margin:0;">維京戰士與海盜風格，一邊造成傷害觸發嗜血，一邊透過棄牌濾抽與墓地復活實現極高穩定度。</p>
+          <p style="font-size: calc(14.5px * var(--gwent-fs));margin:0;">維京戰士與海盜風格，一邊造成傷害觸發嗜血，一邊透過棄牌濾抽與墓地復活實現極高穩定度。</p>
           <div class="kw-list">
             <span class="kw">嗜血 Bloodthirst</span><span class="kw">狂暴 Berserk</span><span class="kw">棄牌 Discard</span><span class="kw">復活 Resurrect</span><span class="kw">海盜護甲</span>
           </div>
-          <div style="font-size:13.5px;color:var(--text-muted);">
+          <div style="font-size: calc(13.5px * var(--gwent-fs));color:var(--text-muted);">
             <strong>主流流派</strong>：戰士突襲（Blaze of Glory / Patricidal Fury）、海盜與船隻、自殘德魯伊。<br/>
             <strong>優先合卡</strong>：凱爾卓（Kaer Trolde）、芙蕾雅的祝福、血鷹（Blood Eagle）。
           </div>
@@ -1106,11 +1110,11 @@
             <div class="faction-name">☀️ 尼弗迦德（Nilfgaard / NG）</div>
             <span class="tag-chip">人氣最高・干擾與反制</span>
           </div>
-          <p style="font-size:14.5px;margin:0;">帝國陰謀家，專精鎖定、毒殺、間諜、竊取與「複製對手牌組來打敗對手」，每場體驗都截然不同。</p>
+          <p style="font-size: calc(14.5px * var(--gwent-fs));margin:0;">帝國陰謀家，專精鎖定、毒殺、間諜、竊取與「複製對手牌組來打敗對手」，每場體驗都截然不同。</p>
           <div class="kw-list">
             <span class="kw">同化 Assimilate</span><span class="kw">鎖定 Lock</span><span class="kw">間諜 Spy</span><span class="kw">蠱毒 Poison</span><span class="kw">俘虜 Seize</span>
           </div>
-          <div style="font-size:13.5px;color:var(--text-muted);">
+          <div style="font-size: calc(13.5px * var(--gwent-fs));color:var(--text-muted);">
             <strong>主流流派</strong>：同化雙重十字（Double Cross）、貴族狀態舞會（Aristocrats）、士兵控制。<br/>
             <strong>優先合卡</strong>：布拉森斯、阿托里烏斯·維戈、假面舞會（Masquerade Ball）。
           </div>
@@ -1122,11 +1126,11 @@
             <div class="faction-name">💰 辛迪加（Syndicate / SY）</div>
             <span class="tag-chip">最高難度・金幣經濟</span>
           </div>
-          <p style="font-size:14.5px;margin:0;">諾維格瑞地下幫派，獨創「金幣（Coins）」次級資源系統（最多存 9 枚、跨局保留一半），極度考驗精算能力，不建議純新手第一套就碰。</p>
+          <p style="font-size: calc(14.5px * var(--gwent-fs));margin:0;">諾維格瑞地下幫派，獨創「金幣（Coins）」次級資源系統（最多存 9 枚、跨局保留一半），極度考驗精算能力，不建議純新手第一套就碰。</p>
           <div class="kw-list">
             <span class="kw">利潤 Profit</span><span class="kw">費用 Fee</span><span class="kw">囤積 Hoard</span><span class="kw">懸賞 Bounty</span><span class="kw">罪行 Crime</span>
           </div>
-          <div style="font-size:13.5px;color:var(--text-muted);">
+          <div style="font-size: calc(13.5px * var(--gwent-fs));color:var(--text-muted);">
             <strong>主流流派</strong>：罪行惡習（Vice）、懸賞獵殺、火誓者鋪場、幫派聯盟。<br/>
             <strong>優先合卡</strong>：維瓦爾第銀行、小霍森（Whoreson Junior）、雅各、魔術師蠟燭。
           </div>
@@ -1205,32 +1209,32 @@
       <div class="grid-3">
         <div class="subcard">
           <div class="subcard-title">📚 Gwent.one 卡牌庫</div>
-          <p style="font-size:13.5px;">最完整且每月隨平衡理事會即時更新的卡牌資料庫，內建全卡面原畫、領袖技能與角色原聲語音。</p>
+          <p style="font-size: calc(13.5px * var(--gwent-fs));">最完整且每月隨平衡理事會即時更新的卡牌資料庫，內建全卡面原畫、領袖技能與角色原聲語音。</p>
           <a href="https://gwent.one/en/cards/" target="_blank" rel="noopener">前往 Gwent.one 資料庫 →</a>
         </div>
         <div class="subcard">
           <div class="subcard-title">🃏 PlayGwent 官方牌組庫</div>
-          <p style="font-size:13.5px;">官方牌組分享平台，登入 GOG 帳號後可直接「一鍵匯入牌組」至遊戲內，省去手動抄牌時間。</p>
+          <p style="font-size: calc(13.5px * var(--gwent-fs));">官方牌組分享平台，登入 GOG 帳號後可直接「一鍵匯入牌組」至遊戲內，省去手動抄牌時間。</p>
           <a href="https://www.playgwent.com/en/decks/" target="_blank" rel="noopener">前往 PlayGwent 牌組庫 →</a>
         </div>
         <div class="subcard">
           <div class="subcard-title">📊 LerioHub 數學與版本評析</div>
-          <p style="font-size:13.5px;">頂尖職業選手 Lerio 持續更新至今的深度網站，包含每月平衡理事會 40 項改動解讀與新手必合卡指南。</p>
+          <p style="font-size: calc(13.5px * var(--gwent-fs));">頂尖職業選手 Lerio 持續更新至今的深度網站，包含每月平衡理事會 40 項改動解讀與新手必合卡指南。</p>
           <a href="https://leriohub.com/" target="_blank" rel="noopener">前往 LerioHub 攻略站 →</a>
         </div>
         <div class="subcard">
           <div class="subcard-title">📋 Shinmiri 全流派總表</div>
-          <p style="font-size:13.5px;">知名賽評 Shinmiri 維護的雲端試算表，收錄全陣營數十套現行可用流派與牌組連結（由 r/gwent 社群置頂推薦）。</p>
+          <p style="font-size: calc(13.5px * var(--gwent-fs));">知名賽評 Shinmiri 維護的雲端試算表，收錄全陣營數十套現行可用流派與牌組連結（由 r/gwent 社群置頂推薦）。</p>
           <a href="https://www.reddit.com/r/gwent/comments/1p1q0lr/shinmiris_master_decklist_spreadsheet/" target="_blank" rel="noopener">檢視 Shinmiri 總表貼文 →</a>
         </div>
         <div class="subcard">
           <div class="subcard-title">💬 r/gwent 社群與投票聯盟</div>
-          <p style="font-size:13.5px;">每月結算前會由社群整理平衡理事會結果預告，並有大量新手健檢與最新牌組討論。</p>
+          <p style="font-size: calc(13.5px * var(--gwent-fs));">每月結算前會由社群整理平衡理事會結果預告，並有大量新手健檢與最新牌組討論。</p>
           <a href="https://www.reddit.com/r/gwent/" target="_blank" rel="noopener">前往 Reddit r/gwent →</a>
         </div>
         <div class="subcard">
           <div class="subcard-title">🎮 Steam 官方商店頁面</div>
-          <p style="font-size:13.5px;">支援 PC（Steam／GOG）、iOS 與 Android 跨平台進度互通，隨時可在手機與電腦無縫接軌對戰。</p>
+          <p style="font-size: calc(13.5px * var(--gwent-fs));">支援 PC（Steam／GOG）、iOS 與 Android 跨平台進度互通，隨時可在手機與電腦無縫接軌對戰。</p>
           <a href="https://store.steampowered.com/app/1284410" target="_blank" rel="noopener">前往 Steam 商店頁 →</a>
         </div>
       </div>
@@ -1318,19 +1322,19 @@
       <div class="grid-2">
         <div class="subcard">
           <div class="subcard-title">階段 1（第 1～3 天）｜熟悉規則與新手樹</div>
-          <p style="font-size:14.5px;margin:0;">打完教學關卡取得 6 套基礎牌組，先打標準模式（Classic／Rank 30～25）熟悉出牌節奏。將初期鑰匙全部投入<strong>藍頁新手獎勵樹</strong>，快速領取免費強勢金卡與陣營卡桶。</p>
+          <p style="font-size: calc(14.5px * var(--gwent-fs));margin:0;">打完教學關卡取得 6 套基礎牌組，先打標準模式（Classic／Rank 30～25）熟悉出牌節奏。將初期鑰匙全部投入<strong>藍頁新手獎勵樹</strong>，快速領取免費強勢金卡與陣營卡桶。</p>
         </div>
         <div class="subcard">
           <div class="subcard-title">階段 2（第 1～2 週）｜專攻單一陣營成型</div>
-          <p style="font-size:14.5px;margin:0;">挑出最順手的 1 個陣營（新手首推怪獸或史凱利格），用礦石集中買該陣營卡桶，配合碎片依「先關鍵金卡、後濾牌卡」順序升級至完整 25 張極化配置。</p>
+          <p style="font-size: calc(14.5px * var(--gwent-fs));margin:0;">挑出最順手的 1 個陣營（新手首推怪獸或史凱利格），用礦石集中買該陣營卡桶，配合碎片依「先關鍵金卡、後濾牌卡」順序升級至完整 25 張極化配置。</p>
         </div>
         <div class="subcard">
           <div class="subcard-title">階段 3（第 3～4 週）｜補齊中立泛用神卡</div>
-          <p style="font-size:14.5px;margin:0;">優先合成泛用中立核心：<strong>夢境占卜（Oneiromancy）</strong>、<strong>科拉茲熱浪（Korathi Heatwave）</strong>、<strong>松鼠（Squirrel）</strong>，即可無痛跨陣營組建第 2 套與第 3 套牌組，輕鬆衝刺 R7 至 R1。</p>
+          <p style="font-size: calc(14.5px * var(--gwent-fs));margin:0;">優先合成泛用中立核心：<strong>夢境占卜（Oneiromancy）</strong>、<strong>科拉茲熱浪（Korathi Heatwave）</strong>、<strong>松鼠（Squirrel）</strong>，即可無痛跨陣營組建第 2 套與第 3 套牌組，輕鬆衝刺 R7 至 R1。</p>
         </div>
         <div class="subcard">
           <div class="subcard-title">階段 4（進階長期）｜傳說段位與平衡理事會</div>
-          <p style="font-size:14.5px;margin:0;">打上 Rank 0（Pro Rank）後，改以 4 個不同陣營各自打滿 25 場累積 <strong>fMMR</strong> 爭奪天梯排名；達成投票資格（Pro Rank 或當季贏得 25 場排位）即可參與每月<strong>平衡理事會</strong>投票！</p>
+          <p style="font-size: calc(14.5px * var(--gwent-fs));margin:0;">打上 Rank 0（Pro Rank）後，改以 4 個不同陣營各自打滿 25 場累積 <strong>fMMR</strong> 爭奪天梯排名；達成投票資格（Pro Rank 或當季贏得 25 場排位）即可參與每月<strong>平衡理事會</strong>投票！</p>
         </div>
       </div>
     </section>
@@ -1353,11 +1357,11 @@
         <div class="grid-2">
           <div class="subcard">
             <div class="subcard-title">📖 旅程（Journeys）常駐劇情</div>
-            <p style="font-size:14.5px;margin:0;">以每週章節插畫與故事補完經典角色幕後篇章，包含：<strong>傑洛特與丹德里恩</strong>的冒險、<strong>希里</strong>穿梭時空之旅、<strong>阿祖爾</strong>的煉金秘辛、<strong>葉奈法</strong>與<strong>特莉絲</strong>的法師往事、以及<strong>雷吉斯</strong>的吸血鬼過往。</p>
+            <p style="font-size: calc(14.5px * var(--gwent-fs));margin:0;">以每週章節插畫與故事補完經典角色幕後篇章，包含：<strong>傑洛特與丹德里恩</strong>的冒險、<strong>希里</strong>穿梭時空之旅、<strong>阿祖爾</strong>的煉金秘辛、<strong>葉奈法</strong>與<strong>特莉絲</strong>的法師往事、以及<strong>雷吉斯</strong>的吸血鬼過往。</p>
           </div>
           <div class="subcard">
             <div class="subcard-title">📜 獎勵冊（Reward Book）隱藏檔案</div>
-            <p style="font-size:14.5px;margin:0;">每解鎖一個「羊皮紙劇情節點」，都會揭露《巫師 3》未曾詳述的陣營領袖秘辛（如拉多維德瘋狂的起因、恩希爾大帝的宮廷政變、史凱利格各氏族血仇與諾維格瑞黑幫崛起）。</p>
+            <p style="font-size: calc(14.5px * var(--gwent-fs));margin:0;">每解鎖一個「羊皮紙劇情節點」，都會揭露《巫師 3》未曾詳述的陣營領袖秘辛（如拉多維德瘋狂的起因、恩希爾大帝的宮廷政變、史凱利格各氏族血仇與諾維格瑞黑幫崛起）。</p>
           </div>
         </div>
       </div>
@@ -1391,7 +1395,7 @@
         <p><strong>《巫師之昆特牌：流浪法師》（GWENT: Rogue Mage）</strong>為單人 Roguelike 卡牌構組衍生作，故事設定在《巫師》正傳的數百年前——「天球交會」後怪物橫行大陸的蠻荒時代。</p>
         <div class="subcard">
           <div class="subcard-title">🧪 阿祖爾（Alzur）與第一位獵魔士的誕生</div>
-          <p style="font-size:14.5px;margin:0;">傳奇法師<strong>阿祖爾</strong>與夥伴<strong>莉莉安娜（Lylianna）</strong>深知少數法師無法消滅遍布大陸的魔物，於是決定以禁忌突變藥劑創造「無懼恐懼與弱點的完美獵魔人」。玩家將率領阿祖爾在隨機生成的地圖中擊敗遠古魔物、蒐集突變原與強大法術，見證他歷經無數慘烈實驗失敗後，最終如何打造出首位成功存活的獵魔士原型。</p>
+          <p style="font-size: calc(14.5px * var(--gwent-fs));margin:0;">傳奇法師<strong>阿祖爾</strong>與夥伴<strong>莉莉安娜（Lylianna）</strong>深知少數法師無法消滅遍布大陸的魔物，於是決定以禁忌突變藥劑創造「無懼恐懼與弱點的完美獵魔人」。玩家將率領阿祖爾在隨機生成的地圖中擊敗遠古魔物、蒐集突變原與強大法術，見證他歷經無數慘烈實驗失敗後，最終如何打造出首位成功存活的獵魔士原型。</p>
         </div>
       </div>
 
@@ -1453,7 +1457,7 @@
       <div class="spoiler-bar">
         <div>
           <strong style="color:var(--crimson);">⚠️ 劇透防雷保護已開啟</strong>
-          <div style="font-size:13px;color:var(--text-muted);">下方包含《王權的隕落》全角色生死結局分歧與《流浪法師》真相結局。</div>
+          <div style="font-size: calc(13px * var(--gwent-fs));color:var(--text-muted);">下方包含《王權的隕落》全角色生死結局分歧與《流浪法師》真相結局。</div>
         </div>
         <button class="spoiler-toggle" id="spoilerBtn">👁️ 點擊解除防雷遮罩</button>
       </div>
@@ -1511,8 +1515,8 @@
 
         <h3>《流浪法師（Rogue Mage）》真相結局與宗師難度通關配置</h3>
         <div class="subcard">
-          <p style="font-size:14.5px;margin-bottom:8px;"><strong>故事結局真相</strong>：阿祖爾先後在死刑犯、投毒者與年邁老騎士身上試驗突變藥劑皆告失敗——直到他在瘟疫肆虐的村莊救下一名瀕死男童，發現必須先以稀釋草藥引導並選擇<strong>年幼具可塑性的孩童</strong>才能承受劇烈突變。最終，他收養的少年奇蹟般挺過考驗，成為史上第一位獵魔士原型，奠定了後世青草試煉的殘酷傳統。</p>
-          <p style="font-size:14px;margin:0;color:var(--text-muted);"><strong>宗師（Grandmaster）通關推薦組合</strong>：初始牌組選<strong>蜂群思維（Hive Mind，Lv.25 解鎖）</strong>＋核心金卡<strong>米薇女王（Lv.49 解鎖）</strong>＋藥劑選<strong>煉獄精華（Hellfire Essence，Lv.70 解鎖，開局附隨機強力寶藏）</strong>；前期過渡則用大法師燒瓶（+25 起始能量），遇到高威脅敵人別省阿祖爾法術能量！</p>
+          <p style="font-size: calc(14.5px * var(--gwent-fs));margin-bottom:8px;"><strong>故事結局真相</strong>：阿祖爾先後在死刑犯、投毒者與年邁老騎士身上試驗突變藥劑皆告失敗——直到他在瘟疫肆虐的村莊救下一名瀕死男童，發現必須先以稀釋草藥引導並選擇<strong>年幼具可塑性的孩童</strong>才能承受劇烈突變。最終，他收養的少年奇蹟般挺過考驗，成為史上第一位獵魔士原型，奠定了後世青草試煉的殘酷傳統。</p>
+          <p style="font-size: calc(14px * var(--gwent-fs));margin:0;color:var(--text-muted);"><strong>宗師（Grandmaster）通關推薦組合</strong>：初始牌組選<strong>蜂群思維（Hive Mind，Lv.25 解鎖）</strong>＋核心金卡<strong>米薇女王（Lv.49 解鎖）</strong>＋藥劑選<strong>煉獄精華（Hellfire Essence，Lv.70 解鎖，開局附隨機強力寶藏）</strong>；前期過渡則用大法師燒瓶（+25 起始能量），遇到高威脅敵人別省阿祖爾法術能量！</p>
         </div>
       </div>
     </section>
@@ -1614,7 +1618,7 @@
         <h3 style="margin:0;">✅ 互動式攻略進度清單（自動儲存於本機瀏覽器）</h3>
         <div style="display:flex;align-items:center;gap:10px;">
           <span id="mainProgressText" style="font-weight:700;color:var(--gold-bright);">0 / 16 完成</span>
-          <button class="filter-btn" id="resetChecklistBtn" style="padding:5px 11px;font-size:12.5px;">↺ 重置清單</button>
+          <button class="filter-btn" id="resetChecklistBtn" style="padding:5px 11px;font-size: calc(12.5px * var(--gwent-fs));">↺ 重置清單</button>
         </div>
       </div>
 
@@ -1707,6 +1711,26 @@
     localStorage.setItem("gwent_guide_theme", next);
     updateThemeBtn(next);
   });
+
+  // 2b. 字體大小調整（A- / A / A+），預設 112.5%（內文 18px），localStorage 記憶
+  (function () {
+    var steps = [1, 1.125, 1.25, 1.375, 1.5];
+    var def = 1;
+    var saved = parseFloat(localStorage.getItem("gwent_guide_font_scale"));
+    var idx = steps.indexOf(saved);
+    if (idx < 0) idx = def;
+    function apply() {
+      document.documentElement.style.setProperty("--gwent-fs", steps[idx]);
+      try { localStorage.setItem("gwent_guide_font_scale", String(steps[idx])); } catch (e) {}
+    }
+    apply();
+    var dec = document.getElementById("fontDecrease");
+    var rst = document.getElementById("fontReset");
+    var inc = document.getElementById("fontIncrease");
+    if (dec) dec.addEventListener("click", function () { if (idx > 0) { idx--; apply(); } });
+    if (rst) rst.addEventListener("click", function () { idx = def; apply(); });
+    if (inc) inc.addEventListener("click", function () { if (idx < steps.length - 1) { idx++; apply(); } });
+  })();
 
   // 3. 閱讀進度條與目錄高亮
   const progressBar = document.getElementById("progress-bar");
