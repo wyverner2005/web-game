@@ -411,8 +411,8 @@
     </div>
 
     <!-- Full-Screen Card Zoom Lightbox -->
-    <div id="card-zoom-overlay" class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/90 p-4 backdrop-blur-sm">
-      <div id="card-zoom-box" class="w-full max-w-lg flex flex-col items-center gap-3"></div>
+    <div id="card-zoom-overlay" class="fixed inset-0 z-[70] hidden items-start justify-center overflow-y-auto overscroll-contain bg-black/90 p-4 backdrop-blur-sm">
+      <div id="card-zoom-box" class="my-auto w-full max-w-lg flex flex-col items-center gap-3"></div>
     </div>
   </div>
 
@@ -1901,10 +1901,103 @@
       ov.classList.add('hidden'); ov.classList.remove('flex');
     }
 
-    function openCardZoom({ title, subtitle = '', artUrl = '', badge = '', costHtml = '' }) {
+    const agoraRules = 'https://cdn.svc.asmodee.net/production-rprod/storage/downloads/games/7wonders-duel-agora/en/7dag-rules-en-1624535505VDrdL.pdf';
+    const pantheonRules = 'https://cdn.svc.asmodee.net/production-rprod/storage/downloads/games/7wonders-duel-pantheon/en/7dpa-rules-en-1624535175WPszB.pdf';
+
+    const ORIGINAL_CARD_EFFECTS = {
+      enki: ['從牌上兩枚發展標記中選一枚取得，另一枚歸回盒中。', 11],
+      ishtar: ['提供天平科技符號，和「法律」發展標記的符號相同。', 11],
+      nisaba: ['把蛇標記放在對手的一張綠卡上，取得該卡的科技符號。', 11],
+      astarte: ['在牌上放 7 金，可正常花用，且不受金幣損失影響。終局每剩 1 金得 1 分。', 11],
+      baal: ['從對手城市拿走一張棕卡或灰卡，放進自己的城市。', 11],
+      tanit: ['立刻從銀行拿取 12 金。', 11],
+      aphrodite: ['花環中的 9 代表終局獲得 9 勝利分。', 12],
+      zeus: ['棄置牌陣任一張正面或背面朝上的卡，並取得卡上的標記。', 12],
+      anubis: ['棄掉任一方用來建造奇蹟的那張牌。該奇蹟可重建，先前的即時效果仍保留。', 12],
+      isis: ['從棄牌堆選一張牌，免費用來建造自己的一座奇蹟。', 12],
+      ra: ['把對手一座尚未建造的奇蹟移到自己這邊。', 12],
+      mars: ['兩面盾牌代表衝突棋朝對手首都前進 2 格。', 13],
+      minerva: ['把密涅瓦棋放在軍事軌任一格。衝突棋下一次要進入該格時，停在前一格並移除密涅瓦棋。', 13],
+      neptune: ['移除一枚軍事標記而不發動其效果，再發動並移除另一枚軍事標記。', 13],
+      the_sanctuary: ['降低自己往後啟動萬神殿神祇的花費，每次少付 2 金。建成時立即再行動一回合。', 14],
+      the_divine_theater: ['翻開任選一疊神話牌，免費啟動其中一位神祇，再將其餘牌自行排序疊回。終局得 2 分。', 14],
+      curia_julia: ['選秀時抽 2 張陰謀卡留 1 張。建成時獲得 6 金、再行動一回合，也可發動一張尚未準備的陰謀。', 16, agoraRules],
+      knossos: ['選秀時放置 1 枚影響力方塊。建成時再放置 1 枚，並可把自己 1 枚方塊移到相鄰議院；終局得 3 分。', 16, agoraRules]
+    };
+
+    function cardExplanation(card) {
+      if (!card || card.id.endsWith('_back')) return [];
+      const official = ORIGINAL_CARD_EFFECTS[card.id];
+      if (official) {
+        const [detail, page, rules = pantheonRules] = official;
+        const sections = [{ label:'原版牌面', lines:[detail], source:`${rules}#page=${page}` }];
+        if (!['tanit','aphrodite','mars'].includes(card.id)) {
+          const web = {
+            zeus:'棄掉牌陣第一張可拿取的牌，並獲得 2 金。',
+            nisaba:'獲得 3 金，終局另計 3 分。',
+            ishtar:'獲得天平科技符號，終局另計 2 分。',
+            enki:'從未使用的發展標記中抽出最多三枚供選擇。',
+            the_sanctuary:'獲得下一次召喚用的 2 金折扣，再行動一回合，終局計 4 分。',
+            the_divine_theater:'免費召喚萬神殿目前第一位神祇，終局計 2 分。'
+          }[card.id] || card.desc;
+          sections.push({ label:'這個網頁版', lines:[web] });
+        }
+        return sections;
+      }
+
+      if (card.senatorType || /^senator_(left|center|right|conspirator)$/.test(card.id)) {
+        const isConspirator = card.senatorType === 'conspirator' || card.id === 'senator_conspirator';
+        const cost = '金幣「S」表示招募費等於你城市裡已招募的元老總數，第一位元老免費。';
+        const lines = isConspirator ? [
+          '「＋方塊／傀儡」是二選一。＋方塊是在任一議院放 1 枚自己的影響力方塊。',
+          '傀儡表示密謀：抽 2 張陰謀卡，選 1 張面朝下保留，另 1 張放到牌堆頂或底。',
+          cost
+        ] : [
+          '白色區塊指出可放置影響力的議院區域。一次議院行動可放置 1 枚方塊，或把己方 1 枚方塊移到相鄰議院。',
+          '城市有 0–1 張藍卡可行動 1 次、2–3 張可行動 2 次、4 張以上可行動 3 次。',
+          cost
+        ];
+        const result = [{ label:'原版牌面', lines, source:`${agoraRules}#page=${isConspirator ? 11 : 10}` }];
+        if (card.senatorType) result.push({ label:'這個網頁版', lines:[isConspirator
+          ? `此牌招募費為 ${card.cost.coins} 金。招募後從牌堆取得 1 張陰謀（若牌堆有牌），並自動放置 1 枚影響力方塊。`
+          : `此牌招募費為 ${card.cost.coins} 金。招募後自動在第 ${card.chamber + 1} 議院放置影響力方塊，數量等於 1 加上已建藍卡數，最多 3 枚。`] });
+        return result;
+      }
+
+      if (card.grandTemple) return [{ label:'原版牌面', lines:[
+        `持有${MYTH_META[card.myth].name}神話標記即可免費建造，標記可保留。終局共建成 1、2、3 座大神廟時，分別得 5、12、21 分。`
+      ], source:`${pantheonRules}#page=8` }];
+      if (card.desc) return [{ label:'這個網頁版', lines:[card.desc] }];
+
+      const lines = [];
+      if (card.prod) lines.push(`每回合提供${Object.entries(card.prod).map(([id, n]) => ` ${n} 份${RES_META[id].name}`).join('、')}。`);
+      if (card.wild) lines.push(`每回合從${card.wild.map(id => RES_META[id].name).join('、')}中選一種，取得 1 份。`);
+      if (card.discount) lines.push(`向銀行購買${card.discount.map(id => RES_META[id].name).join('、')}時，每份固定 1 金。`);
+      if (card.shields) lines.push(`盾牌使衝突棋朝對手首都前進 ${card.shields} 格。`);
+      if (card.science) lines.push(`提供「${SCI_META[card.science].name}」科技符號。同一符號湊成一對，可選一枚發展標記。`);
+      if (card.coins) lines.push(`建成時從銀行獲得 ${card.coins} 金。`);
+      if (card.vp) lines.push(`花環數字代表終局獲得 ${card.vp} 勝利分。`);
+      if (card.coinPerOwn) {
+        const {type, color, amt} = card.coinPerOwn;
+        lines.push(`建造時，我方每${type === 'wonder' ? '座已建奇蹟' : `張${COLOR_LABEL[color]}卡`}獲得 ${amt} 金。`);
+      }
+      if (card.guild) {
+        const {type, colors, coinNow, vpEnd} = card.guild;
+        const subject = type === 'wonder' ? '已建奇蹟' : type === 'coins' ? '金幣' : colors.map(color => `${COLOR_LABEL[color]}卡`).join('及');
+        const unit = type === 'wonder' ? '座' : type === 'coins' ? '組 3 枚金幣' : '張';
+        if (coinNow) lines.push(`建造時，比較雙方城市的${subject}數量，取較多的一方，每${unit}得 ${coinNow} 金。`);
+        lines.push(`終局重新比較雙方的${subject}數量，取較多的一方，每${unit}得 ${vpEnd} 分。`);
+      }
+      if (card.chainIn) lines.push(`持有與成本旁相同的連鎖圖示，就能免費建造此牌。`);
+      if (card.chainOut) lines.push(`這張牌提供 ${CHAIN_META[card.chainOut]} 連鎖圖示，後續可用來免費建造成本欄有同圖示的建築。`);
+      return lines.length ? [{ label:'圖示怎麼看', lines }] : [];
+    }
+
+    function openCardZoom({ card, title, subtitle = '', artUrl = '', badge = '', costHtml = '' }) {
       Sound.tap();
       const ov = document.getElementById('card-zoom-overlay');
       const box = document.getElementById('card-zoom-box');
+      const explanation = cardExplanation(card);
       box.innerHTML = `
         <div class="w-full flex items-center justify-between text-amber-200 px-1">
           <div class="min-w-0">
@@ -1915,19 +2008,26 @@
         </div>
         ${artUrl ? `
           <div class="w-full flex items-center justify-center">
-            <img src="${artUrl}" alt="${title}" class="max-h-[58dvh] max-w-full w-auto object-contain rounded-2xl border-2 border-amber-400/75 shadow-2xl bg-stone-950" />
+            <img src="${artUrl}" alt="${title}" class="max-h-[48dvh] max-w-full w-auto object-contain rounded-2xl border-2 border-amber-400/75 shadow-2xl bg-stone-950" />
           </div>
         ` : ''}
         <div class="w-full panel rounded-2xl p-3 text-left flex flex-col gap-1.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
             ${badge ? `<span class="text-xs font-bold px-2 py-0.5 rounded-lg elevated text-amber-300">${badge}</span>` : '<span></span>'}
-            ${costHtml ? `<div class="text-xs">${costHtml}</div>` : ''}
+            ${costHtml ? `<div class="flex items-center flex-wrap gap-1 text-xs"><span>網頁版成本</span>${costHtml}</div>` : ''}
           </div>
         </div>
-        <div class="text-xs text-white/55">點擊任意空白處關閉放大檢視</div>
+        ${explanation.length ? `<section class="w-full panel rounded-2xl p-3 text-left text-sm leading-relaxed">
+          ${explanation.map(({label, lines, source}, index) => `<div class="${index ? 'mt-2 pt-2 border-t border-amber-500/25' : ''}">
+            <h3 class="font-bold text-amber-300">${label}</h3>
+            <ul class="mt-1 list-disc pl-5 space-y-1">${lines.map(line => `<li>${line}</li>`).join('')}</ul>
+            ${source ? `<a class="mt-1 inline-block text-xs underline text-amber-200" href="${source}" target="_blank" rel="noopener noreferrer">官方規則書</a>` : ''}
+          </div>`).join('')}
+        </section>` : ''}
       `;
       ov.classList.remove('hidden');
       ov.classList.add('flex');
+      ov.scrollTop = 0;
       document.getElementById('btn-close-zoom').addEventListener('click', closeCardZoom);
     }
 
@@ -2218,7 +2318,7 @@
       `;
 
       document.getElementById('btn-sheet-zoom-card').addEventListener('click', () => openCardZoom({
-        title: card.name, subtitle: card.en || '',
+        card, title: card.name, subtitle: card.en || '',
         artUrl: artUrl,
         badge: `${COLOR_LABEL[card.color]} · 時代 ${card.age === 1 ? 'I' : card.age === 2 ? 'II' : 'III'}`,
         costHtml: formatCostHtml(card.cost, card.chainIn)
@@ -2229,7 +2329,7 @@
         img.addEventListener('click', ev => {
           ev.stopPropagation();
           const w = ALL_WONDERS.find(x => x.id === img.dataset.zoomWonder);
-          if (w) openCardZoom({ title: w.name, subtitle: w.en, artUrl: ArtPack.get(w.id, 'wonder'), badge: '奇蹟 Wonder', costHtml: formatCostHtml(w.cost) });
+          if (w) openCardZoom({ card: w, title: w.name, subtitle: w.en, artUrl: ArtPack.get(w.id, 'wonder'), badge: '奇蹟 Wonder', costHtml: formatCostHtml(w.cost) });
         });
       });
       document.querySelectorAll('[data-build-wonder]').forEach(btn => {
@@ -2725,7 +2825,7 @@
         } else {
           const c = slot.card;
           openCardZoom({
-            title: c.name,
+            card: c, title: c.name,
             subtitle: `${c.en || ''}（目前被下排卡牌壓住，尚不可拿取）`,
             artUrl: ArtPack.get(artIdForCard(c), c.color === 'senator' ? 'purple' : c.color),
             badge: `${COLOR_LABEL[c.color]} · 時代 ${c.age === 1 ? 'I' : c.age === 2 ? 'II' : 'III'}`,
@@ -2832,13 +2932,13 @@
       el.querySelectorAll('[data-city-zoom-leader]').forEach(btn => {
         btn.addEventListener('click', () => {
           const l = LEADERS.find(x => x.id === btn.dataset.cityZoomLeader);
-          if (l) openCardZoom({ title: l.name, subtitle: l.en, artUrl: ArtPack.get(l.id, 'wonder'), badge: `領袖 · ${COIN_ICON}${l.cost}` });
+          if (l) openCardZoom({ card: l, title: l.name, subtitle: l.en, artUrl: ArtPack.get(l.id, 'wonder'), badge: `領袖 · ${COIN_ICON}${l.cost}` });
         });
       });
       el.querySelectorAll('[data-city-zoom-wonder]').forEach(btn => {
         btn.addEventListener('click', () => {
           const w = ALL_WONDERS.find(x => x.id === btn.dataset.cityZoomWonder);
-          if (w) openCardZoom({ title: w.name, subtitle: w.en, artUrl: ArtPack.get(w.id, 'wonder'), badge: '奇蹟 Wonder', costHtml: formatCostHtml(w.cost) });
+          if (w) openCardZoom({ card: w, title: w.name, subtitle: w.en, artUrl: ArtPack.get(w.id, 'wonder'), badge: '奇蹟 Wonder', costHtml: formatCostHtml(w.cost) });
         });
       });
     }
@@ -2878,7 +2978,7 @@
           settings.close();
           returnToArtSettings = true;
           openCardZoom({
-            title: c.name, subtitle: `${c.en || ''} (${c.id})`,
+            card: c, title: c.name, subtitle: `${c.en || ''} (${c.id})`,
             artUrl: url,
             badge: COLOR_LABEL[c.color] || '圖卡',
             costHtml: c.cost && typeof c.cost === 'object' ? formatCostHtml(c.cost, c.chainIn) : ''
