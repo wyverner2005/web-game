@@ -115,6 +115,21 @@
     .progress-icon { display: inline-flex; align-items: center; justify-content: center; flex: none;
       width: 1.65rem; height: 1.65rem; border-radius: 50%; object-fit: cover; vertical-align: middle; }
     .progress-icon-large { width: 2.65rem; height: 2.65rem; }
+    .progress-token-grid {
+      display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+      align-items: center; justify-items: center; gap: 4px; width: 100%;
+    }
+    .progress-token-button {
+      display: grid; place-items: center; padding: 0; background: transparent;
+      border: 0; border-radius: 50%; width: min(100%, 52px); aspect-ratio: 1;
+    }
+    .progress-token-button .progress-icon { width: 100%; height: 100%; }
+    .progress-token-button:focus-visible, .progress-token-button[aria-pressed="true"] {
+      outline: 2px solid var(--gold); outline-offset: 2px;
+    }
+    .progress-token-grid > .progress-token-status {
+      grid-column: 1 / -1; justify-self: start; color: var(--text-muted); font-size: 13px;
+    }
 
     .panel {
       background: var(--bg-panel);
@@ -290,9 +305,8 @@
             </div>
           </div>
 
-          <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-amber-500/20">
-            <span class="text-[12px] font-classical font-bold shrink-0" style="color:var(--gold)">發展標記</span>
-            <div id="progress-tokens-strip" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5"></div>
+          <div class="pt-1.5 border-t border-amber-500/20">
+            <div id="progress-tokens-strip" class="progress-token-grid" role="group" aria-label="發展標記"></div>
           </div>
         </div>
 
@@ -1959,23 +1973,27 @@
     function promptProgressToken(pIdx, choices, fromUnused, onDone) {
       if (state.players[pIdx].isAI) { if (!grantProgressToken(pIdx, choices[0], fromUnused)) onDone(); return; }
       openModal(`
-        <h3 class="text-base font-classical font-black text-emerald-400 mb-1">🔬 選擇一枚發展標記</h3>
-        <p class="text-xs mb-3" style="color:var(--text-muted)">請挑選一枚發展標記加入您的城市：</p>
-        <div class="flex flex-col gap-2">
-          ${choices.map(t => `
-            <button data-pick-token="${t.id}" type="button" class="elevated rounded-xl p-3 text-left hover:border-emerald-400 transition flex items-center gap-3">
-              ${formatProgressIcon(t, true)}
-              <div><div class="font-bold text-sm">${t.name}</div><div class="text-xs" style="color:var(--text-muted)">${t.desc}</div></div>
-            </button>
-          `).join('')}
-        </div>
+        <h3 class="text-base font-classical font-black text-emerald-400 mb-3">選擇一枚發展標記</h3>
+        <div class="progress-token-grid" role="group" aria-label="可選發展標記">${choices.map(t => progressTokenButton(t, true)).join('')}</div>
+        <div id="progress-choice-description" class="mt-3 text-sm" aria-live="polite"></div>
+        <button id="btn-claim-progress" type="button" class="hidden mt-3 px-3 py-2 rounded-lg elevated text-xs font-bold">領取</button>
       `);
-      document.querySelectorAll('[data-pick-token]').forEach(btn => {
+      const buttons = document.querySelectorAll('[data-pick-token]');
+      const description = document.getElementById('progress-choice-description');
+      const claim = document.getElementById('btn-claim-progress');
+      let selected;
+      buttons.forEach(btn => {
         btn.addEventListener('click', () => {
-          const tok = choices.find(t => t.id === btn.dataset.pickToken);
-          closeModal();
-          if (!grantProgressToken(pIdx, tok, fromUnused)) onDone();
+          selected = choices.find(t => t.id === btn.dataset.pickToken);
+          buttons.forEach(candidate => candidate.setAttribute('aria-pressed', String(candidate === btn)));
+          description.textContent = `${selected.name}：${selected.desc}`;
+          claim.classList.remove('hidden');
         });
+      });
+      claim.addEventListener('click', () => {
+        if (!selected) return;
+        closeModal();
+        if (!grantProgressToken(pIdx, selected, fromUnused)) onDone();
       });
     }
 
@@ -2086,6 +2104,28 @@
       return art
         ? `<img src="${art}" alt="" class="progress-icon${sizeClass}" />`
         : `<span aria-hidden="true" class="progress-icon progress-medallion${sizeClass}">${token.icon}</span>`;
+    }
+
+    function progressTokenButton(token, isChoice = false) {
+      const action = isChoice ? `data-pick-token="${token.id}" aria-pressed="false"` : `data-info-token="${token.id}"`;
+      return `<button ${action} type="button" class="progress-token-button" aria-label="${token.name}">${formatProgressIcon(token)}</button>`;
+    }
+
+    function bindProgressTokenInfo(container, tokens) {
+      container.querySelectorAll('[data-info-token]').forEach(button => {
+        button.addEventListener('click', () => {
+          const token = tokens.find(item => item.id === button.dataset.infoToken);
+          if (!token) return;
+          openModal(`
+            <div class="flex items-center gap-3 mb-2">
+              ${formatProgressIcon(token, true)}<h3 class="text-base font-black">${token.name}</h3>
+            </div>
+            <p class="text-sm">${token.desc}</p>
+            <button id="btn-close-progress-info" class="mt-3 px-3 py-2 rounded-lg elevated text-xs font-bold" type="button">關閉</button>
+          `);
+          document.getElementById('btn-close-progress-info').addEventListener('click', closeModal);
+        });
+      });
     }
 
     function formatCostHtml(cost, chainIn = null) {
@@ -2334,14 +2374,10 @@
       document.getElementById('loot-you-5').style.opacity = state.loot.you5 ? '1' : '0.25';
 
       const strip = document.getElementById('progress-tokens-strip');
-      if (state.boardTokens.length === 0) {
-        strip.innerHTML = `<span class="text-[13px]" style="color:var(--text-muted)">${state.phase === 'setup' ? '開局後隨機抽出 5 枚' : '已全數領取'}</span>`;
-      } else {
-        strip.innerHTML = state.boardTokens.map(t => `<button data-info-token="${t.id}" type="button" class="px-2 py-1 rounded-full progress-medallion text-[13px] font-bold shrink-0 flex items-center gap-1">${formatProgressIcon(t)}<span>${t.name}</span></button>`).join('');
-        strip.querySelectorAll('[data-info-token]').forEach(btn => {
-          btn.addEventListener('click', () => { const tok = PROGRESS_TOKENS.find(t => t.id === btn.dataset.infoToken); if (tok) showToast(`${tok.name}：${tok.desc}`, 'emerald', ArtPack.get(`progress_${tok.id}`)); });
-        });
-      }
+      strip.innerHTML = state.boardTokens.length
+        ? state.boardTokens.map(token => progressTokenButton(token)).join('')
+        : `<span class="progress-token-status">${state.phase === 'setup' ? '開局後隨機抽出 5 枚' : '已全數領取'}</span>`;
+      bindProgressTokenInfo(strip, state.boardTokens);
     }
 
     function renderExpansionPanels() {
@@ -2776,7 +2812,7 @@
 
         <div class="panel rounded-xl p-3">
           <h3 class="text-xs font-classical font-bold mb-1.5">📜 已擁有發展標記（${p.tokens.length}）</h3>
-          ${p.tokens.length === 0 ? `<div class="text-xs" style="color:var(--text-muted)">尚未獲得發展標記</div>` : `<div class="flex flex-col gap-1.5">${p.tokens.map(t => `<div class="elevated rounded-lg px-2.5 py-1.5 text-xs flex items-center gap-2">${formatProgressIcon(t)}<span><strong>${t.name}</strong>：${t.desc}</span></div>`).join('')}</div>`}
+          ${p.tokens.length === 0 ? `<div class="text-xs" style="color:var(--text-muted)">尚未獲得發展標記</div>` : `<div class="progress-token-grid" role="group" aria-label="已擁有的發展標記">${p.tokens.map(token => progressTokenButton(token)).join('')}</div>`}
         </div>
 
         <div class="panel rounded-xl p-3">
@@ -2792,6 +2828,7 @@
           `}
         </div>
       `;
+      bindProgressTokenInfo(el, p.tokens);
       el.querySelectorAll('[data-city-zoom-leader]').forEach(btn => {
         btn.addEventListener('click', () => {
           const l = LEADERS.find(x => x.id === btn.dataset.cityZoomLeader);
