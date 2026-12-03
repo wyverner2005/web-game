@@ -242,6 +242,37 @@
         display: none !important;
       }
     }
+
+    .war-track { display:grid; grid-template-columns:repeat(19,minmax(0,1fr)); gap:0.18rem 2px; padding:0.3rem; }
+    .war-cell { position:relative; min-height:1.45rem; border:1px solid #ffffff24; border-radius:0.22rem; background:#382c21; }
+    .war-cell.enemy { background:#641932; }
+    .war-cell.mine { background:#104943; }
+    .war-cell.threshold { border:2px solid #ffdb85; }
+    .war-cell.active { background:#ffda77; box-shadow:0 0 0 2px #fff2b4,0 0 12px #ffb838bd; z-index:1; }
+    .war-pawn { position:absolute; inset:50% auto auto 50%; transform:translate(-50%,-50%); font-size:1.15rem; line-height:1; color:#311c09; }
+    .war-label { align-self:start; justify-self:center; color:#fff0c8; font-size:0.62rem; font-weight:900; letter-spacing:-0.03em; white-space:nowrap; }
+    .war-label.spent { color:var(--text-muted); text-decoration:line-through; }
+    .pyramid-marker { position:absolute; top:0.12rem; right:0.12rem; z-index:2; border:1px solid #f7d287; padding:0.06rem 0.2rem; border-radius:0.35rem; background:#21170e; color:#ffdc8f; font-size:0.68rem; font-weight:800; }
+    .inspect-card { display:flex; flex-direction:column; width:100%; min-width:0; border:1px solid var(--border-gold); background:var(--bg-elevated); border-radius:0.5rem; text-align:left; overflow:hidden; }
+    .inspect-card:focus-visible, .expansion-board button:focus-visible, .pyramid-marker:focus-visible { outline:2px solid #ffdf93; outline-offset:2px; }
+    .inspect-card img { width:100%; aspect-ratio:2/3; object-fit:contain; background:#21170f; }
+    .inspect-card span { font-size:0.66rem; padding:0.2rem 0.28rem; line-height:1.25; overflow-wrap:anywhere; }
+    .expansion-board { padding:0.65rem; border:1px solid #a775406e; border-radius:0.9rem; }
+    .pantheon-surface { background:radial-gradient(ellipse at 50% 14%,#347780 0%,#16424f 55%,#14242d 100%); color:#fdf0d6; }
+    .pantheon-row { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:0.22rem; align-items:start; }
+    .pantheon-slot { min-width:0; margin-top:calc(var(--rim) * 0.33rem); display:grid; gap:0.22rem; }
+    .pantheon-socket { min-height:2.6rem; aspect-ratio:2/3; border:1px dashed #b9d5ce; background:#102c34a6; color:#fff6de; border-radius:0.35rem; display:grid; place-items:center; font-size:0.7rem; text-align:center; }
+    .pantheon-fee { display:flex; align-items:center; justify-content:center; gap:0.13rem; padding:0.1rem; color:#f7e8ca; font-size:0.62rem; font-weight:800; border-radius:0.32rem; background:#142a34; white-space:nowrap; }
+    .pantheon-fee.active { outline:1px solid currentColor; }
+    .exp-mine { color:#9af4cd; }
+    .exp-enemy { color:#ffb2bf; }
+    .senate-surface { background:radial-gradient(ellipse at 50% -16%,#966343 0%,#57343c 43%,#302233 100%); color:#fff1de; }
+    .senate-sections { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0.25rem; }
+    .senate-section { margin-top:calc(var(--rim) * 0.42rem); padding:0.18rem; border:1px solid #fac88666; border-radius:0.55rem; background:#23172370; }
+    .senate-chambers { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0.16rem; }
+    .senate-chamber { min-width:0; display:grid; justify-items:center; padding:0.26rem 0.04rem; gap:0.11rem; border:1px solid #ffffff40; border-radius:0.35rem; background:#361e27; line-height:1.2; }
+    .senate-chamber.mine { border-color:#78dfaf; background:#203f38; }
+    .senate-chamber.enemy { border-color:#ff9cae; background:#562638; }
   </style>
 </head>
 <body class="antialiased selection:bg-amber-500/30">
@@ -298,16 +329,8 @@
               <span id="military-status-text" class="font-classical font-bold" style="color:var(--gold)">戰局均衡 (0)</span>
               <span class="font-bold text-emerald-400">我方攻勢 ⚔️</span>
             </div>
-            <div id="military-track" class="grid gap-[2px] items-center p-1 rounded-lg bg-black/30 border border-amber-500/25"></div>
-            <div class="flex items-center justify-between text-[13px] mt-1 px-0.5" style="color:var(--text-muted)">
-              <span class="font-bold text-rose-300">⚔️壓制</span>
-              <span id="loot-opp-5" class="px-1.5 py-0.5 rounded-full bg-rose-950/90 border border-amber-400/40 text-amber-200 font-bold">-5<span class="resource-icon resource-coin" role="img" aria-label="金幣"></span></span>
-              <span id="loot-opp-2" class="px-1.5 py-0.5 rounded-full bg-rose-950/90 border border-amber-400/40 text-amber-200 font-bold">-2<span class="resource-icon resource-coin" role="img" aria-label="金幣"></span></span>
-              <span class="font-classical">中立</span>
-              <span id="loot-you-2" class="px-1.5 py-0.5 rounded-full bg-emerald-950/90 border border-amber-400/40 text-amber-200 font-bold">-2<span class="resource-icon resource-coin" role="img" aria-label="金幣"></span></span>
-              <span id="loot-you-5" class="px-1.5 py-0.5 rounded-full bg-emerald-950/90 border border-amber-400/40 text-amber-200 font-bold">-5<span class="resource-icon resource-coin" role="img" aria-label="金幣"></span></span>
-              <span class="font-bold text-emerald-300">壓制⚔️</span>
-            </div>
+            <div id="military-track" class="war-track rounded-lg bg-black/30 border border-amber-500/25" role="group" aria-label="軍事軌"></div>
+            <p id="military-marker-note" class="text-[11px] mt-1" style="color:var(--text-muted)"></p>
           </div>
 
           <div class="pt-1.5 border-t border-amber-500/20">
@@ -320,6 +343,14 @@
 
         <!-- Expansion Strip: Agora Senate Board (Visible when Agora enabled) -->
         <div id="agora-senate-panel" class="hidden panel rounded-xl px-2.5 py-2"></div>
+
+        <section id="duel-activity" class="hidden panel rounded-xl px-2.5 py-2" aria-label="對局紀錄">
+          <div id="duel-last-action" aria-live="polite"></div>
+          <details id="duel-action-history" class="text-xs mt-1">
+            <summary class="cursor-pointer py-1 font-bold">對局紀錄</summary>
+            <ol id="duel-action-list" class="grid gap-1.5 max-h-64 overflow-y-auto pr-1"></ol>
+          </details>
+        </section>
 
         <!-- Center Stage: Setup / Leader Draft / Wonder Draft / Recruitment / Pyramid -->
         <div id="center-stage" class="panel rounded-xl p-2 relative overflow-hidden"></div>
@@ -962,6 +993,8 @@
     let state = null;
     let activeTab = 'board';
     let aiTimer = null;
+    let displayedAction = null;
+    let displayedActionArt = '';
 
     function shuffle(arr) {
       const a = arr.slice();
@@ -1016,7 +1049,7 @@
         draft: null, leaderDraft: null, recruit: null,
         pantheonSlots: [], divinityDecks: {},
         senateChambers: [], conspiracyDeck: [],
-        winner: null, winReason: ''
+        visibleActions: [], winner: null, winReason: ''
       };
       renderAll();
     }
@@ -1071,6 +1104,7 @@
         senatorDeck: exp.agora ? createSenatorDeck() : [],
         conspiracyDeck: exp.agora ? shuffle(CONSPIRACIES) : [],
         conspiracyTriggered: false,
+        visibleActions: [],
         winner: null,
         winReason: ''
       };
@@ -1416,12 +1450,16 @@
       const d = state.leaderDraft;
       const idx = d.pool.findIndex(l => l.id === leaderId);
       if (idx === -1) return;
-      state.players[state.turn].leaderPool.push(d.pool.splice(idx, 1)[0]);
+      const [leader] = d.pool.splice(idx, 1);
+      state.players[state.turn].leaderPool.push(leader);
+      recordVisibleAction(state.turn, '選入領袖', leader, 'leader');
       Sound.build();
 
       d.step++;
       if (d.pool.length === 1) {
-        state.players[d.order[3]].leaderPool.push(d.pool.pop());
+        const remaining = d.pool.pop();
+        state.players[d.order[3]].leaderPool.push(remaining);
+        recordVisibleAction(d.order[3], '取得本輪剩餘領袖', remaining, 'leader');
         if (d.round === 1) {
           d.round = 2; d.pool = d.nextPool; d.nextPool = [];
           d.order = [0, 1, 1, 0]; d.step = 0; state.turn = d.order[0];
@@ -1443,12 +1481,16 @@
       const d = state.draft;
       const idx = d.pool.findIndex(w => w.id === wonderId);
       if (idx === -1) return;
-      state.players[state.turn].wonders.push({ ...d.pool.splice(idx, 1)[0], built: false });
+      const [wonder] = d.pool.splice(idx, 1);
+      state.players[state.turn].wonders.push({ ...wonder, built: false });
+      recordVisibleAction(state.turn, '選入奇蹟', wonder, 'wonder');
       Sound.build();
 
       d.step++;
       if (d.pool.length === 1) {
-        state.players[d.order[3]].wonders.push({ ...d.pool.pop(), built: false });
+        const remaining = d.pool.pop();
+        state.players[d.order[3]].wonders.push({ ...remaining, built: false });
+        recordVisibleAction(d.order[3], '取得本輪剩餘奇蹟', remaining, 'wonder');
         if (d.round === 1) {
           d.round = 2; d.pool = d.nextPool; d.nextPool = [];
           d.order = [1, 0, 0, 1]; d.step = 0; state.turn = d.order[0];
@@ -1497,6 +1539,7 @@
         const player = state.players[pIdx];
         player.leaderPool = player.leaderPool.filter(card => card.id !== leader.id);
         player.coins += isDiscard ? 2 : -cost;
+        if (isDiscard) recordVisibleAction(pIdx, '棄置領袖', leader, 'leader', '＋2 金');
       }
       state.phase = 'recruit_resolving';
       const resolve = index => {
@@ -1519,6 +1562,7 @@
       const player = state.players[pIdx];
       const opponent = state.players[1 - pIdx];
       player.leaders.push({ ...leader, cost });
+      recordVisibleAction(pIdx, '招募領袖', leader, 'leader');
       Sound.build();
       showToast(`👑 ${player.name} 招募【${leader.name}】`, 'amber');
       if (leader.oppLoseCoins) opponent.coins = Math.max(0, opponent.coins - leader.oppLoseCoins);
@@ -1675,6 +1719,7 @@
         if (god.id === 'gate') {
           const options = Object.values(state.divinityDecks).filter(deck => deck.length);
           player.divinities.push(god);
+          recordVisibleAction(pIdx, '開啟', god, 'god', `支付 ${payment.cost} 金`);
           if (!options.length) { done(); return; }
           const choose = card => {
             options.find(deck => deck[0] === card).shift();
@@ -1695,6 +1740,7 @@
       const p = state.players[pIdx];
       const opp = state.players[1 - pIdx];
       p.divinities.push(god);
+      recordVisibleAction(pIdx, '召喚神祇', god, 'god');
       Sound.science();
       showToast(`⚡ ${p.name} 召喚神祇【${god.name}】！`, 'amber');
 
@@ -1804,6 +1850,7 @@
       const c = p.conspiracies[cIdx];
       if (!c?.prepared || c.triggered) return false;
       c.triggered = true;
+      recordVisibleAction(pIdx, '發動陰謀', c, 'conspiracy');
       state.conspiracyTriggered = true;
       const done = () => { renderAll(); maybeRunAI(); };
       Sound.military();
@@ -1967,6 +2014,7 @@
         if (!state.exp.agora || !conspiracy || conspiracy.prepared || conspiracy.triggered) return;
         conspiracy.prepared = true;
         conspiracy.preparationCard = slot.card;
+        recordVisibleAction(pIdx, '用這張牌準備陰謀', slot.card);
         slot.taken = true;
         finishTurn(false);
         return;
@@ -1979,6 +2027,7 @@
           + (hasLeaderPassive(pIdx, 'discardPlus1') ? 1 : 0)
           + (controlsDecree(pIdx, 'decree_discard') ? 1 : 0);
         p.coins += gain;
+        recordVisibleAction(pIdx, '棄牌換金', slot.card, '', `＋${gain} 金`);
         Sound.coin();
         showToast(`${p.name} 棄置【${slot.card.name}】獲得 ${gain} 金幣`, 'slate');
         finishTurn(false);
@@ -1994,6 +2043,8 @@
           if (hasLeaderPassive(1 - pIdx, 'tradeTax1')) opp.coins += c.normalTradeUnits;
         }
         slot.taken = true;
+        recordVisibleAction(pIdx, slot.card.senatorType ? '招募元老' : '建造', slot.card, '',
+          c.freeByChain ? '免費連鎖' : c.total ? `支付 ${c.total} 金` : '免費');
         Sound.build();
         showToast(`${p.name} 建造【${slot.card.name}】${c.freeByChain ? '（免費連鎖）' : c.total > 0 ? `（-${c.total}金）` : ''}`, 'emerald');
         applyCardEffects(pIdx, slot.card, c.freeByChain, () => finishTurn(false));
@@ -2013,6 +2064,7 @@
         }
         slot.taken = true;
         wonder.built = true;
+        recordVisibleAction(pIdx, '建成奇蹟', wonder, 'wonder', `使用「${slot.card.name}」`);
         Sound.build();
         const extraTurn = Boolean(wonder.extraTurn || hasToken(pIdx, 'theology'));
         showToast(`🏛️ ${p.name} 建成奇蹟【${wonder.name}】！${extraTurn ? '獲得額外回合！' : ''}`, 'amber');
@@ -2213,7 +2265,7 @@
             executeAction(bestMove.uid, bestMove.type, bestMove.wonderId || null);
           }
         }
-      }, 600);
+      }, 1450);
     }
 
     // =========================================================================
@@ -2233,6 +2285,7 @@
     const pantheonRules = 'https://cdn.svc.asmodee.net/production-rprod/storage/downloads/games/7wonders-duel-pantheon/en/7dpa-rules-en-1624535175WPszB.pdf';
 
     const ORIGINAL_CARD_EFFECTS = {
+      gate: ['支付所在格的加倍費用。從各個仍有牌的神話牌堆翻開牌頂，選一位免費啟動，其他疊回原位。', 14],
       enki: ['從牌上兩枚發展標記中選一枚取得，另一枚歸回盒中。', 11],
       ishtar: ['提供天平科技符號，和「法律」發展標記的符號相同。', 11],
       hades: ['從棄牌堆選一張建築，免費加入自己的城市。', 12],
@@ -2260,7 +2313,7 @@
       if (official) {
         const [detail, page, rules = pantheonRules] = official;
         const sections = [{ label:'原版牌面', lines:[detail], source:`${rules}#page=${page}` }];
-        if (!['tanit','aphrodite','mars','zeus','hades','baal','minerva','ishtar','enki','the_sanctuary','the_divine_theater'].includes(card.id)) {
+        if (!['gate','tanit','aphrodite','mars','zeus','hades','baal','minerva','ishtar','enki','the_sanctuary','the_divine_theater'].includes(card.id)) {
           const web = {
             nisaba:'獲得 3 金，終局另計 3 分。'
           }[card.id] || card.desc;
@@ -2313,7 +2366,7 @@
       return lines.length ? [{ label:'圖示怎麼看', lines }] : [];
     }
 
-    function openCardZoom({ card, title, subtitle = '', artUrl = '', badge = '', costHtml = '' }) {
+    function openCardZoom({ card, title, subtitle = '', artUrl = '', badge = '', costHtml = '', action }) {
       Sound.tap();
       const ov = document.getElementById('card-zoom-overlay');
       const box = document.getElementById('card-zoom-box');
@@ -2336,6 +2389,7 @@
             ${badge ? `<span class="text-xs font-bold px-2 py-0.5 rounded-lg elevated text-amber-300">${badge}</span>` : '<span></span>'}
             ${costHtml ? `<div class="flex items-center flex-wrap gap-1 text-xs"><span>網頁版成本</span>${costHtml}</div>` : ''}
           </div>
+          ${action ? `<button type="button" id="zoom-card-action" class="rounded-lg bg-amber-300 text-stone-950 font-bold p-2 text-sm" ${action.run ? '' : 'disabled'}>${action.label}</button>` : ''}
         </div>
         ${explanation.length ? `<section class="w-full panel rounded-2xl p-3 text-left text-sm leading-relaxed">
           ${explanation.map(({label, lines, source}, index) => `<div class="${index ? 'mt-2 pt-2 border-t border-amber-500/25' : ''}">
@@ -2349,6 +2403,80 @@
       ov.classList.add('flex');
       ov.scrollTop = 0;
       document.getElementById('btn-close-zoom').addEventListener('click', closeCardZoom);
+      if (action?.run) {
+        document.getElementById('zoom-card-action').addEventListener('click', () => {
+          closeCardZoom();
+          action.run();
+        }, { once:true });
+      }
+    }
+
+    function cardArtUrl(card, kind = '') {
+      if (kind === 'conspiracy' || card.id === 'gate') return ArtPack.get(card.id);
+      const style = kind === 'god' ? 'blue' : ['wonder', 'leader'].includes(kind) ? 'wonder'
+        : card.color === 'senator' ? 'purple' : card.color;
+      return ArtPack.get(artIdForCard(card), style);
+    }
+
+    function inspectDuelCard(card, kind = '', options = {}) {
+      const label = { god:'神祇', wonder:'奇蹟', leader:'領袖', conspiracy:'陰謀' }[kind] || COLOR_LABEL[card.color] || '卡牌';
+      openCardZoom({
+        card, title:card.name, subtitle:card.en, artUrl:cardArtUrl(card, kind),
+        badge:label, costHtml:card.cost && typeof card.cost === 'object' && !card.senatorType
+          ? formatCostHtml(card.cost, card.chainIn) : '', ...options
+      });
+    }
+
+    function recordVisibleAction(pIdx, verb, card, kind = '', detail = '') {
+      state.visibleActions.unshift({ pIdx, verb, card, kind, detail });
+      renderDuelActivity();
+    }
+
+    function renderDuelActivity() {
+      const panel = document.getElementById('duel-activity');
+      const history = document.getElementById('duel-action-history');
+      const entries = state.visibleActions;
+      panel.classList.toggle('hidden', !entries.length);
+      if (!entries.length) {
+        displayedAction = null;
+        history.open = false;
+        document.getElementById('duel-last-action').replaceChildren();
+        document.getElementById('duel-action-list').replaceChildren();
+        return;
+      }
+      const lastOpponent = entries.find(entry => entry.pIdx === 1) || entries[0];
+      const actionButton = (entry, index) => {
+        const { pIdx, verb, card, kind, detail } = entry;
+        const art = cardArtUrl(card, kind);
+        return `<button type="button" data-action-index="${index}" class="flex items-center gap-2 text-left w-full elevated rounded-lg p-1.5">
+          ${art ? `<img src="${art}" alt="" class="object-contain h-12 w-9 shrink-0 rounded">` : ''}
+          <span class="min-w-0"><span class="block text-[11px] font-bold ${pIdx ? 'exp-enemy' : 'exp-mine'}">${state.players[pIdx].name} · ${verb}</span>
+          <span class="block text-xs font-bold">${card.name}${detail ? ` · ${detail}` : ''}</span></span>
+        </button>`;
+      };
+      const latest = document.getElementById('duel-last-action');
+      const currentArt = cardArtUrl(lastOpponent.card, lastOpponent.kind);
+      if (displayedAction !== lastOpponent || displayedActionArt !== currentArt) {
+        latest.innerHTML = actionButton(lastOpponent, entries.indexOf(lastOpponent));
+        displayedAction = lastOpponent;
+        displayedActionArt = currentArt;
+      }
+      latest.querySelector('button').dataset.actionIndex = entries.indexOf(lastOpponent);
+      const bind = container => {
+        container.querySelectorAll('[data-action-index]').forEach(button => {
+          button.onclick = () => {
+            const entry = entries[Number(button.dataset.actionIndex)];
+            inspectDuelCard(entry.card, entry.kind);
+          };
+        });
+      };
+      bind(latest);
+      const list = document.getElementById('duel-action-list');
+      if (history.open) {
+        list.innerHTML = entries.map((entry, index) => `<li>${actionButton(entry, index)}</li>`).join('');
+        bind(list);
+      }
+      history.ontoggle = () => { if (history.open) renderDuelActivity(); };
     }
 
     let returnToArtSettings = false;
@@ -2790,27 +2918,37 @@
 
     function renderMilitaryAndProgress() {
       const track = document.getElementById('military-track');
-      let cells = '';
+      const thresholds = { '-6':5, '-3':2, '3':2, '6':5 };
+      const cells = [];
+      const labels = [];
       for (let pos = -9; pos <= 9; pos++) {
         const isPawn = state.military === pos;
-        let bg = 'bg-stone-800/80';
-        if (pos === -9) bg = 'bg-rose-700'; else if (pos === 9) bg = 'bg-emerald-700';
-        else if (pos < 0) bg = 'bg-rose-900/55'; else if (pos > 0) bg = 'bg-emerald-900/55'; else bg = 'bg-amber-600/45';
-        cells += `<div class="h-4 rounded-sm ${bg} flex items-center justify-center relative border border-white/5">${isPawn ? `<span class="w-4 h-4 rounded-full bg-gradient-to-b from-amber-300 to-amber-600 border border-stone-950 shadow-md flex items-center justify-center text-[13px] font-black text-stone-950">⚔</span>` : pos === state.minervaPosition
-          ? '<span class="text-sky-300 font-bold text-xs" aria-label="密涅瓦棋" title="密涅瓦棋">◆</span>' : ''}</div>`;
-      }
-      track.innerHTML = cells;
-      track.style.gridTemplateColumns = 'repeat(19, minmax(0, 1fr))';
-
-      const m = state.military;
-      document.getElementById('military-status-text').textContent = m === 0 ? '戰局均衡 (0)' : m > 0 ? `我方領先 +${m} 格` : `對手領先 ${Math.abs(m)} 格`;
-      for (const side of ['opp','you']) {
-        for (const value of [2,5]) {
-          const badge = document.getElementById(`loot-${side}-${value}`);
-          badge.style.opacity = state.loot[side + value] ? '1' : '0.25';
-          badge.innerHTML = state.exp.agora ? (value === 2 ? '放方塊' : '移除／移動') : `-${value}${COIN_ICON}`;
+        const threshold = thresholds[pos];
+        const side = pos < 0 ? 'opp' : 'you';
+        const hasMarker = threshold && state.loot[side + threshold];
+        const effect = state.exp.agora ? (threshold === 2 ? '放方塊' : '移除／移動') : `−${threshold}金`;
+        const description = [
+          pos > 0 ? '+' + pos : String(pos),
+          threshold ? effect + (hasMarker ? '' : '（已觸發）') : Math.abs(pos) === 9 ? '軍事勝利' : '',
+          isPawn ? '衝突棋' : '', pos === state.minervaPosition ? '密涅瓦棋' : ''
+        ].filter(Boolean).join('，');
+        const pawn = isPawn ? '<span class="war-pawn" aria-hidden="true">⚔</span>' : pos === state.minervaPosition
+          ? '<span class="block text-center text-sky-300 font-bold" aria-hidden="true">◆</span>' : '';
+        cells.push(`<div class="war-cell ${pos < 0 ? 'enemy' : pos > 0 ? 'mine' : ''} ${threshold && hasMarker ? 'threshold' : ''} ${isPawn ? 'active' : ''}" role="img" aria-label="${description}" title="${description}">${pawn}</div>`);
+        if (threshold || Math.abs(pos) === 9 || pos === 0) {
+          const col = pos + 10;
+          const start = threshold ? col - 1 : col;
+          const label = threshold ? effect : pos === 0 ? '0' : '勝';
+          labels.push(`<span aria-hidden="true" class="war-label ${threshold && !hasMarker ? 'spent' : ''}" style="grid-row:2;grid-column:${start}/span ${threshold ? 3 : 1}">${label}</span>`);
         }
       }
+      track.innerHTML = cells.join('') + labels.join('');
+      const military = state.military;
+      document.getElementById('military-status-text').textContent = military === 0 ? '戰局均衡（0）'
+        : military > 0 ? `我方領先 +${military} 格` : `對手領先 ${Math.abs(military)} 格`;
+      document.getElementById('military-marker-note').textContent = state.exp.agora
+        ? '衝突棋距中央第 3 格時可放影響力，第 6 格時移除敵方方塊並可移動己方方塊。每枚標記只用一次。'
+        : '衝突棋距中央第 3、6 格觸發標記，分別由被推進的那一方扣 2、5 金。每枚標記只用一次。';
 
       const strip = document.getElementById('progress-tokens-strip');
       strip.innerHTML = state.boardTokens.length
@@ -2819,90 +2957,149 @@
       bindProgressTokenInfo(strip, state.boardTokens);
     }
 
-    function renderExpansionPanels() {
-      const pEl = document.getElementById('pantheon-board-panel');
-      if (state.exp.pantheon && state.phase !== 'setup') {
-        pEl.classList.remove('hidden');
-        const canInvoke = state.phase === 'playing' && state.age >= 2 && !state.players[state.turn].isAI;
-        pEl.innerHTML = `
-          <div class="flex items-center justify-between mb-1.5">
-            <span class="text-[13px] font-classical font-black text-sky-300">⚡ 萬神殿（時代 II/III 可點擊召喚）</span>
-            <span class="text-[12px]" style="color:var(--text-muted)">${state.age === 1 ? '時代 I 安奉神祇中' : '點擊神祇直接召喚'}</span>
-          </div>
-          <div class="grid grid-cols-6 gap-1">
-            ${state.pantheonSlots.map((g, idx) => {
-              const cost = getPantheonSlotCost(state.turn, idx);
-              const afford = canInvoke && g && state.players[state.turn].coins >= cost;
-              if (g && state.age === 1) return `<div class="h-14 rounded-lg elevated flex items-center justify-center text-xs" aria-label="面朝下的神祇">蓋牌</div>`;
-              if (!g) return `<div class="h-14 rounded-lg elevated flex flex-col items-center justify-center text-[13px] opacity-55"><span>槽${idx+1}</span><span>${COIN_ICON}${cost}</span></div>`;
-              const art = ArtPack.get(g.id, 'blue');
-              return `
-                <button data-invoke-slot="${idx}" type="button" class="h-14 rounded-lg card-god border relative overflow-hidden flex flex-col justify-between p-0.5 text-white ${afford ? 'ring-1 ring-sky-300 active:scale-95' : 'opacity-80'}">
-                  ${art ? `<img src="${art}" alt="${g.name}" class="absolute inset-0 w-full h-full object-cover opacity-55" />` : ''}
-                  <span class="relative z-10 text-[12px] font-black bg-black/70 rounded px-0.5 self-start">${COIN_ICON}${cost}</span>
-                  <span class="relative z-10 text-[13px] font-bold truncate bg-black/70 rounded px-0.5 text-center">${g.name}</span>
-                </button>
-              `;
-            }).join('')}
-          </div>
-        `;
-        pEl.querySelectorAll('[data-invoke-slot]').forEach(btn => {
-          btn.addEventListener('click', () => {
-            const idx = Number(btn.dataset.invokeSlot);
-            const g = state.pantheonSlots[idx];
-            if (!g) return;
-            if (!canInvoke) { showToast(`⚡ ${g.name}— 時代 II 起可召喚`, 'amber'); return; }
-            invokeDivinity(idx);
-          });
-        });
-      } else {
-        pEl.classList.add('hidden');
-      }
+    function showBoardInfo(title, content) {
+      openModal(`<h3 class="font-bold text-amber-200 mb-2">${title}</h3>${content}
+        <button type="button" id="close-board-info" class="mt-3 elevated rounded-lg p-2 text-sm font-bold">關閉</button>`);
+      document.getElementById('close-board-info').addEventListener('click', closeModal);
+    }
 
-      const aEl = document.getElementById('agora-senate-panel');
-      if (state.exp.agora && state.phase !== 'setup') {
-        aEl.classList.remove('hidden');
-        const curP = state.players[state.turn];
-        const canTrigger = state.phase === 'playing' && !curP.isAI && !state.conspiracyTriggered && curP.conspiracies.some(c => c.prepared && !c.triggered);
-        aEl.innerHTML = `
-          <div class="flex items-center justify-between mb-1.5">
-            <span class="text-[13px] font-classical font-black text-purple-300">🏛️ 市政廣場 · 元老院（控制 6 區獲勝，提比略 5 區）</span>
-            <span class="text-[12px]" style="color:var(--text-muted)">我 ${getControlledChambersCount(0)} : ${getControlledChambersCount(1)} 敵</span>
-          </div>
-          <div class="grid grid-cols-6 gap-1">
-            ${state.senateChambers.map(ch => {
-              const owner = ch.p0 > ch.p1 ? 'border-emerald-400 bg-emerald-950/50' : ch.p1 > ch.p0 ? 'border-rose-400 bg-rose-950/50' : 'border-amber-500/30 bg-black/25';
-              return `
-                <button data-chamber-info="${ch.idx}" type="button" class="rounded-lg border p-1 text-center ${owner}">
-                  <div class="text-[13px] font-bold truncate">${ch.idx+1}區</div>
-                  <div class="text-[12px] font-black"><span class="text-emerald-300">${ch.p0}</span>:<span class="text-rose-300">${ch.p1}</span></div>
-                </button>
-              `;
-            }).join('')}
-          </div>
-          ${canTrigger ? `
-            <div class="flex items-center gap-1.5 mt-1.5 overflow-x-auto no-scrollbar">
-              ${curP.conspiracies.map((c, idx) => c.prepared && !c.triggered ? `
-                <button data-trigger-consp="${idx}" type="button" class="px-2 py-1 rounded-lg bg-rose-900/80 border border-rose-400/60 text-rose-100 text-[12px] font-bold shrink-0 active:scale-95 inline-flex items-center gap-1.5">
-                  ${ArtPack.get(c.id) ? `<img src="${ArtPack.get(c.id)}" alt="" class="w-5 h-7 rounded object-contain" />` : '🗡️'}
-                  發動陰謀：${c.name}
-                </button>
-              ` : '').join('')}
-            </div>
-          ` : ''}
-        `;
-        aEl.querySelectorAll('[data-chamber-info]').forEach(btn => {
-          btn.addEventListener('click', () => {
-            const ch = state.senateChambers[Number(btn.dataset.chamberInfo)];
-            showToast(`🏛️ 第 ${ch.idx+1} 議院【${ch.decree.name}】：${ch.decree.desc}（+${ch.decree.vp}分）`, 'amber');
+    function bindPantheonHelp(container) {
+      container.querySelectorAll('[data-pantheon-help]').forEach(button => {
+        button.addEventListener('click', () => {
+          const token = button.dataset.pantheonHelp;
+          const myth = MYTH_META[token];
+          const mythText = '在時代 I 翻開帶神話標記的牌時，讓它翻面的玩家取得標記。從同系牌堆抽兩張，選一位暗置到萬神殿。時代 III 持有同系標記可免費建大神廟。';
+          const offeringText = '在時代 II 翻開帶祭品標記的牌時，讓它翻面的玩家取得祭品。召喚時可選擇使用哪些祭品，按數字折抵費用。使用後就會移除。';
+          if (myth || token === 'myth') {
+            showBoardInfo(myth ? `${myth.icon} ${myth.name}神話標記` : '神話標記', `<p class="text-sm leading-relaxed">${mythText}</p>`);
+          } else if (token === 'offering' || token.startsWith('offering-')) {
+            const value = token.split('-')[1];
+            showBoardInfo(value ? `祭品標記 · 折抵 ${value} 金` : '祭品標記', `<p class="text-sm leading-relaxed">${offeringText}</p>`);
+          } else {
+            showBoardInfo('萬神殿與指示物', `<div class="text-sm leading-relaxed space-y-2">
+              <p><strong>安奉與召喚</strong>　時代 I 安奉時朝下放置，時代 II 翻面並在空格放入門。時代 II、III 可用一回合召喚一位神祇。</p>
+              <p><strong>兩側費用</strong>　每格顯示雙方的費用，門須付兩倍。點卡先看能力，也會顯示計入折扣後的最低費用。</p>
+              <p><strong>神話標記</strong>　${mythText}</p><p><strong>祭品標記</strong>　${offeringText}</p>
+              <p><strong>密涅瓦棋 ◆</strong>　衝突棋嘗試進入該格時，停在前一格並移除密涅瓦棋，剩餘移動取消。</p>
+            </div>`);
+          }
+        });
+      });
+    }
+
+    function renderExpansionPanels() {
+      const pantheon = document.getElementById('pantheon-board-panel');
+      const showPantheon = state.exp.pantheon && state.phase !== 'setup';
+      pantheon.classList.toggle('hidden', !showPantheon);
+      if (showPantheon) renderPantheonBoard(pantheon);
+
+      const senate = document.getElementById('agora-senate-panel');
+      const showSenate = state.exp.agora && state.phase !== 'setup';
+      senate.classList.toggle('hidden', !showSenate);
+      if (showSenate) renderSenateBoard(senate);
+    }
+
+    function renderPantheonBoard(panel) {
+      const canInvoke = state.phase === 'playing' && state.age >= 2 && !state.players[state.turn].isAI;
+      const tokenRow = pIdx => {
+        const player = state.players[pIdx];
+        return `<div class="flex items-center flex-wrap gap-1 mt-1 text-[11px]">
+          <strong class="${pIdx === 0 ? 'exp-mine' : 'exp-enemy'}">${player.name}</strong>
+          ${player.mythTokens.map(id => `<button type="button" data-pantheon-help="${id}" class="pantheon-fee" aria-label="${MYTH_META[id].name}神話標記">${MYTH_META[id].icon} ${MYTH_META[id].name}</button>`).join('')}
+          ${player.offerings.map(value => `<button type="button" data-pantheon-help="offering-${value}" class="pantheon-fee">祭品 −${value} 金</button>`).join('')}
+          ${player.mythTokens.length || player.offerings.length ? '' : '<span class="opacity-75">尚無指示物</span>'}
+        </div>`;
+      };
+      panel.innerHTML = `<div class="expansion-board pantheon-surface">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <h2 class="font-bold text-sm">⚡ 萬神殿</h2>
+          <button type="button" class="pantheon-fee" data-pantheon-help="all">指示物與規則</button>
+        </div>
+        <p class="text-[11px] mb-2">${state.age === 1 ? '時代 I · 神祇面朝下安奉，時代 II 翻開' : '點卡查看能力，再決定是否召喚'}</p>
+        <div class="pantheon-row">
+          ${state.pantheonSlots.map((god, idx) => {
+            const back = god && state.age === 1;
+            const times = god?.id === 'gate' ? 2 : 1;
+            const art = god && !back ? cardArtUrl(god, 'god') : '';
+            return `<div class="pantheon-slot" style="--rim:${Math.floor(Math.abs(2.5 - idx))}">
+              <div class="pantheon-fee exp-enemy ${state.turn === 1 ? 'active' : ''}" title="${state.players[1].name}牌位費用">敵 ${(8 - idx) * times} 金</div>
+              ${god && !back
+                ? `<button type="button" data-inspect-divinity="${idx}" class="inspect-card" aria-label="查看${god.name}能力">${art ? `<img src="${art}" alt="">` : ''}<span>${god.name}</span></button>`
+                : `<span class="pantheon-socket" aria-label="第 ${idx + 1} 格 ${back ? '已安奉神祇' : '空牌位'}">${back ? '◆ 蓋牌' : `第 ${idx + 1} 格`}</span>`}
+              <div class="pantheon-fee exp-mine ${state.turn === 0 ? 'active' : ''}" title="${state.players[0].name}牌位費用">我 ${(3 + idx) * times} 金</div>
+            </div>`;
+          }).join('')}
+        </div>
+        ${tokenRow(1)}
+        ${tokenRow(0)}
+      </div>`;
+      bindPantheonHelp(panel);
+      panel.querySelectorAll('[data-inspect-divinity]').forEach(button => {
+        button.addEventListener('click', () => {
+          const idx = Number(button.dataset.inspectDivinity);
+          const god = state.pantheonSlots[idx];
+          if (!god || state.age < 2) return;
+          const cost = getPantheonSlotCost(state.turn, idx);
+          const affordable = state.players[state.turn].coins >= cost;
+          inspectDuelCard(god, 'god', {
+            badge:`萬神殿 · ${state.players[state.turn].name}最低 ${cost} 金`,
+            action: canInvoke ? {
+              label: affordable ? `召喚${god.name}（最低 ${cost} 金）` : '金幣不足',
+              run: affordable ? () => invokeDivinity(idx) : null
+            } : null
           });
         });
-        aEl.querySelectorAll('[data-trigger-consp]').forEach(btn => {
-          btn.addEventListener('click', () => triggerConspiracy(Number(btn.dataset.triggerConsp)));
-        });
-      } else {
-        aEl.classList.add('hidden');
-      }
+      });
+    }
+
+    function renderSenateBoard(panel) {
+      const curP = state.players[state.turn];
+      const canTrigger = state.phase === 'playing' && !curP.isAI && !state.conspiracyTriggered;
+      const sideSummary = pIdx => {
+        const player = state.players[pIdx];
+        const target = hasLeaderPassive(pIdx, 'senateFive') ? 5 : 6;
+        return `<span class="${pIdx === 0 ? 'exp-mine' : 'exp-enemy'}">${player.name} ${getControlledChambersCount(pIdx)}/${target} 議院 · 餘 ${12 - getInfluenceTotal(pIdx)} 方塊</span>`;
+      };
+      panel.innerHTML = `<div class="expansion-board senate-surface">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <h2 class="font-bold text-sm">🏛️ 市政廣場 · 元老院</h2>
+          <button type="button" id="senate-board-info" class="pantheon-fee">議院規則</button>
+        </div>
+        <div class="flex flex-wrap justify-between gap-x-2 text-[11px] font-bold mb-2">${sideSummary(0)}${sideSummary(1)}</div>
+        <div class="senate-sections">
+          ${['左區','中區','右區'].map((name, section) => `<section class="senate-section" style="--rim:${section === 1 ? 0 : 1}">
+            <h3 class="text-center text-[11px] mb-1 font-bold">${name}</h3>
+            <div class="senate-chambers">
+              ${state.senateChambers.slice(section * 2, section * 2 + 2).map(ch => {
+                const owner = ch.p0 > ch.p1 ? 'mine' : ch.p1 > ch.p0 ? 'enemy' : '';
+                return `<button type="button" class="senate-chamber ${owner}" data-chamber-info="${ch.idx}" aria-label="第 ${ch.idx + 1} 議院，${state.players[0].name} ${ch.p0}，${state.players[1].name} ${ch.p1}">
+                  <strong class="text-xs">${ch.idx + 1} 院</strong>
+                  <span class="exp-mine text-[11px]">我 ${ch.p0}</span><span class="exp-enemy text-[11px]">敵 ${ch.p1}</span>
+                  <span class="text-[10px]">${ch.decree.vp} 分</span>
+                </button>`;
+              }).join('')}
+            </div>
+          </section>`).join('')}
+        </div>
+        <p class="text-[11px] mt-2">點議院查看政令與控制者。</p>
+        ${canTrigger ? `<div class="flex flex-wrap gap-1 mt-1">${curP.conspiracies.map((c, idx) => c.prepared && !c.triggered
+          ? `<button type="button" data-trigger-consp="${idx}" class="bg-rose-900 rounded-lg px-2 py-1 text-xs">發動陰謀：${c.name}</button>` : '').join('')}</div>` : ''}
+      </div>`;
+      panel.querySelector('#senate-board-info').addEventListener('click', () => showBoardInfo('市政廣場 · 議院規則', `<div class="text-sm leading-relaxed space-y-2">
+        <p>每人有 12 枚影響力。政客元老可在牌指定的區域放置方塊，或把自己的方塊移到相鄰議院。</p>
+        <p>在一座議院的方塊數多於對手，就控制該院並取得政令效果。控制全部六院即勝，已招募提比略時只需五院。</p>
+        <p>陰謀要先用牌陣上的一張牌準備。每回合開始時至多可額外發動一張已準備的陰謀。</p>
+      </div>`));
+      panel.querySelectorAll('[data-chamber-info]').forEach(button => button.addEventListener('click', () => {
+        const ch = state.senateChambers[Number(button.dataset.chamberInfo)];
+        const who = ch.p0 === ch.p1 ? '目前無人控制' : `${state.players[ch.p0 > ch.p1 ? 0 : 1].name}控制`;
+        showBoardInfo(`第 ${ch.idx + 1} 議院 · ${ch.decree.name}`, `<div class="text-sm leading-relaxed">
+          <p>${who} · 終局控制得 ${ch.decree.vp} 分</p><p>${ch.decree.desc}</p>
+        </div>`);
+      }));
+      panel.querySelectorAll('[data-trigger-consp]').forEach(button => button.addEventListener('click', () => {
+        triggerConspiracy(Number(button.dataset.triggerConsp));
+      }));
     }
 
     function renderCenterStage() {
@@ -3139,8 +3336,8 @@
                   </div>
                 </div>
               `}
-              ${slot.mythToken ? `<span class="absolute top-0.5 right-0.5 z-10 text-[12px] bg-stone-950/85 rounded-full px-1 border border-sky-300/60">${MYTH_META[slot.mythToken].icon}</span>` : ''}
-              ${slot.offeringToken ? `<span class="absolute top-0.5 right-0.5 z-10 text-[13px] bg-amber-950/90 text-amber-200 rounded-full px-1 border border-amber-400">-${slot.offeringToken}</span>` : ''}
+              ${slot.mythToken ? `<button type="button" class="pyramid-marker" data-pantheon-help="${slot.mythToken}" aria-label="${MYTH_META[slot.mythToken].name}神話標記">${MYTH_META[slot.mythToken].icon}</button>` : ''}
+              ${slot.offeringToken ? `<button type="button" class="pyramid-marker" data-pantheon-help="offering-${slot.offeringToken}" aria-label="祭品標記，折抵 ${slot.offeringToken} 金">−${slot.offeringToken}</button>` : ''}
             </div>
           `;
         } else {
@@ -3162,6 +3359,7 @@
       }
 
       stage.innerHTML = html;
+      bindPantheonHelp(stage);
       stage.querySelector('.mobile-resources').addEventListener('click', () => {
         openModal(`
           <div class="flex items-center justify-end mb-1">
@@ -3257,8 +3455,11 @@
         ${state.exp.pantheon && p.divinities.length > 0 ? `
           <div class="panel rounded-xl p-3">
             <h3 class="text-xs font-classical font-bold mb-2">⚡ 已召喚神祇（${p.divinities.length}）</h3>
-            <div class="flex flex-wrap gap-1.5">
-              ${p.divinities.map(d => `<span class="hdr-god text-white text-[13px] font-bold px-2 py-1 rounded-lg">${MYTH_META[d.myth].icon} ${d.name}</span>`).join('')}
+            <div class="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
+              ${p.divinities.map((god, idx) => {
+                const art = cardArtUrl(god, 'god');
+                return `<button type="button" data-city-divinity="${idx}" class="inspect-card" aria-label="查看${god.name}能力">${art ? `<img src="${art}" alt="" loading="lazy">` : ''}<span>${god.name}</span></button>`;
+              }).join('')}
             </div>
           </div>
         ` : ''}
@@ -3273,15 +3474,29 @@
           ${p.cards.length === 0 ? `<div class="text-xs" style="color:var(--text-muted)">尚未建造任何建築</div>` : `
             <div class="flex flex-col gap-2">
               ${colors.map(col => {
-                const list = p.cards.filter(c => c.color === col);
+                const list = p.cards.map((card, index) => ({ card, index })).filter(({ card }) => card.color === col);
                 if (!list.length) return '';
-                return `<div><div class="text-[13px] font-bold mb-1" style="color:var(--text-muted)">${COLOR_LABEL[col]}（${list.length}）</div><div class="flex flex-wrap gap-1.5">${list.map(c => `<span class="hdr-${c.color} border border-amber-300/30 text-white text-[13px] font-bold px-2 py-1 rounded-lg">${c.name}</span>`).join('')}</div></div>`;
+                return `<div>
+                  <div class="text-[13px] font-bold mb-1" style="color:var(--text-muted)">${COLOR_LABEL[col]}（${list.length}）</div>
+                  <div class="grid ${isSidebar ? 'grid-cols-3' : 'grid-cols-4 sm:grid-cols-5'} gap-1.5">${list.map(({ card, index }) => {
+                    const art = cardArtUrl(card);
+                    return `<button type="button" data-city-building="${index}" class="inspect-card" aria-label="查看${card.name}能力">${art ? `<img src="${art}" alt="" loading="lazy">` : ''}<span>${card.name}</span></button>`;
+                  }).join('')}</div>
+                </div>`;
               }).join('')}
             </div>
           `}
         </div>
       `;
       bindProgressTokenInfo(el, p.tokens);
+      el.querySelectorAll('[data-city-building]').forEach(button => button.addEventListener('click', () => {
+        const card = p.cards[Number(button.dataset.cityBuilding)];
+        if (card) inspectDuelCard(card);
+      }));
+      el.querySelectorAll('[data-city-divinity]').forEach(button => button.addEventListener('click', () => {
+        const card = p.divinities[Number(button.dataset.cityDivinity)];
+        if (card) inspectDuelCard(card, 'god', { badge:'已召喚 · ' + p.name });
+      }));
       el.querySelectorAll('[data-city-zoom-leader]').forEach(btn => {
         btn.addEventListener('click', () => {
           const l = p.leaders.find(x => x.id === btn.dataset.cityZoomLeader);
@@ -3363,6 +3578,7 @@
 
     function renderAll() {
       renderHeader();
+      renderDuelActivity();
       renderPlayerHud(1, 'hud-opponent');
       renderPlayerHud(0, 'hud-player');
       renderResourceComparison();
