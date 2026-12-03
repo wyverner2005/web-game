@@ -1622,10 +1622,7 @@
         p.divinities.push(god);
         if (!options.length) { done(); return; }
         const choose = card => {
-          for (const deck of options) {
-            const top = deck.shift();
-            if (top !== card) deck.push(top);
-          }
+          options.find(deck => deck[0] === card).shift();
           activateDivinity(pIdx, card, done);
         };
         if (p.isAI) choose(options[0][0]);
@@ -1780,7 +1777,7 @@
           const choices = deck.splice(0, Math.min(2, deck.length));
           if (state.players[pIdx].isAI || choices.length === 1) {
             state.pantheonSlots[emptySlot] = choices[0];
-            deck.push(...choices.slice(1));
+            deck.unshift(...choices.slice(1));
             showToast(`⚡ ${state.players[pIdx].name} 將【${choices[0].name}】安奉進萬神殿！`, 'amber');
             onDone();
           } else {
@@ -2245,7 +2242,7 @@
         btn.addEventListener('click', () => {
           const picked = choices.find(g => g.id === btn.dataset.pickGod);
           state.pantheonSlots[emptySlot] = picked;
-          state.divinityDecks[myth].push(...choices.filter(g => g !== picked));
+          state.divinityDecks[myth].unshift(...choices.filter(g => g !== picked));
           closeModal();
           showToast(`⚡ 已將【${picked.name}】安奉至萬神殿！`, 'amber');
           onDone();
