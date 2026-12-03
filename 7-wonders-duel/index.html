@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>七大奇蹟：對決 7 Wonders Duel — 全擴充官方風格手機版</title>
+  <title>七大奇蹟：對決 7 Wonders Duel — 手機網頁版</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -460,6 +460,21 @@
       solomon: "leaders/solomon.webp",
       varro: "leaders/varro.webp",
       zenobia: "leaders/zenobia.webp",
+      aganice: "leaders/aganice.webp",
+      arsinoe: "leaders/arsinoe.webp",
+      makeda: "leaders/makeda.webp",
+      nimrod: "leaders/nimrod.webp",
+      theano: "leaders/theano.webp",
+      cornelia: "leaders/cornelia.webp",
+      enheduanna: "leaders/enheduanna.webp",
+      nitocris: "leaders/nitocris.webp",
+      phryne: "leaders/phryne.webp",
+      roxana: "leaders/roxana.webp",
+      aquilia: "leaders/aquilia.webp",
+      brutus: "leaders/brutus.webp",
+      cicero: "leaders/cicero.webp",
+      livia: "leaders/livia.webp",
+      tiberius: "leaders/tiberius.webp",
       rome: "leaders/rome.webp",
       abu_simbel: "leaders/abu_simbel.webp"
     };
@@ -601,7 +616,7 @@
 
     // Expansion Wonders
     const LEADER_WONDERS = [
-      { id:'rome', name:'羅馬', en:'Rome', exp:'leaders', cost:{wood:1, stone:1, clay:1, papyrus:1}, vp:2, recruitBonusLeader:true, desc:'抽2張未用領袖免費招募1張、2分' },
+      { id:'rome', name:'羅馬', en:'Rome', exp:'leaders', cost:{wood:1, stone:1, clay:1, papyrus:1}, vp:2, recruitBonusLeader:true, desc:'抽 2 張未使用領袖加入手牌，可從手牌免費招募 1 名領袖，終局 2 分' },
       { id:'abu_simbel', name:'阿布辛貝', en:'Abu Simbel', exp:'leaders', cost:{stone:2, clay:1, glass:1}, vp:0, buryLeader:true, extraTurn:true, desc:'埋葬1名領袖得費用×2分、再一回合' }
     ];
     const PANTHEON_WONDERS = [
@@ -625,7 +640,7 @@
       { id:'diocletian', name:'戴克里先', en:'Diocletian', cost:3, desc:'招募時對手立即 -4 金幣', oppLoseCoins:4 },
       { id:'hannibal', name:'漢尼拔', en:'Hannibal', cost:2, desc:'招募時立即 +1 軍事盾牌', shields:1 },
       { id:'hatshepsut', name:'哈特謝普蘇特', en:'Hatshepsut', cost:3, desc:'對手買資源時你獲 +1 金幣', passive:'tradeTax1' },
-      { id:'hiram', name:'希蘭', en:'Hiram', cost:3, desc:'結束時每張紫卡(公會/大神廟) +2 分', vpCond:'purple2' },
+      { id:'hiram', name:'希蘭', en:'Hiram', cost:3, desc:'終局每張公會牌 +2 分', vpCond:'guild2', requiresGuilds:true },
       { id:'hypatia', name:'海帕緹雅', en:'Hypatia', cost:4, desc:'結束時每張綠卡 +1 分', vpCond:'green1' },
       { id:'imhotep', name:'印和闐', en:'Imhotep', cost:3, desc:'突破全場 7 奇蹟上限，可建滿 4 座', passive:'imhotep' },
       { id:'justinian', name:'查士丁尼', en:'Justinian', cost:3, desc:'每湊齊一組「藍+綠+紅」+3 分', vpCond:'bgr3' },
@@ -639,6 +654,26 @@
       { id:'solomon', name:'所羅門', en:'Solomon', cost:3, desc:'招募時可從棄牌堆免費建 1 張卡', buildDiscard:true },
       { id:'varro', name:'瓦羅', en:'Varro', cost:3, desc:'結束時每張黃卡 +1 分', vpCond:'yellow1' },
       { id:'zenobia', name:'芝諾比婭', en:'Zenobia', cost:2, desc:'直接提供 +3 分', vp:3 }
+    ];
+
+    const PANTHEON_LEADERS = [
+      { id:'aganice', name:'阿伽妮刻', en:'Aganice', cost:2, desc:'終局每張已啟動神祇及門各得 1 分', vpCond:'divinity1' },
+      { id:'arsinoe', name:'阿爾西諾伊', en:'Arsinoe', cost:1, desc:'召喚較近的三格減 1 金，較遠的三格減 2 金', passive:'pantheonDiscount' },
+      { id:'makeda', name:'瑪凱達', en:'Makeda', cost:2, desc:'可啟用所有大神廟的免費建造連鎖', passive:'allTempleChains' },
+      { id:'nimrod', name:'寧錄', en:'Nimrod', cost:6, desc:'終局視為一座大神廟；共計四座時得 32 分', passive:'extraTemple' },
+      { id:'theano', name:'忒阿諾', en:'Theano', cost:'age', desc:'終局每枚取得過的神話及祭品標記各得 1 分', vpCond:'pantheonToken1' },
+      { id:'cornelia', name:'科妮莉亞', en:'Cornelia', cost:5, desc:'時代 II 起可招募。立即免費啟動羅馬神話牌堆頂的神祇', minAge:2, freeDivinityMyth:'roman' },
+      { id:'enheduanna', name:'恩赫杜安娜', en:'Enheduanna', cost:5, desc:'時代 II 起可招募。立即免費啟動兩河神話牌堆頂的神祇', minAge:2, freeDivinityMyth:'mesopotamian' },
+      { id:'nitocris', name:'尼托克里斯', en:'Nitocris', cost:5, desc:'時代 II 起可招募。立即免費啟動埃及神話牌堆頂的神祇', minAge:2, freeDivinityMyth:'egyptian' },
+      { id:'phryne', name:'芙里尼', en:'Phryne', cost:5, desc:'時代 II 起可招募。立即免費啟動希臘神話牌堆頂的神祇', minAge:2, freeDivinityMyth:'greek' },
+      { id:'roxana', name:'羅克珊娜', en:'Roxana', cost:5, desc:'時代 II 起可招募。立即免費啟動腓尼基神話牌堆頂的神祇', minAge:2, freeDivinityMyth:'phoenician' }
+    ];
+    const AGORA_LEADERS = [
+      { id:'aquilia', name:'阿奎莉雅', en:'Aquilia', cost:1, desc:'每持有一枚神話標記，可在自選議院放一枚影響力', requiresPantheon:true, mythInfluence:true },
+      { id:'brutus', name:'布魯圖斯', en:'Brutus', cost:0, desc:'招募陰謀家元老時少付 1 金', passive:'conspiratorDiscount' },
+      { id:'cicero', name:'西塞羅', en:'Cicero', cost:6, desc:'終局每枚己方影響力得 1 分', vpCond:'influence1' },
+      { id:'livia', name:'莉薇婭', en:'Livia', cost:0, desc:'招募政客元老時少付 1 金', passive:'politicianDiscount' },
+      { id:'tiberius', name:'提比略', en:'Tiberius', cost:6, desc:'控制至少五座議院即取得政治霸權', passive:'senateFive' }
     ];
 
     // EXPANSION 2: PANTHEON (15 Divinities + 5 Grand Temples)
@@ -709,7 +744,7 @@
           color: 'senator',
           senatorType: 'politician',
           chamber,
-          cost: { coins: age }
+          cost: {}
         });
       }
       for (let i = 0; i < countCon; i++) {
@@ -720,7 +755,7 @@
           age,
           color: 'senator',
           senatorType: 'conspirator',
-          cost: { coins: age + 1 }
+          cost: {}
         });
       }
       return list;
@@ -751,7 +786,7 @@
     const ALL_CARDS_FOR_ART = [
       ...AGE_I_CARDS, ...AGE_II_CARDS, ...AGE_III_CARDS, ...GUILD_CARDS,
       ...ALL_WONDERS.map(w => ({ ...w, color:'wonder' })),
-      ...LEADERS.map(l => ({ ...l, color:'leader' })),
+      ...[...LEADERS, ...PANTHEON_LEADERS, ...AGORA_LEADERS].map(l => ({ ...l, color:'leader' })),
       ...DIVINITIES.map(d => ({ ...d, color:'god' })),
       ...GRAND_TEMPLES, ...SENATOR_ART,
       ...CONSPIRACIES.map(c => ({ ...c, color: 'senator' })),
@@ -954,6 +989,22 @@
       return a;
     }
 
+    function getLeaderDeck(exp) {
+      if (!exp.leaders) return [];
+      const deck = LEADERS.filter(leader => !exp.pantheon || !leader.requiresGuilds);
+      if (exp.pantheon) deck.push(...PANTHEON_LEADERS);
+      if (exp.agora) deck.push(...AGORA_LEADERS.filter(leader => !leader.requiresPantheon || exp.pantheon));
+      return deck;
+    }
+
+    function getLeaderCost(leader) {
+      return leader.cost === 'age' ? state.age : leader.cost;
+    }
+
+    function canRecruitLeader(leader) {
+      return state.age >= (leader.minAge || 1);
+    }
+
     function createPlayer(name, isAI, startCoins) {
       return {
         name, isAI, coins: startCoins,
@@ -961,7 +1012,7 @@
         // Leaders
         leaderPool: [], leaders: [], buriedLeaderVP: 0,
         // Pantheon
-        mythTokens: [], offeringDiscount: 0, divinities: [],
+        mythTokens: [], offeringDiscount: 0, offeringsCollected: 0, divinities: [],
         // Agora
         conspiracies: [], conspiracyVP: 0
       };
@@ -1000,7 +1051,7 @@
       if (exp.agora) wonderPool.push(...AGORA_WONDERS);
       wonderPool = shuffle(wonderPool);
 
-      const shuffledLeaders = shuffle(LEADERS);
+      const shuffledLeaders = shuffle(getLeaderDeck(exp));
 
       state = {
         phase: 'playing',
@@ -1082,19 +1133,30 @@
 
     function beginAgeOrRecruitment(age, starter) {
       state.age = age;
+      state.afterAgeSetup = [];
+      if (state.exp.pantheon && age === 2) {
+        const gateSlot = state.pantheonSlots.indexOf(null);
+        if (gateSlot !== -1) state.pantheonSlots[gateSlot] = { id:'gate', name:'門', en:'The Gate' };
+      }
       if (state.exp.leaders && (state.players[0].leaderPool.length > 0 || state.players[1].leaderPool.length > 0)) {
         state.phase = 'recruit';
-        state.recruit = { nextAge: age, starter, done: [false, false] };
-        state.turn = 0;
+        state.recruit = { nextAge: age, starter, choices: [null, null] };
+        state.turn = starter;
         showToast(`👑 時代 ${age === 1 ? 'I' : age === 2 ? 'II' : 'III'} 領袖招募階段！`, 'amber');
         renderAll();
         maybeRunAI();
       } else {
         state.phase = 'playing';
-        setupAge(age, starter);
-        renderAll();
-        maybeRunAI();
+        startAge(age, starter);
       }
+    }
+
+    function startAge(age, starter) {
+      setupAge(age, starter);
+      const effects = state.afterAgeSetup.splice(0);
+      for (const effect of effects) effect();
+      renderAll();
+      maybeRunAI();
     }
 
     function getPyramidTemplate(age) {
@@ -1229,12 +1291,16 @@
       if (!isWonder && item.chainIn && getOwnedChains(pIdx).has(item.chainIn)) {
         return { total: 0, tradeCost: 0, coinCost: 0, freeByChain: true, canAfford: true };
       }
-      if (!isWonder && item.grandTemple && state.players[pIdx].mythTokens.includes(item.myth)) {
+      if (!isWonder && item.grandTemple && (state.players[pIdx].mythTokens.includes(item.myth) || hasLeaderPassive(pIdx, 'allTempleChains'))) {
         return { total: 0, tradeCost: 0, coinCost: 0, freeByChain: true, canAfford: true };
       }
 
       const cost = item.cost || {};
-      const coinCost = cost.coins || 0;
+      let coinCost = cost.coins || 0;
+      if (item.senatorType) {
+        const discount = hasLeaderPassive(pIdx, item.senatorType + 'Discount') ? 1 : 0;
+        coinCost = Math.max(0, state.players[pIdx].cards.filter(card => card.color === 'senator').length - discount);
+      }
       const prod = getBrownGreyProd(pIdx);
       const missing = [];
       ['wood','clay','stone','glass','papyrus'].forEach(res => {
@@ -1290,8 +1356,10 @@
     }
 
     function getPantheonSlotCost(pIdx, slotIdx) {
-      const base = pIdx === 0 ? (3 + slotIdx) : (8 - slotIdx);
-      return Math.max(0, base - (state.players[pIdx].offeringDiscount || 0));
+      const base = pIdx === 0 ? 3 + slotIdx : 8 - slotIdx;
+      const gate = state.pantheonSlots[slotIdx]?.id === 'gate';
+      const discount = hasLeaderPassive(pIdx, 'pantheonDiscount') ? (base < 6 ? 1 : 2) : 0;
+      return Math.max(0, base * (gate ? 2 : 1) - discount - state.players[pIdx].offeringDiscount);
     }
 
     function computeScoreBreakdown(pIdx) {
@@ -1312,9 +1380,8 @@
           else if (g.type === 'coins') purple += Math.max(Math.floor(p.coins / 3), Math.floor(opp.coins / 3)) * g.vpEnd;
         }
       });
-      if (grandTempleCount === 1) purple += 5;
-      else if (grandTempleCount === 2) purple += 12;
-      else if (grandTempleCount >= 3) purple += 21;
+      if (hasLeaderPassive(pIdx, 'extraTemple')) grandTempleCount++;
+      purple += [0, 5, 12, 21, 32][grandTempleCount];
 
       p.wonders.forEach(w => { if (w.built) wonder += (w.vp || 0); });
       p.tokens.forEach(t => {
@@ -1329,7 +1396,10 @@
         if (l.vp) expVP += l.vp;
         if (l.vpCond === 'wonder2') expVP += p.wonders.filter(w => w.built).length * 2;
         if (l.vpCond === 'token3') expVP += p.tokens.length * 3;
-        if (l.vpCond === 'purple2') expVP += countCardsByColor(pIdx, ['purple']) * 2;
+        if (l.vpCond === 'guild2') expVP += p.cards.filter(card => card.guild).length * 2;
+        if (l.vpCond === 'divinity1') expVP += p.divinities.length;
+        if (l.vpCond === 'pantheonToken1') expVP += p.mythTokens.length + p.offeringsCollected;
+        if (l.vpCond === 'influence1') expVP += state.senateChambers.reduce((sum, ch) => sum + ch['p' + pIdx], 0);
         if (l.vpCond === 'green1') expVP += countCardsByColor(pIdx, ['green']);
         if (l.vpCond === 'red1') expVP += countCardsByColor(pIdx, ['red']);
         if (l.vpCond === 'brown1') expVP += countCardsByColor(pIdx, ['brown']);
@@ -1421,48 +1491,77 @@
     }
 
     function resolveRecruitAction(pIdx, leaderId, isDiscard) {
-      if (state.phase !== 'recruit') return;
-      const p = state.players[pIdx];
-      const opp = state.players[1 - pIdx];
-      const idx = p.leaderPool.findIndex(l => l.id === leaderId);
-      if (idx === -1) return;
-      const leader = p.leaderPool[idx];
-
-      if (isDiscard) {
-        p.leaderPool.splice(idx, 1);
-        p.coins += 2;
-        Sound.coin();
-        showToast(`${p.name} 棄置領袖【${leader.name}】獲得 2 金幣`, 'slate');
-      } else {
-        if (p.coins < leader.cost) { showToast('金幣不足，無法招募此領袖！', 'rose'); return; }
-        p.coins -= leader.cost;
-        p.leaderPool.splice(idx, 1);
-        p.leaders.push(leader);
-        Sound.build();
-        showToast(`👑 ${p.name} 招募領袖【${leader.name}】！`, 'amber');
-        if (leader.oppLoseCoins) opp.coins = Math.max(0, opp.coins - leader.oppLoseCoins);
-        if (leader.shields && applyMilitary(pIdx, leader.shields)) return;
-        if (leader.buildDiscard && state.discardPile.length > 0) {
-          state.recruit.done[pIdx] = true;
-          promptMausoleum(pIdx, () => advanceRecruitPhase());
-          return;
-        }
-      }
-      state.recruit.done[pIdx] = true;
+      if (state.phase !== 'recruit' || pIdx !== state.turn || state.recruit.choices[pIdx]) return;
+      const player = state.players[pIdx];
+      const leader = player.leaderPool.find(card => card.id === leaderId);
+      if (!leader) return;
+      const cost = getLeaderCost(leader);
+      if (!isDiscard && (!canRecruitLeader(leader) || player.coins < cost)) return;
+      state.recruit.choices[pIdx] = { leader, cost, isDiscard };
       advanceRecruitPhase();
     }
 
     function advanceRecruitPhase() {
-      if (!state.recruit) return;
-      if (!state.recruit.done[0]) { state.turn = 0; renderAll(); maybeRunAI(); return; }
-      if (!state.recruit.done[1]) { state.turn = 1; renderAll(); maybeRunAI(); return; }
-      const { nextAge, starter } = state.recruit;
-      state.recruit = null;
-      state.phase = 'playing';
-      setupAge(nextAge, starter);
-      showToast(`時代 ${nextAge === 1 ? 'I' : nextAge === 2 ? 'II' : 'III'} 開戰！`, 'emerald');
-      renderAll();
-      maybeRunAI();
+      const { nextAge, starter, choices } = state.recruit;
+      const order = [starter, 1 - starter];
+      for (const pIdx of order) {
+        if (!choices[pIdx] && state.players[pIdx].leaderPool.length === 0) choices[pIdx] = { leader:null };
+      }
+      const waiting = order.find(pIdx => !choices[pIdx]);
+      if (waiting !== undefined) {
+        state.turn = waiting;
+        renderAll();
+        maybeRunAI();
+        return;
+      }
+
+      // Settle both players' payments and discards before any effect can take coins.
+      for (const pIdx of order) {
+        const { leader, cost, isDiscard } = choices[pIdx];
+        if (!leader) continue;
+        const player = state.players[pIdx];
+        player.leaderPool = player.leaderPool.filter(card => card.id !== leader.id);
+        player.coins += isDiscard ? 2 : -cost;
+      }
+      state.phase = 'recruit_resolving';
+      const resolve = index => {
+        if (index === order.length) {
+          state.recruit = null;
+          state.phase = 'playing';
+          startAge(nextAge, starter);
+          return;
+        }
+        const pIdx = order[index];
+        const { leader, cost, isDiscard } = choices[pIdx];
+        if (!leader || isDiscard) { resolve(index + 1); return; }
+        state.turn = pIdx;
+        recruitLeader(pIdx, leader, cost, () => resolve(index + 1));
+      };
+      resolve(0);
+    }
+
+    function recruitLeader(pIdx, leader, cost, onDone) {
+      const player = state.players[pIdx];
+      const opponent = state.players[1 - pIdx];
+      player.leaders.push({ ...leader, cost });
+      Sound.build();
+      showToast(`👑 ${player.name} 招募【${leader.name}】`, 'amber');
+      if (leader.oppLoseCoins) opponent.coins = Math.max(0, opponent.coins - leader.oppLoseCoins);
+      if (leader.shields && applyMilitary(pIdx, leader.shields)) return;
+      if (leader.passive === 'senateFive' && checkPoliticalSupremacy(pIdx)) return;
+      if (leader.buildDiscard && state.discardPile.length) {
+        promptMausoleum(pIdx, onDone);
+        return;
+      }
+      if (leader.freeDivinityMyth) {
+        const god = state.divinityDecks[leader.freeDivinityMyth].shift();
+        if (god) { activateDivinity(pIdx, god, onDone); return; }
+      }
+      if (leader.mythInfluence && player.mythTokens.length) {
+        placeAquiliaInfluence(pIdx, player.mythTokens.length, onDone);
+        return;
+      }
+      onDone();
     }
 
     function applyMilitary(pIdx, shields) {
@@ -1493,26 +1592,52 @@
       const ch = state.senateChambers[chamberIdx];
       if (!ch) return false;
       if (pIdx === 0) ch.p0 += amount; else ch.p1 += amount;
-      if (getControlledChambersCount(pIdx) >= 6) {
-        endGame(pIdx, '政治壓制勝利 (Political Supremacy — 掌控全部 6 座議院)');
+      return checkPoliticalSupremacy(pIdx);
+    }
+
+    function checkPoliticalSupremacy(pIdx) {
+      const target = hasLeaderPassive(pIdx, 'senateFive') ? 5 : 6;
+      if (getControlledChambersCount(pIdx) >= target) {
+        endGame(pIdx, `政治壓制勝利（掌控 ${target} 座議院）`);
         return true;
       }
       return false;
     }
 
     function invokeDivinity(slotIdx, free = false) {
-      if (state.phase !== 'playing' || !state.exp.pantheon) return;
+      if (state.phase !== 'playing' || !state.exp.pantheon || (!free && state.age < 2)) return;
       const god = state.pantheonSlots[slotIdx];
       if (!god) return;
       const pIdx = state.turn;
       const p = state.players[pIdx];
-      const opp = state.players[1 - pIdx];
       const cost = free ? 0 : getPantheonSlotCost(pIdx, slotIdx);
       if (p.coins < cost) { showToast(`金幣不足！召喚【${god.name}】需 ${cost} 金幣`, 'rose'); return; }
 
       p.coins -= cost;
       if (!free && p.offeringDiscount > 0) p.offeringDiscount = 0;
       state.pantheonSlots[slotIdx] = null;
+      const done = () => finishTurn(false);
+      if (god.id === 'gate') {
+        const options = Object.values(state.divinityDecks).filter(deck => deck.length);
+        p.divinities.push(god);
+        if (!options.length) { done(); return; }
+        const choose = card => {
+          for (const deck of options) {
+            const top = deck.shift();
+            if (top !== card) deck.push(top);
+          }
+          activateDivinity(pIdx, card, done);
+        };
+        if (p.isAI) choose(options[0][0]);
+        else promptLeaderChoice('門：選擇免費啟動的神祇', options.map(deck => deck[0]), choose);
+        return;
+      }
+      activateDivinity(pIdx, god, done);
+    }
+
+    function activateDivinity(pIdx, god, onDone) {
+      const p = state.players[pIdx];
+      const opp = state.players[1 - pIdx];
       p.divinities.push(god);
       Sound.science();
       showToast(`⚡ ${p.name} 召喚神祇【${god.name}】！`, 'amber');
@@ -1525,22 +1650,29 @@
         return;
       }
       if (god.pickUnusedToken && state.unusedTokens.length > 0) {
-        promptProgressToken(pIdx, shuffle(state.unusedTokens).slice(0, 3), true, () => finishTurn(false));
+        promptProgressToken(pIdx, shuffle(state.unusedTokens).slice(0, 3), true, onDone);
         return;
       }
       if (god.buildDiscard && state.discardPile.length > 0) {
-        promptMausoleum(pIdx, () => finishTurn(false));
+        promptMausoleum(pIdx, onDone);
         return;
       }
-      if (god.effect === 'zeus') {
-        const avail = state.pyramid.filter(s => isSlotAvailable(s));
-        if (avail.length > 0) {
-          avail[0].taken = true; state.discardPile.push(avail[0].card);
-          p.coins += 2; updateExposedCards();
-          showToast(`⚡ 宙斯雷擊摧毀盤面【${avail[0].card.name}】並 +2 金！`, 'amber');
-        }
+      if (god.effect === 'zeus' && state.phase === 'recruit_resolving') {
+        state.afterAgeSetup.push(() => applyZeus(pIdx));
+      } else if (god.effect === 'zeus') {
+        applyZeus(pIdx);
       }
-      finishTurn(false);
+      onDone();
+    }
+
+    function applyZeus(pIdx) {
+      const p = state.players[pIdx];
+      const avail = state.pyramid.filter(s => isSlotAvailable(s));
+      if (avail.length > 0) {
+        avail[0].taken = true; state.discardPile.push(avail[0].card);
+        p.coins += 2; updateExposedCards();
+        showToast(`⚡ 宙斯雷擊摧毀盤面【${avail[0].card.name}】並 +2 金！`, 'amber');
+      }
     }
 
     function triggerConspiracy(cIdx) {
@@ -1636,6 +1768,7 @@
     function handleSlotTokens(pIdx, slot, onDone) {
       if (slot.offeringToken) {
         state.players[pIdx].offeringDiscount += slot.offeringToken;
+        state.players[pIdx].offeringsCollected++;
         showToast(`✨ 拾取祭品標記：下次召喚神祇折抵 ${slot.offeringToken} 金！`, 'amber');
       }
       if (slot.mythToken) {
@@ -1647,6 +1780,7 @@
           const choices = deck.splice(0, Math.min(2, deck.length));
           if (state.players[pIdx].isAI || choices.length === 1) {
             state.pantheonSlots[emptySlot] = choices[0];
+            deck.push(...choices.slice(1));
             showToast(`⚡ ${state.players[pIdx].name} 將【${choices[0].name}】安奉進萬神殿！`, 'amber');
             onDone();
           } else {
@@ -1716,7 +1850,7 @@
         showToast(`🏛️ ${p.name} 建成奇蹟【${wonder.name}】！${extraTurn ? '獲得額外回合！' : ''}`, 'amber');
         updateExposedCards();
 
-        if (totalWondersBuilt() >= 7 && !hasLeaderPassive(0, 'imhotep') && !hasLeaderPassive(1, 'imhotep')) {
+        if (totalWondersBuilt() >= 7 && !state.exp.leaders) {
           state.players.forEach(pl => { pl.wonders = pl.wonders.filter(w => w.built); });
         }
         if (wonder.coins) p.coins += wonder.coins;
@@ -1727,18 +1861,13 @@
           const weakest = state.senateChambers.slice().sort((a, b) => (pIdx === 0 ? a.p0 - b.p0 : a.p1 - b.p1))[0];
           if (weakest && addSenateInfluence(pIdx, weakest.idx, wonder.senateInfluence)) return;
         }
-        if (wonder.recruitBonusLeader && state.unusedLeaders.length > 0) {
-          const bonus = state.unusedLeaders.pop();
-          p.leaders.push(bonus);
-          showToast(`👑 羅馬效果：免費招募領袖【${bonus.name}】！`, 'amber');
-        }
         if (wonder.buryLeader && p.leaders.length > 0) {
           const buried = p.leaders.sort((a, b) => b.cost - a.cost).shift();
           p.buriedLeaderVP += buried.cost * 2;
           showToast(`👑 阿布辛貝：埋葬【${buried.name}】獲得 +${buried.cost * 2} 分！`, 'amber');
         }
         if (wonder.freeGod) {
-          const firstGodIdx = state.pantheonSlots.findIndex(s => s !== null);
+          const firstGodIdx = state.pantheonSlots.findIndex(s => s && s.id !== 'gate');
           if (firstGodIdx !== -1) {
             handleSlotTokens(pIdx, slot, () => invokeDivinity(firstGodIdx, true));
             return;
@@ -1746,6 +1875,21 @@
         }
 
         handleSlotTokens(pIdx, slot, () => {
+          if (wonder.recruitBonusLeader) {
+            p.leaderPool.push(...state.unusedLeaders.splice(0, 2));
+            const choices = p.leaderPool.filter(canRecruitLeader);
+            const done = () => finishTurn(extraTurn);
+            const hire = leader => {
+              if (!leader) { done(); return; }
+              const cost = leader.cost === 'age' ? 0 : leader.cost;
+              p.leaderPool = p.leaderPool.filter(card => card !== leader);
+              recruitLeader(pIdx, leader, cost, done);
+            };
+            if (!choices.length) done();
+            else if (p.isAI) hire(choices[0]);
+            else promptLeaderChoice('羅馬：可免費招募一名領袖', choices, hire, true);
+            return;
+          }
           if (wonder.destroyColor) {
             const targets = opp.cards.filter(cd => cd.color === wonder.destroyColor);
             if (targets.length > 0) { promptDestroyCard(pIdx, targets, () => finishTurn(extraTurn)); return; }
@@ -1824,10 +1968,10 @@
           return;
         }
         if (state.phase === 'recruit') {
-          const affordable = ai.leaderPool.filter(l => l.cost <= ai.coins);
+          const affordable = ai.leaderPool.filter(l => canRecruitLeader(l) && getLeaderCost(l) <= ai.coins);
           if (affordable.length > 0) resolveRecruitAction(pIdx, affordable[0].id, false);
           else if (ai.leaderPool.length > 0) resolveRecruitAction(pIdx, ai.leaderPool[0].id, true);
-          else { state.recruit.done[pIdx] = true; advanceRecruitPhase(); }
+          else advanceRecruitPhase();
           return;
         }
         if (state.phase === 'playing') {
@@ -1964,8 +2108,8 @@
         ];
         const result = [{ label:'原版牌面', lines, source:`${agoraRules}#page=${isConspirator ? 11 : 10}` }];
         if (card.senatorType) result.push({ label:'這個網頁版', lines:[isConspirator
-          ? `此牌招募費為 ${card.cost.coins} 金。招募後從牌堆取得 1 張陰謀（若牌堆有牌），並自動放置 1 枚影響力方塊。`
-          : `此牌招募費為 ${card.cost.coins} 金。招募後自動在第 ${card.chamber + 1} 議院放置影響力方塊，數量等於 1 加上已建藍卡數，最多 3 枚。`] });
+          ? `招募後從牌堆取得 1 張陰謀（若牌堆有牌），並自動放置 1 枚影響力方塊。`
+          : `招募後自動在第 ${card.chamber + 1} 議院放置影響力方塊，數量等於 1 加上已建藍卡數，最多 3 枚。`] });
         return result;
       }
 
@@ -2047,6 +2191,39 @@
       }
     }
 
+    function promptLeaderChoice(title, choices, onPick, allowPass = false) {
+      openModal(`
+        <h3 class="font-bold mb-2">${title}</h3>
+        <div class="grid gap-2">
+          ${choices.map((card, idx) => `<button type="button" class="elevated rounded-lg p-2 text-left" data-effect-choice="${idx}">
+            ${card.name} ${card.desc ? `<span class="text-xs">${card.desc}</span>` : ''}
+          </button>`).join('')}
+          ${allowPass ? '<button type="button" class="elevated rounded-lg p-2" data-effect-choice="-1">略過</button>' : ''}
+        </div>`);
+      document.querySelectorAll('[data-effect-choice]').forEach(button => {
+        button.addEventListener('click', () => {
+          closeModal();
+          onPick(choices[Number(button.dataset.effectChoice)]);
+        }, { once:true });
+      });
+    }
+
+    function placeAquiliaInfluence(pIdx, count, onDone) {
+      if (!count) { onDone(); return; }
+      const pick = ch => {
+        if (!addSenateInfluence(pIdx, ch.idx)) placeAquiliaInfluence(pIdx, count - 1, onDone);
+      };
+      const chambers = state.senateChambers.map(ch => ({
+        idx:ch.idx, name:`第 ${ch.idx + 1} 議院`, desc:`${ch.p0}：${ch.p1}`,
+        margin: pIdx === 0 ? ch.p0 - ch.p1 : ch.p1 - ch.p0
+      }));
+      if (state.players[pIdx].isAI) {
+        pick(chambers.sort((a, b) => Math.abs(a.margin) - Math.abs(b.margin) || a.margin - b.margin)[0]);
+      } else {
+        promptLeaderChoice(`阿奎莉雅：選擇議院（剩 ${count} 枚影響力）`, chambers, pick);
+      }
+    }
+
     function promptPlaceDivinity(pIdx, myth, choices, emptySlot, onDone) {
       openModal(`
         <h3 class="text-base font-classical font-black text-sky-300 mb-1">⚡ 萬神殿：選擇安奉神祇</h3>
@@ -2068,6 +2245,7 @@
         btn.addEventListener('click', () => {
           const picked = choices.find(g => g.id === btn.dataset.pickGod);
           state.pantheonSlots[emptySlot] = picked;
+          state.divinityDecks[myth].push(...choices.filter(g => g !== picked));
           closeModal();
           showToast(`⚡ 已將【${picked.name}】安奉至萬神殿！`, 'amber');
           onDone();
@@ -2275,7 +2453,7 @@
                 <h3 class="text-base font-classical font-black truncate">${card.name}</h3>
                 <span class="text-[12px] px-1.5 py-0.5 rounded elevated shrink-0">${COLOR_LABEL[card.color]}</span>
               </div>
-              <div class="text-xs mt-1.5 flex flex-wrap items-center gap-1"><span style="color:var(--text-muted)">建造成本：</span>${formatCostHtml(card.cost, card.chainIn)}</div>
+              <div class="text-xs mt-1.5 flex flex-wrap items-center gap-1"><span style="color:var(--text-muted)">建造成本：</span>${formatCostHtml(card.senatorType ? { coins:costInfo.coinCost } : card.cost, card.chainIn)}</div>
               ${slot.mythToken ? `<div class="text-[13px] mt-1 text-sky-300 font-bold">⚡ 附帶神話標記：${MYTH_META[slot.mythToken].icon} ${MYTH_META[slot.mythToken].name}</div>` : ''}
               ${slot.offeringToken ? `<div class="text-[13px] mt-1 text-amber-300 font-bold">✨ 附帶祭品標記：神祇折扣 -${slot.offeringToken} 金</div>` : ''}
             </div>
@@ -2326,7 +2504,7 @@
         card, title: card.name, subtitle: card.en || '',
         artUrl: artUrl,
         badge: `${COLOR_LABEL[card.color]} · 時代 ${card.age === 1 ? 'I' : card.age === 2 ? 'II' : 'III'}`,
-        costHtml: formatCostHtml(card.cost, card.chainIn)
+        costHtml: formatCostHtml(card.senatorType ? { coins:costInfo.coinCost } : card.cost, card.chainIn)
       }));
       document.getElementById('act-build').addEventListener('click', () => executeAction(slotUid, 'build'));
       document.getElementById('act-discard').addEventListener('click', () => executeAction(slotUid, 'discard'));
@@ -2531,7 +2709,7 @@
         const canTrigger = state.phase === 'playing' && !curP.isAI && curP.conspiracies.length > 0;
         aEl.innerHTML = `
           <div class="flex items-center justify-between mb-1.5">
-            <span class="text-[13px] font-classical font-black text-purple-300">🏛️ 市政廣場 · 元老院（控 6 區即獲勝）</span>
+            <span class="text-[13px] font-classical font-black text-purple-300">🏛️ 市政廣場 · 元老院（控制 6 區獲勝，提比略 5 區）</span>
             <span class="text-[12px]" style="color:var(--text-muted)">我 ${getControlledChambersCount(0)} : ${getControlledChambersCount(1)} 敵</span>
           </div>
           <div class="grid grid-cols-6 gap-1">
@@ -2580,7 +2758,7 @@
               <img src="${BUILTIN_ART.wonder}" alt="七大奇蹟對決古典全景" class="w-full h-36 object-cover" />
               <div class="absolute inset-0 bg-gradient-to-t from-stone-950 via-stone-950/35 to-transparent flex flex-col justify-end p-3 text-center">
                 <div class="text-[12px] font-classical tracking-[0.25em] text-amber-300 uppercase">7 WONDERS · DUEL</div>
-                <h2 class="text-lg font-classical font-black text-amber-50 drop-shadow">七大奇蹟：對決（全擴充版）</h2>
+                <h2 class="text-lg font-classical font-black text-amber-50 drop-shadow">七大奇蹟：對決</h2>
               </div>
             </div>
 
@@ -2606,6 +2784,11 @@
               </div>
             </div>
 
+            ${selectedExp.leaders ? `<p class="text-xs" style="color:var(--text-muted)">
+              網頁版已實作的領袖牌共 ${getLeaderDeck(selectedExp).length} 張。開局從中抽 8 張。
+              ${selectedExp.pantheon ? '萬神殿模式移除只對公會生效的領袖。' : ''}
+              ${selectedExp.agora ? (selectedExp.pantheon ? '含跨擴充領袖阿奎莉雅。' : '阿奎莉雅需要同時啟用萬神殿。') : ''}
+            </p>` : ''}
             <div class="w-full grid grid-cols-1 gap-2">
               <button id="btn-start-ai" type="button" class="py-3 rounded-xl bg-gradient-to-b from-amber-400 to-amber-600 text-stone-950 font-black text-sm hover:brightness-110 active:scale-[0.98] transition shadow-lg border border-amber-200/50">
                 🤖 單人對戰 AI（正式選秀開局）
@@ -2657,7 +2840,7 @@
                   <button data-draft-leader="${l.id}" type="button" class="card-leader border-2 rounded-xl overflow-hidden text-left text-white relative active:scale-95 transition flex flex-col justify-between shadow-lg">
                     <div class="w-full aspect-[2/3] relative overflow-hidden bg-stone-950 flex items-center justify-center">
                       ${art ? `<img src="${art}" alt="${l.name}" class="w-full h-full object-contain" />` : ''}
-                      <span class="absolute top-1 left-1 text-[11px] font-black px-1.5 py-0.5 rounded bg-stone-950/85 border border-amber-400/60 text-amber-300">${COIN_ICON}${l.cost}</span>
+                      <span class="absolute top-1 left-1 text-[11px] font-black px-1.5 py-0.5 rounded bg-stone-950/85 border border-amber-400/60 text-amber-300"> ${COIN_ICON}${l.cost === 'age' ? '＝時代' : l.cost}</span>
                     </div>
                     <div class="card-nameplate px-1.5 py-1.5">
                       <div class="font-classical font-black text-xs truncate">${l.name}</div>
@@ -2689,15 +2872,18 @@
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
               ${p.leaderPool.map(l => {
                 const art = ArtPack.get(l.id, 'wonder');
-                const canAfford = p.coins >= l.cost;
+                const eligible = canRecruitLeader(l);
+                const cost = getLeaderCost(l);
+                const canAfford = eligible && p.coins >= cost;
                 return `
                   <div class="card-leader border-2 rounded-xl overflow-hidden flex flex-col justify-between shadow-lg">
                     <div class="w-full aspect-[2/3] relative bg-stone-950 flex items-center justify-center">
                       ${art ? `<img src="${art}" alt="${l.name}" class="w-full h-full object-contain" />` : ''}
-                      <span class="absolute top-1 left-1 text-[11px] font-black px-1.5 py-0.5 rounded bg-stone-950/85 border border-amber-400/60 text-amber-300">${COIN_ICON}${l.cost}</span>
+                      <span class="absolute top-1 left-1 text-[11px] font-black px-1.5 py-0.5 rounded bg-stone-950/85 border border-amber-400/60 text-amber-300">${COIN_ICON}${cost}</span>
                     </div>
                     <div class="card-nameplate px-1.5 py-1">
                       <div class="font-classical font-black text-xs truncate">${l.name}</div>
+                      ${eligible ? '' : '<div class="text-[11px] text-amber-200">時代 II 起可招募</div>'}
                     </div>
                     <div class="grid grid-cols-2 gap-1 p-1 bg-stone-950/70">
                       <button data-rec-hire="${l.id}" type="button" ${canAfford ? '' : 'disabled'} class="py-1.5 rounded-lg text-[11px] font-black ${canAfford ? 'bg-emerald-500 text-stone-950' : 'bg-white/10 opacity-40'}">招募</button>
@@ -2834,7 +3020,7 @@
             subtitle: `${c.en || ''}（目前被下排卡牌壓住，尚不可拿取）`,
             artUrl: ArtPack.get(artIdForCard(c), c.color === 'senator' ? 'purple' : c.color),
             badge: `${COLOR_LABEL[c.color]} · 時代 ${c.age === 1 ? 'I' : c.age === 2 ? 'II' : 'III'}`,
-            costHtml: formatCostHtml(c.cost, c.chainIn)
+            costHtml: formatCostHtml(c.senatorType ? { coins:computeBuildCost(state.turn, c).coinCost } : c.cost, c.chainIn)
           });
         }
       }));
@@ -2936,7 +3122,7 @@
       bindProgressTokenInfo(el, p.tokens);
       el.querySelectorAll('[data-city-zoom-leader]').forEach(btn => {
         btn.addEventListener('click', () => {
-          const l = LEADERS.find(x => x.id === btn.dataset.cityZoomLeader);
+          const l = p.leaders.find(x => x.id === btn.dataset.cityZoomLeader);
           if (l) openCardZoom({ card: l, title: l.name, subtitle: l.en, artUrl: ArtPack.get(l.id, 'wonder'), badge: `領袖 · ${COIN_ICON}${l.cost}` });
         });
       });
