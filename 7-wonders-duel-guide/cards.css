@@ -1,0 +1,9 @@
+.guide-card-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin-bottom:1.5rem}
+.guide-card{display:grid;grid-template-columns:minmax(90px,32%) minmax(0,1fr);gap:1rem;padding:1rem;align-items:start}
+.guide-card h3{margin:0 0 .25rem;font-size:1.1rem}
+.guide-card p{margin:.35rem 0;line-height:1.55}
+.guide-card-cost{font-weight:600}
+.guide-card-art{width:100%;background-repeat:no-repeat;border-radius:.45rem;background-color:#1b211c}
+.guide-token-art{border-radius:50%;max-width:100px}
+.sp-return-bar{display:flex;gap:.5rem;flex-wrap:wrap}
+@media(max-width:670px){.guide-card-grid{grid-template-columns:1fr}.guide-card{grid-template-columns:minmax(72px,30%) minmax(0,1fr);gap:.75rem}}

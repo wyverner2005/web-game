@@ -1,0 +1,37 @@
+/* Shared reading controls. Keep them in document flow so they never cover text. */
+.sp-return-bar { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; width:100%; box-sizing:border-box; padding:8px max(12px,env(safe-area-inset-left)); margin:0; background:#172b30; color:#f2f7f6; font:400 16px/1.5 system-ui,"PingFang TC","Microsoft JhengHei",sans-serif; }
+.sp-return-bar .sp-return-link { display:inline-flex!important; align-items:center; justify-content:center; min-height:44px; padding:8px 14px; box-sizing:border-box; border:1px solid #91b7b5; border-radius:8px; color:#f2f7f6!important; background:#203d43; font:inherit; text-decoration:none; white-space:normal; }
+.sp-return-link:focus-visible,.sp-media-open:focus-visible { outline:3px solid #71c9d0; outline-offset:3px; }
+.sp-table-scroll { display:block; max-width:100%; min-width:0; overflow-x:auto; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch; }
+.sp-table-scroll:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+.sp-table-hint { display:block; margin:.4rem 0; color:inherit; font:400 14px/1.6 system-ui,"PingFang TC","Microsoft JhengHei",sans-serif; }
+.sp-media-open { display:block; width:max-content; max-width:100%; min-height:44px; box-sizing:border-box; padding:8px 12px; margin:8px 0; border:1px solid #7c999e; border-radius:7px; background:#203d43; color:#f2f7f6; cursor:pointer; font:400 14px/1.5 system-ui,"PingFang TC","Microsoft JhengHei",sans-serif; }
+.sp-graphic { max-width:100%; height:auto; }
+dialog.sp-media-viewer { position:fixed; inset:0; margin:auto; width:96vw; max-width:1200px; height:92vh; height:92dvh; max-height:100dvh; padding:0; border:1px solid #718a91; border-radius:10px; background:#18272f; color:#f2f7f6; overflow:hidden; box-sizing:border-box; }
+dialog.sp-media-viewer[open] { display:flex; flex-direction:column; }
+.sp-media-viewer::backdrop { background:#000c; }
+.sp-media-viewer .sp-media-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:8px; flex:none; border-bottom:1px solid #718a91; background:#18272f; }
+.sp-media-viewer .sp-media-toolbar button { display:inline-flex; align-items:center; justify-content:center; flex:none; min-width:44px; min-height:44px; margin:0; padding:8px 12px; border:1px solid #718a91; border-radius:6px; background:#203d43; color:#f2f7f6; font:400 16px/1.4 system-ui,sans-serif; cursor:pointer; }
+.sp-media-viewer .sp-media-toolbar button:disabled { opacity:.4; cursor:default; }
+.sp-media-viewer .sp-media-toolbar output { flex:1; font:400 14px/1.5 system-ui,sans-serif; }
+.sp-media-viewer .sp-media-scroll { overflow:auto; min-height:0; flex:1; overscroll-behavior:contain; padding:12px; background:#e8e7e2; }
+.sp-media-viewer .sp-media-stage { width:max-content; min-width:100%; }
+.sp-media-viewer .sp-media-stage>:is(svg,img) { display:block!important; max-width:none!important; min-width:0!important; max-height:none!important; height:auto!important; margin:0!important; box-sizing:content-box!important; transform:none!important; }
+@media(max-width:960px) {
+  html.sp-reading { min-width:0; }
+  .sp-reading :is(main,article,.main,.content,.rule-content,.chapter-content) { min-width:0; overflow-wrap:anywhere; }
+  .sp-reading :is(p,li,td,th,.hero-desc,.card-desc,.rule-copy,.rules-body,.faq-answer,.rule-body,.rule-note,.guide-copy) { font-size:max(1rem,16px); line-height:1.75; }
+  .sp-reading :is(input:not([type=checkbox],[type=radio],[type=range],[type=color]),select,textarea) { font-size:16px; }
+  .sp-reading :is(button,summary) { touch-action:manipulation; }
+  .sp-reading :is(main,article,.content) img:not(.sp-media-preview) { max-width:100%; height:auto; }
+  .sp-reading .sp-table-scroll { max-width:100%; }
+  .sp-reading .sp-table-scroll table { margin:0; }
+  .sp-reading .sp-wide-table { min-width:38rem; }
+  .sp-reading .sp-table-scroll :is(td,th) { white-space:normal; overflow-wrap:normal; word-break:normal; }
+  .sp-reading .sp-graphic { max-width:100%!important; min-width:0!important; width:100%!important; height:auto!important; }
+  .sp-reading :is(.svg-box,.diagram-scroll,.chapter-figure,.diagram,.table-diagram,.infographic) { min-width:0; max-width:100%; }
+  .sp-reading .sp-mobile-copy { font-size:16px!important; line-height:1.75!important; }
+  .sp-return-bar { padding-block:6px; }
+  dialog.sp-media-viewer { width:100vw; height:100dvh; max-width:100vw; border-radius:0; }
+}
+@media print { .sp-return-bar,.sp-media-open,.sp-table-hint { display:none!important; } }
