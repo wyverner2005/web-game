@@ -989,7 +989,92 @@
     // =========================================================================
     // 4. GAME STATE & EXPANSION ENGINE
     // =========================================================================
-    const selectedExp = { leaders: true, pantheon: false, agora: false };
+    const selectedExp = { leaders: false, pantheon: false, agora: false };
+    const expansionNames = { leaders:'領袖', pantheon:'萬神殿', agora:'市政廣場' };
+    const difficultyNames = { easy:'簡單', normal:'一般', hard:'困難' };
+    const difficultyHelp = {
+      easy:'在幾個可行選擇中變化，適合熟悉規則。',
+      normal:'兼顧資源、金幣與軍事、科技威脅。',
+      hard:'預估對手下一步，優先封住軍事或科技的致勝路線。'
+    };
+    const setupStorageKey = '7wd_match_settings';
+    const matchStoragePrefix = '7wd_match_result:';
+    const dateFormat = new Intl.DateTimeFormat('zh-TW', { dateStyle:'medium', timeStyle:'short' });
+    let matchHistory = new Map();
+    let matchStorageFailed = false;
+    let matchSettings = { names:['', ''], difficulty:'normal' };
+
+    function escapeHtml(text) {
+      return String(text).replace(/[&<>"']/g, char => ({
+        '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+      })[char]);
+    }
+
+    function cleanPlayerName(name) {
+      return typeof name === 'string' ? Array.from(name.trim()).slice(0, 20).join('') : '';
+    }
+
+    function loadMatchSettings() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(setupStorageKey) || '{}');
+        matchSettings = {
+          names:[cleanPlayerName(saved?.names?.[0]), cleanPlayerName(saved?.names?.[1])],
+          difficulty:Object.hasOwn(difficultyNames, saved?.difficulty) ? saved.difficulty : 'normal'
+        };
+      } catch (_) {}
+    }
+
+    function saveMatchSettings() {
+      try { localStorage.setItem(setupStorageKey, JSON.stringify(matchSettings)); } catch (_) {}
+    }
+
+    function readCompletedMatches() {
+      try {
+        for (const key of Object.keys(localStorage)) {
+          if (!key.startsWith(matchStoragePrefix) || matchHistory.has(key)) continue;
+          try {
+            const match = JSON.parse(localStorage.getItem(key));
+            if (Array.isArray(match?.names) && match.names.length === 2 &&
+                Array.isArray(match.scores) && match.scores.length === 2 &&
+                Array.isArray(match.expansions) && !Number.isNaN(Date.parse(match.completedAt))) {
+              matchHistory.set(key, match);
+            }
+          } catch (_) {}
+        }
+      } catch (_) { matchStorageFailed = true; }
+      return [...matchHistory.values()].sort((a, b) => b.completedAt.localeCompare(a.completedAt));
+    }
+
+    function saveCompletedMatch() {
+      const key = matchStoragePrefix + (globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random());
+      const match = {
+        completedAt:new Date().toISOString(), names:state.players.map(player => player.name),
+        mode:state.mode, difficulty:state.difficulty, winner:state.winner, reason:state.winReason,
+        scores:state.players.map((_, index) => computeScoreBreakdown(index).total),
+        expansions:Object.keys(expansionNames).filter(key => state.exp[key])
+      };
+      matchHistory.set(key, match);
+      try { localStorage.setItem(key, JSON.stringify(match)); } catch (_) { matchStorageFailed = true; }
+    }
+
+    function renderCompletedMatches() {
+      const matches = readCompletedMatches();
+      return `<section class="w-full elevated rounded-xl p-2.5" aria-labelledby="completed-match-title">
+        <h3 id="completed-match-title" class="font-bold text-sm mb-2">對戰紀錄 ${matches.length ? `（${matches.length} 局）` : ''}</h3>
+        ${matches.length ? `<ol class="grid gap-2 max-h-80 overflow-y-auto">${matches.map(match => {
+          const winner = match.winner === null ? '平手' : escapeHtml(match.names[match.winner]) + ' 獲勝';
+          const mode = match.mode === 'pvp' ? '雙人同機' : '單人對戰 · ' + (difficultyNames[match.difficulty] || '一般');
+          const expansions = match.expansions.map(key => Object.hasOwn(expansionNames, key) ? expansionNames[key] : '').filter(Boolean);
+          return `<li class="panel rounded-lg p-2 text-xs">
+            <div class="font-bold break-words">${escapeHtml(match.names[0])} vs ${escapeHtml(match.names[1])}</div>
+            <div class="mt-0.5 break-words">${winner} · ${escapeHtml(match.scores[0])} : ${escapeHtml(match.scores[1])}</div>
+            <div class="mt-0.5" style="color:var(--text-muted)">${escapeHtml(match.reason)} · ${mode} · ${expansions.join('＋') || '本體'}</div>
+            <time class="block mt-0.5" style="color:var(--text-muted)" datetime="${escapeHtml(match.completedAt)}">${dateFormat.format(new Date(match.completedAt))}</time>
+          </li>`;
+        }).join('')}</ol>` : '<p class="text-xs" style="color:var(--text-muted)">完成一局後，戰績會顯示在這裡。</p>'}
+        ${matchStorageFailed ? '<p class="text-xs mt-1">此裝置目前無法寫入瀏覽器儲存空間。</p>' : ''}
+      </section>`;
+    }
     let state = null;
     let activeTab = 'board';
     let aiTimer = null;
@@ -1045,7 +1130,7 @@
         military: 0,
         loot: { opp2: true, opp5: true, you2: true, you5: true },
         boardTokens: [], unusedTokens: [], discardPile: [], pyramid: [],
-        players: [createPlayer('我方', false, 7), createPlayer('AI 對手', true, 7)],
+        players: [createPlayer(matchSettings.names[0] || '我方', false, 7), createPlayer('AI 對手', true, 7)],
         draft: null, leaderDraft: null, recruit: null,
         pantheonSlots: [], divinityDecks: {},
         senateChambers: [], conspiracyDeck: [],
@@ -1072,6 +1157,7 @@
       state = {
         phase: 'playing',
         mode,
+        difficulty:matchSettings.difficulty,
         exp,
         age: 1,
         turn: 0,
@@ -1082,8 +1168,8 @@
         discardPile: [],
         pyramid: [],
         players: [
-          createPlayer(mode === 'ai' ? '我方' : '玩家 1', false, startCoins),
-          createPlayer(mode === 'ai' ? 'AI 對手' : '玩家 2', mode === 'ai', startCoins)
+          createPlayer(cleanPlayerName(matchSettings.names[0]) || (mode === 'ai' ? '我方' : '玩家 1'), false, startCoins),
+          createPlayer(mode === 'ai' ? 'AI 對手' : cleanPlayerName(matchSettings.names[1]) || '玩家 2', mode === 'ai', startCoins)
         ],
         draft: null,
         leaderDraft: null,
@@ -1222,10 +1308,10 @@
       }));
     }
 
-    function isSlotAvailable(slot) {
-      if (slot.taken) return false;
+    function isSlotAvailable(slot, removedUid = null) {
+      if (slot.taken || slot.uid === removedUid) return false;
       return !state.pyramid.some(other =>
-        !other.taken && other.r === slot.r + 1 && (other.x === slot.x - 1 || other.x === slot.x + 1)
+        !other.taken && other.uid !== removedUid && other.r === slot.r + 1 && (other.x === slot.x - 1 || other.x === slot.x + 1)
       );
     }
 
@@ -2144,7 +2230,7 @@
           else if (state.military < 0) chooser = 0;
 
           if (state.players[chooser].isAI) {
-            const aiChoice = Math.random() < 0.65 ? 1 : 0;
+            const aiChoice = state.difficulty === 'easy' && Math.random() < 0.35 ? 1 - chooser : chooser;
             beginAgeOrRecruitment(nextAge, aiChoice);
           } else {
             promptAgeStarter(chooser, nextAge);
@@ -2165,17 +2251,171 @@
     }
 
     function endGame(winnerIdx, reason) {
+      if (state.phase === 'gameover') return;
       state.phase = 'gameover';
       state.winner = winnerIdx;
       state.winReason = reason;
+      saveCompletedMatch();
       Sound.win();
       renderAll();
       showGameOverModal();
     }
 
     // =========================================================================
-    // 6. SMART HEURISTIC AI (Supports Base + Leaders + Pantheon + Agora)
+    // 6. COMPUTER OPPONENT
     // =========================================================================
+    const aiSupremacyScore = 1000;
+
+    function aiMilitaryProjection(pIdx, shields, position, minerva) {
+      const direction = pIdx === 0 ? 1 : -1;
+      for (let i = 0; i < shields && Math.abs(position) < 9; i++) {
+        if (position + direction === minerva) {
+          minerva = null;
+          break;
+        }
+        position += direction;
+      }
+      return { position, minerva };
+    }
+
+    function aiItemValue(pIdx, item, kind, cost, position, minerva, science) {
+      if (kind === 'discard') {
+        const yellow = countCardsByColor(pIdx, ['yellow']) + (hasLeaderPassive(pIdx, 'discardPlus1') ? 1 : 0);
+        return (2 + yellow) * (state.players[pIdx].coins < 4 ? 1.2 : 0.62);
+      }
+      const p = state.players[pIdx];
+      const lead = position * (pIdx === 0 ? 1 : -1);
+      const shields = (item.shields || 0) + (kind === 'build' && item.color === 'red' && hasToken(pIdx, 'strategy') ? 1 : 0);
+      const military = aiMilitaryProjection(pIdx, shields, position, minerva);
+      if (shields && Math.abs(military.position) === 9) return aiSupremacyScore;
+      let value = (item.vp || 0) * (state.age === 3 ? 1.65 : 1.25);
+      value -= cost * (p.coins - cost < 3 && state.age !== 3 ? 1.0 : 0.72);
+      let coinsGained = item.coins || 0;
+      if (item.coinPerOwn) {
+        const { type, color, amt } = item.coinPerOwn;
+        coinsGained += amt * (type === 'wonder' ? p.wonders.filter(wonder => wonder.built).length
+          : countCardsByColor(pIdx, [color]) + (item.color === color ? 1 : 0));
+      }
+      value += coinsGained * (state.age === 3 ? 0.55 : 0.94);
+      value += (item.oppLoseCoins || 0) * 0.5;
+      const militaryGain = Math.abs(military.position - position);
+      value += militaryGain * (lead <= -4 ? 5 : lead >= 4 ? 3.7 : 2.65);
+
+      if (item.science) {
+        const distinct = Object.keys(science).length;
+        const count = science[item.science] || 0;
+        if (!count && distinct >= 5) return aiSupremacyScore;
+        if (count === 1 && state.boardTokens.length) {
+          if (distinct === 5 && !science.scales && state.boardTokens.some(token => token.id === 'law')) return aiSupremacyScore;
+          value += 6;
+        } else if (!count) {
+          value += distinct >= 4 ? 8 : 3 + distinct * 0.8;
+        }
+      }
+
+      const production = getBrownGreyProd(pIdx);
+      for (const [resource, amount] of Object.entries(item.prod || {})) {
+        value += amount * (state.age === 1 ? 4.4 : state.age === 2 ? 3.2 : 1.2) / (1 + (production[resource] || 0) * 0.65);
+      }
+      if (item.wild?.length) value += state.age < 3 ? 5 : 2;
+      if (item.discount?.length) value += state.age < 3 ? Math.min(4, item.discount.length * 1.65) : 0.8;
+      if (item.chainOut && state.age < 3) value += 1.25;
+      if (item.senatorType) value += 5 + getControlledChambersCount(pIdx) * 0.8;
+      if (item.guild) {
+        const guild = item.guild;
+        if (guild.type === 'wonder') value += guild.vpEnd * Math.max(...state.players.map(player => player.wonders.filter(wonder => wonder.built).length));
+        else if (guild.type === 'coins') value += guild.vpEnd * Math.max(...state.players.map(player => Math.floor(player.coins / 3)));
+        else {
+          const count = Math.max(countCardsByColor(pIdx, guild.colors), countCardsByColor(1 - pIdx, guild.colors));
+          value += count * ((guild.vpEnd || 0) + (guild.coinNow || 0) * 0.55);
+        }
+      }
+      if (item.grandTemple) {
+        const temples = p.cards.filter(card => card.grandTemple).length;
+        value += temples === 0 ? 5 : temples === 1 ? 7 : 9;
+      }
+      if (kind === 'wonder') value += (item.extraTurn || hasToken(pIdx, 'theology') ? 5 : 0)
+        + (item.pickUnusedToken || item.buildDiscard || item.recruitBonusLeader || item.freeGod ? 3 : 0);
+      return value;
+    }
+
+    function aiLegalMoves(pIdx, takenUid = null) {
+      const p = state.players[pIdx];
+      const available = state.pyramid.filter(slot => slot.faceUp && isSlotAvailable(slot, takenUid));
+      const wonders = canBuildAnotherWonder(pIdx) ? p.wonders.filter(wonder => !wonder.built)
+        .map(item => ({ item, price:computeBuildCost(pIdx, item, true) })).filter(({ price }) => price.canAfford) : [];
+      const moves = available.flatMap(slot => {
+        const cost = computeBuildCost(pIdx, slot.card, false);
+        return [
+          ...(cost.canAfford ? [{ type:'build', uid:slot.uid, item:slot.card, cost:cost.total }] : []),
+          { type:'discard', uid:slot.uid, item:slot.card, cost:0 },
+          ...wonders.map(({ item, price }) => ({ type:'wonder', uid:slot.uid, item, cost:price.total }))
+        ];
+      });
+      if (state.exp.pantheon && state.age >= 2) {
+        state.pantheonSlots.forEach((item, slotIdx) => {
+          if (!item) return;
+          const cost = getPantheonSlotCost(pIdx, slotIdx);
+          if (cost <= p.coins) moves.push({ type:'god', item, slotIdx, cost });
+        });
+      }
+      return moves;
+    }
+
+    function pickAIMove(pIdx, difficulty = state.difficulty || 'normal') {
+      const p = state.players[pIdx];
+      const science = getScienceCounts(pIdx);
+      const scoreMove = (player, move, position, minerva, symbols) =>
+        aiItemValue(player, move.item, move.type, move.cost, position, minerva, symbols);
+      const moves = aiLegalMoves(pIdx);
+      const scores = moves.map(move => ({
+        move, score:scoreMove(pIdx, move, state.military, state.minervaPosition, science)
+      }));
+      const win = scores.find(entry => entry.score === aiSupremacyScore);
+      if (win) return win.move;
+      if (difficulty === 'easy') {
+        const best = scores.sort((a, b) => b.score - a.score).slice(0, 4);
+        return best[Math.floor(Math.random() * best.length)]?.move;
+      }
+
+      const rival = 1 - pIdx;
+      const rivalScience = getScienceCounts(rival);
+      const replyMoves = new Map();
+      const replyScores = new Map();
+      const hard = difficulty === 'hard';
+      for (const entry of scores) {
+        const { move } = entry;
+        const shields = move.type === 'discard' ? 0 : (move.item.shields || 0)
+          + (move.type === 'build' && move.item.color === 'red' && hasToken(pIdx, 'strategy') ? 1 : 0);
+        const { position, minerva } = aiMilitaryProjection(pIdx, shields, state.military, state.minervaPosition);
+        const extraTurn = move.type === 'wonder' && (move.item.extraTurn || hasToken(pIdx, 'theology'));
+        const removed = move.uid || null;
+        if (extraTurn || removed && !state.pyramid.some(slot => !slot.taken && slot.uid !== removed)) continue;
+        if (!replyMoves.has(removed)) replyMoves.set(removed, aiLegalMoves(rival, removed));
+        const key = [removed, position, minerva, move.slotIdx].join(':');
+        if (!replyScores.has(key)) {
+          let reply = 0;
+          for (const option of replyMoves.get(removed)) {
+            if (move.type === 'god' && option.slotIdx === move.slotIdx) continue;
+            reply = Math.max(reply, scoreMove(rival, option, position, minerva, rivalScience));
+          }
+          replyScores.set(key, reply);
+        }
+        const reply = replyScores.get(key);
+        if (reply === aiSupremacyScore) entry.score -= 120;
+        else if (hard) entry.score -= reply * 0.63;
+        if (move.type === 'discard' && p.conspiracies.some(card => !card.prepared && !card.triggered)) {
+          entry.score += p.coins > 4 ? 1 : -0.5;
+        }
+      }
+      return scores.sort((a, b) => b.score - a.score)[0]?.move;
+    }
+
+    function bestAIChoice(options, score) {
+      if (state.difficulty === 'easy') return options[Math.floor(Math.random() * options.length)];
+      return options.slice().sort((a, b) => score(b) - score(a))[0];
+    }
+
     function maybeRunAI() {
       if (aiTimer) clearTimeout(aiTimer);
       if (!['leader_draft','draft','recruit','playing'].includes(state.phase)) return;
@@ -2184,86 +2424,42 @@
       aiTimer = setTimeout(() => {
         const pIdx = state.turn;
         const ai = state.players[pIdx];
+        const leaderValue = leader => (leader.vp || 0) * 1.45 + (leader.shields || 0) * 3.5
+          + (leader.oppLoseCoins || 0) * 0.8 + (leader.passive ? 3 : 0)
+          + (leader.vpCond ? 4 : 0) + (leader.freeDivinityMyth || leader.buildDiscard ? 3 : 0)
+          - getLeaderCost(leader) * (ai.coins < 6 ? 1.1 : 0.67);
 
         if (state.phase === 'leader_draft') {
-          const best = state.leaderDraft.pool.slice().sort((a, b) => ((b.vp||0) + (b.shields||0)*3 + (b.cost===0?3:0)) - ((a.vp||0) + (a.shields||0)*3 + (a.cost===0?3:0)))[0];
+          const best = bestAIChoice(state.leaderDraft.pool, leaderValue);
           if (best) pickDraftLeader(best.id);
           return;
         }
         if (state.phase === 'draft') {
-          const scoreW = w => (w.extraTurn ? 5 : 0) + (w.vp || 0) * 0.8 + (w.coins || 0) * 0.35 + (w.shields || 0) * 2;
-          const best = state.draft.pool.slice().sort((a, b) => scoreW(b) - scoreW(a))[0];
+          const best = bestAIChoice(state.draft.pool, wonder => (wonder.extraTurn ? 6 : 0)
+            + (wonder.vp || 0) * 1.1 + (wonder.coins || 0) * 0.7 + (wonder.shields || 0) * 3
+            + (wonder.wild || wonder.recruitBonusLeader || wonder.freeGod ? 4 : 0));
           if (best) pickDraftWonder(best.id);
           return;
         }
         if (state.phase === 'recruit') {
-          const affordable = ai.leaderPool.filter(l => canRecruitLeader(l) && getLeaderCost(l) <= ai.coins);
-          if (affordable.length > 0) resolveRecruitAction(pIdx, affordable[0].id, false);
-          else if (ai.leaderPool.length > 0) resolveRecruitAction(pIdx, ai.leaderPool[0].id, true);
-          else advanceRecruitPhase();
+          const affordable = ai.leaderPool.filter(leader => canRecruitLeader(leader) && getLeaderCost(leader) <= ai.coins);
+          const best = bestAIChoice(affordable, leaderValue);
+          if (best && (state.difficulty === 'easy' || leaderValue(best) >= 0 || getLeaderCost(best) === 0)) {
+            resolveRecruitAction(pIdx, best.id, false);
+          } else if (ai.leaderPool.length) {
+            const discard = bestAIChoice(ai.leaderPool, leader => -leaderValue(leader));
+            resolveRecruitAction(pIdx, discard.id, true);
+          } else advanceRecruitPhase();
           return;
         }
-        if (state.phase === 'playing') {
-          // Agora AI: trigger ready conspiracy first if any
-          if (state.exp.agora && triggerConspiracy(ai.conspiracies.findIndex(card => card.prepared && !card.triggered))) return;
-          // Pantheon AI: invoke affordable strong divinity in Age II/III
-          if (state.exp.pantheon && state.age >= 2) {
-            for (let i = 0; i < 6; i++) {
-              const g = state.pantheonSlots[i];
-              if (g && ai.coins >= getPantheonSlotCost(pIdx, i) && ((g.vp || 0) >= 6 || (g.shields && state.military >= 4))) {
-                invokeDivinity(i);
-                return;
-              }
-            }
-          }
-          const avail = state.pyramid.filter(s => isSlotAvailable(s));
-          if (!avail.length) return;
-          let bestMove = null, bestScore = -999;
-
-          avail.forEach(slot => {
-            const card = slot.card;
-            const cost = computeBuildCost(pIdx, card, false);
-            if (cost.canAfford) {
-              let sc = (card.vp || 0) * 2.2 - cost.total * 0.9;
-              if (cost.freeByChain) sc += 3.5;
-              if (card.color === 'brown' || card.color === 'grey') sc += (state.age === 1 ? 5.5 : 2.5);
-              if (card.color === 'yellow') sc += 3.5 + (card.coins || 0) * 0.5;
-              if (card.color === 'senator') sc += 6.5;
-              if (card.shields) {
-                const effS = card.shields + (hasToken(pIdx, 'strategy') ? 1 : 0);
-                sc += effS * 3.4;
-                if (state.military - effS <= -9) sc += 100;
-                if (state.military >= 5) sc += 8;
-              }
-              if (card.science) {
-                const sci = getScienceCounts(pIdx);
-                if (!sci[card.science] && Object.keys(sci).length === 5) sc += 100;
-                else if (sci[card.science] === 1) sc += 7;
-                else sc += 4.5;
-              }
-              if (card.color === 'purple') sc += 7.5;
-              if (sc > bestScore) { bestScore = sc; bestMove = { uid: slot.uid, type: 'build' }; }
-            }
-            if (canBuildAnotherWonder(pIdx)) {
-              ai.wonders.filter(w => !w.built).forEach(w => {
-                const wc = computeBuildCost(pIdx, w, true);
-                if (wc.canAfford) {
-                  let sc = (w.vp || 0) * 1.9 + (w.extraTurn ? 6 : 0) + (w.shields || 0) * 3.5 + (w.coins || 0) * 0.5 - wc.total * 0.85;
-                  if (w.shields && state.military - w.shields <= -9) sc += 100;
-                  if (sc > bestScore) { bestScore = sc; bestMove = { uid: slot.uid, type: 'wonder', wonderId: w.id }; }
-                }
-              });
-            }
-            const dScore = (2 + countCardsByColor(pIdx, ['yellow'])) * 0.75 + (ai.coins <= 2 ? 2.5 : 0);
-            if (dScore > bestScore) { bestScore = dScore; bestMove = { uid: slot.uid, type: 'discard' }; }
-          });
-
+        if (state.exp.agora && triggerConspiracy(ai.conspiracies.findIndex(card => card.prepared && !card.triggered))) return;
+        const move = pickAIMove(pIdx);
+        if (!move) return;
+        if (move.type === 'god') invokeDivinity(move.slotIdx);
+        else {
           const unprepared = ai.conspiracies.findIndex(card => !card.prepared && !card.triggered);
-          if (bestMove && unprepared !== -1 && (bestMove.type === 'discard' || bestScore < 5)) {
-            executeAction(bestMove.uid, 'prepare', unprepared);
-          } else if (bestMove) {
-            executeAction(bestMove.uid, bestMove.type, bestMove.wonderId || null);
-          }
+          if (move.type === 'discard' && unprepared !== -1 && ai.coins >= 5) executeAction(move.uid, 'prepare', unprepared);
+          else executeAction(move.uid, move.type, move.type === 'wonder' ? move.item.id : null);
         }
       }, 1450);
     }
@@ -2450,7 +2646,7 @@
         const art = cardArtUrl(card, kind);
         return `<button type="button" data-action-index="${index}" class="flex items-center gap-2 text-left w-full elevated rounded-lg p-1.5">
           ${art ? `<img src="${art}" alt="" class="object-contain h-12 w-9 shrink-0 rounded">` : ''}
-          <span class="min-w-0"><span class="block text-[11px] font-bold ${pIdx ? 'exp-enemy' : 'exp-mine'}">${state.players[pIdx].name} · ${verb}</span>
+          <span class="min-w-0"><span class="block text-[11px] font-bold ${pIdx ? 'exp-enemy' : 'exp-mine'}">${escapeHtml(state.players[pIdx].name)} · ${verb}</span>
           <span class="block text-xs font-bold">${card.name}${detail ? ` · ${detail}` : ''}</span></span>
         </button>`;
       };
@@ -2495,7 +2691,7 @@
         <h3 class="font-bold mb-2">${title}</h3>
         <div class="grid gap-2 max-h-[65vh] overflow-y-auto">
           ${choices.map((card, idx) => `<button type="button" class="elevated rounded-lg p-2 text-left" data-effect-choice="${idx}">
-            ${card.name} ${card.desc ? `<span class="text-xs">${card.desc}</span>` : ''}
+            ${escapeHtml(card.name)} ${card.desc ? `<span class="text-xs">${escapeHtml(card.desc)}</span>` : ''}
           </button>`).join('')}
           ${allowPass ? '<button type="button" class="elevated rounded-lg p-2" data-effect-choice="-1">略過</button>' : ''}
         </div>`);
@@ -2524,7 +2720,19 @@
     }
 
     function promptProgressToken(pIdx, choices, fromUnused, onDone) {
-      if (state.players[pIdx].isAI) { if (!grantProgressToken(pIdx, choices[0], fromUnused)) onDone(); return; }
+      if (state.players[pIdx].isAI) {
+        const science = getScienceCounts(pIdx);
+        const token = bestAIChoice(choices, candidate => ({
+          law:science.scales ? 1 : Object.keys(science).length >= 5 ? 100 : 8,
+          strategy:state.age < 3 ? 8 : 5, agriculture:state.players[pIdx].coins < 5 ? 9 : 7,
+          economy:state.age < 3 ? 7 : 3, philosophy:7, mathematics:(state.players[pIdx].tokens.length + 1) * 3,
+          masonry:state.age < 3 ? 5 : 3, architecture:state.age < 3 ? 5 : 3,
+          urbanism:state.age < 3 ? 8 : 5, theology:state.age < 3 ? 6 : 3
+        })[candidate.id] || 3);
+        if (token && grantProgressToken(pIdx, token, fromUnused)) return;
+        onDone();
+        return;
+      }
       openModal(`
         <h3 class="text-base font-classical font-black text-emerald-400 mb-3">選擇一枚發展標記</h3>
         <div class="progress-token-grid" role="group" aria-label="可選發展標記">${choices.map(t => progressTokenButton(t, true)).join('')}</div>
@@ -2610,10 +2818,10 @@
     function promptAgeStarter(chooserIdx, nextAge) {
       openModal(`
         <h3 class="text-base font-classical font-black text-amber-400 mb-1">進入時代 ${nextAge === 2 ? 'II' : 'III'}</h3>
-        <p class="text-xs mb-4" style="color:var(--text-muted)">${state.players[chooserIdx].name} 決定下個時代先手：</p>
+        <p class="text-xs mb-4" style="color:var(--text-muted)">${escapeHtml(state.players[chooserIdx].name)} 決定下個時代先手：</p>
         <div class="grid grid-cols-2 gap-2.5">
-          <button id="btn-start-p0" type="button" class="py-3 rounded-xl bg-gradient-to-b from-amber-400 to-amber-600 text-stone-950 font-black text-sm">${state.players[0].name} 先手</button>
-          <button id="btn-start-p1" type="button" class="py-3 rounded-xl elevated font-black text-sm">${state.players[1].name} 先手</button>
+          <button id="btn-start-p0" type="button" class="py-3 rounded-xl bg-gradient-to-b from-amber-400 to-amber-600 text-stone-950 font-black text-sm">${escapeHtml(state.players[0].name)} 先手</button>
+          <button id="btn-start-p1" type="button" class="py-3 rounded-xl elevated font-black text-sm">${escapeHtml(state.players[1].name)} 先手</button>
         </div>
       `);
       document.getElementById('btn-start-p0').addEventListener('click', () => { closeModal(); beginAgeOrRecruitment(nextAge, 0); });
@@ -2632,12 +2840,12 @@
       openModal(`
         <div class="text-center mb-3">
           <div class="text-3xl mb-1">🏆</div>
-          <h3 class="text-lg font-classical font-black text-amber-400">${state.winner === null ? '雙方平手' : state.players[state.winner].name + ' 獲勝！'}</h3>
+          <h3 class="text-lg font-classical font-black text-amber-400">${state.winner === null ? '雙方平手' : escapeHtml(state.players[state.winner].name) + ' 獲勝！'}</h3>
           <p class="text-xs mt-0.5" style="color:var(--text-muted)">${state.winReason}</p>
         </div>
         <div class="elevated rounded-xl overflow-hidden text-xs mb-4">
           <div class="grid grid-cols-3 font-bold px-3 py-2 border-b border-amber-500/20 bg-black/25">
-            <span>計分項目</span><span class="text-right">${state.players[0].name}</span><span class="text-right">${state.players[1].name}</span>
+            <span>計分項目</span><span class="text-right">${escapeHtml(state.players[0].name)}</span><span class="text-right">${escapeHtml(state.players[1].name)}</span>
           </div>
           ${rows.map(r => `<div class="grid grid-cols-3 px-3 py-1.5 border-b border-white/5"><span>${r[0]}</span><span class="text-right font-semibold">${r[1]}</span><span class="text-right font-semibold">${r[2]}</span></div>`).join('')}
           <div class="grid grid-cols-3 px-3 py-2 font-black text-sm text-amber-400 bg-black/25">
@@ -2645,11 +2853,11 @@
           </div>
         </div>
         <div class="grid grid-cols-2 gap-2">
-          <button id="btn-go-rematch" type="button" class="py-2.5 rounded-xl bg-gradient-to-b from-amber-400 to-amber-600 text-stone-950 font-black text-xs">再戰一局</button>
+          <button id="btn-go-rematch" type="button" class="py-2.5 rounded-xl bg-gradient-to-b from-amber-400 to-amber-600 text-stone-950 font-black text-xs">回首頁看戰績</button>
           <button id="btn-go-close" type="button" class="py-2.5 rounded-xl elevated font-bold text-xs">檢視盤面</button>
         </div>
       `);
-      document.getElementById('btn-go-rematch').addEventListener('click', () => { closeModal(); initHomeState(); });
+      document.getElementById('btn-go-rematch').addEventListener('click', () => { closeModal(); initHomeState(); setTab('board'); });
       document.getElementById('btn-go-close').addEventListener('click', closeModal);
     }
 
@@ -2851,7 +3059,7 @@
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-1.5 min-w-0">
             <span class="w-2 h-2 rounded-full ${isTurn ? 'bg-amber-400 animate-pulse' : 'bg-white/20'}"></span>
-            <span class="text-xs font-classical font-black truncate">${p.name}</span>
+            <span class="text-xs font-classical font-black truncate">${escapeHtml(p.name)}</span>
             ${isTurn ? `<span class="text-[12px] px-1.5 py-0.2 rounded bg-amber-500 text-stone-950 font-black">行動中</span>` : ''}
           </div>
           <div class="flex items-center gap-2 text-xs font-bold shrink-0">
@@ -3004,7 +3212,7 @@
       const tokenRow = pIdx => {
         const player = state.players[pIdx];
         return `<div class="flex items-center flex-wrap gap-1 mt-1 text-[11px]">
-          <strong class="${pIdx === 0 ? 'exp-mine' : 'exp-enemy'}">${player.name}</strong>
+          <strong class="${pIdx === 0 ? 'exp-mine' : 'exp-enemy'}">${escapeHtml(player.name)}</strong>
           ${player.mythTokens.map(id => `<button type="button" data-pantheon-help="${id}" class="pantheon-fee" aria-label="${MYTH_META[id].name}神話標記">${MYTH_META[id].icon} ${MYTH_META[id].name}</button>`).join('')}
           ${player.offerings.map(value => `<button type="button" data-pantheon-help="offering-${value}" class="pantheon-fee">祭品 −${value} 金</button>`).join('')}
           ${player.mythTokens.length || player.offerings.length ? '' : '<span class="opacity-75">尚無指示物</span>'}
@@ -3022,11 +3230,11 @@
             const times = god?.id === 'gate' ? 2 : 1;
             const art = god && !back ? cardArtUrl(god, 'god') : '';
             return `<div class="pantheon-slot" style="--rim:${Math.floor(Math.abs(2.5 - idx))}">
-              <div class="pantheon-fee exp-enemy ${state.turn === 1 ? 'active' : ''}" title="${state.players[1].name}牌位費用">敵 ${(8 - idx) * times} 金</div>
+              <div class="pantheon-fee exp-enemy ${state.turn === 1 ? 'active' : ''}" title="${escapeHtml(state.players[1].name)}牌位費用">敵 ${(8 - idx) * times} 金</div>
               ${god && !back
                 ? `<button type="button" data-inspect-divinity="${idx}" class="inspect-card" aria-label="查看${god.name}能力">${art ? `<img src="${art}" alt="">` : ''}<span>${god.name}</span></button>`
                 : `<span class="pantheon-socket" aria-label="第 ${idx + 1} 格 ${back ? '已安奉神祇' : '空牌位'}">${back ? '◆ 蓋牌' : `第 ${idx + 1} 格`}</span>`}
-              <div class="pantheon-fee exp-mine ${state.turn === 0 ? 'active' : ''}" title="${state.players[0].name}牌位費用">我 ${(3 + idx) * times} 金</div>
+              <div class="pantheon-fee exp-mine ${state.turn === 0 ? 'active' : ''}" title="${escapeHtml(state.players[0].name)}牌位費用">我 ${(3 + idx) * times} 金</div>
             </div>`;
           }).join('')}
         </div>
@@ -3042,7 +3250,7 @@
           const cost = getPantheonSlotCost(state.turn, idx);
           const affordable = state.players[state.turn].coins >= cost;
           inspectDuelCard(god, 'god', {
-            badge:`萬神殿 · ${state.players[state.turn].name}最低 ${cost} 金`,
+            badge:`萬神殿 · ${escapeHtml(state.players[state.turn].name)}最低 ${cost} 金`,
             action: canInvoke ? {
               label: affordable ? `召喚${god.name}（最低 ${cost} 金）` : '金幣不足',
               run: affordable ? () => invokeDivinity(idx) : null
@@ -3058,7 +3266,7 @@
       const sideSummary = pIdx => {
         const player = state.players[pIdx];
         const target = hasLeaderPassive(pIdx, 'senateFive') ? 5 : 6;
-        return `<span class="${pIdx === 0 ? 'exp-mine' : 'exp-enemy'}">${player.name} ${getControlledChambersCount(pIdx)}/${target} 議院 · 餘 ${12 - getInfluenceTotal(pIdx)} 方塊</span>`;
+        return `<span class="${pIdx === 0 ? 'exp-mine' : 'exp-enemy'}">${escapeHtml(player.name)} ${getControlledChambersCount(pIdx)}/${target} 議院 · 餘 ${12 - getInfluenceTotal(pIdx)} 方塊</span>`;
       };
       panel.innerHTML = `<div class="expansion-board senate-surface">
         <div class="flex items-center justify-between gap-2 mb-2">
@@ -3072,7 +3280,7 @@
             <div class="senate-chambers">
               ${state.senateChambers.slice(section * 2, section * 2 + 2).map(ch => {
                 const owner = ch.p0 > ch.p1 ? 'mine' : ch.p1 > ch.p0 ? 'enemy' : '';
-                return `<button type="button" class="senate-chamber ${owner}" data-chamber-info="${ch.idx}" aria-label="第 ${ch.idx + 1} 議院，${state.players[0].name} ${ch.p0}，${state.players[1].name} ${ch.p1}">
+                return `<button type="button" class="senate-chamber ${owner}" data-chamber-info="${ch.idx}" aria-label="第 ${ch.idx + 1} 議院，${escapeHtml(state.players[0].name)} ${ch.p0}，${escapeHtml(state.players[1].name)} ${ch.p1}">
                   <strong class="text-xs">${ch.idx + 1} 院</strong>
                   <span class="exp-mine text-[11px]">我 ${ch.p0}</span><span class="exp-enemy text-[11px]">敵 ${ch.p1}</span>
                   <span class="text-[10px]">${ch.decree.vp} 分</span>
@@ -3094,7 +3302,7 @@
         const ch = state.senateChambers[Number(button.dataset.chamberInfo)];
         const who = ch.p0 === ch.p1 ? '目前無人控制' : `${state.players[ch.p0 > ch.p1 ? 0 : 1].name}控制`;
         showBoardInfo(`第 ${ch.idx + 1} 議院 · ${ch.decree.name}`, `<div class="text-sm leading-relaxed">
-          <p>${who} · 終局控制得 ${ch.decree.vp} 分</p><p>${ch.decree.desc}</p>
+          <p>${escapeHtml(who)} · 終局控制得 ${ch.decree.vp} 分</p><p>${ch.decree.desc}</p>
         </div>`);
       }));
       panel.querySelectorAll('[data-trigger-consp]').forEach(button => button.addEventListener('click', () => {
@@ -3114,6 +3322,22 @@
                 <div class="text-[12px] font-classical tracking-[0.25em] text-amber-300 uppercase">7 WONDERS · DUEL</div>
                 <h2 class="text-lg font-classical font-black text-amber-50 drop-shadow">七大奇蹟：對決</h2>
               </div>
+            </div>
+
+            <div id="match-preferences" class="w-full elevated rounded-xl p-2.5">
+              <div class="grid grid-cols-2 gap-2">
+                <label class="min-w-0 text-xs font-bold">玩家 1 名稱
+                  <input data-player-name="0" maxlength="20" autocomplete="off" type="text" placeholder="玩家 1" value="${escapeHtml(matchSettings.names[0])}" class="w-full mt-1 panel rounded-lg p-2 text-sm">
+                </label>
+                <label class="min-w-0 text-xs font-bold">玩家 2 名稱（同機）
+                  <input data-player-name="1" maxlength="20" autocomplete="off" type="text" placeholder="玩家 2" value="${escapeHtml(matchSettings.names[1])}" class="w-full mt-1 panel rounded-lg p-2 text-sm">
+                </label>
+              </div>
+              <label class="block text-xs font-bold mt-2" for="duel-difficulty">AI 難度</label>
+              <select id="duel-difficulty" aria-describedby="duel-difficulty-help" class="w-full mt-1 panel rounded-lg p-2 text-sm">
+                ${Object.entries(difficultyNames).map(([key, name]) => `<option value="${key}" ${matchSettings.difficulty === key ? 'selected' : ''}>${name}</option>`).join('')}
+              </select>
+              <p id="duel-difficulty-help" class="text-xs mt-1" style="color:var(--text-muted)">${difficultyHelp[matchSettings.difficulty]}</p>
             </div>
 
             <!-- Optional Expansions Selector -->
@@ -3155,8 +3379,20 @@
               </button>
               <button id="btn-art-settings" type="button" class="justify-self-center px-3 py-2 rounded-lg text-xs font-bold hover:bg-amber-400/15">卡圖設定</button>
             </div>
+            ${renderCompletedMatches()}
           </div>
         `;
+        stage.querySelectorAll('[data-player-name]').forEach(input => {
+          input.addEventListener('input', () => {
+            matchSettings.names[Number(input.dataset.playerName)] = input.value;
+            saveMatchSettings();
+          });
+        });
+        stage.querySelector('#duel-difficulty').addEventListener('change', event => {
+          matchSettings.difficulty = event.target.value;
+          stage.querySelector('#duel-difficulty-help').textContent = difficultyHelp[matchSettings.difficulty];
+          saveMatchSettings();
+        });
         stage.querySelectorAll('[data-exp-toggle]').forEach(btn => {
           btn.addEventListener('click', () => {
             Sound.tap();
@@ -3183,7 +3419,7 @@
             <div class="flex items-center justify-between mb-2">
               <div>
                 <h2 class="text-sm font-classical font-black text-amber-300">👑 領袖選秀 — 第 ${d.round}/2 輪</h2>
-                <p class="text-[13px]" style="color:var(--text-muted)">輪到 <strong>${state.players[state.turn].name}</strong> 挑選 1 名領袖</p>
+                <p class="text-[13px]" style="color:var(--text-muted)">輪到 <strong>${escapeHtml(state.players[state.turn].name)}</strong> 挑選 1 名領袖</p>
               </div>
               <span class="text-[13px] elevated px-2 py-0.5 rounded-full">剩餘 ${d.pool.length} 名</span>
             </div>
@@ -3220,7 +3456,7 @@
             <div class="flex items-center justify-between mb-2">
               <div>
                 <h2 class="text-sm font-classical font-black text-amber-300">👑 時代 ${state.recruit.nextAge === 1 ? 'I' : state.recruit.nextAge === 2 ? 'II' : 'III'} 領袖招募階段</h2>
-                <p class="text-[13px]" style="color:var(--text-muted)">${p.name}（現有 ${COIN_ICON}${p.coins}）：選擇 1 名領袖招募或棄牌換 2 金</p>
+                <p class="text-[13px]" style="color:var(--text-muted)">${escapeHtml(p.name)}（現有 ${COIN_ICON}${p.coins}）：選擇 1 名領袖招募或棄牌換 2 金</p>
               </div>
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -3262,7 +3498,7 @@
             <div class="flex items-center justify-between mb-2">
               <div>
                 <h2 class="text-sm font-classical font-black text-amber-300">✨ 奇蹟選秀 — 第 ${d.round}/2 輪</h2>
-                <p class="text-[13px]" style="color:var(--text-muted)">輪到 <strong>${state.players[state.turn].name}</strong> 挑選 1 座奇蹟</p>
+                <p class="text-[13px]" style="color:var(--text-muted)">輪到 <strong>${escapeHtml(state.players[state.turn].name)}</strong> 挑選 1 座奇蹟</p>
               </div>
               <span class="text-[13px] elevated px-2 py-0.5 rounded-full">剩餘 ${d.pool.length} 座</span>
             </div>
@@ -3399,7 +3635,7 @@
       const wondersBlock = `
         <div class="panel rounded-xl p-2.5">
           <div class="flex items-center justify-between mb-2">
-            <h3 class="text-xs font-classical font-black text-amber-300">✨ ${p.name}的奇蹟（${p.wonders.filter(w => w.built).length}/${p.wonders.length}）</h3>
+            <h3 class="text-xs font-classical font-black text-amber-300">✨ ${escapeHtml(p.name)}的奇蹟（${p.wonders.filter(w => w.built).length}/${p.wonders.length}）</h3>
             ${isSidebar ? `<span class="text-[11px] font-extrabold text-amber-400">🏆${score.total}分</span>` : ''}
           </div>
           <div class="grid ${isSidebar ? 'grid-cols-1 gap-2' : 'grid-cols-2 gap-2'}">
@@ -3421,7 +3657,7 @@
       const overviewBlock = `
         <div class="panel rounded-xl p-2.5">
           <div class="flex items-center justify-between mb-1.5">
-            <h2 class="text-xs font-classical font-black">${p.name} 資源與買價</h2>
+            <h2 class="text-xs font-classical font-black">${escapeHtml(p.name)} 資源與買價</h2>
             <span class="text-xs font-extrabold text-amber-400">預估 ${score.total} 分</span>
           </div>
           <div class="city-resources grid grid-cols-5 gap-1 text-center text-[12px]">
@@ -3495,7 +3731,7 @@
       }));
       el.querySelectorAll('[data-city-divinity]').forEach(button => button.addEventListener('click', () => {
         const card = p.divinities[Number(button.dataset.cityDivinity)];
-        if (card) inspectDuelCard(card, 'god', { badge:'已召喚 · ' + p.name });
+        if (card) inspectDuelCard(card, 'god', { badge:'已召喚 · ' + escapeHtml(p.name) });
       }));
       el.querySelectorAll('[data-city-zoom-leader]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -3584,7 +3820,7 @@
       renderResourceComparison();
       renderMilitaryAndProgress();
       renderExpansionPanels();
-      renderCenterStage();
+      if (state.phase !== 'setup' || !document.activeElement?.closest('#match-preferences')) renderCenterStage();
       renderCityView(0, 'view-my-city');
       renderCityView(1, 'view-opp-city');
       renderCityView(0, 'side-my-city');
@@ -3726,6 +3962,7 @@
       });
       window.addEventListener('resize', () => { if (state && ['playing', 'gameover'].includes(state.phase) && activeTab === 'board') renderCenterStage(); });
 
+      loadMatchSettings();
       initHomeState();
       if (typeof loadDuelCardArt === 'function') {
         loadDuelCardArt(ArtPack.defaults, () => { if (state) renderAll(); });
