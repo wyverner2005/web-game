@@ -81,6 +81,37 @@
     .resource-wild small { font-size: 0.7rem; padding-inline: 0.3rem; }
     .resource-wild .resource-icon { --resource-size: 1.05rem; }
     .city-resources .resource-icon { --resource-size: 1.4rem; }
+    .mobile-resources { display: none; }
+    @media (max-width: 767px) {
+      #board-center:has(.mobile-resources) #resource-comparison { display: none; }
+      .mobile-resources {
+        color: var(--text-main); background: var(--bg-elevated);
+        border: 1px solid var(--border-gold); border-radius: 7px;
+        font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums;
+        min-width: 0; text-align: center; cursor: pointer;
+      }
+      .mobile-resources .resource-icon { --resource-size: 14px; margin: auto; }
+      .mobile-resources .own { color: #6ee7b7; }
+      .mobile-resources .opponent { color: #fda4af; }
+      body.theme-parchment .mobile-resources .own { color: #065f46; }
+      body.theme-parchment .mobile-resources .opponent { color: #9f1239; }
+      .mobile-resources .zero { opacity: 0.56; }
+      .mobile-resource-rail {
+        position: absolute; z-index: 65; top: 0; right: 0; width: 46px;
+        padding: 2px 1px; display: grid; grid-template-rows: 16px repeat(5, 20px);
+      }
+      .mobile-resource-strip {
+        display: grid; grid-template-columns: 2rem repeat(5, minmax(0, 1fr));
+        width: 100%; padding: 2px 3px; margin-bottom: 6px;
+      }
+      .mobile-resource-rail .mobile-resource-line {
+        display: grid; grid-template-columns: 14px repeat(2, minmax(0, 1fr)); align-items: center;
+      }
+      .mobile-resource-strip .mobile-resource-line {
+        display: grid; grid-template-rows: 16px repeat(2, 15px); align-items: center;
+      }
+      .mobile-resource-head { font-size: 10px; }
+    }
     .progress-icon { display: inline-flex; align-items: center; justify-content: center; flex: none;
       width: 1.65rem; height: 1.65rem; border-radius: 50%; object-fit: cover; vertical-align: middle; }
     .progress-icon-large { width: 2.65rem; height: 2.65rem; }
@@ -2231,13 +2262,13 @@
       `;
     }
 
-    function renderResourceComparison() {
+    function resourceComparisonHtml() {
       const resources = Object.entries(RES_META);
       const rows = [
         { index: 0, label: '我方', color: 'own' },
         { index: 1, label: '對手', color: 'opponent' }
       ];
-      document.getElementById('resource-comparison').innerHTML = `
+      return `
         <table class="resource-comparison">
           <caption class="text-xs">固定資源產量</caption>
           <thead>
@@ -2258,6 +2289,28 @@
           </tbody>
         </table>
       `;
+    }
+
+    function renderResourceComparison() {
+      document.getElementById('resource-comparison').innerHTML = resourceComparisonHtml();
+    }
+
+    function mobileResourceSummaryHtml(rail) {
+      const own = getBrownGreyProd(0);
+      const opponent = getBrownGreyProd(1);
+      return `
+        <button type="button" class="mobile-resources ${rail ? 'mobile-resource-rail' : 'mobile-resource-strip'}"
+                aria-label="查看我方及對手的完整資源">
+          <span class="mobile-resource-line mobile-resource-head">
+            <span>${rail ? '' : '資源'}</span><span class="own">我</span><span class="opponent">敵</span>
+          </span>
+          ${Object.entries(RES_META).map(([id, resource]) => `
+            <span class="mobile-resource-line">
+              ${resource.icon}
+              <span class="own ${own[id] ? '' : 'zero'}">${own[id]}</span>
+              <span class="opponent ${opponent[id] ? '' : 'zero'}">${opponent[id]}</span>
+            </span>`).join('')}
+        </button>`;
     }
 
     function renderMilitaryAndProgress() {
@@ -2558,22 +2611,29 @@
       const maxX = state.age === 3 ? 6 : 10;
       const numCols = (maxX / 2) + 1;
       const maxRow = state.age === 3 ? 6 : 4;
-      const stageWidth = Math.max(300, stage.clientWidth - 16);
+      const stageWidth = Math.max(1, stage.clientWidth - 16);
       const gap = 4;
       const isWide = document.body.classList.contains('layout-wide');
       const maxCardW = isWide ? 104 : 74;
-      const cardW = Math.floor(Math.min(maxCardW, (stageWidth - gap * (numCols - 1)) / numCols));
+      const cardW = Math.max(1, Math.floor(Math.min(maxCardW, (stageWidth - gap * (numCols - 1)) / numCols)));
       const cardH = Math.floor(cardW * 1.44);
       const rowStep = Math.floor(cardH * (state.age === 3 ? 0.56 : 0.62));
       const totalW = numCols * cardW + (numCols - 1) * gap;
       const totalH = maxRow * rowStep + cardH + 6;
       const offsetX = Math.max(0, Math.floor((stageWidth - totalW) / 2));
 
-      let html = `<div class="pyramid-stage" style="height:${totalH}px;">`;
-      state.pyramid.forEach(slot => {
-        if (slot.taken) return;
+      const visibleSlots = state.pyramid.filter(slot => !slot.taken);
+      const slotLeft = slot => offsetX + (slot.x / 2) * (cardW + gap);
+      // The rail is 46 px wide and 122 px tall. Leave a gap for the active card outline.
+      const canUseRail = stageWidth >= 280 && visibleSlots.every(slot =>
+        slot.r * rowStep >= 126 || slotLeft(slot) + cardW + 5 <= stageWidth - 46);
+      const resourceSummary = mobileResourceSummaryHtml(canUseRail);
+      let html = canUseRail ? '' : resourceSummary;
+      html += `<div class="pyramid-stage" style="height:${totalH}px;">`;
+      if (canUseRail) html += resourceSummary;
+      visibleSlots.forEach(slot => {
         const avail = isSlotAvailable(slot);
-        const left = offsetX + (slot.x / 2) * (cardW + gap);
+        const left = slotLeft(slot);
         const top = slot.r * rowStep;
         const z = slot.r * 5 + 1;
         const card = slot.card;
@@ -2613,6 +2673,14 @@
       }
 
       stage.innerHTML = html;
+      stage.querySelector('.mobile-resources').addEventListener('click', () => {
+        openModal(`
+          <div class="flex items-center justify-end mb-1">
+            <button id="btn-close-resources" type="button" class="elevated rounded-lg px-3 py-1.5 text-xs font-bold">關閉</button>
+          </div>
+          ${resourceComparisonHtml()}`);
+        document.getElementById('btn-close-resources').addEventListener('click', closeModal);
+      });
       stage.querySelectorAll('[data-slot-uid]').forEach(btn => btn.addEventListener('click', () => {
         const slot = state.pyramid.find(x => x.uid === btn.dataset.slotUid);
         if (!slot || slot.taken || !slot.faceUp) return;
@@ -2950,7 +3018,7 @@
         b.classList.toggle('text-stone-950', window._filterWondersOnly);
         renderArtSlots();
       });
-      window.addEventListener('resize', () => { if (state && state.phase === 'playing' && activeTab === 'board') renderCenterStage(); });
+      window.addEventListener('resize', () => { if (state && ['playing', 'gameover'].includes(state.phase) && activeTab === 'board') renderCenterStage(); });
 
       initHomeState();
       if (typeof loadDuelCardArt === 'function') {
