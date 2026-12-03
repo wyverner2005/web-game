@@ -23,7 +23,7 @@ async function loadDuelCardArt(destination, onReady) {
       { file: 'pantheon_divinities%402X.jpg', columns: 6, rows: 4, ids: [
         'enki', 'ishtar', 'nisaba', 'astarte', 'baal', 'tanit',
         'aphrodite', 'hades', 'zeus', 'anubis', 'isis', 'ra',
-        'mars', 'minerva', 'neptune', null, null, null,
+        'mars', 'minerva', 'neptune', 'gate', null, null,
         null, null, null, null, null, null,
       ] },
       { file: 'progress_tokens_v3%402X.jpg', columns: 4, rows: 4, ids: [
