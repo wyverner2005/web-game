@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 550 290" fill="none">
+<defs>
+ <linearGradient id="stone" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#ebd09a"/><stop offset="1" stop-color="#8e7046"/></linearGradient>
+ <radialGradient id="sun"><stop stop-color="#d8b375" stop-opacity=".25"/><stop offset="1" stop-color="#d8b375" stop-opacity="0"/></radialGradient>
+ <pattern id="lines" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 5L5 0" stroke="#d2b383" stroke-opacity=".23" stroke-width=".6"/></pattern>
+ <g id="pillar"><path d="M0 0h24v5H0zM3 6h18l-1 81H4zM1 88h22v5H1z" fill="url(#stone)" stroke="#302d21" stroke-width="1.1"/><path d="M8 10v73m4-73v73m4-73v73" stroke="#55462d" stroke-opacity=".65" stroke-width="1.2"/></g>
+</defs>
+<circle cx="340" cy="124" r="120" fill="url(#sun)"/>
+<circle cx="340" cy="121" r="87" stroke="#e1bf78" stroke-opacity=".33"/><circle cx="340" cy="121" r="100" stroke="#e1bf78" stroke-opacity=".2" stroke-dasharray="1 5"/>
+<path d="M340 9v224M228 121h224m-190-79 157 157m-157 0L419 42" stroke="#dec388" stroke-opacity=".13"/>
+<path d="M22 228l68-27 59 8 51-14 57 18 66-21 81 15 46-26 77 27v66H22z" fill="url(#lines)" stroke="#c1a375" stroke-opacity=".22"/>
+<path d="M65 229h457m-445 9h411m-403 8h415m-402 8h386m-355 8h341" stroke="#b2945c" stroke-opacity=".36"/>
+<path d="M170 225h306v9H170zM181 214h282v10H181zM196 202h254v11H196z" fill="url(#stone)" stroke="#6b5839"/>
+<path d="M208 108h227v94H208z" fill="#21443a" stroke="#a88f5d"/>
+<path d="M220 118h205v84H220z" fill="url(#lines)"/>
+<path d="M265 130h117v72H265z" fill="#172e28" stroke="#a38a5d"/>
+<use href="#pillar" x="210" y="108"/><use href="#pillar" x="247" y="108"/><use href="#pillar" x="285" y="108"/><use href="#pillar" x="323" y="108"/><use href="#pillar" x="361" y="108"/><use href="#pillar" x="399" y="108"/>
+<path d="M191 92 321 33l132 59z" fill="url(#stone)" stroke="#edce90" stroke-width="1.5"/>
+<path d="M208 88 321 43l116 45z" fill="#27473b" stroke="#7d673e"/>
+<path d="M236 83 321 50l83 33z" fill="url(#lines)" stroke="#b9955b" stroke-opacity=".7"/>
+<path d="M197 94h250v13H197z" fill="url(#stone)" stroke="#584a33"/>
+<path d="M208 99h225" stroke="#6f5b37" stroke-dasharray="7 3" stroke-width="5"/>
+<circle cx="321" cy="71" r="8" stroke="#d0ad6e"/><path d="m321 66 1.5 3.5 3.5 1.5-3.5 1.5-1.5 3.5-1.5-3.5-3.5-1.5 3.5-1.5z" fill="#e0bd78"/>
+<g fill="#e2c486"><path d="m166 89 2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/><path d="m466 57 1 4 4 1-4 1-1 4-1-4-4-1 4-1z"/><circle cx="202" cy="55" r="1.8"/><circle cx="485" cy="116" r="1.6"/><circle cx="150" cy="155" r="1.8"/></g>
+</svg>
