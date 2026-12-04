@@ -256,8 +256,7 @@
     .wide-tabletop #progress-tokens-strip .progress-token-button { width: min(100%, 38px); }
     .wide-tabletop #conflict-and-progress { gap: 4px; padding-block: 5px; }
     .wide-tabletop #military-marker-note { font-size: .57rem; margin-top: 1px; }
-    .wide-tabletop #military-track { padding: .16rem; }
-    .wide-tabletop .war-cell { min-height: .95rem; }
+    .wide-tabletop .war-track { --war-cell-height: 1.1rem; --war-pawn-size: 2rem; }
     .wide-tabletop #hud-opponent, .wide-tabletop #hud-player { padding-block: 2px; }
     .wide-tabletop .laurel-score { width: 1.62rem; height: 1.62rem; }
     .wide-tabletop .hud-expansion-note { font-size: .56rem; margin: 0; white-space: nowrap; }
@@ -299,13 +298,28 @@
     .laurel-score .resource-laurel { position: absolute; inset: 0; --resource-size: 100%; background-size: 556.522% 556.522%; background-position: 62.381% 78.571%; }
     .laurel-score .laurel-value { position: relative; }
 
-    .war-track { display:grid; grid-template-columns:repeat(19,minmax(0,1fr)); gap:0.18rem 2px; padding:0.3rem; }
-    .war-cell { position:relative; min-height:1.45rem; border:1px solid #ffffff24; border-radius:0.22rem; background:#382c21; }
+    .war-track {
+      --war-cell-height: 1.45rem;
+      --war-pawn-size: 1.75rem;
+      --war-pawn-overhang: calc((var(--war-pawn-size) - var(--war-cell-height)) / 2);
+      display:grid; grid-template-columns:repeat(19,minmax(0,1fr));
+      gap:calc(var(--war-pawn-overhang) + 0.18rem) 2px;
+      padding:calc(var(--war-pawn-overhang) + 0.22rem) 0.3rem 0.22rem;
+    }
+    .war-cell { position:relative; min-height:var(--war-cell-height); border:1px solid #ffffff24; border-radius:0.22rem; background:#382c21; }
     .war-cell.enemy { background:#641932; }
     .war-cell.mine { background:#104943; }
     .war-cell.threshold { border:2px solid #ffdb85; }
-    .war-cell.active { background:#ffda77; box-shadow:0 0 0 2px #fff2b4,0 0 12px #ffb838bd; z-index:1; }
-    .war-pawn { position:absolute; inset:50% auto auto 50%; transform:translate(-50%,-50%); font-size:1.15rem; line-height:1; color:#311c09; }
+    .war-cell.active { background:#f0b851; box-shadow:0 0 0 1px #ffe298; z-index:1; }
+    .war-pawn {
+      position:absolute; inset:50% auto auto 50%; transform:translate(-50%,-50%);
+      display:grid; place-items:center; width:var(--war-pawn-size); height:var(--war-pawn-size);
+      border:2px solid #fff1b9; border-radius:50%;
+      background:linear-gradient(#ffe49d,#ecae3f); color:#311c09;
+      box-shadow:0 0 0 1px #623715,0 0 8px #ffba55a6;
+      font-size:calc(var(--war-pawn-size) * 0.7); font-weight:900; line-height:1;
+      pointer-events:none;
+    }
     .war-label { align-self:start; justify-self:center; color:#fff0c8; font-size:0.62rem; font-weight:900; letter-spacing:-0.03em; white-space:nowrap; }
     .war-label.spent { color:var(--text-muted); text-decoration:line-through; }
     .pyramid-marker { position:absolute; top:0.12rem; right:0.12rem; z-index:2; border:1px solid #f7d287; padding:0.06rem 0.2rem; border-radius:0.35rem; background:#21170e; color:#ffdc8f; font-size:0.68rem; font-weight:800; }
@@ -1775,7 +1789,7 @@
 
     function isSlotAvailable(slot) {
       if (slot.taken) return false;
-      const coveringRow = slot.r + (state.age === 2 ? -1 : 1);
+      const coveringRow = slot.r + 1;
       return !state.pyramid.some(other =>
         !other.taken && other.r === coveringRow && Math.abs(other.x - slot.x) === 1
       );
@@ -4599,7 +4613,7 @@
         const locked = Boolean(state.committedSlotUid && !committed);
         const left = slotLeft(slot);
         const top = slot.r * rowStep;
-        const z = (state.age === 2 ? maxRow - slot.r : slot.r) * 5 + 1;
+        const z = slot.r * 5 + 1;
         const card = slot.card;
 
         if (!slot.faceUp) {
@@ -4670,7 +4684,7 @@
           const c = slot.card;
           openCardZoom({
             card: c, title: c.name,
-            subtitle: `${c.en || ''}（目前被${state.age === 2 ? '上排' : '下排'}卡牌壓住，尚不可拿取）`,
+            subtitle: `${c.en || ''}（目前被下排卡牌壓住，尚不可拿取）`,
             artUrl: ArtPack.get(artIdForCard(c), c.color === 'senator' ? 'purple' : c.color),
             badge: `${COLOR_LABEL[c.color]} · 時代 ${c.age === 1 ? 'I' : c.age === 2 ? 'II' : 'III'}`,
             costHtml: formatCostHtml(c.senatorType ? { coins:computeBuildCost(state.turn, c).coinCost } : c.cost, c.chainIn)
