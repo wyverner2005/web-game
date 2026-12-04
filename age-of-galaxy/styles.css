@@ -1763,3 +1763,21 @@ body:not(.layout-wide) .hud-dock-btn { min-height: 40px; }
   .modal-backdrop { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
   .hud-quick-dock { gap: 0.3rem; }
 }
+
+
+/* Complete card previews and explicit parent navigation. */
+.full-card-preview { width: 100%; max-width: 340px; }
+.draft-preview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(265px, 100%), 1fr)); gap: 1rem; }
+.draft-preview-card { min-width: 0; padding: 0.4rem; border: 2px solid transparent; border-radius: 1rem; display: flex; flex-direction: column; gap: 0.65rem; }
+.draft-preview-card.is-selected { border-color: #fbbf24; background: rgba(251, 191, 36, 0.12); }
+.draft-card-art { display: block; width: 100%; max-width: 340px; margin: 0 auto; padding: 0; border: 0; background: none; text-align: left; cursor: zoom-in; }
+.draft-preview-footer { flex-shrink: 0; border-top: 1px solid #334155; margin-top: 0.65rem; padding-top: 0.65rem; }
+.gallery-portrait { flex-shrink: 0; padding: 0; border: 0; background: none; border-radius: 0.5rem; cursor: zoom-in; }
+.gallery-portrait:focus-visible, .draft-card-art:focus-visible { outline: 3px solid #38bdf8; outline-offset: 3px; }
+@media (max-width: 640px) {
+  .detail-modal-header { flex-wrap: wrap; }
+  .detail-modal-tools { flex-wrap: wrap; width: 100%; }
+  .detail-modal-tools button { flex: 1 1 auto; }
+  .aog-modal-header { flex-wrap: wrap; }
+  .draft-preview-grid { grid-template-columns: minmax(0, 1fr); }
+}

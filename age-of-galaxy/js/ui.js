@@ -725,7 +725,8 @@ export function renderGameBoard(container, state, uiState, handlers) {
           </div>
         </div>
         ${isActiveHuman && !activeP.mulliganDone ? `
-          <div class="flex gap-2 shrink-0">
+          <div class="flex flex-wrap gap-2 shrink-0">
+            <button id="btn-preview-draft" type="button" class="btn-secondary rounded-lg px-3.5 py-2 text-xs">🔍 七張角色全卡預覽</button>
             <button id="btn-confirm-mulligan" type="button" class="btn-primary rounded-lg px-3.5 py-2 text-xs">
               ${mulliganSet.length > 0 ? `棄置 ${mulliganSet.length} 張並補滿 7 張` : '不棄牌，直接選首席'}
             </button>
@@ -1021,7 +1022,7 @@ export function renderGameBoard(container, state, uiState, handlers) {
             <button type="button" data-dock-open="actions" class="hud-dock-btn">🎯 九大行動</button>
             <button type="button" data-dock-open="mycards" class="hud-dock-btn">🃏 我方角色</button>
             <button type="button" data-dock-open="tech" class="hud-dock-btn">⬡ 科技九宮</button>
-            <button type="button" data-dock-open="opponents" class="hud-dock-btn">👥 對手資訊</button>
+            <button type="button" data-dock-open="opponents" class="hud-dock-btn">👥 敵方人物</button>
             <button type="button" data-dock-open="trade" class="hud-dock-btn">🤝 貿易合約</button>
             <button type="button" data-dock-open="congress" class="hud-dock-btn">🏛️ 議會提名</button>
             <button type="button" data-dock-open="scores" class="hud-dock-btn">📊 即時戰績</button>
@@ -1336,6 +1337,7 @@ export function renderGameBoard(container, state, uiState, handlers) {
     btn.addEventListener('click', () => handlers.onToggleMulligan(btn.dataset.toggleMulligan));
   });
   container.querySelector('#btn-confirm-mulligan')?.addEventListener('click', handlers.onConfirmMulligan);
+  container.querySelector('#btn-preview-draft')?.addEventListener('click', handlers.onPreviewDraft);
   container.querySelectorAll('[data-inspect-resource]').forEach(btn => {
     btn.addEventListener('click', () => handlers.onInspectResource(btn.dataset.inspectResource));
   });
@@ -1479,12 +1481,13 @@ export function renderGameOverView(container, state, handlers) {
 // --- Card Detail Inspection Modal ---
 
 export function renderDetailModal(modalEl, content) {
+  modalEl.onclick = null;
   modalEl.classList.remove('hidden');
   const isCompactCardMode = !!content.fullCardHtml;
 
   modalEl.innerHTML = `
     <div class="modal-card selectable-text ${isCompactCardMode ? 'max-w-[400px] p-3.5' : ''}" role="dialog" aria-modal="true" aria-label="${esc(content.title)}">
-      <div class="flex items-center justify-between gap-2 mb-2.5">
+      <div class="detail-modal-header flex items-center justify-between gap-2 mb-2.5">
         <div class="flex items-center gap-2.5 min-w-0">
           ${!isCompactCardMode ? (content.visualHtml || '') : ''}
           <div class="min-w-0">
@@ -1492,14 +1495,15 @@ export function renderDetailModal(modalEl, content) {
             <h3 class="text-base sm:text-lg font-black text-white m-0 leading-tight truncate">${esc(content.title)}</h3>
           </div>
         </div>
-        <div class="flex items-center gap-1.5 shrink-0">
+        <div class="detail-modal-tools flex items-center gap-1.5 shrink-0">
+          ${content.onBack ? `<button id="btn-back-detail-modal" data-modal-back type="button" class="btn-secondary rounded-lg px-2.5 py-1.5 text-xs">↩ ${esc(content.backLabel || '返回上一層')}</button>` : ''}
           ${content.zoomArt ? `<button id="btn-zoom-modal-art" type="button" class="btn-secondary rounded-lg px-2.5 py-1.5 text-xs text-amber-200 border-amber-400/50">🔍 放大詳情</button>` : ''}
           <button id="btn-close-detail-modal" type="button" class="btn-secondary rounded-lg px-2.5 py-1.5 text-xs" aria-label="關閉預覽">✕ 關閉</button>
         </div>
       </div>
 
       ${isCompactCardMode ? `
-        <div class="w-[268px] sm:w-[290px] mx-auto mb-3 cursor-zoom-in" id="btn-zoom-inline-card" title="點擊放大圖片並顯示完整文字說明">
+        <div class="full-card-preview mx-auto mb-3 cursor-zoom-in" id="btn-zoom-inline-card" title="點擊放大圖片並顯示完整文字說明">
           ${content.fullCardHtml}
         </div>
       ` : `
@@ -1527,14 +1531,15 @@ export function renderDetailModal(modalEl, content) {
           </button>
         `).join('')}
         <button id="btn-cancel-detail-modal" type="button" class="btn-secondary rounded-xl py-2 px-4 text-xs w-full">
-          ${content.actions && content.actions.length ? '取消（不扣資源）' : '返回盤面'}
+          ${content.onBack ? '↩ ' + esc(content.backLabel || '返回上一層') : content.actions && content.actions.length ? '取消（不扣資源）' : '返回盤面'}
         </button>
       </div>
     </div>
   `;
 
   modalEl.querySelector('#btn-close-detail-modal')?.addEventListener('click', content.onClose);
-  modalEl.querySelector('#btn-cancel-detail-modal')?.addEventListener('click', content.onClose);
+  modalEl.querySelector('#btn-cancel-detail-modal')?.addEventListener('click', content.onBack || content.onClose);
+  modalEl.querySelector('#btn-back-detail-modal')?.addEventListener('click', content.onBack);
   if (content.zoomArt) {
     modalEl.querySelector('#btn-zoom-modal-art')?.addEventListener('click', () => openArtZoomModal(content.zoomArt));
     modalEl.querySelector('#btn-zoom-inline-card')?.addEventListener('click', () => openArtZoomModal(content.zoomArt));
@@ -1764,9 +1769,9 @@ export function openArtZoomModal({ src, title, subtitle, accent, faction, detail
           <div class="text-base font-black text-white truncate">${esc(title)}</div>
           <div class="text-xs text-cyan-300 truncate">${esc(subtitle)}</div>
         </div>
-        <button id="btn-close-art-zoom" type="button" class="btn-secondary rounded-lg px-3 py-1.5 text-xs shrink-0">✕ 返回行動</button>
+        <button id="btn-close-art-zoom" type="button" class="btn-secondary rounded-lg px-3 py-1.5 text-xs shrink-0">↩ 返回角色詳情</button>
       </div>
-      <div class="w-72 sm:w-80 shrink-0">
+      <div class="full-card-preview shrink-0">
         ${faction ? renderOfficialFactionCardHtml(faction) : `
           <div class="w-full aspect-[3/4] rounded-2xl overflow-hidden border-2 shadow-2xl bg-slate-950 relative" style="border-color:${accent || '#f5c563'}">
             <img src="${src}" alt="${esc(title)}" class="w-full h-full object-cover object-top" />
@@ -1783,7 +1788,7 @@ export function openArtZoomModal({ src, title, subtitle, accent, faction, detail
           `).join('')}
         </div>
       ` : ''}
-      <p class="text-[11px] text-slate-400 m-0 pb-2">點擊背景或按 Escape 返回行動確認視窗</p>
+      <p class="text-[11px] text-slate-400 m-0 pb-2">點擊背景或按 Escape 返回上一層角色詳情</p>
     </div>
   `;
   const closeZoom = () => ov.classList.add('hidden');

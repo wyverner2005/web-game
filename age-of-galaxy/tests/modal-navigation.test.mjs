@@ -1,0 +1,120 @@
+// Run with: node age-of-galaxy/tests/modal-navigation.test.mjs
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import { createMatchState, defaultSetupConfig } from '../js/state.js';
+import { applyAction } from '../js/rules.js';
+
+// Minimal DOM event adapter; the production rendering and event handlers run unchanged.
+class Element {
+  constructor(attrs = {}) {
+    this.attrs = attrs;
+    this.dataset = Object.fromEntries(Object.entries(attrs).filter(([k]) => k.startsWith('data-')).map(([k,v]) => [k.slice(5).replace(/-([a-z])/g, (_,c) => c.toUpperCase()),v]));
+    this.events = {};
+    this.scrollTop = 0;
+    this.nodes = [];
+    const classes = new Set((attrs.class || '').split(' '));
+    this.classList = { add: c => classes.add(c), remove: c => classes.delete(c), contains: c => classes.has(c), toggle: (c,on) => on ? classes.add(c) : classes.delete(c) };
+  }
+  set innerHTML(html) {
+    this.html = html;
+    this.nodes = [...html.matchAll(/<(\w+)\b([^>]*)>/g)].map(([,tag,raw]) => {
+      const attrs = Object.fromEntries([...raw.matchAll(/([\w-]+)(?:="([^"]*)")?/g)].map(([,key,value]) => [key,value || '']));
+      const node = new Element(attrs); node.tag = tag; return node;
+    });
+  }
+  get innerHTML() { return this.html || ''; }
+  querySelectorAll(selector) {
+    return this.nodes.filter(n => selector.startsWith('#') ? n.attrs.id === selector.slice(1) : selector.startsWith('.') ? n.classList.contains(selector.slice(1)) : selector.startsWith('[') ? selector.slice(1,-1) in n.attrs : false);
+  }
+  querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
+  addEventListener(type, fn) { (this.events[type] ||= []).push(fn); }
+  click() { for (const fn of this.events.click || []) fn({target:this,preventDefault(){},stopPropagation(){}}); }
+}
+const elements = new Map();
+const document = {
+  body: new Element(),
+  getElementById(id) { if(!elements.has(id)) elements.set(id,new Element({id})); return elements.get(id); },
+  querySelectorAll(selector) { const [,id,child] = selector.match(/^#([\w-]+) (.+)$/) || []; return id ? this.getElementById(id).querySelectorAll(child) : []; },
+  querySelector(selector) { return this.querySelectorAll(selector)[0] || null; },
+};
+globalThis.document = document;
+const source = fs.readFileSync(new URL('../js/main.js', import.meta.url),'utf8');
+const bindings = {};
+for (const [,names,file] of source.matchAll(/import\s*\{([\s\S]*?)\}\s*from\s*'\.\/(\w+)\.js[^']*';/g)) {
+  const module = await import(new URL(`../js/${file}.js`,import.meta.url));
+  for (const name of names.split(',').map(n=>n.trim()).filter(Boolean)) {
+    assert(name in module,`Missing export: ${file}.${name}`);
+    bindings[name]=module[name];
+  }
+}
+const scope = vm.createContext({...bindings,document,window:{addEventListener(){}},setTimeout(){},clearTimeout(){},console,playTone(){}});
+vm.runInContext(source.replace(/import\s*\{[\s\S]*?\}\s*from\s*'[^']+';/g,''),scope);
+// UI rendering is tested directly below; board refreshes need no browser in this regression.
+vm.runInContext('renderApp = () => {}; scheduleAIIfNeeded = () => {}; showToast = () => {};',scope);
+scope.applyAction = applyAction;
+vm.runInContext('executeAndRefresh = action => applyAction(state, action).ok;',scope);
+const run = code => vm.runInContext(code,scope);
+const modal = document.getElementById('detail-modal');
+const setMatch = () => { scope.match = createMatchState(defaultSetupConfig()); run('state = match; uiState.mulliganSelection = [];'); };
+setMatch();
+const originalHand = [...scope.match.players[0].hand];
+run('openDraftPreviewModal()');
+assert.equal(modal.querySelectorAll('[data-preview-toggle]').length,7);
+assert.equal(modal.querySelectorAll('[data-preview-faction]').length,7);
+assert.deepEqual(scope.match.players[0].hand,originalHand,'preview must not change hand');
+for(let i=0;i<3;i++) modal.querySelectorAll('[data-preview-toggle]')[i].click();
+assert.equal(run('uiState.mulliganSelection.length'),3);
+modal.querySelectorAll('[data-preview-toggle]')[3].click();
+assert.equal(run('uiState.mulliganSelection.length'),3,'fourth card must be rejected');
+const scroller = modal.querySelector('.aog-modal-scroll');scroller.scrollTop=780;
+modal.querySelectorAll('[data-preview-faction]')[0].click();
+assert(modal.innerHTML.includes('返回七張全卡預覽'));
+modal.querySelector('#btn-back-detail-modal').click();
+assert.equal(modal.querySelector('.aog-modal-scroll').scrollTop,780);
+assert.equal(run('uiState.mulliganSelection.length'),3,'back preserves selection');
+modal.querySelector('#btn-confirm-preview-mulligan').click();
+assert(scope.match.players[0].mulliganDone);
+assert.equal(scope.match.players[0].hand.length,7);
+assert(originalHand.slice(0,3).every(fid=>!scope.match.players[0].hand.includes(fid)));
+assert.equal(run('uiState.mulliganSelection.length'),0);
+// Empty selection is an explicit keep-all, then choose a chief as before.
+setMatch();const keptHand=[...scope.match.players[0].hand];run('openDraftPreviewModal()');modal.querySelector('#btn-confirm-preview-mulligan').click();
+assert.deepEqual(scope.match.players[0].hand,keptHand);
+assert(scope.match.players[0].mulliganDone);
+const chief=scope.match.players[0].hand[0];scope.chief=chief;
+run("openFactionModal('draft',0,chief)");
+assert(modal.innerHTML.includes('確認選定'));
+modal.querySelectorAll('[data-modal-action]')[0].click();
+assert.equal(scope.match.players[0].alliance[0],chief);
+// Complete opponents' draft to test real action-phase menus and private-hand boundaries.
+const { chooseAIAction } = await import('../js/ai.js');
+while(scope.match.phase==='draft') assert(applyAction(scope.match,chooseAIAction(scope.match,scope.match.activePlayerIdx)).ok);
+run("handleDockOpen('mycards')");
+modal.querySelector('.modal-card').scrollTop=250;
+const handButton=modal.querySelectorAll('[data-open-faction-gallery]').find(n=>n.dataset.openFactionGallery.startsWith('hand:'));
+handButton.click();
+modal.querySelector('.aog-modal-scroll').scrollTop=510;
+modal.querySelectorAll('[data-gallery-faction]')[0].click();
+assert(modal.innerHTML.includes('返回全部能力'));
+modal.querySelector('#btn-zoom-modal-art').click();
+assert(document.getElementById('card-zoom-overlay').innerHTML.includes('返回角色詳情'));
+document.getElementById('card-zoom-overlay').querySelector('#btn-close-art-zoom').click();
+assert(document.getElementById('card-zoom-overlay').classList.contains('hidden'));
+modal.querySelector('#btn-back-detail-modal').click();
+assert.equal(modal.querySelector('.aog-modal-scroll').scrollTop,510);
+modal.querySelector('#btn-back-gallery').click();
+assert.equal(modal.querySelector('.modal-card').scrollTop,250);
+assert(modal.innerHTML.includes('的角色卡牌'));
+run("handleDockOpen('opponents')");
+assert(modal.querySelectorAll('[data-inspect-faction]').every(n=>n.dataset.inspectFaction.startsWith('alliance:')),'opponent hand cards must stay private');
+assert(modal.innerHTML.includes('敵方人物'));
+modal.querySelectorAll('[data-open-faction-gallery]')[0].click();
+modal.querySelectorAll('[data-gallery-faction]')[0].click();
+modal.querySelector('#btn-back-detail-modal').click();
+modal.querySelector('#btn-back-gallery').click();
+assert(modal.innerHTML.includes('敵方人物與公開資訊'));
+// Draft preview must refuse opponent turns and hotseat privacy handoffs.
+setMatch();scope.match.pendingHandoffPlayerIdx=0;modal.innerHTML='unchanged';run('openDraftPreviewModal()');assert.equal(modal.innerHTML,'unchanged');
+scope.match.pendingHandoffPlayerIdx=null;scope.match.activePlayerIdx=1;run('openDraftPreviewModal()');assert.equal(modal.innerHTML,'unchanged');
+console.log('PASS: 7-card preview, 3-card limit, redraw/keep-all, chief selection, nested back routes, scroll restoration, zoom return and opponent privacy');

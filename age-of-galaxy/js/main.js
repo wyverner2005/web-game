@@ -58,7 +58,7 @@ import {
   renderLogList,
   renderResourcePills,
   renderLiveStandingsTable,
-} from './ui.js?v=home-flow-1';
+} from './ui.js?v=card-navigation-1';
 
 let setupConfig = defaultSetupConfig();
 let state = null;
@@ -206,7 +206,7 @@ function updateHeaderStatus() {
 function closeModals() {
   const resumeAI = aiPausedByReveal;
   aiPausedByReveal = false;
-  const _dm = document.getElementById('detail-modal'); if (_dm) { _dm.classList.add('hidden'); _dm.innerHTML = ''; }
+  const _dm = document.getElementById('detail-modal'); if (_dm) { _dm.onclick = null; _dm.classList.add('hidden'); _dm.innerHTML = ''; }
   document.getElementById('rules-modal')?.classList.add('hidden');
   document.getElementById('confirm-modal')?.classList.add('hidden');
   document.getElementById('card-zoom-overlay')?.classList.add('hidden');
@@ -595,7 +595,77 @@ function openSystemBackModal(sysIdx) {
   });
 }
 
-function openFactionModal(context, ownerSeat, factionId) {
+function captureModalReturn(render) {
+  const host = document.getElementById('detail-modal');
+  const scroller = host?.querySelector('.aog-modal-scroll') || host?.querySelector('.modal-card');
+  const top = scroller?.scrollTop || 0;
+  return () => {
+    render();
+    const target = host?.querySelector('.aog-modal-scroll') || host?.querySelector('.modal-card');
+    if (target) target.scrollTop = top;
+  };
+}
+
+function toggleMulliganSelection(factionId) {
+  const p = state?.players[state.activePlayerIdx];
+  if (!p || p.isAI || state.phase !== 'draft' || p.mulliganDone || state.pendingHandoffPlayerIdx !== null || !p.hand.includes(factionId)) return false;
+  const idx = uiState.mulliganSelection.indexOf(factionId);
+  if (idx >= 0) uiState.mulliganSelection.splice(idx, 1);
+  else if (uiState.mulliganSelection.length < 3) uiState.mulliganSelection.push(factionId);
+  else { showToast('最多只能棄置 3 張牌重抽'); return false; }
+  playTone('click');
+  return true;
+}
+
+function confirmMulligan() {
+  const p = state?.players[state.activePlayerIdx];
+  if (!p || p.isAI || state.phase !== 'draft' || p.mulliganDone || state.pendingHandoffPlayerIdx !== null) return;
+  const discards = [...uiState.mulliganSelection];
+  if (executeAndRefresh({ type: 'draft_mulligan', playerIdx: p.seat, discardIds: discards })) uiState.mulliganSelection = [];
+}
+
+function openDraftPreviewModal(scrollTop = 0) {
+  const p = state?.players[state.activePlayerIdx];
+  if (!p || p.isAI || state.phase !== 'draft' || p.mulliganDone || state.pendingHandoffPlayerIdx !== null) return;
+  const selected = uiState.mulliganSelection;
+  const modal = document.getElementById('detail-modal');
+  modal.innerHTML = `
+    <div class="modal-card aog-large-modal selectable-text" role="dialog" aria-modal="true" aria-label="開局七張角色全卡預覽">
+      <div class="aog-modal-header flex items-center justify-between gap-2 pb-2.5 border-b border-slate-700/70">
+        <div><h3 class="text-base font-bold text-amber-200 m-0">七張角色全卡預覽</h3><p class="text-xs text-cyan-200 m-0 mt-1">先看完整卡面，再選最多 3 張棄換（已選 ${selected.length}/3）。</p></div>
+        <button type="button" data-modal-back id="btn-back-draft-preview" class="btn-secondary rounded-lg px-3 py-2 text-xs shrink-0">↩ 返回開局選牌</button>
+      </div>
+      <div class="aog-modal-scroll draft-preview-grid pt-3">
+        ${p.hand.map(fid => {
+          const f = getFactionById(fid);
+          const marked = selected.includes(fid);
+          return `<section class="draft-preview-card ${marked ? 'is-selected' : ''}">
+            <button type="button" data-preview-faction="${fid}" class="draft-card-art" aria-label="放大${escapeGalleryHtml(f.name)}完整圖卡">${renderOfficialFactionCardHtml(f)}</button>
+            <button type="button" data-preview-toggle="${fid}" aria-pressed="${marked}" class="${marked ? 'btn-primary' : 'btn-secondary'} rounded-xl px-3 py-3 text-sm w-full">${marked ? '☑ 已選棄換（點此改為保留）' : '☐ 保留此角色（點此選為棄換）'}</button>
+          </section>`;
+        }).join('')}
+      </div>
+      <div class="draft-preview-footer">
+        <button type="button" id="btn-confirm-preview-mulligan" class="btn-primary rounded-xl px-4 py-3 text-sm w-full">${selected.length ? `確認棄換 ${selected.length} 張並重抽` : '全部保留，前往選首席'}</button>
+      </div>
+    </div>`;
+  modal.classList.remove('hidden');
+  const back = () => { closeModals(); renderApp(); };
+  modal.querySelector('#btn-back-draft-preview')?.addEventListener('click', back);
+  modal.onclick = e => { if (e.target === modal) back(); };
+  modal.querySelector('#btn-confirm-preview-mulligan')?.addEventListener('click', confirmMulligan);
+  modal.querySelector('.aog-modal-scroll').scrollTop = scrollTop;
+  modal.querySelectorAll('[data-preview-toggle]').forEach(btn => btn.addEventListener('click', () => {
+    const top = modal.querySelector('.aog-modal-scroll').scrollTop;
+    if (toggleMulliganSelection(btn.dataset.previewToggle)) { renderApp(); openDraftPreviewModal(top); }
+  }));
+  modal.querySelectorAll('[data-preview-faction]').forEach(btn => btn.addEventListener('click', () => {
+    const backToPreview = captureModalReturn(openDraftPreviewModal);
+    openFactionModal('hand', p.seat, btn.dataset.previewFaction, { onBack: backToPreview, backLabel: '返回七張全卡預覽' });
+  }));
+}
+
+function openFactionModal(context, ownerSeat, factionId, navigation = {}) {
   if (!state) return;
   playTone('click');
   const f = getFactionById(factionId);
@@ -616,7 +686,20 @@ function openFactionModal(context, ownerSeat, factionId) {
   const actions = [];
   let unavailableReason = '';
 
-  if (context === 'draft' && isHumanTurn && ownerSeat === activeP.seat && state.phase === 'draft') {
+  const canMulligan = state.phase === 'draft' && !activeP.mulliganDone && isHumanTurn && ownerSeat === activeP.seat;
+  if (canMulligan) {
+    const selected = uiState.mulliganSelection.includes(factionId);
+    actions.push({
+      label: selected ? '✓ 已選棄換：改為保留此角色' : '選擇棄換這張角色卡',
+      primary: !selected,
+      run: () => {
+        if (toggleMulliganSelection(factionId)) {
+          renderApp();
+          openFactionModal(context, ownerSeat, factionId, navigation);
+        }
+      },
+    });
+  } else if (context === 'draft' && isHumanTurn && ownerSeat === activeP.seat && state.phase === 'draft') {
     actions.push({
       label: `確認選定「${f.name}」為首席陣營`,
       primary: true,
@@ -691,6 +774,8 @@ function openFactionModal(context, ownerSeat, factionId) {
     rows,
     unavailableReason,
     actions,
+    onBack: navigation.onBack || (state.phase === 'draft' ? () => { closeModals(); renderApp(); } : () => handleDockOpen('mycards')),
+    backLabel: navigation.backLabel || (state.phase === 'draft' ? '返回開局選牌' : '返回角色選單'),
     onClose: closeModals,
   });
 }
@@ -1111,12 +1196,15 @@ function openEnemyRecruitSpotlight(seatIdx, factionId, isChief) {
   modalEl.querySelector('#btn-dismiss-enemy-recruit')?.addEventListener('click', closeModals);
 }
 
-function openFactionGalleryModal(scope, seatIdx) {
+function openFactionGalleryModal(scope, seatIdx, navigation = {}) {
   if (!state) return;
   const p = state.players[seatIdx];
   if (!p) return;
   const activeP = state.players[state.activePlayerIdx];
   const isHumanTurn = !activeP.isAI && state.pendingHandoffPlayerIdx === null && activeP.seat === seatIdx && (state.phase === 'action' || state.phase === 'production');
+  const ownCards = !p.isAI;
+  const onBack = navigation.onBack || (() => handleDockOpen(ownCards ? 'mycards' : 'opponents'));
+  const backLabel = navigation.backLabel || (ownCards ? '返回角色選單' : '返回敵方人物');
   const ids = scope === 'hand' ? p.hand : p.alliance;
   const title = scope === 'hand' ? `${p.name} · 私人手牌全部能力（${ids.length} 張）` : `${p.name} · 已入盟陣營全部能力（${ids.length}/3）`;
   const modalEl = document.getElementById('detail-modal');
@@ -1129,6 +1217,7 @@ function openFactionGalleryModal(scope, seatIdx) {
           <div class="text-[11px] font-bold text-cyan-300">${scope === 'hand' ? '免逐張點擊 · 一次檢視所有手牌能力' : '免逐張點擊 · 一次檢視全部聯盟能力'}</div>
           <h3 class="text-base font-black text-white m-0">${escapeGalleryHtml(title)}</h3>
         </div>
+        <button data-modal-back id="btn-back-gallery" type="button" class="btn-secondary rounded-lg px-3 py-1.5 text-xs">↩ ${escapeGalleryHtml(backLabel)}</button>
         <button id="btn-close-gallery" type="button" class="btn-secondary rounded-lg px-3 py-1.5 text-xs font-black">✕ 關閉</button>
       </div>
       <div class="aog-modal-scroll pt-3 faction-gallery-grid">
@@ -1142,7 +1231,7 @@ function openFactionGalleryModal(scope, seatIdx) {
           return `
             <div class="faction-gallery-card">
               <div class="flex items-center gap-2.5">
-                <img src="${f.art}" alt="${escapeGalleryHtml(f.name)}" class="w-14 h-14 rounded-lg object-cover border border-amber-400/50 shrink-0"/>
+                <button type="button" data-gallery-faction="${fid}" class="gallery-portrait" aria-label="查看${escapeGalleryHtml(f.name)}完整圖卡"><img src="${f.art}" alt="${escapeGalleryHtml(f.name)}" class="w-14 h-14 rounded-lg object-cover border border-amber-400/50"/></button>
                 <div class="min-w-0 flex-1">
                   <div class="flex items-center gap-1.5">
                     <span class="text-sm font-black text-white truncate">${escapeGalleryHtml(f.name)}</span>
@@ -1194,9 +1283,16 @@ function openFactionGalleryModal(scope, seatIdx) {
           `;
         }).join('') : '<div class="text-sm text-slate-400 py-6 text-center col-span-full">目前無角色卡。</div>'}
       </div>
+      <div class="draft-preview-footer"><button id="btn-back-gallery-footer" type="button" class="btn-secondary rounded-xl px-3 py-2 text-sm w-full">↩ ${escapeGalleryHtml(backLabel)}</button></div>
     </div>
   `;
 
+  modalEl.querySelector('#btn-back-gallery')?.addEventListener('click', onBack);
+  modalEl.querySelector('#btn-back-gallery-footer')?.addEventListener('click', onBack);
+  modalEl.querySelectorAll('[data-gallery-faction]').forEach(btn => btn.addEventListener('click', () => {
+    const backToGallery = captureModalReturn(() => openFactionGalleryModal(scope, seatIdx, navigation));
+    openFactionModal(scope === 'hand' ? 'hand' : 'alliance', seatIdx, btn.dataset.galleryFaction, { onBack: backToGallery, backLabel: '返回全部能力' });
+  }));
   modalEl.querySelector('#btn-close-gallery')?.addEventListener('click', closeModals);
   modalEl.addEventListener('click', e => { if (e.target === modalEl) closeModals(); }, { once: true });
   modalEl.querySelectorAll('[data-gal-act]').forEach(btn => {
@@ -1261,14 +1357,14 @@ function handleDockOpen(kind) {
         e.preventDefault();
         e.stopPropagation();
         const [scope, seatStr] = btn.dataset.openFactionGallery.split(':');
-        openFactionGalleryModal(scope, Number(seatStr));
+        openFactionGalleryModal(scope, Number(seatStr), { onBack: captureModalReturn(() => handleDockOpen('mycards')), backLabel: '返回角色選單' });
       });
     });
     // Bind faction card clicks inside this dock modal!
     document.querySelectorAll('#detail-modal [data-inspect-faction]').forEach(btn => {
       btn.addEventListener('click', () => {
         const [ctx, seatStr, fid] = btn.dataset.inspectFaction.split(':');
-        openFactionModal(ctx, Number(seatStr), fid);
+        openFactionModal(ctx, Number(seatStr), fid, { onBack: captureModalReturn(() => handleDockOpen('mycards')), backLabel: '返回角色選單' });
       });
     });
     return;
@@ -1284,25 +1380,28 @@ function handleDockOpen(kind) {
           <span class="text-xs font-bold text-amber-300">AP ${op.ap} · 手牌 ${op.hand.length} 張</span>
         </div>
         ${renderResourcePills(op, true)}
-        <div class="mt-2 flex flex-wrap gap-1">
-          ${op.alliance.map(fid => {
-            const f = getFactionById(fid);
-            return `<button type="button" data-inspect-faction="alliance:${op.seat}:${fid}" class="text-xs px-2 py-0.5 rounded bg-indigo-950 border border-indigo-400/50 text-indigo-100 font-bold">${f.name}</button>`;
-          }).join('') || '<span class="text-xs text-slate-400">尚未入盟</span>'}
-        </div>
+        <div class="mt-2">${renderPlayerFactionsBlock(state, op, false, false)}</div>
+
       </div>
     `).join('');
     renderDetailModal(document.getElementById('detail-modal'), {
-      title: '👥 對手公開資訊',
+      title: '👥 敵方人物與公開資訊',
       subtitle: `其他 ${others.length} 位玩家之資源、聯盟與科技`,
-      rows: [{ label: '公開盤面情報', html }],
+      rows: [{ label: '對手已公開的角色與資源', html }],
       actions: [],
       onClose: closeModals,
     });
     document.querySelectorAll('#detail-modal [data-inspect-faction]').forEach(btn => {
       btn.addEventListener('click', () => {
         const [ctx, seatStr, fid] = btn.dataset.inspectFaction.split(':');
-        openFactionModal(ctx, Number(seatStr), fid);
+        openFactionModal(ctx, Number(seatStr), fid, { onBack: captureModalReturn(() => handleDockOpen('opponents')), backLabel: '返回敵方人物' });
+      });
+    });
+    document.querySelectorAll('#detail-modal [data-open-faction-gallery]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.preventDefault(); e.stopPropagation();
+        const [scope, seatStr] = btn.dataset.openFactionGallery.split(':');
+        openFactionGalleryModal(scope, Number(seatStr), { onBack: captureModalReturn(() => handleDockOpen('opponents')), backLabel: '返回敵方人物' });
       });
     });
     return;
@@ -1627,6 +1726,7 @@ function renderApp() {
       },
       onSeatDiff: (idx, diff) => { setupConfig.seats[idx].difficulty = diff; },
       onStart: () => {
+        uiState.mulliganSelection = [];
         state = createMatchState(setupConfig);
         uiState.inspectedSeat = state.players.length > 1 ? 1 : 0;
         saveState(state);
@@ -1658,19 +1758,8 @@ function renderApp() {
     onInspectCongress: openCongressPickerModal,
     onInspectSupply: openSupplyModal,
     onNineAction: handleNineAction,
-    onToggleMulligan: fid => {
-      const idx = uiState.mulliganSelection.indexOf(fid);
-      if (idx >= 0) {
-        uiState.mulliganSelection.splice(idx, 1);
-      } else if (uiState.mulliganSelection.length < 3) {
-        uiState.mulliganSelection.push(fid);
-      } else {
-        showToast('最多只能棄置 3 張牌重抽');
-        return;
-      }
-      playTone('click');
-      renderApp();
-    },
+    onPreviewDraft: () => openDraftPreviewModal(),
+    onToggleMulligan: fid => { if (toggleMulliganSelection(fid)) renderApp(); },
     onInspectResource: openResourceDetailModal,
     onWarPreview: openWarPreviewModal,
     onWarConquer: (sysIdx, planetIdx) => executeAndRefresh({ type: 'war_conquer', playerIdx: state.activePlayerIdx, sysIdx, planetIdx }),
@@ -1680,12 +1769,7 @@ function renderApp() {
     onConfirmGalactic: () => executeAndRefresh({ type: 'confirm_galactic', playerIdx: state.activePlayerIdx }),
     onOpenFactionGallery: (scope, seatIdx) => openFactionGalleryModal(scope, seatIdx),
     onOpenTechModal: (seatIdx) => openTechTreeModal(seatIdx),
-    onConfirmMulligan: () => {
-      if (!state) return;
-      const discards = [...uiState.mulliganSelection];
-      uiState.mulliganSelection = [];
-      executeAndRefresh({ type: 'draft_mulligan', playerIdx: state.activePlayerIdx, discardIds: discards });
-    },
+    onConfirmMulligan: confirmMulligan,
     onNewSetup: () => {
       clearAITimer();
       clearSavedState();
@@ -1693,6 +1777,7 @@ function renderApp() {
       renderApp();
     },
     onRematch: () => {
+      uiState.mulliganSelection = [];
       clearAITimer();
       state = createMatchState(setupConfig);
       saveState(state);
@@ -1788,7 +1873,9 @@ function init() {
       if (zoomOv && !zoomOv.classList.contains('hidden')) {
         zoomOv.classList.add('hidden');
       } else {
-        closeModals();
+        const back = document.querySelector('#detail-modal:not(.hidden) [data-modal-back]');
+        if (back) back.click();
+        else closeModals();
       }
     }
   });
