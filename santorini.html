@@ -2439,28 +2439,29 @@
     if (phase === 'SCYLLA_PULL') {
       const vacated = state.scyllaVacated;
       const pulls = getValidScyllaPulls(state, player, vacated);
-      const scoreAfterBuild = position => {
+      const bestBuildAfter = position => {
         const mover = getWorkerById(position, worker.id);
-        let best = -Infinity;
+        let best = { score: -Infinity, build: null };
         for (const build of getValidBuilds(position, mover)) {
           const trial = cloneState(position);
           applySimulatedBuild(trial, build);
-          best = Math.max(best, evaluatePosition({ ...trial, currentPlayer: opposingPlayer(player) }, player));
+          const score = evaluatePosition({ ...trial, currentPlayer: opposingPlayer(player) }, player);
+          if (score > best.score) best = { score, build };
         }
         return best;
       };
-      let score = scoreAfterBuild(state);
+      let best = bestBuildAfter(state);
       for (const pull of pulls) {
         const trial = cloneState(state);
         Object.assign(getWorkerById(trial, pull.targetId), vacated);
-        const value = scoreAfterBuild(trial);
-        if (value > score) {
+        const candidate = bestBuildAfter(trial);
+        if (candidate.score > best.score) {
           target = pull;
-          score = value;
+          best = candidate;
         }
       }
       if (target) {
-        state._aiPlannedBuild = null;
+        state._aiPlannedBuild = best.build;
         performTileAction(target.r, target.c);
       } else {
         enterBuildPhase();
@@ -2749,11 +2750,25 @@
     }
   }
 
+  function findDirectAIWin(s) {
+    const player = s.currentPlayer;
+    for (const worker of s.workers.filter(w => w.player === player)) {
+      const scan = { ...s, aphroditeBound: isAphroditeBound(s, worker) };
+      for (const { move, position, bell, sprint } of aiMoveChoices(scan, worker)) {
+        if (!sprint && tacticalWin(position, worker, move)) {
+          return { workerId: worker.id, move, bell, result: { ...simulateAIMove(position, worker, move), winner: player } };
+        }
+      }
+    }
+    return null;
+  }
+
   function searchScore(s, depth, alpha, beta, player, stopAt) {
     if (performance.now() >= stopAt) return null;
     if (s.winner) return (s.winner === player ? 1 : -1) * (AI_WIN + depth);
     if (!depth) return evaluatePosition(s, player, false);
     const maximizing = s.currentPlayer === player;
+    if (findDirectAIWin(s)) return (maximizing ? 1 : -1) * (AI_WIN + depth - 1);
     let best = maximizing ? -Infinity : Infinity;
     for (const plan of aiTurnCandidates(s, { deadline: stopAt })) {
       const score = searchScore(plan.result, depth - 1, alpha, beta, player, stopAt);
@@ -2778,6 +2793,9 @@
   function chooseAITurn(s, level) {
     const player = s.currentPlayer;
     const stopAt = level.budget ? performance.now() + level.budget - 2 : Infinity;
+    // Check both workers for a winning move before ranking any move-and-build candidates.
+    const immediate = findDirectAIWin(s);
+    if (immediate) return immediate;
     const candidates = [];
     for (const plan of aiTurnCandidates(s, { fullRoutes: true, deadline: stopAt })) {
       if (plan.result.winner === player) return plan;
