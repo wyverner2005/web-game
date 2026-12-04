@@ -1,3 +1,4 @@
+import { OFFICIAL_FACTIONS, UNIQUE_TECHS } from './official.js?v=official-engine-2';
 // Original game data and procedural SVG artwork for 《星環開拓紀》 (Astral Frontier)
 
 export const SEAT_COLORS = [
@@ -1014,6 +1015,13 @@ export const FACTIONS = [
 ];
 
 // 9 Original Tech Cards (3 branches x 3 tiers)
+// One authoritative description for thumbnails, full cards and the engine.
+for (const f of FACTIONS) {
+ const official=OFFICIAL_FACTIONS.find(o=>o.id===f.id);
+ f.abilities=official.abilities; f.abilityName=official.abilities[0][0]; f.trigger=official.abilities[0][1]; f.abilityText=official.abilities[0][2]; f.flavor=official.abilities.map(a=>a.join('：')).join('；');
+ f.effectTag='official:'+f.id;
+}
+
 export const TECHS = [
   // Column 1: 殖民工程 (左排：底→中→頂)
   {
@@ -1156,6 +1164,23 @@ export const TECHS = [
 ];
 
 // 5 Official-Style Influence Trade Cards (3 active per match; filling slots triggers Golden Age)
+const commonNames = {terraforming:'行星改造',orbital_engineering:'高階工程學',aegis_citadel:'行星護盾',warp_drive:'曲速引擎',deep_scanner:'超空間掃描器',quantum_archive:'異星學',ion_cannons:'雷射武器',galactic_charter:'電漿武器',dyson_ring:'反物質導彈'};
+const commonEffects = {terraforming:'立即 +1 生產力；可殖民荒蕪星球。',orbital_engineering:'立即 +1 生產力；每次發展少付 2 金錢。',aegis_citadel:'立即 +1 聲望；已發展星球受到保護。',warp_drive:'可抵達星際艦隊右方 1 張星系卡；沒有立即戰艦獎勵。',deep_scanner:'立即 +1 發現；每次探索額外 +1 發現。',quantum_archive:'立即 +1 聲望，另選 2 影響力或 1 文物。',ion_cannons:'立即 +1 軍力。',galactic_charter:'立即 +1 生產力、+1 軍力。',dyson_ring:'立即 +2 軍力。'};
+const commonInstant={terraforming:{industry:1},orbital_engineering:{industry:1},aegis_citadel:{prestige:1},warp_drive:{},deep_scanner:{research:1},quantum_archive:{prestige:1},ion_cannons:{power:1},galactic_charter:{industry:1,power:1},dyson_ring:{power:2}};
+for(const t of TECHS){t.name=commonNames[t.id];t.advanced=t.tier===3;t.vp=0;t.costCredits=3;t.costResearch=t.advanced?1:0;t.altResearch=t.advanced?2:1;t.instant=commonInstant[t.id];t.effectText=commonEffects[t.id];t.trigger=t.advanced?'高階科技':'基礎科技';}
+TECHS.find(t=>t.id==='quantum_archive').prereqs=['orbital_engineering','deep_scanner','galactic_charter'];
+TECHS.find(t=>t.id==='dyson_ring').prereqs=['deep_scanner','galactic_charter'];
+TECHS.push(...UNIQUE_TECHS);
+Object.assign(IDEOLOGIES.science,{scoringText:'每項已研發高階科技 +1 分'});
+Object.assign(IDEOLOGIES.industry,{scoringText:'每顆已發展星球 +1 分'});
+Object.assign(IDEOLOGIES.explore,{scoringText:'每 2 件文物 +1 分'});
+Object.assign(IDEOLOGIES.military,{scoringText:'每顆已佔領星球 +1 分，每 2 軍力 +1 分'});
+Object.assign(IDEOLOGIES.diplomacy,{scoringText:'每 4 聲望 +1 分'});
+RESOURCE_META.credits.desc='殖民、發展、研發等使用的金錢，上限 12。';
+RESOURCE_META.fleet.desc='手邊最多 5 艘；用於探索與戰爭，已佔領星球上的戰艦不占手邊上限。';
+RESOURCE_META.power.desc='戰爭平手比較與戰後留艦上限，最高 12。';
+RESOURCE_META.relics.desc='每件文物終局 1 分。';
+
 export const TRADE_CONTRACTS = [
   {
     id: 'lore_exchange',
@@ -1589,13 +1614,13 @@ export function renderOfficialFactionCardHtml(faction) {
 
       <div class="aog-fcard-steel">
         <div class="aog-steel-row">
-          <span class="aog-steel-tag">${faction.abilityName}</span>
+          <span class="aog-steel-tag">${faction.abilityName}<small class="block text-[10px] mt-1">${faction.trigger}</small></span>
           <span class="font-bold text-slate-900">${annotateIconsHtml(faction.abilityText)}</span>
         </div>
         <div class="aog-steel-divider"></div>
         <div class="aog-steel-row">
-          <span class="aog-steel-tag" style="background:linear-gradient(180deg,#1d4ed8,#1e3a8a)">意識形態計分</span>
-          <span class="font-bold text-slate-800">${annotateIconsHtml(ideo.scoringText)}</span>
+          <span class="aog-steel-tag" style="background:linear-gradient(180deg,#1d4ed8,#1e3a8a)">${faction.abilities?.[1]?.[0] || '能力'}</span>
+          <span class="font-bold text-slate-800">${annotateIconsHtml((faction.abilities?.[1]?.[1] || '') + '：' + (faction.abilities?.[1]?.[2] || ''))}</span>
         </div>
       </div>
 

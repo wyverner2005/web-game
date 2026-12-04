@@ -4,9 +4,9 @@ import {
   SYSTEM_TEMPLATES,
   TRADE_CONTRACTS,
   ANOMALY_POOL,
-} from './data.js';
+} from './data.js?v=official-engine-2';
 
-export const SAVE_KEY = 'astral_frontier_save_v1';
+export const SAVE_KEY = 'age_of_galaxy_official_save_v2';
 export const PREFS_KEY = 'astral_frontier_prefs_v1';
 export const TOTAL_ROUNDS = 5;
 
@@ -134,13 +134,15 @@ export function createMatchState(setupConfig) {
       colorSoft: color.soft,
       colorBorder: color.border,
       // Resources
-      credits: 2,
+      credits: 0,
       industry: 3,
-      research: 1,
-      influence: 1,
-      fleet: 1,
-      power: 1,
+      research: 0,
+      influence: 0,
+      fleet: 0,
+      power: 0,
+      basePower: 0,
       prestige: 0,
+      prestigeStamp:count-idx,
       relics: 0,
       ap: 0,
       bonusApNextRound: 0,
@@ -162,6 +164,7 @@ export function createMatchState(setupConfig) {
 
   return {
     version: 1,
+    rulesRevision: 2,
     matchId: `af_${Date.now().toString(36)}`,
     round: 1,
     totalRounds: TOTAL_ROUNDS,

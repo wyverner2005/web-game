@@ -1781,3 +1781,5 @@ body:not(.layout-wide) .hud-dock-btn { min-height: 40px; }
   .aog-modal-header { flex-wrap: wrap; }
   .draft-preview-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+.official-choice-panel{position:sticky;top:68px;z-index:35;display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin:.75rem 0;padding:.8rem;background:#132b40;border:1px solid #65dbed;border-radius:14px;color:#effcff}.aog-fcard-top{min-height:10rem}.aog-fcard{aspect-ratio:auto;min-height:29rem}.aog-steel-row{align-items:flex-start;line-height:1.65}.aog-steel-row>span:last-child{min-width:0;overflow-wrap:anywhere}.aog-steel-tag{flex-shrink:0;max-width:40%}@media(max-width:600px){.official-choice-panel{top:72px;flex-wrap:wrap}.official-choice-panel button{width:100%}.aog-steel-row{flex-direction:column}.aog-steel-tag{max-width:100%}}

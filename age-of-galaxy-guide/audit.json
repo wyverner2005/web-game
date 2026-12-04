@@ -35,15 +35,33 @@
       "officialPage": 7,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "創新精神",
+            "每次研發",
+            "澤弗翁加入聯盟後，每次研發都可略過科技的前置需求，研發成本照付。"
+          ],
+          [
+            "量子物理學",
+            "專屬科技 · 一次性",
+            "澤弗翁加入聯盟後，可研發這項高階科技。研發完成當下，一次性獲得 3 發現、2 聲望。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": [
+          "量子物理學"
+        ]
+      },
+      "uniqueTech": [
+        "量子物理學"
+      ],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "創新精神",
         "abilityText": "研發第二階科技時可略過前置科技需求（費用照付）。",
         "effectTag": "research_skip_prereq",
         "issue": "僅略過第二階前置；未提供量子物理學的研發與獎勵。"
-      },
-      "uniqueTech": [
-        "量子物理學"
-      ]
+      }
     },
     {
       "id": "psykrio",
@@ -71,15 +89,33 @@
       "officialPage": 4,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "超群智識",
+            "研發",
+            "每次研發少付 2 金錢。"
+          ],
+          [
+            "能量護盾",
+            "專屬科技 · 即時與持續",
+            "研發完成當下，一次性增加 1 軍力。往後每輪戰爭階段結束時，可額外保留最多 2 艘戰艦。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": [
+          "能量護盾"
+        ]
+      },
+      "uniqueTech": [
+        "能量護盾"
+      ],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "超群智識",
         "abilityText": "每次研發科技少付 1 金幣，並額外獲得 +1 聲望。",
         "effectTag": "research_discount",
         "issue": "研發僅減 1 金錢並加聲望，應減 2 金錢；能量護盾未實作。"
-      },
-      "uniqueTech": [
-        "能量護盾"
-      ]
+      }
     },
     {
       "id": "ophrellic",
@@ -107,13 +143,29 @@
       "officialPage": 5,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "遠古傳承",
+            "入盟時一次",
+            "加入聯盟的當下，一次性獲得 2 文物與 1 發現。"
+          ],
+          [
+            "心靈感應",
+            "研發",
+            "每完成 1 項高階科技，獲得 1 影響力。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": []
+      },
+      "uniqueTech": [],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "遠古傳承",
         "abilityText": "每次研發科技少付 1 金幣，並額外獲得 +1 聲望。",
         "effectTag": "research_discount",
         "issue": "誤套研發折扣；未依入盟給文物／發現，高階研發影響力未實作。"
-      },
-      "uniqueTech": []
+      }
     },
     {
       "id": "human",
@@ -141,13 +193,29 @@
       "officialPage": 2,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "好奇心",
+            "每次殖民",
+            "每次殖民時，可額外支付 1 金錢，獲得 1 發現。"
+          ],
+          [
+            "外交手腕",
+            "每次貿易",
+            "每次貿易時，可額外支付 2 金錢，從 1 影響力與 1 聲望中選一項獲得。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": []
+      },
+      "uniqueTech": [],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "好奇心",
         "abilityText": "每次執行「星際貿易」合約時，額外獲得 +1 聲望。",
         "effectTag": "trade_prestige",
         "issue": "誤套貿易聲望；缺殖民付費換發現與貿易付費二選一。"
-      },
-      "uniqueTech": []
+      }
     },
     {
       "id": "legarchaea",
@@ -175,15 +243,33 @@
       "officialPage": 3,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "水生作物",
+            "每輪生產",
+            "每輪生產階段結束時，你每有 1 顆海洋星球，就獲得 2 金錢。"
+          ],
+          [
+            "水穹護盾",
+            "專屬科技 · 即時與持續",
+            "研發完成當下，一次性增加 1 軍力。此後，你的海洋與極地星球持續受到保護。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": [
+          "水穹護盾"
+        ]
+      },
+      "uniqueTech": [
+        "水穹護盾"
+      ],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "水生作物",
         "abilityText": "每次研發科技後，額外獲得 +1 發現。",
         "effectTag": "research_bonus_research",
         "issue": "誤套研發獎勵；缺海洋生產收益與水穹護盾科技。"
-      },
-      "uniqueTech": [
-        "水穹護盾"
-      ]
+      }
     },
     {
       "id": "tekhlifa",
@@ -211,16 +297,35 @@
       "officialPage": 6,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "奈米建造",
+            "專屬科技 · 研發後持續",
+            "完成研發後，每次殖民或發展少付 3 金錢。"
+          ],
+          [
+            "暗物質動力",
+            "專屬科技 · 一次性",
+            "研發完成當下，一次性獲得 2 生產力與 2 聲望。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": [
+          "奈米建造",
+          "暗物質動力"
+        ]
+      },
+      "uniqueTech": [
+        "奈米建造",
+        "暗物質動力"
+      ],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "奈米建造",
         "abilityText": "每次研發科技少付 1 金幣，並額外獲得 +1 聲望。",
         "effectTag": "research_discount",
         "issue": "誤套一般研發折扣；兩項專屬科技均未實作。"
-      },
-      "uniqueTech": [
-        "奈米建造",
-        "暗物質動力"
-      ]
+      }
     },
     {
       "id": "inor-xelids",
@@ -248,13 +353,29 @@
       "officialPage": 8,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "變形戰艦",
+            "自由行動",
+            "在自己的行動回合中，每支付 1 發現，可取得 2 艘戰艦。"
+          ],
+          [
+            "活性金屬",
+            "每次發展",
+            "每次發展時，按當下已完成的科技數量計算。每滿 2 項科技，這次發展少付 1 金錢。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": []
+      },
+      "uniqueTech": [],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "變形戰艦",
         "abilityText": "每次「升級星港」少付 1 金幣，並額外獲得 +1 影響力。",
         "effectTag": "upgrade_discount",
         "issue": "發展固定少 1 金錢，應依科技數量；缺自由兌換戰艦。"
-      },
-      "uniqueTech": []
+      }
     },
     {
       "id": "voicavus",
@@ -282,15 +403,33 @@
       "officialPage": 9,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "合成複製",
+            "入盟時一次",
+            "加入聯盟時，按當下已完成的科技數量結算一次，每項科技獲得 1 生產力。"
+          ],
+          [
+            "深空望遠鏡",
+            "專屬科技 · 一次性",
+            "研發完成當下，一次性獲得 2 文物，並在此牌放 2 枚探索標記。只有你可以探索這兩枚標記。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": [
+          "深空望遠鏡"
+        ]
+      },
+      "uniqueTech": [
+        "深空望遠鏡"
+      ],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "合成複製",
         "abilityText": "每次研發科技後，額外獲得 +1 發現。",
         "effectTag": "research_bonus_research",
         "issue": "誤套研發獎勵；缺入盟依科技給生產力與深空望遠鏡。"
-      },
-      "uniqueTech": [
-        "深空望遠鏡"
-      ]
+      }
     },
     {
       "id": "collective",
@@ -318,15 +457,33 @@
       "officialPage": 2,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "集體智慧",
+            "每次研發",
+            "每次研發時，可額外支付 1 影響力，獲得 2 艘戰艦與 1 發現。"
+          ],
+          [
+            "異星生物學",
+            "專屬科技 · 一次性",
+            "研發完成當下，按你已有的星球種類結算一次。每種星球類型獲得 1 聲望。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": [
+          "異星生物學"
+        ]
+      },
+      "uniqueTech": [
+        "異星生物學"
+      ],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "集體智慧",
         "abilityText": "每次研發科技少付 1 金幣，並額外獲得 +1 聲望。",
         "effectTag": "research_discount",
         "issue": "誤套研發折扣；缺付影響力換戰艦／發現及異星生物學。"
-      },
-      "uniqueTech": [
-        "異星生物學"
-      ]
+      }
     },
     {
       "id": "auralis",
@@ -354,13 +511,29 @@
       "officialPage": 10,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "高效管理",
+            "取得影響力",
+            "每次取得影響力時，額外獲得 1 金錢。"
+          ],
+          [
+            "領袖魅力",
+            "提名",
+            "每次提名少付 1 影響力。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": []
+      },
+      "uniqueTech": [],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "高效管理",
         "abilityText": "每輪整備階段額外獲得 +1 影響力。",
         "effectTag": "prod_influence",
         "issue": "誤套每輪生產影響力及額外終局加分；缺取得影響力時給金錢與提名減費。"
-      },
-      "uniqueTech": []
+      }
     },
     {
       "id": "celestavis",
@@ -388,13 +561,29 @@
       "officialPage": 11,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "探險家",
+            "探索",
+            "每次探索額外獲得 1 發現。"
+          ],
+          [
+            "博學",
+            "每次提名",
+            "每次提名時，按當下已完成的科技數量計算。每滿 2 項科技，額外獲得 1 聲望。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": []
+      },
+      "uniqueTech": [],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "探險家",
         "abilityText": "每次執行「探索星系」時，額外獲得 +1 金幣與 +1 聲望。",
         "effectTag": "explore_bonus",
         "issue": "探索額外給 1 金錢與 1 聲望，應為 1 發現；缺提名依每 2 科技給 1 聲望。"
-      },
-      "uniqueTech": []
+      }
     },
     {
       "id": "mobesus",
@@ -422,13 +611,29 @@
       "officialPage": 12,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "精明商人",
+            "貿易",
+            "每次貿易額外獲得 1 金錢。"
+          ],
+          [
+            "務實交易",
+            "自由行動",
+            "在自己的行動回合中，每支付 1 文物，可取得 5 金錢。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": []
+      },
+      "uniqueTech": [],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "精明商人",
         "abilityText": "每次執行「星際貿易」合約時，額外獲得 +1 聲望。",
         "effectTag": "trade_prestige",
         "issue": "誤套貿易加聲望，應加金錢；缺文物換金錢。"
-      },
-      "uniqueTech": []
+      }
     },
     {
       "id": "vlandeur",
@@ -456,13 +661,29 @@
       "officialPage": 13,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "說服力",
+            "入盟時一次",
+            "加入聯盟的當下，一次性獲得 2 影響力。"
+          ],
+          [
+            "收藏家",
+            "每輪生產",
+            "每輪生產階段結束時，按當下的文物數量結算。每滿 3 件文物，獲得 1 聲望。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": []
+      },
+      "uniqueTech": [],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "說服力",
         "abilityText": "每輪整備階段額外獲得 +1 金幣，並將產能上限視為 14。",
         "effectTag": "prod_credits",
         "issue": "誤套每輪固定金錢；缺入盟影響力與每 3 文物生產聲望。"
-      },
-      "uniqueTech": []
+      }
     },
     {
       "id": "quowen",
@@ -490,13 +711,29 @@
       "officialPage": 14,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "陰謀",
+            "入盟時一次",
+            "加入聯盟的當下，每位手邊有戰艦的對手各失去 1 艘。這個效果只結算一次。"
+          ],
+          [
+            "賄賂",
+            "每次提名",
+            "每次提名時，可改付 5 金錢來替代影響力成本。你仍須有已發展星球並放置行動點。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": []
+      },
+      "uniqueTech": [],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "陰謀",
         "abilityText": "每次「升級星港」時，額外獲得 +1 聲望。",
         "effectTag": "upgrade_prestige",
         "issue": "誤套發展加聲望；缺入盟削減敵艦與金錢替代提名成本。"
-      },
-      "uniqueTech": []
+      }
     },
     {
       "id": "cheiki",
@@ -524,13 +761,29 @@
       "officialPage": 3,
       "guideStatus": "已更正：基本版／募資卡分類。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "高生育力",
+            "殖民",
+            "每次殖民少付 2 金錢，最低降到 0。"
+          ],
+          [
+            "慷慨捐助",
+            "自由行動",
+            "在自己的行動回合中，每支付 5 金錢，可取得 1 影響力與 1 聲望。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": []
+      },
+      "uniqueTech": [],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "高生育力",
         "abilityText": "建立據點時少付 1 金幣（最低為 1 金幣）。",
         "effectTag": "colonize_discount",
         "issue": "殖民只少 1 金錢，應少 2；缺自由支付 5 金錢換影響力／聲望。"
-      },
-      "uniqueTech": []
+      }
     },
     {
       "id": "mersoma",
@@ -558,15 +811,33 @@
       "officialPage": 15,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "海洋主宰",
+            "取得海洋星球",
+            "每取得 1 顆海洋星球，獲得 1 影響力。"
+          ],
+          [
+            "海洋生態學",
+            "專屬科技 · 一次性",
+            "研發完成當下，把你當時已有的海洋與溫暖星球加總，每顆獲得 1 聲望。只在研發完成時結算一次。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": [
+          "海洋生態學"
+        ]
+      },
+      "uniqueTech": [
+        "海洋生態學"
+      ],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "海洋主宰",
         "abilityText": "每次研發科技後，額外獲得 +1 發現。",
         "effectTag": "research_bonus_research",
         "issue": "誤套研發獎勵；缺取得海洋給影響力與海洋生態學。"
-      },
-      "uniqueTech": [
-        "海洋生態學"
-      ]
+      }
     },
     {
       "id": "drorda",
@@ -594,13 +865,29 @@
       "officialPage": 17,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "卓越指揮官",
+            "入盟時一次",
+            "加入聯盟的當下，一次性增加 1 軍力。"
+          ],
+          [
+            "正義",
+            "戰爭階段",
+            "每輪戰爭階段，若你成為霸主並放棄佔領星球，額外獲得 2 金錢與 1 聲望。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": []
+      },
+      "uniqueTech": [],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "卓越指揮官",
         "abilityText": "艦隊檢閱視為額外 +1 軍力，且戰後可多保留 1 艘艦隊。",
         "effectTag": "war_power",
         "issue": "軍力只在戰爭比較時加 1，未依入盟永久增加；缺放棄霸主佔領獎勵。"
-      },
-      "uniqueTech": []
+      }
     },
     {
       "id": "ikhnopede",
@@ -628,13 +915,29 @@
       "officialPage": 16,
       "guideStatus": "已更正：基本版／募資卡分類。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "軍事科學家",
+            "每次研發",
+            "每次研發會增加軍力的科技時，少付 2 金錢。"
+          ],
+          [
+            "政治攻勢",
+            "每次提名",
+            "每次提名時，可額外支付 1 生產力，獲得 3 艘戰艦與 1 聲望。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": []
+      },
+      "uniqueTech": [],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "軍事科學家",
         "abilityText": "每次研發科技少付 1 金幣，並額外獲得 +1 聲望。",
         "effectTag": "research_discount",
         "issue": "誤套全科技減 1 金錢並加聲望，應限涉軍力科技減 2；缺提名追加付費效果。"
-      },
-      "uniqueTech": []
+      }
     },
     {
       "id": "zahaleon",
@@ -662,13 +965,29 @@
       "officialPage": 26,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "工業家",
+            "發展",
+            "每次發展少付 1 金錢。"
+          ],
+          [
+            "戰艦製造商",
+            "每輪生產",
+            "每輪生產階段結束時，你每有 1 顆已發展星球，就取得 1 艘戰艦。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": []
+      },
+      "uniqueTech": [],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "工業家",
         "abilityText": "每次「升級星港」少付 1 金幣，並額外獲得 +1 影響力。",
         "effectTag": "upgrade_discount",
         "issue": "發展減費方向相近，但附加產能效果非卡面；缺依已發展星球生產戰艦。"
-      },
-      "uniqueTech": []
+      }
     },
     {
       "id": "feimur-v5",
@@ -696,13 +1015,29 @@
       "officialPage": 27,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "回收程序",
+            "損失戰艦",
+            "同時損失 1 艘或更多戰艦時，合計獲得 2 金錢。用戰艦佔領星球不算損失。"
+          ],
+          [
+            "快速建設",
+            "每次發展",
+            "每次發展時，可改付 2 生產力來替代金錢成本，仍須放置行動點。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": []
+      },
+      "uniqueTech": [],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "回收程序",
         "abilityText": "每次「升級星港」少付 1 金幣，並額外獲得 +1 影響力。",
         "effectTag": "upgrade_discount",
         "issue": "誤套發展折扣與產能獎勵；缺損失戰艦補償及 2 生產力替代發展金錢。"
-      },
-      "uniqueTech": []
+      }
     },
     {
       "id": "mazarfa",
@@ -730,13 +1065,29 @@
       "officialPage": 28,
       "guideStatus": "已更正：登場 1 金錢改為 2 金錢。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "香料商人",
+            "每次貿易",
+            "每次貿易時，你每有 1 顆沙漠星球，就額外獲得 2 金錢。"
+          ],
+          [
+            "機械師",
+            "自由行動",
+            "在自己的行動回合中，每支付 1 生產力，可取得 1 金錢。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": []
+      },
+      "uniqueTech": [],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "香料商人",
         "abilityText": "每次執行「星際貿易」合約時，額外獲得 +1 聲望。",
         "effectTag": "trade_prestige",
         "issue": "誤套貿易加聲望；缺依沙漠數量加金錢與生產力換金錢。"
-      },
-      "uniqueTech": []
+      }
     },
     {
       "id": "picocivis",
@@ -764,13 +1115,29 @@
       "officialPage": 30,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "適應力",
+            "入盟後持續",
+            "加入聯盟後，你可用這張牌殖民溫暖、海洋和沙漠星球。"
+          ],
+          [
+            "地下殖民地",
+            "每次發展",
+            "每次發展時，可額外支付 1 發現，獲得 1 生產力與 1 文物。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": []
+      },
+      "uniqueTech": [],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "適應力",
         "abilityText": "建立據點時少付 1 金幣（最低為 1 金幣）。",
         "effectTag": "colonize_discount",
         "issue": "誤套殖民折扣；缺海洋／沙漠適應與發展追加付發現的效果。"
-      },
-      "uniqueTech": []
+      }
     },
     {
       "id": "ghusama",
@@ -798,13 +1165,29 @@
       "officialPage": 31,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "沙漠經濟",
+            "發展",
+            "發展沙漠星球時少付 3 金錢。"
+          ],
+          [
+            "黑市",
+            "每次貿易",
+            "每次貿易時，可額外支付 2 金錢，獲得 1 文物。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": []
+      },
+      "uniqueTech": [],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "沙漠經濟",
         "abilityText": "每次執行「星際貿易」合約時，額外獲得 +1 聲望。",
         "effectTag": "trade_prestige",
         "issue": "誤套貿易聲望；缺沙漠發展減 3 金錢與付 2 金錢換文物。"
-      },
-      "uniqueTech": []
+      }
     },
     {
       "id": "usud",
@@ -832,15 +1215,33 @@
       "officialPage": 29,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "稀有晶礦開採",
+            "發展",
+            "發展荒蕪星球時，額外獲得 2 生產力。"
+          ],
+          [
+            "離子砲",
+            "專屬科技 · 一次性",
+            "研發完成當下，一次性增加 2 軍力。第二版的離子砲在同一時點另給 1 艘戰艦。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": [
+          "離子砲"
+        ]
+      },
+      "uniqueTech": [
+        "離子砲"
+      ],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "稀有晶礦開採",
         "abilityText": "每次研發科技後，額外獲得 +1 發現。",
         "effectTag": "research_bonus_research",
         "issue": "誤套研發獎勵；缺荒蕪發展生產力與離子砲。"
-      },
-      "uniqueTech": [
-        "離子砲"
-      ]
+      }
     },
     {
       "id": "kratox7",
@@ -868,15 +1269,33 @@
       "officialPage": 32,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "駭客",
+            "研發",
+            "研發任何對手已完成的同一項科技時，少付 3 金錢。"
+          ],
+          [
+            "人工智慧中樞",
+            "專屬科技 · 研發後持續",
+            "完成研發後，每次發展額外取得 1 生產力與 2 艘戰艦。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": [
+          "人工智慧中樞"
+        ]
+      },
+      "uniqueTech": [
+        "人工智慧中樞"
+      ],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "駭客",
         "abilityText": "每次研發科技少付 1 金幣，並額外獲得 +1 聲望。",
         "effectTag": "research_discount",
         "issue": "誤套全科技研發減 1 金錢並加聲望；應僅對手已有科技減 3；缺人工智慧中樞。"
-      },
-      "uniqueTech": [
-        "人工智慧中樞"
-      ]
+      }
     },
     {
       "id": "jamaireh",
@@ -904,16 +1323,35 @@
       "officialPage": 33,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "銀河協定",
+            "專屬科技 · 一次性",
+            "研發完成當下，一次性取得 1 生產力、1 影響力與 1 文物。"
+          ],
+          [
+            "銀河網絡",
+            "專屬科技 · 終局計分",
+            "先完成銀河協定，才可研發銀河網絡。完成銀河網絡後，到終局才結算加分：僅殖民的星球每顆加 1 分，已發展的星球每顆加 2 分。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": [
+          "銀河協定",
+          "銀河網絡"
+        ]
+      },
+      "uniqueTech": [
+        "銀河協定",
+        "銀河網絡"
+      ],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "銀河協定",
         "abilityText": "每次研發科技後，額外獲得 +1 發現。",
         "effectTag": "research_bonus_research",
         "issue": "誤套研發獎勵；缺銀河協定／銀河網絡及專屬前置關係。"
-      },
-      "uniqueTech": [
-        "銀河協定",
-        "銀河網絡"
-      ]
+      }
     },
     {
       "id": "guliee",
@@ -941,13 +1379,29 @@
       "officialPage": 5,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "岩質體",
+            "自由行動",
+            "在自己的行動回合中，每支付 1 發現，可取得 2 金錢。"
+          ],
+          [
+            "地核採掘",
+            "每輪生產",
+            "每輪生產階段結束時，按當下的生產力結算。每滿 3 生產力，取得 1 發現。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": []
+      },
+      "uniqueTech": [],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "岩質體",
         "abilityText": "每輪整備階段額外獲得 +1 金幣，並將產能上限視為 14。",
         "effectTag": "prod_credits",
         "issue": "誤套每輪固定金錢；缺發現換金錢與依生產力產發現。"
-      },
-      "uniqueTech": []
+      }
     },
     {
       "id": "scythe",
@@ -975,13 +1429,29 @@
       "officialPage": 18,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "蟲巢意志",
+            "拾荒",
+            "每次拾荒多拿 1 金錢。基本 1 金錢加上此能力的 1 金錢，合計 2 金錢。"
+          ],
+          [
+            "群湧",
+            "自由行動",
+            "在自己的行動回合中，先支付 2 艘戰艦，再用第 3 艘佔領 1 顆未受保護的可達星球。佔領成功後，獲得 1 金錢。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": []
+      },
+      "uniqueTech": [],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "蟲巢意志",
         "abilityText": "艦隊檢閱視為額外 +1 軍力，且戰後可多保留 1 艘艦隊。",
         "effectTag": "war_power",
         "issue": "誤套戰爭軍力；缺拾荒額外金錢與群湧自由佔領。"
-      },
-      "uniqueTech": []
+      }
     },
     {
       "id": "gnox",
@@ -1009,13 +1479,29 @@
       "officialPage": 19,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "海盜",
+            "自由行動",
+            "在自己的行動回合中，每支付 1 艘戰艦，可取得 2 金錢。"
+          ],
+          [
+            "熟練掠奪",
+            "佔領",
+            "用戰艦佔領星球時，獲得 3 金錢。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": []
+      },
+      "uniqueTech": [],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "海盜",
         "abilityText": "艦隊檢閱視為額外 +1 軍力，且戰後可多保留 1 艘艦隊。",
         "effectTag": "war_power",
         "issue": "誤套戰爭軍力；缺戰艦換金錢及佔領獎勵。"
-      },
-      "uniqueTech": []
+      }
     },
     {
       "id": "bjordolf",
@@ -1043,13 +1529,29 @@
       "officialPage": 20,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "耐用艦體",
+            "入盟時一次",
+            "加入聯盟的當下，一次性增加 1 軍力。"
+          ],
+          [
+            "軍備生產",
+            "每輪生產",
+            "每輪生產階段結束時，手邊每滿 2 艘戰艦，獲得 1 生產力。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": []
+      },
+      "uniqueTech": [],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "耐用艦體",
         "abilityText": "每輪整備階段額外獲得 +1 艦隊。",
         "effectTag": "prod_fleet",
         "issue": "誤套條件式生產戰艦；缺入盟永久軍力與依戰艦生產生產力。"
-      },
-      "uniqueTech": []
+      }
     },
     {
       "id": "haiqarim",
@@ -1077,13 +1579,29 @@
       "officialPage": 22,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "死亡射線",
+            "持續",
+            "軍力隨你當下的文物數量變動。每滿 2 件文物，提供 1 軍力，上限為 3 軍力。"
+          ],
+          [
+            "遠古信標",
+            "發展",
+            "發展火山星球時，額外取得 1 艘戰艦與 1 文物。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": []
+      },
+      "uniqueTech": [],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "死亡射線",
         "abilityText": "每次「升級星港」時，額外獲得 +1 聲望。",
         "effectTag": "upgrade_prestige",
         "issue": "誤套發展聲望；缺依文物動態軍力（上限 3）及火山發展獎勵。"
-      },
-      "uniqueTech": []
+      }
     },
     {
       "id": "slasher",
@@ -1111,13 +1629,29 @@
       "officialPage": 23,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "軍事規程",
+            "持續",
+            "軍力隨你手邊的戰艦數量變動。每滿 2 艘手邊的戰艦，提供 1 軍力。"
+          ],
+          [
+            "基地矩陣",
+            "自由行動",
+            "在自己的行動回合中，每支付 1 生產力，可取得 1 艘戰艦。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": []
+      },
+      "uniqueTech": [],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "軍事規程",
         "abilityText": "艦隊檢閱視為額外 +1 軍力，且戰後可多保留 1 艘艦隊。",
         "effectTag": "war_power",
         "issue": "戰爭固定加 1 軍力，應依手邊戰艦動態計算；缺生產力換戰艦。"
-      },
-      "uniqueTech": []
+      }
     },
     {
       "id": "shrynix",
@@ -1145,15 +1679,33 @@
       "officialPage": 21,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "突襲",
+            "入盟時一次",
+            "加入聯盟的當下，可用 1 艘戰艦佔領 1 顆未受保護的可達星球。這個機會只在入盟時出現。"
+          ],
+          [
+            "隱形戰艦",
+            "專屬科技 · 一次性",
+            "研發完成當下，一次性增加 1 軍力，並讓每位對手各失去最多 2 艘手邊的戰艦。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": [
+          "隱形戰艦"
+        ]
+      },
+      "uniqueTech": [
+        "隱形戰艦"
+      ],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "突襲",
         "abilityText": "每次研發科技後，額外獲得 +1 發現。",
         "effectTag": "research_bonus_research",
         "issue": "誤套研發獎勵；缺入盟突襲與隱形戰艦科技。"
-      },
-      "uniqueTech": [
-        "隱形戰艦"
-      ]
+      }
     },
     {
       "id": "mutant",
@@ -1181,13 +1733,29 @@
       "officialPage": 25,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "基因同化",
+            "持續",
+            "軍力隨你當下擁有的星球種類變動。每滿 2 種星球類型，提供 1 軍力。"
+          ],
+          [
+            "突變",
+            "每輪生產",
+            "每輪生產階段結束時，若你的生產力是 0，取得 2 艘戰艦與 1 發現。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": []
+      },
+      "uniqueTech": [],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "基因同化",
         "abilityText": "每輪整備階段額外獲得 +1 艦隊。",
         "effectTag": "prod_fleet",
         "issue": "誤套條件式生產戰艦；缺依星球種類動態軍力及零生產力獎勵。"
-      },
-      "uniqueTech": []
+      }
     },
     {
       "id": "z-qhikeox",
@@ -1215,15 +1783,33 @@
       "officialPage": 24,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "高度侵略",
+            "每輪生產",
+            "每輪生產階段結束時，讓每位對手各失去 1 艘手邊的戰艦。"
+          ],
+          [
+            "生物船塢",
+            "專屬科技 · 即時與持續",
+            "研發完成當下，一次性增加 3 軍力。此後每次製造戰艦，每艘少付 1 金錢。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": [
+          "生物船塢"
+        ]
+      },
+      "uniqueTech": [
+        "生物船塢"
+      ],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "高度侵略",
         "abilityText": "每次研發科技少付 1 金幣，並額外獲得 +1 聲望。",
         "effectTag": "research_discount",
         "issue": "誤套研發減 1 金錢並加聲望；應在生產結束削減所有對手手邊戰艦，且缺生物船塢。"
-      },
-      "uniqueTech": [
-        "生物船塢"
-      ]
+      }
     },
     {
       "id": "yojima",
@@ -1251,13 +1837,29 @@
       "officialPage": 4,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "精銳地面部隊",
+            "入盟後持續",
+            "加入聯盟後，你的溫暖與沙漠星球持續受到保護。"
+          ],
+          [
+            "戰士傳統",
+            "每次殖民",
+            "每次殖民時，可額外支付 2 艘戰艦，獲得 1 文物與 1 聲望。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": []
+      },
+      "uniqueTech": [],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "精銳地面部隊",
         "abilityText": "每次建立據點時，額外獲得 +1 聲望。",
         "effectTag": "colonize_prestige",
         "issue": "誤套殖民加聲望；缺溫暖／沙漠星球保護及殖民付戰艦換文物／聲望。"
-      },
-      "uniqueTech": []
+      }
     },
     {
       "id": "sojourner",
@@ -1271,7 +1873,7 @@
         [
           "遊牧",
           "每次殖民",
-          "每次殖民時，可從你一顆僅殖民的星球取下 1 方塊，立刻用它執行一次研發或考古。所選行動的資源成本照付。"
+          "每次殖民時，可從你另一顆僅殖民星球取下 1 方塊，立即執行一次研發或考古，資源成本照付；也可只移除方塊。不可以選剛殖民或已發展的星球。"
         ],
         [
           "流浪者",
@@ -1283,15 +1885,31 @@
       "promo": false,
       "officialFile": "base",
       "officialPage": 41,
-      "guideStatus": "兩項能力與原版卡面核對相符。",
+      "guideStatus": "已依原版 FAQ 補正：不可移除剛殖民或已發展星球的方塊，可不執行後續行動。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "遊牧",
+            "每次殖民",
+            "每次殖民時，可從你另一顆僅殖民星球取下 1 方塊，立即執行一次研發或考古，資源成本照付；也可只移除方塊。不可以選剛殖民或已發展的星球。"
+          ],
+          [
+            "流浪者",
+            "探索",
+            "每次探索額外獲得 3 金錢。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": []
+      },
+      "uniqueTech": [],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "遊牧",
         "abilityText": "每次研發科技後，額外獲得 +1 發現。",
         "effectTag": "research_bonus_research",
         "issue": "誤套研發獎勵；缺殖民回收方塊執行研發／考古及探索加 3 金錢。"
-      },
-      "uniqueTech": []
+      }
     },
     {
       "id": "dhafizah",
@@ -1319,13 +1937,29 @@
       "officialPage": 34,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "美德",
+            "入盟時一次",
+            "加入聯盟的當下，一次性獲得 1 影響力與 1 聲望。"
+          ],
+          [
+            "歷史學家",
+            "每次考古",
+            "每次考古時，每取得 1 件文物就少付 1 金錢。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": []
+      },
+      "uniqueTech": [],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "美德",
         "abilityText": "執行「古星文物考古」少付 1 金幣，並解鎖荒蕪殖民權限。",
         "effectTag": "trade_discount",
         "issue": "誤套考古／貿易折扣；缺入盟影響力／聲望與依文物數量考古減費。"
-      },
-      "uniqueTech": []
+      }
     },
     {
       "id": "morosol",
@@ -1353,13 +1987,29 @@
       "officialPage": 35,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "地熱動力",
+            "每輪生產",
+            "每輪生產階段結束時，你每有 1 顆火山星球，就獲得 1 生產力。"
+          ],
+          [
+            "深層地核開採",
+            "發展",
+            "發展火山或沙漠星球時，額外取得 1 生產力與 1 發現。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": []
+      },
+      "uniqueTech": [],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "地熱動力",
         "abilityText": "每次「升級星港」時，額外獲得 +1 聲望。",
         "effectTag": "upgrade_prestige",
         "issue": "誤套發展聲望；缺火山生產力與火山／沙漠發展獎勵。"
-      },
-      "uniqueTech": []
+      }
     },
     {
       "id": "wudu",
@@ -1387,13 +2037,29 @@
       "officialPage": 36,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "生態學家",
+            "每輪生產",
+            "每輪生產階段結束時，你每有 1 顆溫暖星球，就取得 1 發現。"
+          ],
+          [
+            "守成",
+            "每次殖民",
+            "每次殖民時，若目標星系原本就有至少 1 顆你的星球，獲得 1 文物。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": []
+      },
+      "uniqueTech": [],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "生態學家",
         "abilityText": "建立據點時少付 1 金幣（最低為 1 金幣）。",
         "effectTag": "colonize_discount",
         "issue": "誤套殖民折扣；缺溫暖星球生產發現及同星系殖民文物。"
-      },
-      "uniqueTech": []
+      }
     },
     {
       "id": "ujamba",
@@ -1421,13 +2087,29 @@
       "officialPage": 37,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "繁榮部落",
+            "入盟時一次",
+            "加入聯盟的當下，一次性取得 1 文物與 1 生產力。"
+          ],
+          [
+            "工藝",
+            "每次貿易",
+            "每次貿易時，可額外支付 1 發現或 1 生產力，獲得 1 聲望。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": []
+      },
+      "uniqueTech": [],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "繁榮部落",
         "abilityText": "每次執行「星際貿易」合約時，額外獲得 +1 聲望。",
         "effectTag": "trade_prestige",
         "issue": "誤套貿易聲望直接獲得，缺追加支付與二選一；入盟文物／生產力未實作。"
-      },
-      "uniqueTech": []
+      }
     },
     {
       "id": "ichorpion",
@@ -1455,13 +2137,29 @@
       "officialPage": 39,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "心靈控制",
+            "入盟時一次",
+            "加入聯盟的當下，你獲得 1 影響力，每位對手各失去 1 影響力。這個效果只結算一次。"
+          ],
+          [
+            "心靈共振",
+            "自由行動",
+            "在自己的行動回合中，每支付 2 發現，可取得 1 文物。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": []
+      },
+      "uniqueTech": [],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "心靈控制",
         "abilityText": "執行「古星文物考古」少付 1 金幣，並解鎖荒蕪殖民權限。",
         "effectTag": "trade_discount",
         "issue": "誤套考古／貿易折扣；缺入盟影響力轉移與 2 發現換文物。"
-      },
-      "uniqueTech": []
+      }
     },
     {
       "id": "rt182",
@@ -1489,15 +2187,33 @@
       "officialPage": 38,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "極度適應",
+            "入盟後持續",
+            "加入聯盟後，你可用這張牌殖民極地、海洋、溫暖、沙漠與火山星球。"
+          ],
+          [
+            "次空間感測器",
+            "專屬科技 · 即時與持續",
+            "研發完成當下，一次性取得 1 文物。此後每次探索時，額外取得 1 文物與 1 發現。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": [
+          "次空間感測器"
+        ]
+      },
+      "uniqueTech": [
+        "次空間感測器"
+      ],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "極度適應",
         "abilityText": "每次研發科技少付 1 金幣，並額外獲得 +1 聲望。",
         "effectTag": "research_discount",
         "issue": "誤套研發折扣；缺全五種可殖民星球適應與次空間感測器。"
-      },
-      "uniqueTech": [
-        "次空間感測器"
-      ]
+      }
     },
     {
       "id": "inaam",
@@ -1525,13 +2241,29 @@
       "officialPage": 40,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "考古學",
+            "取得沙漠星球",
+            "每取得 1 顆沙漠星球，獲得 1 文物。"
+          ],
+          [
+            "狂熱",
+            "每次考古",
+            "每次考古時，可額外支付 3 金錢，獲得 2 影響力。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": []
+      },
+      "uniqueTech": [],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "考古學",
         "abilityText": "執行「古星文物考古」少付 1 金幣，並解鎖荒蕪殖民權限。",
         "effectTag": "trade_discount",
         "issue": "誤套考古／貿易折扣；缺取得沙漠給文物及考古追加付款換影響力。"
-      },
-      "uniqueTech": []
+      }
     },
     {
       "id": "pholtar",
@@ -1559,15 +2291,36 @@
       "officialPage": 6,
       "guideStatus": "兩項能力與原版卡面核對相符。",
       "game": {
+        "status": "已修正並有情境測試",
+        "abilities": [
+          [
+            "分析師",
+            "入盟時一次",
+            "加入聯盟時，按當下的僅殖民星球數量結算一次，每顆獲得 1 金錢與 1 發現。"
+          ],
+          [
+            "靈能連結",
+            "專屬科技 · 研發完成時",
+            "研發完成當下，先取得 3 聲望。接著可支付影響力換聲望，每支付 1 影響力就多得 1 聲望，可在這次結算中重複兌換。"
+          ]
+        ],
+        "uniqueTechnologiesImplemented": [
+          "靈能連結"
+        ]
+      },
+      "uniqueTech": [
+        "靈能連結"
+      ],
+      "previousGame": {
         "status": "不完整／不符",
         "abilityName": "分析師",
         "abilityText": "每次研發科技少付 1 金幣，並額外獲得 +1 聲望。",
         "effectTag": "research_discount",
         "issue": "誤套研發折扣；缺入盟按僅殖民星球結算及靈能連結科技。"
-      },
-      "uniqueTech": [
-        "靈能連結"
-      ]
+      }
     }
-  ]
+  ],
+  "resolvedAt": "2026-12-05",
+  "currentRulesRevision": 2,
+  "validation": "45 位派系情境、16 項專屬科技、殖民與航程邊界、完整 AI 對局。測試程式見 GitHub age-of-galaxy/tests/official-rules.test.mjs。"
 }

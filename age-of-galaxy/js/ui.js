@@ -21,7 +21,7 @@ import {
   renderOfficialFactionCardHtml,
   COVER_HERO_PATH,
   ideologyImgHtml,
-} from './data.js';
+} from './data.js?v=official-engine-2';
 import {
   getFactionById,
   getTechById,
@@ -29,6 +29,7 @@ import {
   getPlayerOutpostCounts,
   getReachableMaxIndex,
   checkColonize,
+  getFreeFactionActions,
   checkUpgrade,
   checkExplore,
   checkResearch,
@@ -41,7 +42,7 @@ import {
   computeScoring,
   getWarRanking,
   getConquerableTargets,
-} from './rules.js';
+} from './rules.js?v=official-engine-2';
 
 function esc(str) {
   return String(str ?? '')
@@ -170,7 +171,7 @@ export function renderSetupScreen(container, setupConfig, savedMatch, handlers) 
           ※ 至少保留 1 位真人玩家。多位真人同機時，換手將自動顯示交接畫面以隱藏手牌；多位 AI 將依順位逐一根據最新盤面決策。
         </p>
 
-        <p class="text-sm text-amber-200 leading-relaxed mb-3">角色規則已查核：目前遊戲能力與專屬科技尚未完整符合官方設定。<a class="underline" href="../age-of-galaxy-guide/audit.html" target="_blank" rel="noopener">查看 45 位角色查核結果</a> · <a class="underline" href="../age-of-galaxy-guide/#factions" target="_blank" rel="noopener">官方設定圖鑑</a> · <a class="underline" href="https://journeys-on-earth.wyverner.chatgpt.site/#creativeShelf">返回故事星球</a></p>
+        <p class="text-sm text-amber-200 leading-relaxed mb-3">正式規則修正版：殖民費用、45 位派系能力與 16 項專屬科技已更新。舊版對局保留於原存檔，新規則請開新局。<a class="underline" href="../age-of-galaxy-guide/audit.html" target="_blank" rel="noopener">查看 45 位角色查核結果</a> · <a class="underline" href="../age-of-galaxy-guide/#factions" target="_blank" rel="noopener">官方設定圖鑑</a> · <a class="underline" href="https://journeys-on-earth.wyverner.chatgpt.site/#creativeShelf">返回故事星球</a></p>
         <div class="flex flex-col sm:flex-row gap-2.5">
           <button id="btn-start-match" type="button" class="btn-primary rounded-xl py-3 px-5 text-base flex-1">開始銀河開拓史</button>
           <button id="btn-open-rules-setup" type="button" class="btn-secondary rounded-xl py-3 px-4 text-sm">📖 教學圖鑑</button>
@@ -444,12 +445,12 @@ function renderTechTreeBlock(state, player, isInteractive) {
     terraforming: '+1產能｜殖民荒蕪',
     orbital_engineering: '+1產能｜發展-2金',
     aegis_citadel: '+1聲望｜星港免佔領',
-    warp_drive: '+1艦隊｜航程+1星系',
+    warp_drive: '航程+1星系',
     deep_scanner: '+1發現｜探索+1發現',
-    quantum_archive: '+1聲望 +2影響 +1文物',
+    quantum_archive: '+1聲望｜2影響或1文物',
     ion_cannons: '+1軍力',
-    galactic_charter: '+1產能 +1軍力｜貿+1金',
-    dyson_ring: '+2軍力 +1聲望',
+    galactic_charter: '+1產能 +1軍力',
+    dyson_ring: '+2軍力',
   };
 
   const renderCell = (tid) => {
@@ -467,7 +468,7 @@ function renderTechTreeBlock(state, player, isInteractive) {
         <div class="aog-tech-cell-body">
           <div class="flex items-center gap-1">
             <span class="aog-tech-slot" style="width:1.15rem;height:1.15rem;font-size:0.65rem">${owned ? '✓' : ''}</span>
-            <span class="text-[9.5px] font-black text-slate-800">${t.vp}分</span>
+            <span class="text-[9.5px] font-black text-slate-800">${t.advanced?'高階':'基礎'}</span>
           </div>
           <div class="text-[9.5px] font-bold text-slate-900 leading-tight">${annotateIconsHtml(shortEffect[t.id] || t.effectText)}</div>
         </div>
@@ -513,15 +514,15 @@ function renderNineActionBoard(state, viewerIdx, isActiveHuman) {
   const nomOk = canAct && checkNominate(state, viewerIdx).ok;
 
   const items = [
-    { id: 'colonize',    name: '殖民', stripe: '#22c55e', ready: colCount > 0,   badge: colCount > 0 ? `${colCount}星` : '不可', sub: `${iconImgHtml('credits', 14, '金幣')}1+ 建據點` },
-    { id: 'upgrade',     name: '發展', stripe: '#eab308', ready: upgCount > 0,   badge: upgCount > 0 ? `${upgCount}星` : '不可', sub: `${iconImgHtml('credits', 14, '金幣')}5 升星港` },
+    { id: 'colonize',    name: '殖民', stripe: '#22c55e', ready: colCount > 0,   badge: colCount > 0 ? `${colCount}星` : '不可', sub: `${iconImgHtml('credits', 14, '金幣')}依僅殖民數` },
+    { id: 'upgrade',     name: '發展', stripe: '#eab308', ready: upgCount > 0,   badge: upgCount > 0 ? `${upgCount}星` : '不可', sub: `${iconImgHtml('credits', 14, '金幣')}7 發展` },
     { id: 'explore',     name: '探索', stripe: '#ef4444', ready: expCount > 0,   badge: expCount > 0 ? `${expCount}點` : '不可', sub: `${iconImgHtml('fleet', 14, '艦隊')}1 探異象` },
     { id: 'research',    name: '研發', stripe: '#38bdf8', ready: techCount > 0,  badge: techCount > 0 ? `${techCount}項` : '不可', sub: `${iconImgHtml('tech', 14, '科技')}放大九宮格` },
     { id: 'trade',       name: '貿易', stripe: '#3b82f6', ready: tradeCount > 0, badge: tradeCount > 0 ? `${tradeCount}約` : '不可', sub: `執行貿易合約` },
     { id: 'manufacture', name: '製造', stripe: '#f97316', ready: mfgOk,          badge: mfgOk ? '可執行' : '不可', sub: `${iconImgHtml('credits', 14, '金幣')}2/艘➜多艘` },
     { id: 'retrieve',    name: '考古', stripe: '#10b981', ready: retOk,          badge: retOk ? '可執行' : '不可', sub: `${iconImgHtml('credits', 14, '金幣')}3${iconImgHtml('research', 14, '發現')}1➜${iconImgHtml('relics', 14, '文物')}1` },
     { id: 'nominate',    name: '提名', stripe: '#a855f7', ready: nomOk,          badge: nomOk ? '可執行' : '不可', sub: `${iconImgHtml('influence', 14, '影響')}3➜${iconImgHtml('prestige', 14, '聲望')}3~4` },
-    { id: 'supply',      name: '拾荒', stripe: '#78716c', ready: canAct,         badge: canAct ? '免費' : '不可', sub: `免費➜${iconImgHtml('credits', 14, '金幣')}2${iconImgHtml('fleet', 14, '艦隊')}1` },
+    { id: 'supply',      name: '拾荒', stripe: '#78716c', ready: canAct,         badge: canAct ? '免費' : '不可', sub: `1 AP ➜${iconImgHtml('credits',14,'金幣')}1` },
   ];
 
   return `
@@ -1116,7 +1117,7 @@ export function renderGameBoard(container, state, uiState, handlers) {
                   const victim = state.players[t.ownerSeat];
                   return `
                     <button type="button" data-war-conquer="${t.sysIdx}:${t.planetIdx}" class="btn-primary rounded-lg px-3 py-2 text-xs">
-                      ⚔ 佔領 ${t.sysCode} ${pt.name}（${esc(victim.name)}之${t.level === 2 ? '星港' : '據點'}）
+                      ⚔ 佔領 ${t.sysCode} ${pt.name}（${esc(victim?.name||'空置星球')}之${t.level === 2 ? '星港' : '據點'}）
                     </button>
                   `;
                 }).join('')}
@@ -1613,45 +1614,35 @@ export function renderRulesCodexModal(modalEl, onClose, initialTab = 'rules') {
           <button type="button" data-rtab="rules" class="flex-1 py-2 rounded-lg text-xs font-extrabold ${tab === 'rules' ? 'btn-primary' : 'btn-secondary'}">簡明規則</button>
           <button type="button" data-rtab="icons" class="flex-1 py-2 rounded-lg text-xs font-extrabold ${tab === 'icons' ? 'btn-primary' : 'btn-secondary'}">圖示說明</button>
           <button type="button" data-rtab="factions" class="flex-1 py-2 rounded-lg text-xs font-extrabold ${tab === 'factions' ? 'btn-primary' : 'btn-secondary'}">陣營圖鑑（45）</button>
-          <button type="button" data-rtab="techs" class="flex-1 py-2 rounded-lg text-xs font-extrabold ${tab === 'techs' ? 'btn-primary' : 'btn-secondary'}">科技圖鑑（9）</button>
+          <button type="button" data-rtab="techs" class="flex-1 py-2 rounded-lg text-xs font-extrabold ${tab === 'techs' ? 'btn-primary' : 'btn-secondary'}">科技圖鑑（9＋16）</button>
         </div>
 
-        <p class="text-sm text-amber-200 mb-3">此處說明目前遊戲。<a class="underline" href="../age-of-galaxy-guide/" target="_blank" rel="noopener">完整官方規則與圖鑑</a> · <a class="underline" href="../age-of-galaxy-guide/audit.html" target="_blank" rel="noopener">角色差異查核</a></p>
+        <p class="text-sm text-amber-200 mb-3">此處為正式規則修正版。<a class="underline" href="../age-of-galaxy-guide/" target="_blank" rel="noopener">完整官方規則與圖鑑</a> · <a class="underline" href="../age-of-galaxy-guide/audit.html" target="_blank" rel="noopener">角色差異查核</a></p>
         ${tab === 'rules' ? `
-          <div class="space-y-3 text-xs sm:text-sm text-slate-200 leading-relaxed">
-            <div class="rounded-xl bg-slate-950/75 border border-slate-800 p-3">
-              <div class="font-black text-cyan-300 mb-1">1. 開局與自訂對局</div>
-              <p class="m-0">支援 2–4 位玩家（任意組合真人與多難度 AI）。開局時星系航路擺出 5 張星系卡（前 2 張翻開，後 3 張維持卡背）。每位玩家開局抽 <strong>7 張</strong>私人陣營卡，可棄置最多 <strong>3 張</strong>補滿 7 張（重調一次，之後不再補牌），再依順位挑選 1 張成為<strong>首席陣營</strong>，其餘 6 張留作手牌。每張手牌打出時可從「招募入盟／一次性支援／一次性適應」中<strong>擇一使用</strong>（不可同時發動）。</p>
-            </div>
-            <div class="rounded-xl bg-slate-950/75 border border-slate-800 p-3">
-              <div class="font-black text-cyan-300 mb-1">2. 五紀元回合流程</div>
-              <ul class="m-0 pl-4 space-y-1">
-                <li><strong>整備階段</strong>：每人領取 3 行動點（AP），依產能領取等量金幣，並結算每輪陣營能力。</li>
-                <li><strong>行動階段</strong>：依順位輪流花費 1 AP 執行 1 項主要行動（建立據點、升級星港、探索異象、研發科技、星際貿易、休整補給）。每回合另可免費打出 1 張手牌陣營（招募入盟上限 3 個，或棄牌換取戰術支援）。</li>
-                <li><strong>星域推進與艦隊檢閱</strong>：第 2–5 紀元結束時比較「艦隊 + 軍力」，領取檢閱聲望獎勵並依軍力保留艦隊；第 1–4 紀元結束後星際艦隊右移並揭露下一張星系卡；同時將製造、考古、拾荒格的行動點移至對應貿易卡，<strong>凡填滿容量格即觸發「黃金時代」</strong>——退還該卡行動點供下紀元額外使用（每人最多 +3 AP）並翻面為無限格。</li>
-              </ul>
-            </div>
-            <div class="rounded-xl bg-slate-950/75 border border-slate-800 p-3">
-              <div class="font-black text-cyan-300 mb-1">3. 終局計分</div>
-              <p class="m-0">第 5 紀元結束後結算：<strong>聲望</strong>（1 分/點）＋<strong>星際據點</strong>（2 分/座）＋<strong>升級星港</strong>（4 分/座）＋<strong>星際文物</strong>（2 分/件）＋<strong>科技分</strong>（1/2/4 分）＋<strong>首席陣營意識形態加分</strong>。總分最高者獲勝（平手比聲望，再比剩餘金幣）。</p>
-            </div>
-          </div>
+          <div class="space-y-3 text-sm text-slate-200 leading-relaxed">
+          <p>開局抽 7 張、可重抽最多 3 張，再選首席派系。初始金錢、軍力、發現、影響力與戰艦為 0；生產力為 3，再領首席登場與入盟獎勵。</p>
+          <p>每輪領 3 行動點，依生產力領金錢，生產力減 1（最低 0），最後同時結算生產能力。每次主要行動前後可執行自由行動，並打 1 張派系卡；按「結束此回合」交棒。</p>
+          <p>殖民費用等於行動前自己的僅殖民星球數；不計已發展星球。艦隊所在星系及左邊可抵達；曲速引擎再延伸右方 1 張。荒蕪只能以行星改造解鎖。</p>
+          <p>發展基本 7 金錢：得 1 聲望，另選 1 影響力或「1 金錢＋1 生產力」。製造每艘 2 金錢，手邊最多 5 艘；考古每件 3 金錢與 1 發現，可一次取多件。拾荒得 1 金錢。派系與科技減費另計。</p>
+          <p>所有派系專屬科技都屬高階：入盟後須另外花 1 AP 與「3 金錢＋1 發現」或「2 發現」研發。金錢上限 12，軍力與生產力上限 12。每張卡的兩項能力均可點擊查看。</p>
+          <p>終局：聲望每點 1 分、僅殖民每顆 1 分、已發展每顆 2 分、文物每件 1 分；再依聯盟主要意識形態與已研發銀河網絡加分。科技本身不直接給分。主要理念依多數，並列最多時無主要理念；指定理念另計。</p>
+          <a class="underline text-cyan-200" href="../age-of-galaxy-guide/" target="_blank" rel="noopener">完整圖解規則與版本說明</a></div>
         ` : tab === 'icons' ? `
           <div class="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
             <div>
               <h4 class="text-xs font-black text-amber-300 mt-0 mb-2">官方資源與系統圖示（10 項）</h4>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 ${[
-                  ['credits', '金幣', '建造據點、升級星港、研發科技與貿易之主要貨幣（上限 15）。'],
-                  ['industry', '產能／生產力', '每輪整備階段產出等量金幣（上限 12，特定陣營可至 14）。'],
+                  ['credits', '金幣', '建造據點、升級星港、研發科技與貿易之主要貨幣（上限 12）。'],
+                  ['industry', '產能／生產力', '每輪整備階段產出等量金幣（上限 12）。'],
                   ['research', '發現（科技點）', '用於研發科技與執行文物考古合約。'],
                   ['influence', '影響力', '用於外交合約與提升聲望。'],
-                  ['fleet', '艦隊／戰艦', '用於探索星雲異象，並計入第 2–4 紀元艦隊檢閱（上限 6）。'],
+                  ['fleet', '艦隊／戰艦', '用於探索星雲異象，並計入第 2–4 紀元艦隊檢閱（手邊上限 5）。'],
                   ['power', '軍力', '決定艦隊檢閱戰力與戰後可保留之艦隊上限（上限 10）。'],
                   ['prestige', '聲望', '直接計為終局分數（1 點 = 1 分），亦為平手決勝依據。'],
-                  ['relics', '文物', '古代星環遺物，終局每件值 2 分。'],
+                  ['relics', '文物', '古代星環遺物，終局每件值 1 分。'],
                   ['ap', '行動點（AP）', '每輪整備階段領取 3 顆，每執行 1 次主要行動消耗 1 顆。'],
-                  ['tech', '星際科技', '解鎖永久被動加成、航程延伸與終局高分（1/2/4 分）。'],
+                  ['tech', '星際科技', '解鎖永久被動加成、航程延伸與終局高分（共通 9 項＋派系專屬）。'],
                 ].map(([key, title, desc]) => `
                   <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-2.5 flex items-center gap-2.5">
                     <div class="w-10 h-10 rounded-lg bg-slate-900 border border-slate-700 flex items-center justify-center shrink-0">
@@ -1712,7 +1703,7 @@ export function renderRulesCodexModal(modalEl, onClose, initialTab = 'rules') {
                         <span class="adapt-planet-pill">${planetSvg(f.planet, 14)} 適應星球：${pt.name}</span>
                       </div>
                       <div class="text-amber-200 mt-0.5">登場：${formatBundle(f.debut)} ｜ 支援：${formatBundle(f.support)}</div>
-                      <div class="text-slate-200 mt-1"><strong>${esc(f.abilityName)}</strong>（${esc(f.trigger)}）：${annotateIconsHtml(f.abilityText)}</div>
+                      <div class="text-slate-200 mt-1"><strong>${esc(f.abilityName)}</strong>（${esc(f.trigger)}）：${annotateIconsHtml(f.abilityText)}</div><div class="text-slate-200 mt-1"><strong>${esc(f.abilities[1][0])}</strong>（${esc(f.abilities[1][1])}）：${annotateIconsHtml(f.abilities[1][2])}</div>
                     </div>
                   </div>
                 `;

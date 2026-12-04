@@ -1,5 +1,7 @@
 import {
   getFactionById,
+  getMajorIdeology,
+  getFreeFactionActions,
   getTechById,
   getContractById,
   getLegalActions,
@@ -11,7 +13,7 @@ import {
   checkNominate,
   hasTech,
   hasEffect,
-} from './rules.js';
+} from './rules.js?v=official-engine-2';
 
 /**
  * Build a strictly visible-only view of the state for the acting AI player.
@@ -204,7 +206,7 @@ function scoreFactionValue(vis, me, fid, difficulty) {
 function scoreMainAction(vis, state, aiIdx, action, difficulty) {
   const me = vis.players[aiIdx];
   const chief = me.alliance.length ? getFactionById(me.alliance[0]) : null;
-  const ideo = me.customIdeology || (chief ? chief.ideology : null);
+  const ideo = getMajorIdeology(me);
   const rem = Math.max(0, vis.totalRounds - vis.round);
 
   const threatW = difficulty === 'expert' ? 1.0 : difficulty === 'standard' ? 0.55 : 0.1;
@@ -214,14 +216,16 @@ function scoreMainAction(vis, state, aiIdx, action, difficulty) {
 
   const warCtx = vis.round >= 2 ? getWarContext(state, aiIdx) : null;
 
+  if(action.type==='free_exchange')return bundleValue(action.gain,vis.round,vis.totalRounds,ideo)-bundleValue(action.cost,vis.round,vis.totalRounds,ideo)*.9;
+  if(action.type==='swarm'){const pl=vis.systems[action.sysIdx].planets[action.planetIdx];return pl.owner!=null?(pl.level===2?3.2:2.2):.1;}
   if (action.type === 'research') {
     const tech = getTechById(action.techId);
-    const chk = checkResearch(state, aiIdx, tech.id, action.payMode);
+    const chk = checkResearch(state, aiIdx, tech.id, action.payMode,action);
     const costVal = bundleValue(chk.cost, vis.round, vis.totalRounds, ideo);
 
     // Base VP + instant reward + science ideology (+2 VP per tech!)
     let vpGain = tech.vp + bundleValue(tech.instant, vis.round, vis.totalRounds, ideo);
-    if (ideo === 'science') vpGain += 2.2 * synW;
+    if (ideo === 'science'&&tech.advanced) vpGain += 1 * synW;
     if (hasEffect(me, 'research_discount')) vpGain += 1.2;
     if (hasEffect(me, 'research_bonus_research')) vpGain += 0.9;
 
@@ -243,7 +247,10 @@ function scoreMainAction(vis, state, aiIdx, action, difficulty) {
     }
     // Tier 1 unlocks Tier 2/3
     if (tech.tier === 1 && rem >= 2) vpGain += 1.3 * synW;
-    if (tech.tier === 3) vpGain += 1.2 * synW;
+    if (tech.advanced) vpGain += 1.2 * synW;
+    if(tech.id==='bioship_factories')vpGain+=rem*.7;
+    if(tech.id==='nanoconstruct')vpGain+=rem*1.2;
+    if(tech.id==='galactic_network')vpGain+=getPlayerOutpostCounts(state,aiIdx).outposts+getPlayerOutpostCounts(state,aiIdx).starports*2;
 
     return vpGain - costVal * 0.55;
   }
@@ -449,6 +456,12 @@ export function chooseAIAction(state, aiIdx) {
   const legal = getLegalActions(state, aiIdx);
   if (!legal.length) return null;
 
+  if(state.pendingChoice){
+    if(state.pendingChoice.type==='surprise')return legal.find(a=>a.type==='surprise_conquer')||legal[0];
+    if(state.pendingChoice.type==='nomadic')return legal.find(a=>a.type==='research')||legal.find(a=>a.type==='retrieve')||legal[0];
+    // End-of-turn free actions are optional. Preserve resources rather than loop conversions.
+    return legal.find(a=>a.type==='skip_faction_choice')||legal[0];
+  }
   const vis = buildVisibleState(state, aiIdx);
   const me = vis.players[aiIdx];
   const difficulty = state.players[aiIdx].difficulty || 'standard';

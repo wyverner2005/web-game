@@ -1,5 +1,6 @@
 import {
   AI_DIFFICULTIES,
+  TECHS,
   PLANET_TYPES,
   RESOURCE_META,
   IDEOLOGIES,
@@ -14,7 +15,7 @@ import {
   iconImgHtml,
   ideologyImgHtml,
   annotateIconsHtml,
-} from './data.js';
+} from './data.js?v=official-engine-2';
 import {
   defaultSetupConfig,
   createMatchState,
@@ -26,9 +27,13 @@ import {
   loadMatchHistory,
   recordMatchHistory,
   clearMatchHistory,
-} from './state.js';
+} from './state.js?v=official-engine-2';
 import {
   getFactionById,
+  getActionVariants,
+  getFreeFactionActions,
+  getPendingFactionActions,
+  describeAction,
   getTechById,
   hasTech,
   getContractById,
@@ -44,9 +49,9 @@ import {
   checkNominate,
   getWarRanking,
   getConquerableTargets,
-} from './rules.js';
-import { chooseAIAction } from './ai.js';
-import { playTone, setSoundEnabled, toggleMusic, isMusicEnabled } from './audio.js';
+} from './rules.js?v=official-engine-2';
+import { chooseAIAction } from './ai.js?v=official-engine-2';
+import { playTone, setSoundEnabled, toggleMusic, isMusicEnabled } from './audio.js?v=official-engine-2';
 import {
   renderSetupScreen,
   renderGameBoard,
@@ -58,7 +63,7 @@ import {
   renderLogList,
   renderResourcePills,
   renderLiveStandingsTable,
-} from './ui.js?v=chief-preview-1';
+} from './ui.js?v=official-engine-2';
 
 let setupConfig = defaultSetupConfig();
 let state = null;
@@ -223,7 +228,12 @@ function clearAITimer() {
   }
 }
 
-function executeAndRefresh(action) {
+function executeAndRefresh(action, confirmed=false) {
+  if(!confirmed && !state.players[action.playerIdx]?.isAI && ['colonize','upgrade','research','trade','retrieve','nominate'].includes(action.type)){
+    const variants=getActionVariants(state,action);
+    if(variants.length>1){renderDetailModal(document.getElementById('detail-modal'),{title:'選擇付款與派系能力',subtitle:'只支付你選擇的成本；未選的能力不會自動觸發',rows:[],actions:variants.map((a,i)=>({label:a.label,primary:i===0,run:()=>executeAndRefresh(a,true)})),onClose:closeModals});return true;}
+    if(variants.length===1)action=variants[0];
+  }
   const res = applyAction(state, action);
   if (!res.ok) {
     playTone('error');
@@ -375,7 +385,7 @@ function openResourceDetailModal(resKey) {
 
   if (resKey === 'credits' || resKey === 'industry') {
     rows.unshift({ label: '官方 0–12 金幣／產能軌（對照實體個人圖板）', html: track0to12Html });
-    rows.push({ label: '整備階段運作', text: '每紀元開始時，依目前「產能」數值領取等量「金幣」（第 2 紀元起領完後產能會下降 1 格，最低保底 1）。' });
+    rows.push({ label: '整備階段運作', text: '每紀元開始時，依目前「產能」數值領取等量「金幣」（每輪領完後產能下降 1 格，最低 0）。' });
   } else if (resKey === 'prestige') {
     rows.unshift({ label: '官方 0–19 聲望軌（對照實體公共圖板）', html: prestigeBoardHtml });
     rows.push({ label: '聲望與終局總分關係', text: '聲望（紫色地球）是對局中累積的即時分數（1 聲望 = 1 分），並決定每輪順位與平手勝負；終局結算時會再加計星球據點、星港、文物、科技與意識形態分。' });
@@ -433,9 +443,9 @@ function openWarPreviewModal() {
     visualHtml: iconImgHtml('power', 46, '軍力'),
     rows: [
       { label: '目前全體戰力排行', html: tableHtml },
-      { label: '1. 排名聲望獎勵（第 2–5 紀元結算，首輪跳過）', text: '先比較各玩家手邊「艦隊數」，相同時再比較「軍力」。2 人局第一名 +2 聲望；3–4 人局第一名 +3 聲望、第二名 +1 聲望。' },
+      { label: '1. 排名聲望獎勵（第 2–5 紀元結算，首輪跳過）', text: '先比較各玩家手邊「艦隊數」，相同時再比較「軍力」。2 人霸主：1 金錢、1 聲望；3 人霸主：2 金錢、1 聲望，第二名 1 聲望；4 人霸主：3 金錢、1 聲望，第二名 1 金錢、1 聲望，第三名 1 聲望。平手者同領對應名次獎勵。' },
       { label: '2. 唯一霸主佔領敵方星球', text: '若第一名無平手且至少有 1 艘戰艦，霸主可消耗 1 艘戰艦佔領 1 顆航程內敵方星球（神盾要塞保護之星港除外），原持有者立即失去該星球與終局分數！' },
-      { label: '3. 戰後留艦上限', text: '戰爭階段結束時，每位玩家最多只能保留等於「軍力」數量的艦隊（最低保底 1 艘），超出的艦隊將自動退役。' },
+      { label: '3. 戰後留艦上限', text: '戰爭階段結束時，每位玩家最多只能保留等於「軍力」數量的艦隊（軍力 0 時全部退役；能量護盾可額外保留 2 艘），超出的艦隊將自動退役。' },
     ],
     actions: [],
     onClose: closeModals,
@@ -454,12 +464,12 @@ function openPlanetModal(sysIdx, planetIdx) {
   const owner = pl.owner !== null ? state.players[pl.owner] : null;
   const rows = [
     { label: '星系位置', text: `${sys.code} ${sys.name} · ${pt.name}` },
-    { label: '建立據點即時獎勵', text: `${pl.label}（終局據點 2 分，升級星港後 4 分）` },
+    { label: '建立據點即時獎勵', text: `${pl.label}（終局僅殖民 1 分，已發展 2 分）` },
     {
       label: '目前狀態',
       text: owner
-        ? `由「${owner.name}」控制（${pl.level === 2 ? '升級星港 · 4 分' : '星際據點 · 2 分'}）`
-        : '空置星球，可派遣開拓隊建立據點。',
+        ? `由「${owner.name}」控制（${pl.level === 2 ? '已發展 · 2 分' : '僅殖民 · 1 分'}）`
+        : pl.conqueredBy!=null?`已由 ${state.players[pl.conqueredBy].name} 的戰艦佔領，不可殖民。`:'空置星球，可派遣開拓隊建立據點。',
     },
   ];
 
@@ -469,11 +479,11 @@ function openPlanetModal(sysIdx, planetIdx) {
   if (owner === null) {
     const chk = checkColonize(state, activeP.seat, sysIdx, planetIdx);
     const adaptReqText = pl.type === 'barren'
-      ? '荒蕪需先研發「行星改造工程」或結盟具荒蕪適應之陣營。'
+      ? '荒蕪只能在研發「行星改造」後殖民。'
       : `需具備「${pt.name}」適應（結盟對應角色卡，或於殖民時棄置 1 張對應手牌提供一次性適應）。`;
     rows.push({
       label: '殖民條件與費用',
-      text: `${adaptReqText} 費用：1 金幣 + 已有據點數，消耗 1 行動點。`,
+      text: `${adaptReqText} 基本費用等於行動前的僅殖民星球數；不計已發展星球，另消耗 1 行動點。`,
     });
     if (isHumanTurn) {
       if (chk.ok) {
@@ -501,12 +511,12 @@ function openPlanetModal(sysIdx, planetIdx) {
     const chk = checkUpgrade(state, activeP.seat, sysIdx, planetIdx);
     rows.push({
       label: '升級星港效果與費用',
-      text: `花費 ${chk.cost.credits || 5} 金幣與 1 行動點，即時獲得 +2 聲望、+1 產能，終局分數由 2 分提升至 4 分。`,
+      text: `支付 ${formatBundle(chk.cost)} 與 1 行動點，獲得 1 聲望，另選 1 影響力或「1 金錢＋1 生產力」，終局由 1 分提升至 2 分。`,
     });
     if (isHumanTurn) {
       if (chk.ok) {
         actions.push({
-          label: `確認升級星港（付 ◈${chk.cost.credits} 金幣）`,
+          label: `確認發展（付 ${formatBundle(chk.cost)}）`,
           primary: true,
           run: () => executeAndRefresh({ type: 'upgrade', playerIdx: activeP.seat, sysIdx, planetIdx }),
         });
@@ -688,7 +698,7 @@ function openFactionModal(context, ownerSeat, factionId, navigation = {}) {
     { label: '適應星球', html: `<span class="inline-flex items-center gap-2">${planetSvg(f.planet, 24)} <strong class="text-cyan-200">${pt.name}</strong><span class="text-xs text-slate-300">（結盟後可永久殖民此類星球，或於殖民時棄置此手牌提供一次性適應）</span></span>` },
     { label: '登場獎勵（入盟時獲得）', text: formatBundle(f.debut) },
     { label: '戰術支援（棄牌時獲得）', text: formatBundle(f.support) },
-    { label: `專屬能力：${f.abilityName}（${f.trigger}）`, text: f.abilityText },
+    ...f.abilities.map(([name,timing,text])=>({label:`${name}（${timing}）`,text})),
     { label: '陣營背景', text: f.flavor },
   ];
 
@@ -795,14 +805,14 @@ function openTechModal(techId) {
   const t = getTechById(techId);
   const activeP = state.players[state.activePlayerIdx];
   const isHumanTurn = !activeP.isAI && state.pendingHandoffPlayerIdx === null && state.phase === 'action';
-  const pre = t.prereq ? getTechById(t.prereq) : null;
+  const preNames=(t.prereqs||[]).map(id=>getTechById(id)?.name).join(' 或 ');
 
   const chkStd = checkResearch(state, activeP.seat, techId, 'standard');
   const chkAlt = checkResearch(state, activeP.seat, techId, 'alt');
 
   const rows = [
-    { label: '分支與階級', text: `${t.branch} · 第 ${t.tier} 階（終局 ${t.vp} 分）` },
-    { label: '前置科技', text: pre ? pre.name : '無（可直接研發）' },
+    { label: '分支與階級', text: `${t.branch} · 第 ${t.tier} 階（${t.advanced?'高階':'基礎'}科技，本身不直接計分）` },
+    { label: '前置科技', text: preNames || (t.factionId?'對應派系須已入盟':'無（可直接研發）') },
     {
       label: '研發費用（消耗 1 行動點）',
       text: `標準：${formatBundle(chkStd.stdCost || { credits: t.costCredits, research: t.costResearch })} ｜ 或純發現替代：${formatBundle({ research: t.altResearch })}`,
@@ -993,7 +1003,7 @@ function openCongressPickerModal(preselectedSlot = null) {
           ` : ''}
           <button id="btn-confirm-congress-pick" type="button" ${isHumanTurn && chk.ok && chosenSlot ? '' : 'disabled'}
             class="btn-primary rounded-xl py-2.5 px-4 text-sm w-full">
-            ${chosenSlot ? `確認提名席位 #${chosenSlot.index + 1}（付 3 影響力，得 +${chosenSlot.reward} 聲望）` : '目前無空置席位'}
+            ${chosenSlot ? `確認提名席位 #${chosenSlot.index + 1}（付 ${formatBundle(chk.cost)}，得 +${chosenSlot.reward} 聲望）` : '目前無空置席位'}
           </button>
           <button id="btn-cancel-detail-modal" type="button" class="btn-secondary rounded-xl py-2 px-4 text-xs w-full">取消（不扣資源）</button>
         </div>
@@ -1040,7 +1050,7 @@ function openCongressModal(slotIdx) {
     ],
     unavailableReason: isHumanTurn && !chk.ok ? chk.reason : (!isHumanTurn ? '目前不在你的行動回合。' : ''),
     actions: isHumanTurn && chk.ok ? [{
-      label: `確認提名此席位（付 3 影響力，得 +${slot.reward} 聲望）`,
+      label: `確認提名此席位（付 ${formatBundle(chk.cost)}，得 +${slot.reward} 聲望）`,
       primary: true,
       run: () => executeAndRefresh({ type: 'nominate', playerIdx: activeP.seat, slotIndex: slotIdx }),
     }] : [],
@@ -1061,7 +1071,7 @@ function openSupplyModal() {
     visualHtml: '<div class="w-12 h-12 rounded-xl bg-indigo-950 border border-indigo-400/60 flex items-center justify-center text-2xl text-cyan-300 shrink-0">⚡</div>',
     rows: [
       { label: '費用', text: '僅消耗 1 行動點（AP），不消耗任何資源。' },
-      { label: '效果', text: '立刻獲得 +2 金幣（上限 15）與 +1 艦隊（上限 6），確保任何局勢下都不會卡關。' },
+      { label: '效果', text: '獲得 1 金錢（上限 12）；鐮刀蟲的蟲巢意志額外增加 1 金錢。' },
     ],
     unavailableReason: canDo ? '' : '目前不在你的行動回合或行動點已用完。',
     actions: canDo ? [{
@@ -1108,7 +1118,7 @@ function openTechTreeModal(seatIdx) {
         <div class="tech-modal-card-header flex items-center justify-between gap-1">
           <span class="inline-flex items-center gap-1 text-sm font-black text-white">${tierIcon}${escapeGalleryHtml(t.name)}</span>
           <span class="px-1.5 py-0.5 rounded text-[11px] font-bold ${owned ? 'bg-emerald-600 text-white' : canDo ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-400'}">
-            ${owned ? '✓ 已研發' : `${t.vp}分`}
+            ${owned ? '✓ 已研發' : t.advanced?'高階':'基礎'}
           </span>
         </div>
         <div class="text-[11px] text-amber-200 flex items-center gap-1 flex-wrap">費用：${costHtml}</div>
@@ -1130,7 +1140,7 @@ function openTechTreeModal(seatIdx) {
       <div class="aog-modal-header flex items-center justify-between gap-2 pb-2.5 border-b border-slate-700/70 shrink-0">
         <div>
           <div class="text-xs text-cyan-300">由下往上解鎖（底排 T1 → 中排 T2 → 頂排 T3；頂排只需任一相連箭頭之中排科技）</div>
-          <h3 class="text-base font-black text-white m-0">⬡ ${escapeGalleryHtml(p.name)} · 星際科技樹（${p.techs.length}/9）</h3>
+          <h3 class="text-base font-black text-white m-0">⬡ ${escapeGalleryHtml(p.name)} · 星際科技樹（${p.techs.length}/${9+TECHS.filter(t=>t.factionId&&p.alliance.includes(t.factionId)).length}）</h3>
         </div>
         <button id="btn-close-tech-modal" type="button" class="btn-secondary rounded-lg px-3 py-1.5 text-xs">✕ 關閉</button>
       </div>
@@ -1143,6 +1153,7 @@ function openTechTreeModal(seatIdx) {
         <div class="tech-modal-grid">${cols.map(c => renderBigCell(c.ids[1])).join('')}</div>
         <div class="aog-tech-arrow-row text-sm"><span>▲</span><span>▲</span><span>▲</span></div>
         <div class="tech-modal-grid">${cols.map(c => renderBigCell(c.ids[2])).join('')}</div>
+        <h4 class="text-cyan-200 font-bold">已入盟派系的專屬科技（須另外研發）</h4><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${TECHS.filter(t=>t.factionId&&p.alliance.includes(t.factionId)).map(t=>renderBigCell(t.id)).join('')||'<p class="text-sm text-slate-300">目前聯盟沒有專屬科技。</p>'}</div>
       </div>
     </div>
   `;
@@ -1193,6 +1204,7 @@ function openEnemyRecruitSpotlight(seatIdx, factionId, isChief) {
       </div>
       <div class="rounded-xl bg-black/55 border border-slate-700/70 p-3 space-y-1.5 text-xs">
         <div><span class="text-cyan-300 font-bold">${escapeGalleryHtml(f.abilityName)}：</span><span class="text-slate-100">${annotateIconsHtml(f.abilityText)}</span></div>
+        <div><span class="text-cyan-300 font-bold">${escapeGalleryHtml(f.abilities[1][0])}（${escapeGalleryHtml(f.abilities[1][1])}）：</span><span class="text-slate-200">${annotateIconsHtml(f.abilities[1][2])}</span></div>
         <div><span class="text-purple-300 font-bold">意識形態計分：</span><span class="text-slate-300">${escapeGalleryHtml(ideo.scoringText)}</span></div>
       </div>
       <button id="btn-dismiss-enemy-recruit" type="button" class="btn-primary rounded-xl py-2.5 px-4 text-sm w-full">
@@ -1255,7 +1267,8 @@ function openFactionGalleryModal(scope, seatIdx, navigation = {}) {
               <div class="rounded-lg bg-slate-950/75 border border-slate-700/60 p-2 space-y-1 text-xs">
                 <div><span class="text-amber-300 font-black">登場獎勵：</span>${formatBundleHtml(f.debut)}</div>
                 <div><span class="text-cyan-300 font-black">${escapeGalleryHtml(f.abilityName)}：</span><span class="text-slate-200">${annotateIconsHtml(f.abilityText)}</span></div>
-                <div><span class="text-purple-300 font-black">意識形態計分：</span><span class="text-slate-300">${escapeGalleryHtml(ideo.scoringText)}</span></div>
+                <div><span class="text-cyan-300 font-black">${escapeGalleryHtml(f.abilities[1][0])}（${escapeGalleryHtml(f.abilities[1][1])}）：</span><span class="text-slate-200">${annotateIconsHtml(f.abilities[1][2])}</span></div>
+        <div><span class="text-purple-300 font-black">意識形態計分：</span><span class="text-slate-300">${escapeGalleryHtml(ideo.scoringText)}</span></div>
                 <div><span class="text-emerald-300 font-black">一次性支援：</span>${formatBundleHtml(f.support)}</div>
               </div>
               ${scope === 'hand' && isHumanTurn ? (() => {
@@ -1446,6 +1459,7 @@ function handleNineAction(actionId) {
   const activeP = state.players[state.activePlayerIdx];
   const isHumanTurn = !activeP.isAI && state.pendingHandoffPlayerIdx === null && state.phase === 'action';
 
+  if(actionId==='faction_free'){openOfficialChoices();return;}
   if (actionId === 'supply') {
     openSupplyModal();
     return;
@@ -1456,7 +1470,7 @@ function handleNineAction(actionId) {
     if (isHumanTurn && chk1.ok) {
       for (let q = 1; q <= chk1.maxQty; q++) {
         actions.push({
-          label: `確認製造 +${q} 艘戰艦（付 ${q * 2} 金幣，共 1 AP）`,
+          label: `確認製造 +${q} 艘戰艦（付 ${checkManufacture(state,activeP.seat,q).cost.credits} 金幣，共 1 AP）`,
           primary: q === Math.min(2, chk1.maxQty),
           run: () => executeAndRefresh({ type: 'manufacture', playerIdx: activeP.seat, qty: q }),
         });
@@ -1467,8 +1481,8 @@ function handleNineAction(actionId) {
       subtitle: '九大核心行動 · 一次可造多艘戰艦',
       visualHtml: iconImgHtml('fleet', 44, '艦隊'),
       rows: [
-        { label: '官方規則與費用', html: annotateIconsHtml('消耗 1 行動點，每付 2 金幣即可建造 1 艘艦隊（單次行動可依金幣一次建造多艘，上限 6 艘艦隊）。') },
-        { label: '目前可建造數量', html: `目前金幣 <strong>${activeP.credits}</strong>、現有艦隊 <strong>${activeP.fleet}/6</strong>，本次最多可一次建造 <strong class="text-amber-300">${chk1.maxQty} 艘</strong>戰艦。` },
+        { label: '官方規則與費用', html: annotateIconsHtml('消耗 1 行動點，每付 2 金幣即可建造 1 艘艦隊（單次行動可依金幣一次建造多艘，手邊上限 5 艘艦隊；已研發生物船塢時，每艘改付 1 金幣）。') },
+        { label: '目前可建造數量', html: `目前金幣 <strong>${activeP.credits}</strong>、現有艦隊 <strong>${activeP.fleet}/5</strong>，本次最多可一次建造 <strong class="text-amber-300">${chk1.maxQty} 艘</strong>戰艦。` },
       ],
       unavailableReason: isHumanTurn && !chk1.ok ? chk1.reason : (!isHumanTurn ? '目前不在你的行動回合。' : ''),
       actions,
@@ -1484,14 +1498,10 @@ function handleNineAction(actionId) {
       visualHtml: iconImgHtml('relics', 44, '文物'),
       rows: [
         { label: '費用', text: `${chk.cost.credits} 金幣、1 發現、1 行動點。` },
-        { label: '效果', text: '獲得 +1 文物（終局值 2 分）與 +1 聲望。' },
+        { label: '效果', text: '每件獲得 1 文物，終局值 1 分，沒有額外聲望。' },
       ],
       unavailableReason: isHumanTurn && !chk.ok ? chk.reason : (!isHumanTurn ? '目前不在你的行動回合。' : ''),
-      actions: isHumanTurn && chk.ok ? [{
-        label: `確認考古（付 ${chk.cost.credits} 金幣＋1 發現）`,
-        primary: true,
-        run: () => executeAndRefresh({ type: 'retrieve', playerIdx: activeP.seat }),
-      }] : [],
+      actions: isHumanTurn ? Array.from({length:chk.maxQty||0},(_,i)=>i+1).map(q=>({label:`考古 ${q} 件文物（同一次行動）`,primary:q===1,run:()=>executeAndRefresh({type:'retrieve',playerIdx:activeP.seat,qty:q})})) : [],
       onClose: closeModals,
     });
     return;
@@ -1527,7 +1537,7 @@ function handleNineAction(actionId) {
   if (actionId === 'colonize') {
     title = '殖民星球（Colonize）';
     subtitle = '選擇可殖民之空置星球';
-    info = '需具備該星球適應（結盟或棄手牌一次性適應），花費 1＋已有據點數 金幣與 1 行動點。';
+    info = '需具備該星球適應（結盟或棄手牌一次性適應），依行動前「僅殖民星球」數量支付金錢（不計已發展星球）與 1 行動點。';
     emptyReason = '目前航程內沒有同時滿足「空置、具備適應、金幣足夠」的星球，可先招募陣營、研發曲速或拾荒補金幣。';
     if (isHumanTurn) {
       state.systems.forEach((sys, sIdx) => {
@@ -1548,7 +1558,7 @@ function handleNineAction(actionId) {
   } else if (actionId === 'upgrade') {
     title = '發展星港（Develop）';
     subtitle = '選擇可升級之自有據點';
-    info = '花費 5 金幣（軌道工法／陣營可折扣）與 1 行動點，將自有據點升級為星港（+2 聲望、+1 產能，終局 4 分）。';
+    info = '基本花費 7 金錢與 1 行動點，獲得 1 聲望，另選 1 影響力或「1 金錢＋1 生產力」，已發展星球終局 2 分。';
     emptyReason = '目前沒有可升級的自有據點，或金幣不足。';
     if (isHumanTurn) {
       state.systems.forEach((sys, sIdx) => {
@@ -1557,7 +1567,7 @@ function handleNineAction(actionId) {
           if (chk.ok) {
             const pt = PLANET_TYPES[pl.type];
             actions.push({
-              label: `升級 ${sys.code} ${pt.name} 為星港（付 ${chk.cost.credits} 金幣）`,
+              label: `升級 ${sys.code} ${pt.name} 為星港（付 ${formatBundle(chk.cost)}）`,
               primary: actions.length === 0,
               run: () => openPlanetModal(sIdx, pIdx),
             });
@@ -1658,6 +1668,12 @@ function openReturnSetupConfirm() {
 }
 
 // --- Master Render ---
+
+function openOfficialChoices(){
+ const p=state.players[state.activePlayerIdx];
+ const choices=state.pendingChoice?getPendingFactionActions(state,p.seat):getFreeFactionActions(state,p.seat);
+ renderDetailModal(document.getElementById('detail-modal'),{title:state.pendingChoice?.type==='afterAction'?'回合結束前的自由行動':'派系能力與自由行動',subtitle:'自由行動不消耗 AP；可依資源重複執行。',rows:[],actions:choices.map(a=>({label:a.label||a.type,primary:a.type==='skip_faction_choice',run:()=>executeAndRefresh(a)})),onClose:closeModals});
+}
 
 function renderApp() {
   document.body.classList.toggle('in-match', !!(state && state.phase !== 'finished'));
@@ -1795,6 +1811,13 @@ function renderApp() {
       scheduleAIIfNeeded();
     },
   });
+
+  const active=state.players[state.activePlayerIdx];
+  if(!active.isAI&&state.pendingHandoffPlayerIdx===null&&(state.pendingChoice||state.phase==='action')){
+    const panel=document.createElement('section');panel.className='official-choice-panel';
+    panel.innerHTML=`<strong>${state.pendingChoice?.type==='afterAction'?'主要行動已完成':state.pendingChoice?'請完成派系觸發效果':'派系能力與自由行動'}</strong><button id="official-choices-button" type="button" class="btn-primary rounded-xl px-4 py-2">${state.pendingChoice?.type==='afterAction'?'自由行動／結束回合':state.pendingChoice?'選擇角色效果':'開啟自由行動'}</button>`;
+    root.prepend(panel);panel.querySelector('#official-choices-button').addEventListener('click',openOfficialChoices);
+  }
 
   renderHandoffOverlay(handoffEl, state, () => {
     if (!state) return;

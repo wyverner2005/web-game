@@ -5,7 +5,8 @@ import {
   PLANET_TYPES,
   IDEOLOGIES,
   formatBundle,
-} from './data.js';
+  ANOMALY_POOL,
+} from './data.js?v=official-engine-2';
 
 export function getFactionById(id) {
   return FACTIONS.find(f => f.id === id) || null;
@@ -60,25 +61,27 @@ export function getReachableMaxIndex(state, playerIdx) {
   return maxRevealed;
 }
 
+let prestigeClock=0;
 export function gainResources(player, bundle) {
-  if (!bundle) return;
-  const maxIndustry = hasFaction(player, 'ironclad_syndicate') ? 14 : 12;
-  if (bundle.credits)   player.credits   = Math.min(15, Math.max(0, player.credits + bundle.credits));
-  if (bundle.industry)  player.industry  = Math.min(maxIndustry, Math.max(0, player.industry + bundle.industry));
-  if (bundle.research)  player.research  = Math.max(0, player.research + bundle.research);
-  if (bundle.influence) player.influence = Math.max(0, player.influence + bundle.influence);
-  if (bundle.fleet)     player.fleet     = Math.min(6, Math.max(0, player.fleet + bundle.fleet));
-  if (bundle.power)     player.power     = Math.min(10, Math.max(0, player.power + bundle.power));
-  if (bundle.prestige)  player.prestige  = Math.max(0, player.prestige + bundle.prestige);
-  if (bundle.relics)    player.relics    = Math.max(0, player.relics + bundle.relics);
+ if(!bundle)return;
+ if((bundle.prestige||0)>0){prestigeClock=Math.max(prestigeClock+1,(player.prestigeStamp||0)+1,Date.now()*1000);player.prestigeStamp=prestigeClock;}
+ for(const [k,v] of Object.entries(bundle)){
+  if(k==='power'){player.basePower=(player.basePower??player.power??0)+v;player.basePower=Math.max(0,Math.min(12,player.basePower));player.power=Math.min(12,player.basePower+(player.factionPowerBonus||0));continue;}
+  const cap={credits:12,industry:12,fleet:Math.min(5,9-(player.deployedFleetCount||0))}[k]??Infinity;
+  player[k]=Math.max(0,Math.min(cap,(player[k]||0)+v));
+ }
+ if((bundle.influence||0)>0 && hasFaction(player,'auralis'))player.credits=Math.min(12,player.credits+1);
 }
+
 
 export function spendResources(player, cost) {
   if (!cost) return;
   if (cost.credits)   player.credits   -= cost.credits;
   if (cost.research)  player.research  -= cost.research;
   if (cost.influence) player.influence -= cost.influence;
-  if (cost.fleet)     player.fleet     -= cost.fleet;
+  if (cost.fleet) loseFleet(player,cost.fleet);
+  if (cost.industry) player.industry -= cost.industry;
+  if (cost.relics) player.relics -= cost.relics;
 }
 
 export function canAfford(player, cost) {
@@ -88,6 +91,7 @@ export function canAfford(player, cost) {
   if ((cost.research || 0) > player.research)   missing.push(`發現不足（需 ${cost.research}，目前 ${player.research}）`);
   if ((cost.influence || 0) > player.influence) missing.push(`影響力不足（需 ${cost.influence}，目前 ${player.influence}）`);
   if ((cost.fleet || 0) > player.fleet)         missing.push(`艦隊不足（需 ${cost.fleet}，目前 ${player.fleet}）`);
+  for(const k of ['industry','relics'])if((cost[k]||0)>(player[k]||0))missing.push(`${k} 不足`);
   return { ok: missing.length === 0, missing };
 }
 
@@ -104,7 +108,7 @@ export function addLog(state, actor, colorHex, text) {
 
 // --- Action Validators ---
 
-export function checkColonize(state, playerIdx, sysIdx, planetIdx, adaptCardId = null) {
+export function checkColonize(state, playerIdx, sysIdx, planetIdx, adaptCardId = null, options = {}) {
   const p = state.players[playerIdx];
   const sys = state.systems[sysIdx];
   if (!sys) return { ok: false, cost: {}, reason: '找不到指定星系。' };
@@ -119,6 +123,7 @@ export function checkColonize(state, playerIdx, sysIdx, planetIdx, adaptCardId =
   if (sysIdx > getReachableMaxIndex(state, playerIdx)) {
     return { ok: false, cost: {}, reason: sysIdx === state.fleetPos + 1 ? '此星系位於星際艦隊前方 1 格，需先研發「曲速躍遷引擎」才能提前抵達！' : '超出目前星際艦隊航程。' };
   }
+  if (pl.conqueredBy !== undefined && pl.conqueredBy !== null) return {ok:false,cost:{},reason:'此星球已由戰艦佔領。'};
   if (pl.owner !== null) {
     const ownerName = state.players[pl.owner].name;
     return { ok: false, cost: {}, reason: `此星球已被「${ownerName}」佔據。` };
@@ -128,14 +133,14 @@ export function checkColonize(state, playerIdx, sysIdx, planetIdx, adaptCardId =
   let handAdaptCards = [];
 
   if (pl.type === 'barren') {
-    if (!hasTech(p, 'terraforming') && !(hasEffect(p, 'colonize_barren') || hasEffect(p, 'trade_discount'))) {
-      return { ok: false, cost: {}, reason: '荒蕪需先研發「行星改造工程」或結盟具荒蕪適應能力之陣營才能殖民。' };
+    if (!hasTech(p, 'terraforming')) {
+      return { ok: false, cost: {}, reason: '荒蕪星球只能在研發「行星改造」後殖民。' };
     }
     adaptMode = 'tech';
   } else {
     const hasAllianceAdapt = p.alliance.some(fid => {
       const f = getFactionById(fid);
-      return f && f.planet === pl.type;
+      return f && (f.planet === pl.type || fid==='rt182' || (fid==='picocivis' && ['verdant','oceanic','desert'].includes(pl.type)));
     });
     handAdaptCards = p.hand.filter(fid => {
       const f = getFactionById(fid);
@@ -157,39 +162,27 @@ export function checkColonize(state, playerIdx, sysIdx, planetIdx, adaptCardId =
     }
   }
 
+  if(adaptMode==='hand' && p.freeCardUsedThisTurn)return {ok:false,cost:{},reason:'本回合已打過 1 張派系卡，不能再棄牌適應。'};
   const counts = getPlayerOutpostCounts(state, playerIdx);
-  let creditsCost = 1 + counts.total;
-  if (hasEffect(p, 'colonize_discount')) creditsCost = Math.max(0, creditsCost - 1);
-
-  const cost = { credits: creditsCost };
+  let creditsCost = Math.max(0, counts.outposts - (hasFaction(p,'cheiki')?2:0) - (hasTech(p,'nanoconstruct')?3:0));
+  const cost = {credits:creditsCost+(options.curiosity?1:0),fleet:options.warrior?2:0};
   const afford = canAfford(p, cost);
   if (!afford.ok) return { ok: false, cost, reason: afford.missing.join('；'), adaptMode, handAdaptCards };
   return { ok: true, cost, reason: '', adaptMode, handAdaptCards };
 }
 
-export function checkUpgrade(state, playerIdx, sysIdx, planetIdx) {
-  const p = state.players[playerIdx];
-  const sys = state.systems[sysIdx];
-  if (!sys) return { ok: false, cost: {}, reason: '找不到指定星系。' };
-  const pl = sys.planets[planetIdx];
-  if (!pl) return { ok: false, cost: {}, reason: '找不到指定星球。' };
-  if (state.phase !== 'action' || state.activePlayerIdx !== playerIdx) {
-    return { ok: false, cost: {}, reason: '目前不是你的行動回合。' };
-  }
-  if (p.ap < 1) return { ok: false, cost: {}, reason: '本輪行動點（AP）已用完。' };
-  if (pl.owner !== playerIdx) return { ok: false, cost: {}, reason: '只能升級自己已建立的據點。' };
-  if (pl.level >= 2) return { ok: false, cost: {}, reason: '此星球已是最高階「升級星港」。' };
-
-  let creditsCost = 5;
-  if (hasTech(p, 'orbital_engineering')) creditsCost -= 2;
-  if (hasEffect(p, 'upgrade_discount')) creditsCost -= 1;
-  creditsCost = Math.max(1, creditsCost);
-
-  const cost = { credits: creditsCost };
-  const afford = canAfford(p, cost);
-  if (!afford.ok) return { ok: false, cost, reason: afford.missing.join('；') };
-  return { ok: true, cost, reason: '' };
+export function checkUpgrade(state, playerIdx, sysIdx, planetIdx, options={}) {
+ const p=state.players[playerIdx],sys=state.systems[sysIdx],pl=sys?.planets[planetIdx];
+ if(state.phase!=='action'||state.activePlayerIdx!==playerIdx||p.ap<1)return {ok:false,cost:{},reason:'目前不能執行發展。'};
+ if(state.pendingChoice)return {ok:false,cost:{},reason:'請先完成角色待選效果。'};
+ if(!pl||pl.owner!==playerIdx||pl.level!==1)return {ok:false,cost:{},reason:'只能發展自己的僅殖民星球。'};
+ let credits=7-(hasTech(p,'orbital_engineering')?2:0)-(hasTech(p,'nanoconstruct')?3:0)-(hasFaction(p,'zahaleon')?1:0)-(hasFaction(p,'ghusama')&&pl.type==='desert'?3:0)-(hasFaction(p,'inor-xelids')?Math.floor(p.techs.length/2):0);
+ const useIndustry=options.industryPayment===true||(options.industryPayment===undefined&&hasFaction(p,'feimur-v5')&&p.credits<Math.max(0,credits)&&p.industry>=2);
+ const cost=useIndustry?{industry:2}:{credits:Math.max(0,credits)};
+ if(options.subterranean)cost.research=1;
+ const aff=canAfford(p,cost);return {ok:aff.ok,cost,reason:aff.missing.join('；')};
 }
+
 
 export function checkExplore(state, playerIdx, sysIdx, anomIdx) {
   const p = state.players[playerIdx];
@@ -205,6 +198,7 @@ export function checkExplore(state, playerIdx, sysIdx, anomIdx) {
   if (sysIdx > getReachableMaxIndex(state, playerIdx)) {
     return { ok: false, cost: {}, reason: sysIdx === state.fleetPos + 1 ? '此星系位於星際艦隊前方 1 格，需先研發「曲速躍遷引擎」才能提前抵達！' : '超出目前星際艦隊航程。' };
   }
+  if(anom.privateSeat!=null && anom.privateSeat!==playerIdx)return {ok:false,cost:{},reason:'此探索標記僅供望遠鏡研發者使用。'};
   if (anom.claimedBy !== null) {
     return { ok: false, cost: {}, reason: `此異象已被「${state.players[anom.claimedBy].name}」探索完成。` };
   }
@@ -215,7 +209,7 @@ export function checkExplore(state, playerIdx, sysIdx, anomIdx) {
   return { ok: true, cost, reason: '' };
 }
 
-export function checkResearch(state, playerIdx, techId, payMode = 'standard') {
+export function checkResearch(state, playerIdx, techId, payMode = 'standard', options={}) {
   const p = state.players[playerIdx];
   const tech = getTechById(techId);
   if (!tech) return { ok: false, cost: {}, reason: '找不到指定科技。' };
@@ -223,21 +217,24 @@ export function checkResearch(state, playerIdx, techId, payMode = 'standard') {
   if (state.phase !== 'action' || state.activePlayerIdx !== playerIdx) {
     return { ok: false, cost: {}, reason: '目前不是你的行動回合。' };
   }
-  if (p.ap < 1) return { ok: false, cost: {}, reason: '本輪行動點（AP）已用完。' };
+  if (p.ap < 1 && !options.nomadSource) return { ok: false, cost: {}, reason: '本輪行動點（AP）已用完。' };
+  if(tech.factionId && !hasFaction(p,tech.factionId))return {ok:false,cost:{},reason:'須先將該派系加入聯盟，才可研發其專屬科技。'};
 
-  const skipPrereq = tech.tier === 2 && hasEffect(p, 'research_skip_prereq');
+  const skipPrereq = hasFaction(p,'zephrion');
   const reqList = Array.isArray(tech.prereqs) ? tech.prereqs : (tech.prereq ? [tech.prereq] : []);
   if (reqList.length > 0 && !reqList.some(rid => hasTech(p, rid)) && !skipPrereq) {
     const names = reqList.map(rid => getTechById(rid)?.name || rid).join(' 或 ');
     return { ok: false, cost: {}, reason: `需先研發前置科技（任一）：${names}。` };
   }
 
-  const creditDiscount = hasEffect(p, 'research_discount') ? 1 : 0;
+  const creditDiscount = (hasFaction(p,'psykrio')?2:0)+(hasFaction(p,'kratox7')&&state.players.some(r=>r.seat!==playerIdx&&hasTech(r,techId))?3:0)+(hasFaction(p,'ikhnopede')&&(tech.instant.power||0)>0?2:0);
   const stdCost = {
     credits: Math.max(0, tech.costCredits - creditDiscount),
     research: tech.costResearch,
   };
   const altCost = { research: tech.altResearch };
+  if(options.mastermind){stdCost.influence=1;altCost.influence=1;}
+  if(techId==='psionic_connection' && options.psionicSpend){stdCost.influence=(stdCost.influence||0)+options.psionicSpend;altCost.influence=(altCost.influence||0)+options.psionicSpend;}
 
   const stdAfford = canAfford(p, stdCost);
   const altAfford = canAfford(p, altCost);
@@ -264,7 +261,7 @@ export function checkResearch(state, playerIdx, techId, payMode = 'standard') {
   };
 }
 
-export function checkTrade(state, playerIdx, contractId) {
+export function checkTrade(state, playerIdx, contractId, options={}) {
   const p = state.players[playerIdx];
   const contract = getContractById(contractId);
   if (!contract) return { ok: false, cost: {}, reason: '找不到貿易合約。' };
@@ -279,44 +276,39 @@ export function checkTrade(state, playerIdx, contractId) {
   if (p.ap < 1) return { ok: false, cost: {}, reason: '本輪行動點（AP）已用完。' };
 
   const cost = { ...contract.cost };
-  if (contract.id === 'relic_auction' && (hasEffect(p, 'colonize_barren') || hasEffect(p, 'trade_discount')) && cost.credits) {
-    cost.credits = Math.max(1, cost.credits - 1);
-  }
+  if(options.diplomatic)cost.credits=(cost.credits||0)+2;
+  if(options.crafts)cost[options.crafts]=(cost[options.crafts]||0)+1;
+  if(options.blackMarket)cost.credits=(cost.credits||0)+2;
   const afford = canAfford(p, cost);
   if (!afford.ok) return { ok: false, cost, reason: afford.missing.join('；') };
   return { ok: true, cost, reason: '' };
 }
 
 
-export function checkManufacture(state, playerIdx, qty = 1) {
-  const p = state.players[playerIdx];
-  const spaceLeft = Math.max(0, 6 - p.fleet);
-  const maxQty = Math.min(spaceLeft, Math.floor(p.credits / 2));
-  const reqQty = Math.max(1, Math.floor(Number(qty) || 1));
-  const cost = { credits: reqQty * 2 };
-  if (state.phase !== 'action' || state.activePlayerIdx !== playerIdx) return { ok: false, cost, maxQty, qty: reqQty, reason: '目前不是你的行動回合。' };
-  if (p.ap < 1) return { ok: false, cost, maxQty, qty: reqQty, reason: '本輪行動點（AP）已用完。' };
-  if (spaceLeft <= 0) return { ok: false, cost, maxQty: 0, qty: reqQty, reason: '艦隊數量已達上限（6 艘）。' };
-  if (reqQty > spaceLeft) return { ok: false, cost, maxQty, qty: reqQty, reason: `最多還可建造 ${spaceLeft} 艘戰艦（上限 6 艘）。` };
-  const aff = canAfford(p, cost);
-  if (!aff.ok) return { ok: false, cost, maxQty, qty: reqQty, reason: aff.missing.join('；') };
-  return { ok: true, cost, maxQty, qty: reqQty, reason: '' };
+export function checkManufacture(state, playerIdx, qty=1) {
+ const p=state.players[playerIdx],unit=hasTech(p,'bioship_factories')?1:2;
+ const deployed=state.systems.flatMap(s=>s.planets).filter(pl=>pl.conqueredBy===playerIdx).length;
+ const spaceLeft=Math.max(0,Math.min(5-p.fleet,9-deployed-p.fleet));
+ const maxQty=Math.min(spaceLeft,Math.floor(p.credits/unit)),q=Math.max(1,Math.floor(Number(qty)||1)),cost={credits:q*unit};
+ if(state.phase!=='action'||state.activePlayerIdx!==playerIdx||p.ap<1)return {ok:false,cost,maxQty,qty:q,reason:'目前不能製造。'};
+ if(q>maxQty)return {ok:false,cost,maxQty,qty:q,reason:'金錢或戰艦配件不足（手邊上限 5 艘）。'};
+ return {ok:true,cost,maxQty,qty:q,reason:''};
 }
 
-export function checkRetrieve(state, playerIdx) {
-  const p = state.players[playerIdx];
-  const creditCost = (hasEffect(p, 'colonize_barren') || hasEffect(p, 'trade_discount')) ? 2 : 3;
-  const cost = { credits: creditCost, research: 1 };
-  if (state.phase !== 'action' || state.activePlayerIdx !== playerIdx) return { ok: false, cost, reason: '目前不是你的行動回合。' };
-  if (p.ap < 1) return { ok: false, cost, reason: '本輪行動點（AP）已用完。' };
-  const aff = canAfford(p, cost);
-  if (!aff.ok) return { ok: false, cost, reason: aff.missing.join('；') };
-  return { ok: true, cost, reason: '' };
+
+export function checkRetrieve(state,playerIdx,qty=1,options={}) {
+ const p=state.players[playerIdx],unit=hasFaction(p,'dhafizah')?2:3,q=Math.max(1,Math.floor(Number(qty)||1));
+ const cost={credits:q*unit+(options.fanatic?3:0),research:q};
+ const aff=canAfford(p,cost),maxQty=Math.min(p.research,Math.floor(p.credits/unit));
+ const turn=state.phase==='action'&&state.activePlayerIdx===playerIdx&&(p.ap>0||!!options.nomadSource);
+ return {ok:turn&&aff.ok,cost,qty:q,maxQty,reason:!turn?'目前不能考古。':aff.missing.join('；')};
 }
 
-export function checkNominate(state, playerIdx, slotIdx = null) {
+
+export function checkNominate(state, playerIdx, slotIdx = null, options={}) {
   const p = state.players[playerIdx];
-  const cost = { influence: 3 };
+  const cost = (options.bribe===true||(options.bribe===undefined&&hasFaction(p,'quowen')&&p.influence<3))?{credits:5}:{influence:Math.max(0,3-(hasFaction(p,'auralis')?1:0))};
+  if(options.offensive)cost.industry=1;
   const slots = state.congressSlots || [];
   const pCount = state.players.length;
   if (state.phase !== 'action' || state.activePlayerIdx !== playerIdx) return { ok: false, cost, reason: '目前不是你的行動回合。' };
@@ -344,8 +336,8 @@ export function checkPlayFaction(state, playerIdx, factionId, mode) {
     if (p.draftDone) return { ok: false, reason: '你已完成開局選陣營。' };
     return { ok: true, reason: '' };
   }
-  if ((state.phase !== 'action' && state.phase !== 'production') || state.activePlayerIdx !== playerIdx) {
-    return { ok: false, reason: '只能在生產階段或自己的行動回合部署陣營卡。' };
+  if (state.phase !== 'action' || state.activePlayerIdx !== playerIdx) {
+    return { ok: false, reason: '只能在自己的行動回合打出派系卡。' };
   }
   if (state.phase === 'action' && p.freeCardUsedThisTurn) {
     return { ok: false, reason: '本回合已使用過 1 次免費戰術打牌，請待下回合再使用。' };
@@ -367,36 +359,24 @@ export function getWarRanking(state) {
     name: p.name,
     colorHex: p.colorHex,
     fleet: p.fleet,
-    power: p.power + (hasEffect(p, 'war_power') ? 1 : 0),
+    power: p.power,
     prestige: p.prestige,
   })).sort((a, b) => b.fleet - a.fleet || b.power - a.power || b.prestige - a.prestige);
 }
 
-export function getConquerableTargets(state, winnerSeat) {
-  const winner = state.players[winnerSeat];
-  if (!winner || winner.fleet < 1) return [];
-  const reachMax = getReachableMaxIndex(state, winnerSeat);
-  const targets = [];
-  for (let s = 0; s <= reachMax; s++) {
-    const sys = state.systems[s];
-    if (!sys || !sys.revealed) continue;
-    for (let pi = 0; pi < sys.planets.length; pi++) {
-      const pl = sys.planets[pi];
-      if (pl.owner !== null && pl.owner !== winnerSeat && !pl.conqueredBy) {
-        const defender = state.players[pl.owner];
-        // Aegis Citadel protects developed starports!
-        if (pl.level === 2 && hasTech(defender, 'aegis_citadel')) continue;
-        targets.push({ sysIdx: s, planetIdx: pi, sysCode: sys.code, planetType: pl.type, ownerSeat: pl.owner, level: pl.level });
-      }
-    }
-  }
-  return targets;
+export function getConquerableTargets(state,winnerSeat,includeEmpty=true) {
+ const p=state.players[winnerSeat];if(!p||p.fleet<1)return [];
+ const targets=[];state.systems.forEach((sys,si)=>{if(!sys.revealed||si>getReachableMaxIndex(state,winnerSeat))return;
+ sys.planets.forEach((pl,pi)=>{if(pl.owner===winnerSeat||pl.conqueredBy!=null||(!includeEmpty&&pl.owner==null)||isProtected(state,pl))return;
+ targets.push({sysIdx:si,planetIdx:pi,sysCode:sys.code,planetType:pl.type,ownerSeat:pl.owner,level:pl.level});});});return targets;
 }
+
 
 export function getLegalActions(state, playerIdx) {
   const actions = [];
   const p = state.players[playerIdx];
   if (!p || state.activePlayerIdx !== playerIdx) return actions;
+  if(state.pendingChoice)return getPendingFactionActions(state,playerIdx).flatMap(a=>['research','retrieve'].includes(a.type)?getActionVariants(state,a):[a]);
 
   if (state.phase === 'draft') {
     if (!p.mulliganDone) {
@@ -450,6 +430,7 @@ export function getLegalActions(state, playerIdx) {
     }
   }
 
+  actions.push(...getFreeFactionActions(state,playerIdx));
   if (p.ap < 1) return actions;
 
   // Colonize & Upgrade
@@ -510,7 +491,7 @@ export function getLegalActions(state, playerIdx) {
   // Always available Supply / Pass
   actions.push({ type: 'supply', playerIdx });
 
-  return actions;
+  return actions.flatMap(a=>['colonize','upgrade','research','trade','retrieve','nominate'].includes(a.type)?getActionVariants(state,a):[a]);
 }
 
 // --- Phase & Turn Transitions ---
@@ -546,27 +527,16 @@ function startProductionPhase(state) {
     p.ap = 3 + bonusAp;
     p.bonusApNextRound = 0;
     p.freeCardUsedThisTurn = false;
-    const creditGain = p.industry + (hasEffect(p, 'prod_credits') ? 1 : 0);
+    const creditGain = p.industry;
     gainResources(p, { credits: creditGain });
     let industryDecayed = false;
-    if (state.round > 1 && p.industry > 1) {
+    if (p.industry > 0) {
       p.industry -= 1;
       industryDecayed = true;
     }
     let extraNote = '';
-    if (hasEffect(p, 'prod_fleet')) {
-      const hasEco = state.systems.some(s =>
-        s.planets.some(pl => pl.owner === p.seat && (pl.type === 'verdant' || pl.type === 'oceanic'))
-      );
-      if (hasEco) {
-        gainResources(p, { fleet: 1 });
-        extraNote += '、陣營補給 +1 艦隊';
-      }
-    }
-    if (hasEffect(p, 'prod_influence')) {
-      gainResources(p, { influence: 1 });
-      extraNote += '、陣營外交 +1 影響力';
-    }
+
+
     items.push({
       seat: p.seat,
       name: p.name,
@@ -580,6 +550,7 @@ function startProductionPhase(state) {
     addLog(state, p.name, p.colorHex, `第 ${state.round} 紀元整備：領取 ${p.ap} 行動點${bonusAp > 0 ? `（含黃金時代 +${bonusAp}）` : ''}、+${creditGain} 金幣${extraNote}。`);
   }
 
+  resolveFactionProduction(state);
   state.phaseReport = {
     type: 'production',
     round: state.round,
@@ -604,10 +575,10 @@ function finishAfterWar(state) {
   const retired = [];
   if (state.round >= 2) {
     for (const p of state.players) {
-      const keepLimit = Math.max(1, p.power + (hasEffect(p, 'war_power') ? 1 : 0));
+      const keepLimit = Math.min(5,p.power+(hasTech(p,'energy_shields')?2:0));
       if (p.fleet > keepLimit) {
         const lost = p.fleet - keepLimit;
-        p.fleet = keepLimit;
+        loseFleet(p,lost);
         retired.push({ name: p.name, colorHex: p.colorHex, lost, keepLimit });
         addLog(state, p.name, p.colorHex, `戰爭階段結束：依軍力保留上限 ${keepLimit} 艘，退役 ${lost} 艘戰艦。`);
       }
@@ -700,7 +671,7 @@ function finishAfterWar(state) {
 
   // Re-order turn order by prestige (highest prestige goes first, tie by seat)
   state.turnOrder = [...state.players]
-    .sort((a, b) => b.prestige - a.prestige || a.seat - b.seat)
+    .sort((a, b) => b.prestige - a.prestige || (b.prestigeStamp||0)-(a.prestigeStamp||0))
     .map(p => p.seat);
 
   state.phaseReport = {
@@ -735,34 +706,22 @@ function resolveGalacticPhase(state) {
     const ranked = getWarRanking(state);
     const first = ranked[0];
     const second = ranked[1];
-    const isSoleWinner = first && first.fleet > 0 && (!second || first.fleet > second.fleet || first.power > second.power);
+    const isSoleWinner = first && (!second || first.fleet > second.fleet || first.power > second.power);
     const p1 = first ? state.players[first.seat] : null;
     let firstReward = 0;
     let secondReward = 0;
 
-    if (first && first.fleet > 0 && p1) {
-      firstReward = state.players.length === 2 ? 2 : 3;
-      gainResources(p1, { prestige: firstReward });
-      let msg = `⚔️ 第 ${state.round} 紀元戰爭：${p1.name}（艦隊 ${first.fleet} · 軍力 ${first.power}）排名第一，+${firstReward} 聲望`;
-
-      if (state.players.length >= 3 && second && second.fleet > 0) {
-        const p2 = state.players[second.seat];
-        secondReward = 1;
-        gainResources(p2, { prestige: 1 });
-        msg += `；${p2.name}（艦隊 ${second.fleet} · 軍力 ${second.power}）第二，+1 聲望`;
-      }
-      addLog(state, '戰爭階段', '#fb7185', `${msg}。`);
-    } else {
-      addLog(state, '戰爭階段', '#94a3b8', `⚔️ 第 ${state.round} 紀元戰爭：全體指揮官皆無在役戰艦，本輪無人獲得戰爭聲望。`);
-    }
-
+    const warRewards=state.players.length===2?[{credits:1,prestige:1}]:state.players.length===3?[{credits:2,prestige:1},{prestige:1}]:[{credits:3,prestige:1},{credits:1,prestige:1},{prestige:1}];
+    const rewards=ranked.map(row=>{const rank=ranked.findIndex(r=>r.fleet===row.fleet&&r.power===row.power);const reward=warRewards[rank]||{};gainResources(state.players[row.seat],reward);return reward;});
+    firstReward=rewards[0]?.prestige||0;secondReward=rewards[1]?.prestige||0;
+    addLog(state,'戰爭階段','#fb7185',ranked.map((r,i)=>`${r.name}：${formatBundle(rewards[i])}`).join('；'));
     const targets = isSoleWinner ? getConquerableTargets(state, first.seat) : [];
     state.phaseReport = {
       type: 'war',
       round: state.round,
       ranked: ranked.map((row, idx) => ({
         ...row,
-        reward: idx === 0 && row.fleet > 0 ? firstReward : (idx === 1 && row.fleet > 0 ? secondReward : 0),
+        reward:rewards[idx]?.prestige||0,
       })),
       isSoleWinner,
       winnerSeat: isSoleWinner ? first.seat : null,
@@ -771,7 +730,7 @@ function resolveGalacticPhase(state) {
       conquerNote: null,
     };
 
-    if (isSoleWinner && targets.length > 0) {
+    if (isSoleWinner && (targets.length > 0 || hasFaction(p1,'drorda'))) {
       state.phase = 'war_conquer';
       state.activePlayerIdx = first.seat;
       state.warConquerState = { winnerSeat: first.seat, targetsCount: targets.length };
@@ -793,7 +752,10 @@ function resolveGalacticPhase(state) {
   finishAfterWar(state);
 }
 
-function advanceTurn(state, previousPlayerIdx) {
+function advanceTurn(state, previousPlayerIdx, complete=false) {
+  syncFactionStrength(state);
+  if(state.pendingChoice)return;
+  if(state.phase==='action'&&!complete){state.pendingChoice={type:'afterAction',playerIdx:previousPlayerIdx,resume:'turn'};return;}
   if (state.phase === 'draft') {
     const nextPos = state.activeTurnPos + 1;
     if (nextPos < state.turnOrder.length) {
@@ -832,7 +794,7 @@ function advanceTurn(state, previousPlayerIdx) {
 
 // --- Action Executor ---
 
-export function applyAction(state, action) {
+function applyCoreAction(state, action) {
   const pIdx = action.playerIdx;
   const p = state.players[pIdx];
   if (!p) return { ok: false, error: '無效的玩家座位。' };
@@ -876,7 +838,9 @@ export function applyAction(state, action) {
     pl.level = 0;
     pl.conqueredBy = pIdx;
     p.conqueredCount = (p.conqueredCount || 0) + 1;
-    const note = `⚔️ 霸主「${p.name}」派遣 1 艘戰艦佔領 ${prevOwner.name} 位於 ${sys.code} 的「${pType.name}」，原持有者失去控制權！`;
+    acquiredPlanet(state,p,pl);
+    if(hasFaction(p,'gnox'))gainResources(p,{credits:3});
+    const note = `⚔️ 霸主「${p.name}」派遣 1 艘戰艦佔領 ${prevOwner?.name||'空置星球'} 位於 ${sys.code} 的「${pType.name}」，原持有者失去控制權！`;
     addLog(state, p.name, p.colorHex, note);
     if (state.phaseReport && state.phaseReport.type === 'war') {
       state.phaseReport.conquerNote = note;
@@ -897,6 +861,7 @@ export function applyAction(state, action) {
     if (state.phase !== 'war_conquer' || state.activePlayerIdx !== pIdx) {
       return { ok: false, error: '目前不在霸主佔領決策階段。' };
     }
+    if(hasFaction(p,'drorda'))gainResources(p,{credits:2,prestige:1});
     addLog(state, p.name, p.colorHex, '霸主選擇本輪不發動星球佔領。');
     if (state.phaseReport && state.phaseReport.type === 'war') {
       state.phaseReport.conquerNote = `霸主「${p.name}」選擇本輪不發動星球佔領。`;
@@ -944,8 +909,9 @@ export function applyAction(state, action) {
     p.alliance.push(action.factionId);
     p.draftDone = true;
     gainResources(p, faction.debut);
+    resolveFactionDebut(state,p,action.factionId);
     addLog(state, p.name, p.colorHex, `選定首席陣營「${faction.name}」，獲得登場獎勵：${formatBundle(faction.debut)}。`);
-    advanceTurn(state, pIdx);
+    if(state.pendingChoice)state.pendingChoice.resume='draft';else advanceTurn(state, pIdx);
     return { ok: true, toast: `${p.name} 選定 ${faction.name}` };
   }
 
@@ -957,6 +923,7 @@ export function applyAction(state, action) {
     p.alliance.push(action.factionId);
     if (state.phase === 'action') p.freeCardUsedThisTurn = true;
     gainResources(p, faction.debut);
+    resolveFactionDebut(state,p,action.factionId);
     addLog(state, p.name, p.colorHex, `【免費戰術】招募「${faction.name}」加入聯盟，獲得：${formatBundle(faction.debut)}。`);
     return { ok: true, toast: `${p.name} 招募 ${faction.name}` };
   }
@@ -989,7 +956,7 @@ export function applyAction(state, action) {
   }
 
   if (action.type === 'colonize') {
-    const chk = checkColonize(state, pIdx, action.sysIdx, action.planetIdx, action.adaptCardId || null);
+    const chk = checkColonize(state, pIdx, action.sysIdx, action.planetIdx, action.adaptCardId || null,action);
     if (!chk.ok) return { ok: false, error: chk.reason };
     const sys = state.systems[action.sysIdx];
     const pl = sys.planets[action.planetIdx];
@@ -1001,25 +968,29 @@ export function applyAction(state, action) {
       p.hand = p.hand.filter(id => id !== discardId);
       state.discardPile = state.discardPile || [];
       state.discardPile.push(discardId);
+      p.freeCardUsedThisTurn=true;
       adaptNote = `棄置手牌「${f ? f.name : discardId}」提供一次性適應，`;
     }
+    const alreadyInSystem=sys.planets.some(x=>x.owner===pIdx);
     spendResources(p, chk.cost);
     p.ap -= 1;
     pl.owner = pIdx;
     pl.level = 1;
     gainResources(p, pl.reward);
+    acquiredPlanet(state,p,pl);
+    if(action.curiosity)gainResources(p,{research:1});
+    if(action.warrior)gainResources(p,{relics:1,prestige:1});
+    if(hasFaction(p,'wudu')&&alreadyInSystem)gainResources(p,{relics:1});
+    if(hasFaction(p,'sojourner'))state.pendingChoice={type:'nomadic',playerIdx:pIdx,resume:'turn',newPlanet:{sysIdx:action.sysIdx,planetIdx:action.planetIdx}};
     let extra = '';
-    if (hasEffect(p, 'colonize_prestige')) {
-      gainResources(p, { prestige: 1 });
-      extra = '（陣營能力 +1 聲望）';
-    }
+
     addLog(state, p.name, p.colorHex, `${adaptNote}花費 ${chk.cost.credits} 金幣在 ${sys.code} ${sys.name} 的「${pType.name}」建立據點，獲得 ${pl.label}${extra}。`);
     advanceTurn(state, pIdx);
     return { ok: true, toast: `${p.name} 建立${pType.name}據點` };
   }
 
   if (action.type === 'upgrade') {
-    const chk = checkUpgrade(state, pIdx, action.sysIdx, action.planetIdx);
+    const chk = checkUpgrade(state, pIdx, action.sysIdx, action.planetIdx,action);
     if (!chk.ok) return { ok: false, error: chk.reason };
     const sys = state.systems[action.sysIdx];
     const pl = sys.planets[action.planetIdx];
@@ -1027,17 +998,16 @@ export function applyAction(state, action) {
     spendResources(p, chk.cost);
     p.ap -= 1;
     pl.level = 2;
-    gainResources(p, { prestige: 2, industry: 1 });
+    gainResources(p, {prestige:1,...(action.developReward==='influence'?{influence:1}:{credits:1,industry:1})});
+    if(action.subterranean)gainResources(p,{industry:1,relics:1});
+    if(hasFaction(p,'usud')&&pl.type==='barren')gainResources(p,{industry:2});
+    if(hasFaction(p,'morosol')&&['volcanic','desert'].includes(pl.type))gainResources(p,{industry:1,research:1});
+    if(hasFaction(p,'haiqarim')&&pl.type==='volcanic')gainResources(p,{fleet:1,relics:1});
+    if(hasTech(p,'ai_complex'))gainResources(p,{industry:1,fleet:2});
     let extra = '';
-    if (hasEffect(p, 'upgrade_discount')) {
-      gainResources(p, { influence: 1 });
-      extra += '、陣營星港 +1 影響力';
-    }
-    if (hasEffect(p, 'upgrade_prestige')) {
-      gainResources(p, { prestige: 1 });
-      extra += '、陣營能力 +1 聲望';
-    }
-    addLog(state, p.name, p.colorHex, `花費 ${chk.cost.credits} 金幣將 ${sys.code}「${pType.name}」升級為星港，獲得 +2 聲望、+1 產能${extra}。`);
+
+
+    addLog(state, p.name, p.colorHex, `花費 ${chk.cost.credits} 金幣將 ${sys.code}「${pType.name}」升級為星港，獲得 +1 聲望與所選發展獎勵${extra}。`);
     advanceTurn(state, pIdx);
     return { ok: true, toast: `${p.name} 升級星港完成` };
   }
@@ -1054,44 +1024,46 @@ export function applyAction(state, action) {
     anom.revealedName = anom._hidden.name;
     anom.revealedLabel = anom._hidden.label;
     gainResources(p, anom._hidden.reward);
+    if(hasFaction(p,'celestavis'))gainResources(p,{research:1});
+    if(hasFaction(p,'sojourner'))gainResources(p,{credits:3});
+    if(hasTech(p,'subspace_sensor'))gainResources(p,{relics:1,research:1});
     let extra = '';
     if (hasTech(p, 'deep_scanner')) {
       gainResources(p, { research: 1 });
       extra += '、深空掃描 +1 發現';
     }
-    if (hasEffect(p, 'explore_bonus')) {
-      gainResources(p, { credits: 1, prestige: 1 });
-      extra += '、陣營探索 +1 金幣 +1 聲望';
-    }
+
     addLog(state, p.name, p.colorHex, `派遣 1 艦隊探索 ${sys.code} ${sys.name}，發現「${anom.revealedName}」：${anom.revealedLabel}${extra}。`);
     advanceTurn(state, pIdx);
     return { ok: true, toast: `${p.name} 發現 ${anom.revealedName}` };
   }
 
   if (action.type === 'research') {
-    const chk = checkResearch(state, pIdx, action.techId, action.payMode || 'standard');
+    const chk = checkResearch(state, pIdx, action.techId, action.payMode || 'standard',action);
     if (!chk.ok) return { ok: false, error: chk.reason };
     const tech = getTechById(action.techId);
     spendResources(p, chk.cost);
-    p.ap -= 1;
+    if(!action.nomadSource)p.ap -= 1;
     p.techs.push(tech.id);
     gainResources(p, tech.instant);
+    if(tech.id==='quantum_archive')gainResources(p,action.xenology==='relics'?{relics:1}:{influence:2});
+    if(tech.id==='ocean_ecology')gainResources(p,{prestige:ownedPlanets(state,p).filter(x=>['oceanic','verdant'].includes(x.type)).length});
+    if(tech.id==='xenobiology')gainResources(p,{prestige:new Set(ownedPlanets(state,p).map(x=>x.type)).size});
+    if(tech.id==='cloaking_cruiser')state.players.filter(r=>r.seat!==pIdx).forEach(r=>loseFleet(r,2));
+    if(tech.id==='space_telescope')state.systems[0].anomalies.push(...[0,1].map(i=>({id:`private_${pIdx}_${i}`,privateSeat:pIdx,x:30+i*40,y:50,claimedBy:null,_hidden:JSON.parse(JSON.stringify(ANOMALY_POOL[Math.floor(Math.random()*ANOMALY_POOL.length)]))})));
+    if(tech.id==='psionic_connection')gainResources(p,{prestige:action.psionicSpend||0});
+    if(action.mastermind)gainResources(p,{fleet:2,research:1});
+    if(tech.advanced&&hasFaction(p,'ophrellic'))gainResources(p,{influence:1});
     let extra = '';
-    if (hasEffect(p, 'research_discount')) {
-      gainResources(p, { prestige: 1 });
-      extra += '、陣營研發 +1 聲望';
-    }
-    if (hasEffect(p, 'research_bonus_research')) {
-      gainResources(p, { research: 1 });
-      extra += '、陣營研發 +1 發現';
-    }
+
+
     addLog(state, p.name, p.colorHex, `花費 ${formatBundle(chk.cost)} 研發「${tech.name}」，獲得 ${formatBundle(tech.instant)}${extra}。`);
     advanceTurn(state, pIdx);
     return { ok: true, toast: `${p.name} 研發 ${tech.name}` };
   }
 
   if (action.type === 'trade') {
-    const chk = checkTrade(state, pIdx, action.contractId);
+    const chk = checkTrade(state, pIdx, action.contractId,action);
     if (!chk.ok) return { ok: false, error: chk.reason };
     const contract = getContractById(action.contractId);
     spendResources(p, chk.cost);
@@ -1103,15 +1075,14 @@ export function applyAction(state, action) {
       tSlot.cubeSources.push('貿易');
     }
     gainResources(p, contract.gain);
+    if(hasFaction(p,'mobesus'))gainResources(p,{credits:1});
+    if(hasFaction(p,'mazarfa'))gainResources(p,{credits:2*ownedPlanets(state,p).filter(x=>x.type==='desert').length});
+    if(action.diplomatic)gainResources(p,{[action.diplomatic]:1});
+    if(action.crafts)gainResources(p,{prestige:1});
+    if(action.blackMarket)gainResources(p,{relics:1});
     let extra = '';
-    if (hasTech(p, 'galactic_charter')) {
-      gainResources(p, { credits: 1 });
-      extra += '、貿易憲章 +1 金幣';
-    }
-    if (hasEffect(p, 'trade_prestige')) {
-      gainResources(p, { prestige: 1 });
-      extra += '、陣營貿易 +1 聲望';
-    }
+
+
     addLog(state, p.name, p.colorHex, `執行「${contract.name}」（支付 ${formatBundle(chk.cost)}），獲得 ${formatBundle(contract.gain)}${extra}。`);
     advanceTurn(state, pIdx);
     return { ok: true, toast: `${p.name} 完成 ${contract.name}` };
@@ -1132,26 +1103,28 @@ export function applyAction(state, action) {
   }
 
   if (action.type === 'retrieve') {
-    const chk = checkRetrieve(state, pIdx);
+    const chk = checkRetrieve(state, pIdx,action.qty||1,action);
     if (!chk.ok) return { ok: false, error: chk.reason };
     spendResources(p, chk.cost);
-    p.ap -= 1;
-    if (state.pendingTransferCubes) state.pendingTransferCubes.retrieve.push(pIdx);
-    gainResources(p, { relics: 1, prestige: 1 });
+    if(!action.nomadSource){p.ap -= 1;if(state.pendingTransferCubes)state.pendingTransferCubes.retrieve.push(pIdx);}
+    gainResources(p,{relics:chk.qty});
+    if(action.fanatic)gainResources(p,{influence:2});
     const retTarget = getContractById(state.tradeSlots?.[1]?.id)?.name || '第2張貿易卡';
-    addLog(state, p.name, p.colorHex, `執行「考古」花費 ${chk.cost.credits} 金幣、1 發現，獲得 +1 文物、+1 聲望（方塊將於星際階段轉移至「${retTarget}」）。`);
+    addLog(state, p.name, p.colorHex, `執行「考古」花費 ${chk.cost.credits} 金幣、1 發現，獲得 ${chk.qty} 文物（方塊將於星際階段轉移至「${retTarget}」）。`);
     advanceTurn(state, pIdx);
     return { ok: true, toast: `${p.name} 考古 +1 文物` };
   }
 
   if (action.type === 'nominate') {
-    const chk = checkNominate(state, pIdx, action.slotIndex ?? null);
+    const chk = checkNominate(state, pIdx, action.slotIndex ?? null,action);
     if (!chk.ok) return { ok: false, error: chk.reason };
     const slot = state.congressSlots[chk.slotIndex];
     spendResources(p, chk.cost);
     p.ap -= 1;
     slot.owner = pIdx;
     gainResources(p, { prestige: slot.reward });
+    if(hasFaction(p,'celestavis'))gainResources(p,{prestige:Math.floor(p.techs.length/2)});
+    if(action.offensive)gainResources(p,{fleet:3,prestige:1});
     addLog(state, p.name, p.colorHex, `執行「銀河議會提名」花費 3 影響力，佔領席位 #${slot.index + 1} 並獲得 +${slot.reward} 聲望。`);
     advanceTurn(state, pIdx);
     return { ok: true, toast: `${p.name} 議會提名 +${slot.reward} 聲望` };
@@ -1163,9 +1136,9 @@ export function applyAction(state, action) {
     }
     p.ap -= 1;
     if (state.pendingTransferCubes) state.pendingTransferCubes.supply.push(pIdx);
-    gainResources(p, { credits: 2, fleet: 1 });
+    gainResources(p,{credits:hasFaction(p,'scythe')?2:1});
     const supTarget = getContractById(state.tradeSlots?.[2]?.id)?.name || '第3張貿易卡';
-    addLog(state, p.name, p.colorHex, `執行「休整補給／拾荒」，獲得 +2 金幣、+1 艦隊（方塊將於星際階段轉移至「${supTarget}」）。`);
+    addLog(state, p.name, p.colorHex, `執行「休整補給／拾荒」，獲得拾荒金錢（方塊將於星際階段轉移至「${supTarget}」）。`);
     advanceTurn(state, pIdx);
     return { ok: true, toast: `${p.name} 休整補給` };
   }
@@ -1179,31 +1152,25 @@ export function computeScoring(state) {
   const rows = state.players.map(p => {
     const counts = getPlayerOutpostCounts(state, p.seat);
     const prestigePts = p.prestige;
-    const outpostPts = counts.outposts * 2;
-    const starportPts = counts.starports * 4;
-    const relicPts = p.relics * 2;
-    const techPts = p.techs.reduce((sum, tid) => {
-      const t = getTechById(tid);
-      return sum + (t ? t.vp : 0);
-    }, 0);
-
-    // Scoring Ideology: custom designated ideology overrides Chief Faction ideology
-    const chief = p.alliance.length ? getFactionById(p.alliance[0]) : null;
-    const activeIdeo = p.customIdeology || (chief ? chief.ideology : null);
+    const outpostPts = counts.outposts;
+    const starportPts = counts.starports * 2;
+    const relicPts = p.relics;
+    const techPts = 0;
+    const activeIdeo = getMajorIdeology(p);
     let ideologyPts = 0;
     let ideologyLabel = '無';
     if (activeIdeo) {
       const idObj = IDEOLOGIES[activeIdeo];
       ideologyLabel = (idObj ? idObj.name : activeIdeo) + (p.customIdeology ? '（指定）' : '');
-      if (activeIdeo === 'science') ideologyPts = p.techs.length * 2;
-      else if (activeIdeo === 'industry') ideologyPts = counts.starports * 3;
-      else if (activeIdeo === 'explore') ideologyPts = p.relics + p.exploredCount;
-      else if (activeIdeo === 'military') ideologyPts = (p.conqueredCount || 0) * 2 + Math.floor(p.power / 2) * 2 + Math.floor(p.fleet / 2);
-      else if (activeIdeo === 'diplomacy') ideologyPts = Math.floor(p.prestige / 3) + Math.floor(p.influence / 2);
+      if (activeIdeo === 'science') ideologyPts = p.techs.filter(id=>getTechById(id)?.advanced).length;
+      else if (activeIdeo === 'industry') ideologyPts = counts.starports;
+      else if (activeIdeo === 'explore') ideologyPts = Math.floor(p.relics/2);
+      else if (activeIdeo === 'military') ideologyPts = state.systems.flatMap(s=>s.planets).filter(pl=>pl.conqueredBy===p.seat).length+Math.floor(p.power/2);
+      else if (activeIdeo === 'diplomacy') ideologyPts = Math.floor(p.prestige/4);
     }
 
     // Celestial Senate extra alliance bonus
-    let factionBonusPts = 0;
+    let factionBonusPts = hasTech(p,'galactic_network')?counts.outposts+counts.starports*2:0;
     if (hasEffect(p, 'prod_influence')) {
       factionBonusPts += p.alliance.length;
     }
@@ -1228,10 +1195,179 @@ export function computeScoring(state) {
       ideologyPts,
       factionBonusPts,
       creditsTie: p.credits,
+      prestigeStamp:p.prestigeStamp||0,
       total,
     };
   });
 
-  rows.sort((a, b) => b.total - a.total || b.prestigePts - a.prestigePts || b.creditsTie - a.creditsTie);
+  rows.sort((a, b) => b.total - a.total || b.prestigePts - a.prestigePts || b.prestigeStamp - a.prestigeStamp);
   return rows.map((r, i) => ({ ...r, rank: i + 1 }));
+}
+
+// Official faction lifecycle and explicit paid options.
+export function ownedPlanets(state,p){return state.systems.flatMap(s=>s.planets).filter(pl=>pl.owner===p.seat||pl.conqueredBy===p.seat);}
+export function getMajorIdeology(p){
+ if(p.customIdeology)return p.customIdeology;
+ const counts={};for(const fid of p.alliance){const id=getFactionById(fid)?.ideology;if(id)counts[id]=(counts[id]||0)+1;}
+ const high=Math.max(0,...Object.values(counts)),winners=Object.keys(counts).filter(k=>counts[k]===high);
+ if(winners.length===1)return winners[0];
+ return null;
+}
+export function syncFactionStrength(state){for(const p of state.players){
+ p.basePower??=p.power||0;
+ p.deployedFleetCount=state.systems.flatMap(s=>s.planets).filter(pl=>pl.conqueredBy===p.seat).length;
+ let bonus=0;
+ if(hasFaction(p,'haiqarim'))bonus+=Math.min(3,Math.floor(p.relics/2));
+ if(hasFaction(p,'slasher'))bonus+=Math.floor(p.fleet/2);
+ if(hasFaction(p,'mutant'))bonus+=Math.floor(new Set(ownedPlanets(state,p).map(pl=>pl.type)).size/2);
+ p.factionPowerBonus=bonus;p.power=Math.min(12,p.basePower+bonus);
+}}
+function loseFleet(p,n){const loss=Math.min(p.fleet,n);p.fleet-=loss;if(loss>0&&hasFaction(p,'feimur-v5'))gainResources(p,{credits:2});return loss;}
+function acquiredPlanet(state,p,pl){
+ if(pl.type==='oceanic'&&hasFaction(p,'mersoma'))gainResources(p,{influence:1});
+ if(pl.type==='desert'&&hasFaction(p,'inaam'))gainResources(p,{relics:1});
+}
+export function isProtected(state,pl){
+ if(pl.conqueredBy!=null)return true;
+ if(pl.owner==null)return false;
+ const p=state.players[pl.owner];
+ if(p.fleet>=getPlayerOutpostCounts(state,p.seat).total)return true;
+ if(pl.level===2&&hasTech(p,'aegis_citadel'))return true;
+ if(hasTech(p,'water_dome')&&['oceanic','arctic'].includes(pl.type))return true;
+ return hasFaction(p,'yojima')&&['verdant','desert'].includes(pl.type);
+}
+function resolveFactionDebut(state,p,id){
+ const gains={ophrellic:{relics:2,research:1},voicavus:{industry:p.techs.length},vlandeur:{influence:2},drorda:{power:1},bjordolf:{power:1},dhafizah:{influence:1,prestige:1},ujamba:{relics:1,industry:1},ichorpion:{influence:1}};
+ if(gains[id])gainResources(p,gains[id]);
+ if(id==='pholtar'){const n=getPlayerOutpostCounts(state,p.seat).outposts;gainResources(p,{credits:n,research:n});}
+ if(id==='quowen')for(const other of state.players)if(other.seat!==p.seat)loseFleet(other,1);
+ if(id==='ichorpion')for(const other of state.players)if(other.seat!==p.seat)other.influence=Math.max(0,other.influence-1);
+ if(id==='shrynix')state.pendingChoice={type:'surprise',playerIdx:p.seat,resume:'stay'};
+ syncFactionStrength(state);
+}
+function resolveFactionProduction(state){
+ const changes=state.players.map(p=>{const planets=ownedPlanets(state,p),g={};const add=(k,n)=>g[k]=(g[k]||0)+n;
+ if(hasFaction(p,'legarchaea'))add('credits',2*planets.filter(x=>x.type==='oceanic').length);
+ if(hasFaction(p,'vlandeur'))add('prestige',Math.floor(p.relics/3));
+ if(hasFaction(p,'zahaleon'))add('fleet',getPlayerOutpostCounts(state,p.seat).starports);
+ if(hasFaction(p,'bjordolf'))add('industry',Math.floor(p.fleet/2));
+ if(hasFaction(p,'mutant')&&p.industry===0){add('fleet',2);add('research',1);}
+ if(hasFaction(p,'morosol'))add('industry',planets.filter(x=>x.type==='volcanic').length);
+ if(hasFaction(p,'wudu'))add('research',planets.filter(x=>x.type==='verdant').length);
+ if(hasFaction(p,'guliee'))add('research',Math.floor(p.industry/3));
+ return g;});
+ const attacks=state.players.map(p=>state.players.filter(other=>other.seat!==p.seat&&hasFaction(other,'z-qhikeox')).length);
+ // Separate simultaneous loss events, so Recycling Protocols triggers once per attacking faction.
+ state.players.forEach((p,i)=>{for(let n=0;n<attacks[i];n++)loseFleet(p,1);gainResources(p,changes[i]);if(Object.values(changes[i]).some(Boolean))addLog(state,p.name,p.colorHex,`生產結束派系能力：${formatBundle(changes[i])}`);});
+ syncFactionStrength(state);
+}
+const EXCHANGES={
+ credit_industry:{label:'支付 2 金錢，獲得 1 生產力',cost:{credits:2},gain:{industry:1}},
+ research_credit:{label:'支付 1 發現，獲得 1 金錢',cost:{research:1},gain:{credits:1}},
+ influence_credit:{label:'支付 1 影響力，獲得 1 金錢',cost:{influence:1},gain:{credits:1}},
+ shapeshift:{faction:'inor-xelids',label:'變形戰艦：1 發現換 2 戰艦',cost:{research:1},gain:{fleet:2}},
+ pragmatic:{faction:'mobesus',label:'務實交易：1 文物換 5 金錢',cost:{relics:1},gain:{credits:5}},
+ charity:{faction:'cheiki',label:'慷慨捐助：5 金錢換 1 影響力、1 聲望',cost:{credits:5},gain:{influence:1,prestige:1}},
+ mechanic:{faction:'mazarfa',label:'機械師：1 生產力換 1 金錢',cost:{industry:1},gain:{credits:1}},
+ lithoid:{faction:'guliee',label:'岩質體：1 發現換 2 金錢',cost:{research:1},gain:{credits:2}},
+ pirate:{faction:'gnox',label:'海盜：1 戰艦換 2 金錢',cost:{fleet:1},gain:{credits:2}},
+ matrix:{faction:'slasher',label:'基地矩陣：1 生產力換 1 戰艦',cost:{industry:1},gain:{fleet:1}},
+ resonance:{faction:'ichorpion',label:'心靈共振：2 發現換 1 文物',cost:{research:2},gain:{relics:1}}
+};
+export function getFreeFactionActions(state,idx){
+ const p=state.players[idx];if(state.phase!=='action'||state.activePlayerIdx!==idx||(state.pendingChoice&&state.pendingChoice.type!=='afterAction')||(p.ap<1&&state.pendingChoice?.type!=='afterAction'))return [];
+ const actions=[];
+ for(const [id,e] of Object.entries(EXCHANGES))if((!e.faction||hasFaction(p,e.faction))&&canAfford(p,e.cost).ok&&Object.entries(e.gain).some(([k])=>p[k]<({credits:12,industry:12,fleet:5}[k]??Infinity)))actions.push({type:'free_exchange',playerIdx:idx,exchange:id,label:e.label,cost:e.cost,gain:e.gain});
+ if(hasFaction(p,'ghusama')&&p.credits>=2){} // Black Market is an optional Trade rider, not a Free action.
+ if(hasFaction(p,'scythe')&&p.fleet>=3)for(const t of getConquerableTargets(state,idx))actions.push({type:'swarm',playerIdx:idx,sysIdx:t.sysIdx,planetIdx:t.planetIdx,label:`群湧：付 3 戰艦佔領 ${t.sysCode} ${PLANET_TYPES[t.planetType].name}，得 1 金錢`});
+ return actions;
+}
+export function getPendingFactionActions(state,idx){
+ const pending=state.pendingChoice,p=state.players[idx];if(!pending||pending.playerIdx!==idx)return [];
+ const out=[{type:'skip_faction_choice',playerIdx:idx,label:pending.type==='afterAction'?'結束此回合':'不使用這次能力，繼續'}];
+ if(pending.type==='afterAction'){out.push(...getFreeFactionActions(state,idx));if(!p.freeCardUsedThisTurn)for(const factionId of p.hand)for(const [mode,type] of [['recruit','recruit_faction'],['support','support_faction'],['ideology','set_ideology']])if(checkPlayFaction(state,idx,factionId,mode).ok)out.push({type,playerIdx:idx,factionId,label:`${mode==='recruit'?'招募':mode==='support'?'棄牌支援':'指定理念'}：${getFactionById(factionId).name}`});return out;}
+ if(pending.type==='surprise')for(const t of getConquerableTargets(state,idx))out.push({type:'surprise_conquer',playerIdx:idx,sysIdx:t.sysIdx,planetIdx:t.planetIdx,label:`突襲：付 1 戰艦佔領 ${t.sysCode} ${PLANET_TYPES[t.planetType].name}`});
+ if(pending.type==='nomadic')state.systems.forEach((sys,si)=>sys.planets.forEach((pl,pi)=>{if(pl.owner!==idx||pl.level!==1||(pending.newPlanet?.sysIdx===si&&pending.newPlanet?.planetIdx===pi))return;const source={sysIdx:si,planetIdx:pi};
+ out.push({type:'nomadic_remove',playerIdx:idx,nomadSource:source,label:`遊牧：只收回 ${sys.code} ${PLANET_TYPES[pl.type].name} 的方塊，不執行額外行動`});
+ for(const t of TECHS)for(const mode of ['standard','alt']){const a={type:'research',playerIdx:idx,techId:t.id,payMode:mode,nomadSource:source};if(checkResearch(state,idx,t.id,mode,a).ok)out.push({...a,label:`遊牧：收回 ${sys.code} ${PLANET_TYPES[pl.type].name} 方塊，研發 ${t.name}（${mode==='alt'?'發現':'金錢'}）`});}
+ const a={type:'retrieve',playerIdx:idx,qty:1,nomadSource:source};if(checkRetrieve(state,idx,1,a).ok)out.push({...a,label:`遊牧：收回 ${sys.code} ${PLANET_TYPES[pl.type].name} 方塊，考古 1 文物`});
+ }));return out;
+}
+export function getActionVariants(state,action){
+ const p=state.players[action.playerIdx];if(!p)return [];
+ let out=[{...action}];const choices=(key,values)=>out=out.flatMap(a=>values.map(v=>({...a,[key]:v})));
+ const has=id=>hasFaction(p,id);
+ if(action.type==='colonize'){if(has('human'))choices('curiosity',[false,true]);if(has('yojima'))choices('warrior',[false,true]);}
+ if(action.type==='upgrade'){choices('developReward',['influence','industry']);if(has('feimur-v5'))choices('industryPayment',[false,true]);if(has('picocivis'))choices('subterranean',[false,true]);}
+ if(action.type==='research'){if(has('collective'))choices('mastermind',[false,true]);if(action.techId==='quantum_archive')choices('xenology',['influence','relics']);if(action.techId==='psionic_connection')choices('psionicSpend',Array.from({length:p.influence+1},(_,i)=>i));}
+ if(action.type==='trade'){if(has('human'))choices('diplomatic',[null,'influence','prestige']);if(has('ujamba'))choices('crafts',[null,'research','industry']);if(has('ghusama'))choices('blackMarket',[false,true]);}
+ if(action.type==='retrieve'&&has('inaam'))choices('fanatic',[false,true]);
+ if(action.type==='nominate'){if(has('quowen'))choices('bribe',[false,true]);if(has('ikhnopede'))choices('offensive',[false,true]);}
+ return out.filter(a=>checkAction(state,a).ok).map(a=>({...a,label:describeAction(state,a)}));
+}
+export function checkAction(state,a){
+ const i=a.playerIdx;
+ if(a.type==='colonize')return checkColonize(state,i,a.sysIdx,a.planetIdx,a.adaptCardId||null,a);
+ if(a.type==='upgrade')return checkUpgrade(state,i,a.sysIdx,a.planetIdx,a);
+ if(a.type==='research')return checkResearch(state,i,a.techId,a.payMode||'standard',a);
+ if(a.type==='trade')return checkTrade(state,i,a.contractId,a);
+ if(a.type==='retrieve')return checkRetrieve(state,i,a.qty||1,a);
+ if(a.type==='nominate')return checkNominate(state,i,a.slotIndex??null,a);
+ return {ok:true};
+}
+export function describeAction(state,a){
+ const names={colonize:'殖民',upgrade:'發展',research:'研發',trade:'貿易',retrieve:'考古',nominate:'提名'};
+ const bits=[names[a.type]||a.type];
+ if(a.techId)bits.push(getTechById(a.techId)?.name);
+ for(const [k,text] of Object.entries({curiosity:'好奇心：+1 發現',warrior:'戰士傳統：+1 文物、1 聲望',industryPayment:'改付 2 生產力',subterranean:'地下殖民地：+1 生產力、1 文物',mastermind:'集體智慧：+2 戰艦、1 發現',blackMarket:'黑市：+1 文物',fanatic:'狂熱：+2 影響力',bribe:'賄賂：改付 5 金錢',offensive:'政治攻勢：+3 戰艦、1 聲望'}))if(a[k])bits.push(text);
+ if(a.developReward)bits.push(a.developReward==='influence'?'獲得 1 影響力':'獲得 1 金錢與 1 生產力');
+ if(a.diplomatic)bits.push('外交手腕：+1 '+RESOURCE_LABELS[a.diplomatic]);
+ if(a.crafts)bits.push('工藝：支付 1 '+RESOURCE_LABELS[a.crafts]+'，得 1 聲望');
+ if(a.xenology)bits.push(a.xenology==='relics'?'獲得 1 文物':'獲得 2 影響力');
+ if(a.psionicSpend)bits.push(`靈能連結：追加 ${a.psionicSpend} 影響力換聲望`);
+ const chk=checkAction(state,a);if(chk.cost)bits.push('支付 '+formatBundle(chk.cost));return bits.join(' · ');
+}
+const RESOURCE_LABELS={influence:'影響力',prestige:'聲望',research:'發現',industry:'生產力'};
+function validateOptions(state,a){
+ const p=state.players[a.playerIdx],requirements={curiosity:'human',warrior:'yojima',industryPayment:'feimur-v5',subterranean:'picocivis',mastermind:'collective',diplomatic:'human',crafts:'ujamba',blackMarket:'ghusama',fanatic:'inaam',bribe:'quowen',offensive:'ikhnopede'};
+ for(const [key,id] of Object.entries(requirements))if(a[key]&&!hasFaction(p,id))return '聯盟沒有這項能力。';
+ if(a.diplomatic&&!['influence','prestige'].includes(a.diplomatic))return '外交獎勵無效。';
+ if(a.crafts&&!['research','industry'].includes(a.crafts))return '工藝支付資源無效。';
+ if(a.psionicSpend!=null&&(!Number.isInteger(a.psionicSpend)||a.psionicSpend<0||a.psionicSpend>p.influence||a.techId!=='psionic_connection'))return '靈能連結支付無效。';
+ if(a.nomadSource){const pl=state.systems[a.nomadSource.sysIdx]?.planets[a.nomadSource.planetIdx];if(state.pendingChoice?.type!=='nomadic'||state.pendingChoice.playerIdx!==p.seat||!pl||pl.owner!==p.seat||pl.level!==1||(state.pendingChoice.newPlanet?.sysIdx===a.nomadSource.sysIdx&&state.pendingChoice.newPlanet?.planetIdx===a.nomadSource.planetIdx))return '無效的遊牧方塊（不可使用已發展或剛殖民的星球）。';}
+ return '';
+}
+function conquerPlanet(state,p,a){
+ const pl=state.systems[a.sysIdx].planets[a.planetIdx];pl.owner=null;pl.level=0;pl.conqueredBy=p.seat;
+ acquiredPlanet(state,p,pl);if(hasFaction(p,'gnox'))gainResources(p,{credits:3});
+}
+export function applyAction(state,action){
+ const p=state.players[action.playerIdx];if(!p)return {ok:false,error:'玩家不存在。'};
+ if(!action.type.startsWith('confirm_')&&state.activePlayerIdx!==p.seat)return {ok:false,error:'目前不是你的回合。'};
+ syncFactionStrength(state);
+ const error=validateOptions(state,action);if(error)return {ok:false,error};
+ const pending=state.pendingChoice;
+ if(pending && !(pending.type==='afterAction'&&['free_exchange','swarm','recruit_faction','support_faction','set_ideology'].includes(action.type)) && !['skip_faction_choice','surprise_conquer'].includes(action.type)&&!action.nomadSource)return {ok:false,error:'請先完成角色待選效果。'};
+ if(action.type==='skip_faction_choice'||action.type==='surprise_conquer'){
+  if(!pending||pending.playerIdx!==p.seat)return {ok:false,error:'沒有待選角色效果。'};
+  if(action.type==='surprise_conquer'){
+   if(pending.type!=='surprise'||!getConquerableTargets(state,p.seat).some(t=>t.sysIdx===action.sysIdx&&t.planetIdx===action.planetIdx))return {ok:false,error:'突襲目標無效。'};
+   p.fleet--;conquerPlanet(state,p,action);
+  }
+  state.pendingChoice=null;if(pending.resume==='post')state.pendingChoice={type:'afterAction',playerIdx:p.seat,resume:'turn'};else if(pending.resume==='draft'||pending.resume==='turn')advanceTurn(state,p.seat,pending.type==='afterAction');
+  syncFactionStrength(state);return {ok:true,toast:'角色效果已處理'};
+ }
+ if(action.type==='free_exchange'){
+  const legal=getFreeFactionActions(state,p.seat).find(a=>a.type===action.type&&a.exchange===action.exchange);if(!legal)return {ok:false,error:'無法進行此兌換。'};
+  const e=EXCHANGES[action.exchange];spendResources(p,e.cost);gainResources(p,e.gain);syncFactionStrength(state);addLog(state,p.name,p.colorHex,e.label);return {ok:true,toast:e.label};
+ }
+ if(action.type==='swarm'){
+  if(!getFreeFactionActions(state,p.seat).some(a=>a.type==='swarm'&&a.sysIdx===action.sysIdx&&a.planetIdx===action.planetIdx))return {ok:false,error:'群湧目標或成本不符。'};
+  loseFleet(p,2);p.fleet--;conquerPlanet(state,p,action);gainResources(p,{credits:1});syncFactionStrength(state);return {ok:true,toast:'群湧佔領完成'};
+ }
+ if(action.nomadSource){const chk=checkAction(state,action);if(!chk.ok)return {ok:false,error:chk.reason};const pl=state.systems[action.nomadSource.sysIdx].planets[action.nomadSource.planetIdx];pl.owner=null;pl.level=0;}
+ const result=action.type==='nomadic_remove'?{ok:true,toast:'遊牧：已移除方塊'}:applyCoreAction(state,action);
+ if(result.ok&&pending?.type==='afterAction'&&state.pendingChoice?.type==='surprise')state.pendingChoice.resume='post';
+ if(result.ok&&action.nomadSource){state.pendingChoice=null;advanceTurn(state,p.seat);}
+ syncFactionStrength(state);return result;
 }
