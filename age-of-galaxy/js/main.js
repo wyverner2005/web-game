@@ -58,7 +58,7 @@ import {
   renderLogList,
   renderResourcePills,
   renderLiveStandingsTable,
-} from './ui.js?v=responsive-play-1';
+} from './ui.js?v=home-flow-1';
 
 let setupConfig = defaultSetupConfig();
 let state = null;
@@ -1232,9 +1232,9 @@ function handleDockOpen(kind) {
     openTechTreeModal(viewerIdx);
     return;
   }
-  if (kind === 'actions' || kind === 'galaxy') {
+  if (kind === 'actions' || kind === 'trade') {
     closeModals();
-    jumpToSectionWithFx(kind === 'actions' ? 'nine-action-board' : 'section-galaxy-map');
+    jumpToSectionWithFx(kind === 'actions' ? 'nine-action-board' : 'section-trade-board');
     return;
   }
   if (kind === 'scores') {
@@ -1715,13 +1715,10 @@ function renderApp() {
 // --- Bootstrap ---
 
 function init() {
-  // Auto-resume saved active match on reload!
+  // Always enter through the home screen. Saved games resume only on request.
+  state = null;
   const logoHost = document.getElementById('header-logo-host');
   if (logoHost) logoHost.innerHTML = officialLogoSvg(true);
-  const saved = loadState();
-  if (saved && saved.phase !== 'finished') {
-    state = saved;
-  }
 
   document.getElementById('btn-layout-mode')?.addEventListener('click', () => {
     const nextWide = !isWideActive();
