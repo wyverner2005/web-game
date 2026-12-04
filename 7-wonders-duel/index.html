@@ -432,7 +432,7 @@
         <button id="btn-font-scale" type="button" title="切換字體大小（中／大／特大）" class="px-2 h-8 rounded-lg elevated flex items-center justify-center text-xs font-black hover:opacity-90 active:scale-95 transition">A+</button>
         <button id="btn-sound" type="button" title="音效開關" class="w-8 h-8 rounded-lg elevated flex items-center justify-center text-sm hover:opacity-90 active:scale-95 transition">🔊</button>
         <button id="btn-theme" type="button" title="切換古典深木／羊皮紙模式" class="w-8 h-8 rounded-lg elevated flex items-center justify-center text-sm hover:opacity-90 active:scale-95 transition">🌓</button>
-        <button id="btn-new-game" type="button" class="px-2.5 h-8 rounded-lg bg-gradient-to-b from-amber-400 to-amber-600 text-stone-950 font-black text-xs hover:brightness-110 active:scale-95 transition border border-amber-200/50">新局</button>
+        <button id="btn-new-game" type="button" class="px-2.5 h-8 rounded-lg bg-gradient-to-b from-amber-400 to-amber-600 text-stone-950 font-black text-xs hover:brightness-110 active:scale-95 transition border border-amber-200/50">首頁</button>
       </div>
     </header>
 
@@ -1431,6 +1431,8 @@
     };
     const setupStorageKey = '7wd_match_settings';
     const matchStoragePrefix = '7wd_match_result:';
+    const duelSaveKey = '7wd_unfinished_match_v1';
+    const resumablePhases = ['leader_draft', 'draft', 'recruit', 'playing'];
     const dateFormat = new Intl.DateTimeFormat('zh-TW', { dateStyle:'medium', timeStyle:'short' });
     let matchHistory = new Map();
     let matchStorageFailed = false;
@@ -1512,6 +1514,84 @@
     let openExpansion = '';
     let aiTimer = null;
     let sheetCloseTimer = null;
+    let savedDuelRaw = null;
+    let duelSaveUnavailable = false;
+    let duelSaveConflict = false;
+
+    function readDuelSave() {
+      try {
+        const duel = JSON.parse(savedDuelRaw);
+        return resumablePhases.includes(duel?.phase) && [0, 1].includes(duel.turn)
+          && [1, 2, 3].includes(duel.age) && duel.players?.length === 2
+          && Array.isArray(duel.pyramid) && Array.isArray(duel.visibleActions) && duel.exp
+          ? duel : null;
+      } catch (_) { return null; }
+    }
+
+    function refreshDuelSave() {
+      if (!duelSaveUnavailable) {
+        try { savedDuelRaw = localStorage.getItem(duelSaveKey); } catch (_) { duelSaveUnavailable = true; }
+      }
+      duelSaveConflict = false;
+    }
+
+    function writeDuelSave(raw) {
+      if (duelSaveConflict) return false;
+      if (!duelSaveUnavailable) {
+        try {
+          if (localStorage.getItem(duelSaveKey) !== savedDuelRaw) {
+            duelSaveConflict = true;
+            showToast('另一個分頁已更新存檔，請回首頁查看。', 'rose');
+            return false;
+          }
+          if (raw === null) localStorage.removeItem(duelSaveKey);
+          else localStorage.setItem(duelSaveKey, raw);
+        } catch (_) {
+          duelSaveUnavailable = true;
+          showToast('瀏覽器無法保存此局，關閉頁面後將無法續玩。', 'rose');
+        }
+      }
+      savedDuelRaw = raw;
+      return true;
+    }
+
+    function saveDuelCheckpoint() {
+      if (resumablePhases.includes(state.phase)) writeDuelSave(JSON.stringify(state));
+    }
+
+    function resumeDuel() {
+      refreshDuelSave();
+      const duel = readDuelSave();
+      if (!duel) { renderCenterStage(); return; }
+      state = duel;
+      Object.assign(selectedExp, state.exp);
+      if (Sound.enabled) Sound.init();
+      setTab('board');
+      renderAll();
+      if (state.nextAgeChoice) {
+        const { chooser, age } = state.nextAgeChoice;
+        promptAgeStarter(chooser, age);
+      } else maybeRunAI();
+    }
+
+    function renderDuelSave() {
+      const duel = readDuelSave();
+      if (!duel) return '';
+      const roman = ['I', 'II', 'III'][duel.age - 1];
+      const phase = duel.nextAgeChoice ? `時代 ${['I', 'II', 'III'][duel.nextAgeChoice.age - 1]} · 選擇先手`
+        : ({leader_draft:'領袖選秀', draft:'奇蹟選秀', recruit:`時代 ${roman} · 領袖招募`})[duel.phase] || `時代 ${roman}`;
+      const player = duel.players[duel.nextAgeChoice?.chooser ?? duel.turn];
+      const mode = duel.mode === 'pvp' ? '雙人同機' : `單人對戰 · ${difficultyNames[duel.difficulty] || '一般'}`;
+      return `<section class="w-full elevated rounded-xl p-3" aria-labelledby="duel-save-title">
+        <h3 id="duel-save-title" class="text-sm font-bold text-amber-300">未完成對局</h3>
+        <p class="mt-1 text-sm break-words">${mode} · ${phase} · 輪到 ${escapeHtml(player.name)}</p>
+        ${duelSaveUnavailable ? '<p class="mt-1 text-xs">存檔僅在此分頁開啟期間有效。</p>' : ''}
+        <div class="mt-3 flex flex-wrap gap-2">
+          <button id="btn-resume-duel" type="button" class="rounded-lg bg-amber-400 px-3 py-2 text-sm font-black text-stone-950">繼續對局</button>
+          <button id="btn-discard-duel" type="button" class="elevated rounded-lg px-3 py-2 text-sm font-bold">捨棄存檔</button>
+        </div>
+      </section>`;
+    }
 
     function shuffle(arr) {
       const a = arr.slice();
@@ -1571,6 +1651,7 @@
     function initHomeState() {
       FX.reset();
       if (aiTimer) clearTimeout(aiTimer);
+      refreshDuelSave();
       state = {
         phase: 'setup',
         mode: 'ai',
@@ -1590,6 +1671,8 @@
     }
 
     function startNewMatch(mode, quickDraft = false) {
+      refreshDuelSave();
+      if (readDuelSave() && !window.confirm('開始新局會取代未完成的對局。確定開始新局？')) return;
       FX.reset();
       if (aiTimer) clearTimeout(aiTimer);
       if (Sound.enabled) Sound.init();
@@ -1697,6 +1780,7 @@
     }
 
     function beginAgeOrRecruitment(age, starter) {
+      delete state.nextAgeChoice;
       state.age = age;
       state.afterAgeSetup = [];
       if (state.exp.pantheon && age === 2) {
@@ -1815,6 +1899,7 @@
       slot.faceUp = true;
       state.committedSlotUid = uid;
       FX.markFlip(uid);
+      saveDuelCheckpoint();
       return true;
     }
 
@@ -2925,6 +3010,7 @@
       state.winner = winnerIdx;
       state.winReason = reason;
       saveCompletedMatch();
+      writeDuelSave(null);
       Sound.win();
       const colors = reason.startsWith('軍事') ? ['#ef4444','#fb923c','#fde68a']
         : reason.startsWith('科技') ? ['#38bdf8','#34d399','#a7f3d0']
@@ -3304,7 +3390,8 @@
 
     function maybeRunAI() {
       if (aiTimer) clearTimeout(aiTimer);
-      if (!['leader_draft','draft','recruit','playing'].includes(state.phase)) return;
+      if (!resumablePhases.includes(state.phase)) return;
+      saveDuelCheckpoint();
       if (!state.players[state.turn].isAI) return;
 
       aiTimer = setTimeout(() => {
@@ -3767,6 +3854,8 @@
     }
 
     function promptAgeStarter(chooserIdx, nextAge) {
+      state.nextAgeChoice = { chooser:chooserIdx, age:nextAge };
+      saveDuelCheckpoint();
       openModal(`
         <h3 class="text-base font-classical font-black text-amber-400 mb-1">進入時代 ${nextAge === 2 ? 'II' : 'III'}</h3>
         <p class="text-xs mb-4" style="color:var(--text-muted)">${escapeHtml(state.players[chooserIdx].name)} 決定下個時代先手：</p>
@@ -4361,6 +4450,8 @@
               </div>
             </div>
 
+            ${renderDuelSave()}
+
             <div id="match-preferences" class="w-full elevated rounded-xl p-2.5">
               <div class="grid grid-cols-2 gap-2">
                 <label class="min-w-0 text-xs font-bold">玩家 1 名稱
@@ -4422,6 +4513,12 @@
             ${renderCompletedMatches()}
           </div>
         `;
+        stage.querySelector('#btn-resume-duel')?.addEventListener('click', resumeDuel);
+        stage.querySelector('#btn-discard-duel')?.addEventListener('click', () => {
+          if (!window.confirm('確定捨棄這局存檔？')) return;
+          if (!writeDuelSave(null)) refreshDuelSave();
+          renderCenterStage();
+        });
         stage.querySelectorAll('[data-player-name]').forEach(input => {
           input.addEventListener('input', () => {
             matchSettings.names[Number(input.dataset.playerName)] = input.value;
@@ -5029,7 +5126,11 @@
         const isP = document.body.classList.toggle('theme-parchment');
         try { localStorage.setItem('7wd_theme', isP ? 'parchment' : 'dark'); } catch (_) {}
       });
-      document.getElementById('btn-new-game').addEventListener('click', () => { initHomeState(); setTab('board'); });
+      document.getElementById('btn-new-game').addEventListener('click', () => {
+        closeModal();
+        initHomeState();
+        setTab('board');
+      });
       document.getElementById('card-sheet-backdrop').addEventListener('click', closeCardSheet);
       document.getElementById('card-zoom-overlay').addEventListener('click', e => {
         if (e.target === e.currentTarget) closeCardZoom();
