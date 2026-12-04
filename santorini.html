@@ -1293,15 +1293,68 @@
       }
     }
 
-    // Aphrodite(2): if worker started adjacent to Aphrodite, must end adjacent to Aphrodite
-    if (oppGod === 2 && isAdjacentToPlayer(s, worker.r, worker.c, opp)) {
-      return moves.filter(m => isAdjacentToPlayer(s, m.r, m.c, opp));
-    }
     return moves;
   }
 
+  function isAphroditeBound(s, worker) {
+    const opponent = worker.player === 1 ? 2 : 1;
+    return getPlayerGod(opponent) === 2 && isAdjacentToPlayer(s, worker.r, worker.c, opponent);
+  }
+
+  function satisfiesAphrodite(s, worker, destination) {
+    return s.workers.some(other => {
+      if (other.player === worker.player) return false;
+      const pos = other.id === destination.swapWith ? worker :
+        other.id === destination.pushWith ? destination.pushTo : other;
+      return isAdjacent(destination.r, destination.c, pos.r, pos.c);
+    });
+  }
+
+  function mayContinueMoving(s, worker, destination, isExtra) {
+    const god = getPlayerGod(worker.player);
+    return (god === 3 && !isExtra) || (god === 5 && s.atalantaActive) ||
+      (god === 31 && isPerimeter(destination.r, destination.c));
+  }
+
+  // In a multi-step move, the board and the other workers stay fixed.
+  function findExtraRoute(s, worker, start, goal) {
+    const scan = { ...s };
+    const queue = [{ pos: start, path: [] }];
+    const visited = new Set([`${start.r},${start.c}`]);
+    while (queue.length) {
+      const { pos, path } = queue.shift();
+      const mover = { ...worker, r: pos.r, c: pos.c };
+      scan.workers = s.workers.map(w => w.id === worker.id ? mover : w);
+      for (const move of getRawMoves(scan, mover, true)) {
+        if (goal(scan, mover, move)) return [...path, move];
+        const key = `${move.r},${move.c}`;
+        if (mayContinueMoving(scan, mover, move, true) && !visited.has(key)) {
+          visited.add(key);
+          queue.push({ pos: move, path: [...path, move] });
+        }
+      }
+    }
+    return [];
+  }
+
+  function canFinishMove(s, worker, destination) {
+    if (s.aphroditeBound && !satisfiesAphrodite(s, worker, destination)) return false;
+    if (isWinningMove(s, worker, destination)) return true;
+    const mover = { ...worker, r: destination.r, c: destination.c };
+    const final = { ...s, phase: 'BUILD', workers: s.workers.map(w => w.id === worker.id ? mover : w) };
+    return getValidBuilds(final, mover).length > 0;
+  }
+
   function getValidMoves(s, worker, isExtra = false) {
-    const raw = getRawMoves(s, worker, isExtra);
+    if (!worker) return [];
+    let raw = getRawMoves(s, worker, isExtra);
+    const bound = isExtra ? s.aphroditeBound : isAphroditeBound(s, worker);
+    if (bound) {
+      const scan = { ...s, moveOrigin: isExtra ? s.moveOrigin : worker, aphroditeBound: true };
+      raw = raw.filter(move => satisfiesAphrodite(s, worker, move) ||
+        (mayContinueMoving(scan, worker, move, isExtra) &&
+          findExtraRoute(scan, worker, move, canFinishMove).length > 0));
+    }
     const opp = worker.player === 1 ? 2 : 1;
     // Persephone(45): opponent must move up if any worker can move up
     if (!isExtra && getPlayerGod(opp) === 45) {
@@ -1528,6 +1581,9 @@
     if (god === 9 && !s.usedOnce[worker.player]) {
       return getValidMoves({ ...s, bellerophonActive: true }, worker).length > 0;
     }
+    if (god === 5 && !s.usedOnce[worker.player]) {
+      return getValidMoves({ ...s, atalantaActive: true }, worker).length > 0;
+    }
     return god === 35 && getValidCharonPulls(s, worker).length > 0;
   }
 
@@ -1609,6 +1665,7 @@
     s.selectedWorkerId = null;
     s.movedWorkerId = null;
     s.moveOrigin = null;
+    s.aphroditeBound = false;
     s.firstBuildPos = null;
     s.atlasDomeMode = false;
     s.prometheusPreBuilt = false;
@@ -1766,6 +1823,11 @@
     if (!isExtra && !state.prometheusPreBuilt) pushHistory();
 
     const fromR = w.r, fromC = w.c;
+    if (!isExtra) {
+      state.moveOrigin = { r: fromR, c: fromC };
+      state.aphroditeBound = isAphroditeBound(state, w);
+    }
+    const canWinHere = !state.aphroditeBound || satisfiesAphrodite(state, w, chosen);
     const fromLevel = state.board[fromR][fromC].level;
     const toLevel = state.board[toR][toC].level;
 
@@ -1824,7 +1886,7 @@
       flashGodPower(5, '疾跑！同一位工人可繼續移動。');
     }
     const winRes = checkMoveWin(state, w, fromLevel, toLevel, toR, toC);
-    if (winRes.won) {
+    if (canWinHere && winRes.won) {
       state.phase = 'GAMEOVER';
       state.winner = w.player;
       state.winReason = winRes.reason;
@@ -1837,30 +1899,14 @@
     state.selectedWorkerId = w.id;
 
     const myGod = getPlayerGod(w.player);
-    if (!isExtra && myGod === 3) {
-      state.moveOrigin = { r: fromR, c: fromC };
-      if (getValidMoves(state, w, true).length > 0) {
-        state.phase = 'MOVE_EXTRA';
-        syncUI();
-        scheduleAI();
-        return true;
-      }
-    } else if (myGod === 5 && (state.atalantaActive || (!isExtra && !state.usedOnce[w.player]))) {
-      if (state.atalantaActive && getValidMoves(state, w, true).length > 0) {
-        state.phase = 'MOVE_EXTRA';
-        syncUI();
-        scheduleAI();
-        return true;
-      }
-    } else if (myGod === 31 && isPerimeter(toR, toC)) {
-      if (getValidMoves(state, w, true).length > 0) {
-        flashGodPower(31, '踏上外圈！可繼續移動，或停下建造。');
-        state.phase = 'MOVE_EXTRA';
-        syncUI();
-        scheduleAI();
-        return true;
-      }
-    } else if (myGod === 30 && !isExtra) {
+    if (mayContinueMoving(state, w, chosen, isExtra) && getValidMoves(state, w, true).length > 0) {
+      if (myGod === 31) flashGodPower(31, '踏上外圈！同一位工人可繼續移動。');
+      state.phase = 'MOVE_EXTRA';
+      syncUI();
+      scheduleAI();
+      return true;
+    }
+    if (myGod === 30 && !isExtra) {
       const pulls = getValidScyllaPulls(state, w.player, { r: fromR, c: fromC });
       if (pulls.length > 0) {
         state.scyllaVacated = { r: fromR, c: fromC };
@@ -1875,10 +1921,15 @@
     return true;
   }
 
+  function mustContinueMoving(s, worker) {
+    return s.phase === 'MOVE_EXTRA' && s.aphroditeBound && !satisfiesAphrodite(s, worker, worker);
+  }
+
   function enterBuildPhase() {
+    const w = getWorkerById(state, state.movedWorkerId);
+    if (mustContinueMoving(state, w)) return;
     state.phase = 'BUILD';
     state.atlasDomeMode = false;
-    const w = getWorkerById(state, state.movedWorkerId);
     const canNormal = getValidBuilds(state, w, false, false).length > 0;
     const canDome = getPlayerGod(w.player) === 7 && getValidBuilds(state, w, false, true).length > 0;
     if (!canNormal && !canDome) {
@@ -1922,8 +1973,13 @@
       else if (getWorkerAt(state, r, c) && getPlayerGod(w.player) === 86) flashGodPower(86, '在相鄰工人腳下加蓋一層方塊！');
     }
 
-    // Handle Polyphemus(29) 2nd dome in DOME_ANY
     if (isDomeAny) {
+      if (getPlayerGod(w.player) === 29 && !state.usedOnce[w.player]) {
+        state.usedOnce[w.player] = true;
+        flashGodPower(29, '本局一次，可在任意空位放置最多兩個圓頂。');
+      } else if (getPlayerGod(w.player) === 4) {
+        flashGodPower(4, '下樓後額外放置一個圓頂。');
+      }
       state.domesLeft = (state.domesLeft || 1) - 1;
       if (state.domesLeft > 0 && state.supply[4] > 0 && getValidBuilds(state, w, false, true).length > 0) {
         syncUI();
@@ -2083,7 +2139,10 @@
     if (!state || state.phase === 'GAMEOVER') return;
     if (isAIPlayer(state.currentPlayer)) return;
     AudioSFX.init();
+    performTileAction(r, c);
+  }
 
+  function performTileAction(r, c) {
     if (state.phase === 'PLACE') {
       if (!performPlace(r, c)) showToast('該格已有工人，請點選空地！');
       return;
@@ -2103,6 +2162,7 @@
         AudioSFX.build(cell.level); spawnBuildDrop(r, c, cell.level, false);
       }
       state.prometheusPreBuilt = true;
+      flashGodPower(96, '移動前先建造，接著平移或下樓。');
       state.phase = 'MOVE';
       syncUI();
       return;
@@ -2229,25 +2289,97 @@
       else if (state.phase === 'BUILD') runAIBuild();
       else if (state.phase === 'BUILD_EXTRA') runAIDemeterExtra();
       else if (state.phase === 'REMOVE') runAIAresRemove();
-      else if (state.phase === 'SCYLLA_PULL') { enterBuildPhase(); }
-      else if (state.phase === 'MEDUSA_PETRIFY') {
-        const t = getValidMedusaTargets(state, state.currentPlayer)[0];
-        if (t) {
-          state.workers = state.workers.filter(x => x.id !== t.targetId);
-          state.board[t.r][t.c].dome = true; state.supply[4] -= 1; state.domesBuilt += 1;
-          AudioSFX.dome(); spawnBuildDrop(t.r, t.c, state.board[t.r][t.c].level, true);
-          flashGodPower(20, 'AI 梅杜莎發動石化！');
-        }
-        finishTurn(state); syncUI(); if (state.phase === 'GAMEOVER') triggerVictory();
-      }
-      else if (state.phase === 'THESEUS_KILL') {
-        const target = getValidTheseusTargets(state, state.currentPlayer)[0];
-        if (target) performTheseusAttack(target);
-      }
-      else if (state.phase === 'DOME_ANY' || state.phase === 'POLYPHEMUS_OPT' || state.phase === 'PHOBOS_PUSH') {
-        finishTurn(state); syncUI(); if (state.phase === 'GAMEOVER') triggerVictory();
-      }
+      else runAIOptionalPower();
     }, 520);
+  }
+
+  function bestPowerTarget(targets, simulate, baseline) {
+    let best = null;
+    let score = baseline;
+    for (const target of targets) {
+      const board = cloneState(state);
+      simulate(board, target);
+      const value = evaluatePosition(board, state.currentPlayer);
+      if (value > score) {
+        best = target;
+        score = value;
+      }
+    }
+    return best;
+  }
+
+  function finishAIAction() {
+    finishTurn(state);
+    syncUI();
+    if (state.phase === 'GAMEOVER') triggerVictory();
+    else scheduleAI();
+  }
+
+  function runAIOptionalPower() {
+    const phase = state.phase;
+    const player = state.currentPlayer;
+    const worker = getWorkerById(state, state.movedWorkerId);
+    const base = evaluatePosition(state, player);
+    let target = null;
+    if (phase === 'SCYLLA_PULL') {
+      const vacated = state.scyllaVacated;
+      const pulls = getValidScyllaPulls(state, player, vacated);
+      const scoreAfterBuild = position => {
+        const mover = getWorkerById(position, worker.id);
+        let best = -Infinity;
+        for (const build of getValidBuilds(position, mover)) {
+          const trial = cloneState(position);
+          applySimulatedBuild(trial, build);
+          best = Math.max(best, evaluatePosition(trial, player));
+        }
+        return best;
+      };
+      let score = scoreAfterBuild(state);
+      for (const pull of pulls) {
+        const trial = cloneState(state);
+        Object.assign(getWorkerById(trial, pull.targetId), vacated);
+        const value = scoreAfterBuild(trial);
+        if (value > score) {
+          target = pull;
+          score = value;
+        }
+      }
+      if (target) {
+        state._aiPlannedBuild = null;
+        performTileAction(target.r, target.c);
+      } else {
+        enterBuildPhase();
+      }
+      return;
+    }
+    if (phase === 'PHOBOS_PUSH') {
+      const other = state.workers.find(w => w.player === player && w.id !== worker.id);
+      target = bestPowerTarget(getValidPhobosPushes(state, other), (trial, push) => {
+        Object.assign(getWorkerById(trial, push.targetId), { r: push.toR, c: push.toC });
+      }, base);
+    } else if (phase === 'DOME_ANY' || phase === 'POLYPHEMUS_OPT') {
+      const domes = getValidBuilds({ ...state, phase: 'DOME_ANY' }, worker, false, true);
+      target = bestPowerTarget(domes, applySimulatedBuild, base + (phase === 'POLYPHEMUS_OPT' ? 8 : 0));
+      if (target && phase === 'POLYPHEMUS_OPT') {
+        state.phase = 'DOME_ANY';
+        state.domesLeft = 2;
+      }
+    } else if (phase === 'MEDUSA_PETRIFY' || phase === 'THESEUS_KILL') {
+      const targets = phase === 'MEDUSA_PETRIFY' ? getValidMedusaTargets(state, player) : getValidTheseusTargets(state, player);
+      target = bestPowerTarget(targets, (trial, hit) => {
+        trial.workers = trial.workers.filter(w => w.id !== hit.targetId);
+        if (phase === 'MEDUSA_PETRIFY') applySimulatedBuild(trial, { ...hit, targetLevel: 4 });
+      }, -Infinity);
+    }
+    if (target) performTileAction(target.r, target.c);
+    else finishAIAction();
+  }
+
+  function applySimulatedBuild(s, build) {
+    const cell = s.board[build.r][build.c];
+    if (build.targetLevel === 4) cell.dome = true;
+    else cell.level = build.targetLevel;
+    s.supply[build.targetLevel] -= 1;
   }
 
   function runAIPlace() {
@@ -2266,7 +2398,6 @@
   function evaluatePosition(s, aiPlayer) {
     const oppPlayer = aiPlayer === 1 ? 2 : 1;
     const aiGod = getPlayerGod(aiPlayer);
-    const oppGod = getPlayerGod(oppPlayer);
     let score = 0;
 
     for (const w of s.workers.filter(x => x.player === aiPlayer)) {
@@ -2282,9 +2413,12 @@
     for (const w of s.workers.filter(x => x.player === oppPlayer)) {
       const lv = s.board[w.r][w.c].level;
       score -= lv * lv * 20 + lv * 11;
-      for (const m of getValidMoves(s, w, false)) {
-        if (s.board[m.r][m.c].level === 3 && lv === 2) score -= (s.athenaBlockedFor === oppPlayer ? 15 : 220);
-        if (oppGod === 26 && lv >= 2 && s.board[m.r][m.c].level <= lv - 2) score -= 210;
+      const moves = getValidMoves(s, w, false);
+      score -= moves.length * 1.4;
+      for (const m of moves) {
+        if ((!isAphroditeBound(s, w) || satisfiesAphrodite(s, w, m)) && isWinningMove(s, w, m)) {
+          score -= 220;
+        }
       }
     }
 
@@ -2303,11 +2437,35 @@
     const bellAvailable = god === 9 && !state.usedOnce[aiPlayer];
     const moveState = bellAvailable ? { ...state, bellerophonActive: true } : state;
 
-    if (god === 31) {
+    const considerBuild = (position, mover, plan, penalty = 0) => {
+      const normal = getValidBuilds(position, mover).map(build => ({ ...build, forceDome: false }));
+      const domes = god === 7 ? getValidBuilds(position, mover, false, true)
+        .filter(build => position.board[build.r][build.c].level < 3)
+        .map(build => ({ ...build, forceDome: true })) : [];
+      for (const build of [...normal, ...domes]) {
+        const trial = cloneState(position);
+        applySimulatedBuild(trial, build);
+        const score = evaluatePosition(trial, aiPlayer) - penalty -
+          (build.forceDome && position.board[build.r][build.c].level < 2 ? 12 : 0) +
+          (Math.random() - 0.5) * (hard ? 4 : 38);
+        if (score > bestScore) {
+          bestScore = score;
+          bestPlan = { ...plan, workerId: mover.id, build };
+        }
+      }
+    };
+
+    const maySprint = god === 5 && !state.usedOnce[aiPlayer];
+    if (god === 31 || god === 3 || maySprint) {
       for (const w of myWorkers) {
-        for (const move of getValidMoves(state, w)) {
-          if (isPerimeter(move.r, move.c) && findTritonRoute(state, w, move, isWinningMove).length) {
-            performMove(w.id, move.r, move.c);
+        const scan = { ...state, moveOrigin: w, aphroditeBound: isAphroditeBound(state, w), atalantaActive: maySprint };
+        for (const move of getValidMoves(scan, w)) {
+          const route = mayContinueMoving(scan, w, move, false)
+            ? findExtraRoute(scan, w, move, isLegalWinningMove) : [];
+          if (!route.length) continue;
+          state.atalantaActive = maySprint;
+          if (performMove(w.id, move.r, move.c)) {
+            state.aiExtraRoute = route;
             return;
           }
         }
@@ -2318,12 +2476,13 @@
       for (const m of getValidMoves(moveState, w, false)) {
         const fromLv = state.board[w.r][w.c].level;
         const toLv = state.board[m.r][m.c].level;
-        if (checkMoveWin(state, w, fromLv, toLv, m.r, m.c).won) {
+        if ((!isAphroditeBound(state, w) || satisfiesAphrodite(state, w, m)) && isWinningMove(state, w, m)) {
           state.bellerophonActive = bellAvailable && toLv - fromLv === 2;
           performMove(w.id, m.r, m.c);
           return;
         }
 
+        if (isAphroditeBound(state, w) && !satisfiesAphrodite(state, w, m)) continue;
         const sim = cloneState(state);
         const sw = getWorkerById(sim, w.id);
         if (m.swapWith) {
@@ -2338,27 +2497,46 @@
           sim.athenaBlockedFor = aiPlayer === 1 ? 2 : 1;
         }
 
-        const normalBuilds = getValidBuilds(sim, sw, false, false).map(b => ({ ...b, forceDome: false }));
-        const atlasBuilds = getPlayerGod(aiPlayer) === 7
-          ? getValidBuilds(sim, sw, false, true).map(b => ({ ...b, forceDome: true }))
-          : [];
-
-        for (const b of [...normalBuilds, ...atlasBuilds]) {
-          const sim2 = cloneState(sim);
-          const cell = sim2.board[b.r][b.c];
-          if (b.targetLevel === 4) cell.dome = true;
-          else cell.level += 1;
-          let sc = evaluatePosition(sim2, aiPlayer);
-          if (b.forceDome && sim.board[b.r][b.c].level < 2) sc -= 12;
-          sc += (Math.random() - 0.5) * (hard ? 4 : 38);
-          if (sc > bestScore) { bestScore = sc; bestPlan = { workerId: w.id, move: m, build: b }; }
+        considerBuild(sim, sw, { move: m }, bellAvailable && toLv - fromLv === 2 ? 10 : 0);
+      }
+      if (god === 35) {
+        for (const pull of getValidCharonPulls(state, w)) {
+          const sim = cloneState(state);
+          Object.assign(getWorkerById(sim, pull.targetId), { r: pull.toR, c: pull.toC });
+          considerBuild(sim, getWorkerById(sim, w.id), { pull });
+        }
+      }
+      if (god === 96) {
+        for (const preBuild of getPrometheusPreBuilds(state, w)) {
+          const sim = cloneState(state);
+          applySimulatedBuild(sim, preBuild);
+          sim.prometheusPreBuilt = true;
+          sim.selectedWorkerId = w.id;
+          const worker = getWorkerById(sim, w.id);
+          const moves = getValidMoves(sim, worker);
+          for (const move of moves) {
+            const position = cloneState(sim);
+            const mover = getWorkerById(position, w.id);
+            Object.assign(mover, { r: move.r, c: move.c });
+            considerBuild(position, mover, { move, preBuild });
+          }
         }
       }
     }
 
     if (bestPlan) {
-      state._aiPlannedBuild = bestPlan.build;
       const worker = getWorkerById(state, bestPlan.workerId);
+      if (bestPlan.pull) {
+        state._aiPlannedBuild = bestPlan.build;
+        performCharonPull(worker, bestPlan.pull);
+        return;
+      }
+      if (bestPlan.preBuild) {
+        state.selectedWorkerId = worker.id;
+        state.phase = 'PRE_BUILD';
+        performTileAction(bestPlan.preBuild.r, bestPlan.preBuild.c);
+      }
+      state._aiPlannedBuild = bestPlan.build;
       state.bellerophonActive = bellAvailable &&
         state.board[bestPlan.move.r][bestPlan.move.c].level - state.board[worker.r][worker.c].level === 2;
       performMove(bestPlan.workerId, bestPlan.move.r, bestPlan.move.c);
@@ -2373,6 +2551,14 @@
           performMove(w.id, move.r, move.c);
           return;
         }
+        if (maySprint) {
+          const sprint = getValidMoves({ ...state, atalantaActive: true }, w)[0];
+          if (sprint) {
+            state.atalantaActive = true;
+            performMove(w.id, sprint.r, sprint.c);
+            return;
+          }
+        }
       }
     }
   }
@@ -2382,48 +2568,25 @@
       s.board[move.r][move.c].level, move.r, move.c).won;
   }
 
-  function findTritonRoute(s, worker, start, goal) {
-    const scan = { ...s };
-    const queue = [{ pos: start, path: [] }];
-    const visited = new Set([`${start.r},${start.c}`]);
-    while (queue.length) {
-      const { pos, path } = queue.shift();
-      const mover = { ...worker, r: pos.r, c: pos.c };
-      scan.workers = s.workers.map(w => w.id === worker.id ? mover : w);
-      for (const move of getValidMoves(scan, mover, true)) {
-        if (goal(scan, mover, move)) return [...path, move];
-        const key = `${move.r},${move.c}`;
-        if (isPerimeter(move.r, move.c) && !visited.has(key)) {
-          visited.add(key);
-          queue.push({ pos: move, path: [...path, move] });
-        }
-      }
-    }
-    return [];
+  function isLegalWinningMove(s, worker, move) {
+    return (!s.aphroditeBound || satisfiesAphrodite(s, worker, move)) && isWinningMove(s, worker, move);
   }
 
   function runAIExtraMove() {
     const w = getWorkerById(state, state.movedWorkerId);
-    if (getPlayerGod(w.player) === 31) {
-      const route = state.aiExtraRoute?.length ? state.aiExtraRoute : findTritonRoute(state, w, w, isWinningMove);
-      if (route.length) {
-        state.aiExtraRoute = route.slice(1);
-        state._aiPlannedBuild = null;
-        performMove(w.id, route[0].r, route[0].c);
-        return;
-      }
-    }
-    const extraMoves = getValidMoves(state, w, true);
     const curLv = state.board[w.r][w.c].level;
-    for (const m of extraMoves) {
-      if (checkMoveWin(state, w, curLv, state.board[m.r][m.c].level, m.r, m.c).won) {
-        performMove(w.id, m.r, m.c); return;
-      }
+    let route = state.aiExtraRoute?.length ? state.aiExtraRoute : findExtraRoute(state, w, w, isLegalWinningMove);
+    if (!route.length && mustContinueMoving(state, w)) {
+      route = findExtraRoute(state, w, w, canFinishMove);
     }
-    const higher = extraMoves.find(m => state.board[m.r][m.c].level > curLv);
-    if (higher && config.mode === 'ai-hard') {
+    if (!route.length && config.mode === 'ai-hard' && getPlayerGod(w.player) !== 5) {
+      route = findExtraRoute(state, w, w, (scan, mover, move) =>
+        scan.board[move.r][move.c].level > curLv && canFinishMove(scan, mover, move));
+    }
+    if (route.length) {
+      state.aiExtraRoute = route.slice(1);
       state._aiPlannedBuild = null;
-      performMove(w.id, higher.r, higher.c);
+      performMove(w.id, route[0].r, route[0].c);
       return;
     }
     enterBuildPhase();
@@ -3670,7 +3833,12 @@
       msg = getPlayerGod(state.currentPlayer) === 31
         ? '🔱 特里同：繼續移動或建造'
         : `${pLabel}（${gName}）：可繼續移動`;
-      hint = '點擊發光格額外移動，或點上方按鈕直接進入建造。';
+      if (mustContinueMoving(state, getWorkerById(state, state.movedWorkerId))) {
+        msg = '💗 必須回到阿芙蘿黛蒂身旁';
+        hint = '依金色格繼續移動，直到與對手任一名工人相鄰。';
+      } else {
+        hint = '點擊發光格額外移動，或點上方按鈕直接進入建造。';
+      }
         } else if (state.phase === 'PRE_BUILD') {
       msg = `${pLabel}（普羅米修斯）：移動前先建造`;
       hint = '先點擊周圍發光格建造 1 層，接著移動（不可爬升）並再建造 1 層！';
@@ -3732,7 +3900,7 @@
       if (oppGId === 19) alerts.push('🌾 利穆斯限制：對手鄰格僅能蓋圓頂');
       if (oppGId === 39) alerts.push('😴 許普諾斯：最高處建築師休眠');
       if (oppGId === 45) alerts.push('🌸 波瑟芬妮：能爬升則必須往上走');
-      if (oppGId === 2) alerts.push('💗 阿芙蘿黛蒂：原相鄰者須維持相鄰');
+      if (oppGId === 2) alerts.push('💗 阿芙蘿黛蒂：起初相鄰的工人，回合結束時仍須相鄰');
 
       const inner = document.getElementById('powerBannerInner');
       if (curG.id === 31 && ['MOVE', 'MOVE_EXTRA'].includes(state.phase) && alerts.length === 0) {
@@ -3859,10 +4027,8 @@
       btnUse.className = 'btn-storybook btn-cobalt px-4 py-2 rounded-full text-xs sm:text-sm font-black';
       btnUse.textContent = '👁️ 發動獨眼巨人（任意放最多 2 圓頂・本局一次）';
       btnUse.addEventListener('click', () => {
-        state.usedOnce[state.currentPlayer] = true;
         state.domesLeft = 2;
         state.phase = 'DOME_ANY';
-        flashGodPower(29, '本局一次！可在任意空位放置最多兩個圓頂！');
         syncUI();
       });
       const btnSkip = document.createElement('button');
@@ -3887,6 +4053,10 @@
       return;
     }
     if (state.phase === 'MOVE_EXTRA' && (god === 3 || god === 31 || god === 5)) {
+      if (mustContinueMoving(state, getWorkerById(state, state.movedWorkerId))) {
+        box.classList.add('hidden');
+        return;
+      }
       box.classList.remove('hidden');
       const btn = document.createElement('button');
       btn.className = 'btn-storybook btn-gold px-5 py-2.5 rounded-full text-sm sm:text-base font-black';
