@@ -58,7 +58,11 @@ async function loadDuelCardArt(destination, onReady) {
             const y = Math.floor(index / columns) * height;
             context.drawImage(image, x, y, width, height, 0, 0, width, height);
             const blob = await new Promise(resolve => canvas.toBlob(resolve));
-            if (blob) destination[id] = URL.createObjectURL(blob);
+            if (blob) {
+              const url = URL.createObjectURL(blob);
+              destination[id] = url;
+              if (id === 'senator_back') destination.conspiracy_back = url;
+          }
         }
         onReady();
     });

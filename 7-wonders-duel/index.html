@@ -329,6 +329,73 @@
     .senate-chamber { min-width:0; display:grid; justify-items:center; padding:0.26rem 0.04rem; gap:0.11rem; border:1px solid #ffffff40; border-radius:0.35rem; background:#361e27; line-height:1.2; }
     .senate-chamber.mine { border-color:#78dfaf; background:#203f38; }
     .senate-chamber.enemy { border-color:#ff9cae; background:#562638; }
+    /* Effects live outside the parts of the board that are redrawn after each action. */
+    #fx-layer, #fx-canvas { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; }
+    #fx-layer { z-index:60; overflow:hidden; }
+    #fx-canvas { z-index:61; }
+    @keyframes fx-flip-in {
+      from { transform:perspective(380px) rotateY(90deg); filter:brightness(1.6); }
+      62% { filter:brightness(1.25); }
+      to { transform:perspective(380px) rotateY(0deg); filter:brightness(1); }
+    }
+    @keyframes fx-sweep {
+      from { transform:translateX(-115%) skewX(-18deg); opacity:.65; }
+      to { transform:translateX(115%) skewX(-18deg); opacity:0; }
+    }
+    @keyframes fx-float-up {
+      from { transform:translate(-50%, 12px) scale(.93); opacity:0; }
+      18% { opacity:1; }
+      to { transform:translate(-50%, -62px) scale(1.05); opacity:0; }
+    }
+    @keyframes fx-banner-pop {
+      0% { transform:translate(-50%, -35%) scale(.86); opacity:0; }
+      14%, 74% { transform:translate(-50%, -50%) scale(1); opacity:1; }
+      100% { transform:translate(-50%, -65%) scale(.96); opacity:0; }
+    }
+    @keyframes fx-shake {
+      0%, 100% { left:0; }
+      17%, 51% { left:-4px; }
+      34%, 68% { left:4px; }
+      84% { left:-2px; }
+    }
+    @keyframes fx-flash {
+      from { opacity:0; }
+      15% { opacity:1; }
+      to { opacity:0; }
+    }
+    .p-card.fx-flip-in { animation:fx-flip-in .42s ease-out var(--fx-delay,0ms) both; }
+    .fx-flip-in::after {
+      position:absolute; inset:0; content:''; pointer-events:none; z-index:11;
+      background:linear-gradient(90deg, transparent 28%, #fff8db9c 50%, transparent 72%);
+      animation:fx-sweep .42s ease-out var(--fx-delay,0ms) both;
+    }
+    .fx-shake { animation:fx-shake .35s ease-out; }
+    .fx-flash { position:absolute; inset:0; animation:fx-flash .65s ease-out both; }
+    .fx-float-up {
+      position:absolute; top:38%; left:50%; z-index:1; max-width:calc(100% - 1.5rem);
+      padding:.25rem .65rem; border:1px solid currentColor; border-radius:1rem;
+      background:var(--bg-panel); color:var(--gold); font-weight:800;
+      white-space:nowrap; box-shadow:0 5px 16px #0005;
+      animation:fx-float-up .9s ease-out both;
+    }
+    .fx-float-up[data-tone="rose"] { color:#fb8ca6; }
+    body.theme-parchment .fx-float-up[data-tone="rose"] { color:#9f1239; }
+    .fx-banner-pop {
+      position:absolute; left:50%; top:48%; z-index:1; width:max-content;
+      max-width:calc(100% - 2rem); padding:.58rem 1.3rem; text-align:center;
+      color:var(--text-main); background:var(--bg-panel); border:2px solid var(--fx-accent);
+      border-radius:.75rem; box-shadow:0 8px 22px #0006, inset 0 0 0 2px var(--border-gold);
+      animation:fx-banner-pop 1.3s ease both;
+    }
+    .fx-banner-pop strong, .fx-banner-pop span { display:block; overflow-wrap:anywhere; }
+    .fx-banner-pop strong { font-family:var(--font-display, Georgia, serif); font-size:1rem; }
+    .fx-banner-pop span { color:var(--text-muted); font-size:.76rem; }
+    .fx-media { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); max-width:80vw; max-height:60vh; }
+    @media (prefers-reduced-motion: reduce) {
+      #fx-layer, #fx-canvas { display:none; }
+      .p-card.fx-flip-in, .fx-flip-in::after, .fx-shake { animation:none !important; }
+      .fx-flip-in::after { content:none; }
+    }
   </style>
 </head>
 <body class="antialiased selection:bg-amber-500/30">
@@ -361,6 +428,7 @@
       <a class="elevated rounded-lg px-3 py-1.5" href="../7-wonders-duel-guide/#rules" target="_blank" rel="noopener" aria-label="原版規則（在新分頁開啟）">原版規則</a>
       <a class="elevated rounded-lg px-3 py-1.5" href="../7-wonders-duel-guide/#cards">卡圖圖鑑</a>
       <button id="btn-music" class="elevated rounded-lg px-3 py-1.5" type="button" aria-pressed="false">背景音樂</button>
+      <button id="btn-fx" class="elevated rounded-lg px-3 py-1.5" type="button" aria-pressed="false">特效</button>
       <audio id="duel-music" src="battle-music.mp3" preload="none" loop></audio>
     </nav>
     <p id="age-starter-note" class="hidden mx-2.5 mt-1 text-xs" aria-live="polite"></p>
@@ -533,7 +601,7 @@
     </div>
   </div>
 
-  <script src="card-art.js"></script>
+  <script src="card-art.js?v=conspiracy-fallback"></script>
   <script>
     // =========================================================================
     // 0. BUILT-IN ARTWORK (fallback illustrations and the Leaders v1.2 card sheet)
@@ -636,7 +704,7 @@
       horseshoe: '🧲', sword: '🗡️', tower: '🏰', book: '📖', gear: '🔧',
       vase: '🏺', mask: '🎭', moon: '🌙', drop: '💧', target: '🎯',
       helmet: '🪖', harp: '🪕', lamp: '🪔', barrel: '🛢️', pillar: '🏛️',
-      sun: '☀️', senate_link: '⚖️', flask: '🧪', set_square: '📐'
+      sun: '☀️', senate_link: '⚖️'
     };
 
     const COLOR_LABEL = {
@@ -658,10 +726,10 @@
       { id:'stable', name:'馬廄', en:'Stable', age:1, color:'red', cost:{wood:1}, shields:1, chainOut:'horseshoe' },
       { id:'garrison', name:'駐軍營', en:'Garrison', age:1, color:'red', cost:{clay:1}, shields:1, chainOut:'sword' },
       { id:'palisade', name:'木柵欄', en:'Palisade', age:1, color:'red', cost:{coins:2}, shields:1, chainOut:'tower' },
-      { id:'workshop', name:'工坊', en:'Workshop', age:1, color:'green', cost:{papyrus:1}, vp:1, science:'compass', chainOut:'set_square' },
+      { id:'workshop', name:'工坊', en:'Workshop', age:1, color:'green', cost:{papyrus:1}, vp:1, science:'compass' },
       { id:'apothecary', name:'藥劑坊', en:'Apothecary', age:1, color:'green', cost:{glass:1}, vp:1, science:'wheel', chainOut:'gear' },
       { id:'scriptorium', name:'抄經室', en:'Scriptorium', age:1, color:'green', cost:{coins:2}, science:'quill', chainOut:'book' },
-      { id:'pharmacist', name:'藥房', en:'Pharmacist', age:1, color:'green', cost:{coins:2}, science:'mortar', chainOut:'flask' },
+      { id:'pharmacist', name:'藥房', en:'Pharmacist', age:1, color:'green', cost:{coins:2}, science:'mortar' },
       { id:'stone_reserve', name:'石料儲備', en:'Stone Reserve', age:1, color:'yellow', cost:{coins:3}, discount:['stone'] },
       { id:'clay_reserve', name:'黏土儲備', en:'Clay Reserve', age:1, color:'yellow', cost:{coins:3}, discount:['clay'] },
       { id:'wood_reserve', name:'木材儲備', en:'Wood Reserve', age:1, color:'yellow', cost:{coins:3}, discount:['wood'] },
@@ -682,10 +750,10 @@
       { id:'barracks', name:'兵營', en:'Barracks', age:2, color:'red', cost:{coins:3}, shields:1, chainIn:'sword' },
       { id:'archery_range', name:'射箭場', en:'Archery Range', age:2, color:'red', cost:{stone:1, wood:1, papyrus:1}, shields:2, chainOut:'target' },
       { id:'parade_ground', name:'閱兵場', en:'Parade Ground', age:2, color:'red', cost:{clay:2, glass:1}, shields:2, chainOut:'helmet' },
-      { id:'library', name:'圖書館', en:'Library', age:2, color:'green', cost:{stone:1, wood:1, glass:1}, vp:2, science:'sundial', chainIn:'book', chainOut:'book' },
+      { id:'library', name:'圖書館', en:'Library', age:2, color:'green', cost:{stone:1, wood:1, glass:1}, vp:2, science:'quill', chainIn:'book' },
       { id:'dispensary', name:'醫務室', en:'Dispensary', age:2, color:'green', cost:{clay:2, stone:1}, vp:2, science:'mortar', chainIn:'gear' },
-      { id:'school', name:'學校', en:'School', age:2, color:'green', cost:{wood:1, papyrus:2}, vp:1, science:'wheel', chainIn:'flask', chainOut:'harp' },
-      { id:'laboratory', name:'實驗室', en:'Laboratory', age:2, color:'green', cost:{wood:1, glass:2}, vp:1, science:'compass', chainIn:'set_square', chainOut:'lamp' },
+      { id:'school', name:'學校', en:'School', age:2, color:'green', cost:{wood:1, papyrus:2}, vp:1, science:'wheel', chainOut:'harp' },
+      { id:'laboratory', name:'實驗室', en:'Laboratory', age:2, color:'green', cost:{wood:1, glass:2}, vp:1, science:'compass', chainOut:'lamp' },
       { id:'forum', name:'廣場', en:'Forum', age:2, color:'yellow', cost:{coins:3, clay:1}, wild:['glass','papyrus'] },
       { id:'caravansery', name:'商隊驛站', en:'Caravansery', age:2, color:'yellow', cost:{coins:2, glass:1, papyrus:1}, wild:['wood','clay','stone'] },
       { id:'customs_house', name:'海關', en:'Customs House', age:2, color:'yellow', cost:{coins:4}, discount:['glass','papyrus'] },
@@ -703,7 +771,7 @@
       { id:'fortifications', name:'要塞', en:'Fortifications', age:3, color:'red', cost:{stone:2, clay:1, papyrus:1}, shields:2, chainIn:'tower' },
       { id:'siege_workshop', name:'攻城工坊', en:'Siege Workshop', age:3, color:'red', cost:{wood:3, glass:1}, shields:2, chainIn:'target' },
       { id:'circus', name:'競技場', en:'Circus', age:3, color:'red', cost:{clay:2, stone:2}, shields:2, chainIn:'helmet' },
-      { id:'academy', name:'學院', en:'Academy', age:3, color:'green', cost:{stone:1, wood:1, glass:2}, vp:3, science:'sundial', chainIn:'book' },
+      { id:'academy', name:'學院', en:'Academy', age:3, color:'green', cost:{stone:1, wood:1, glass:2}, vp:3, science:'sundial' },
       { id:'study', name:'書房', en:'Study', age:3, color:'green', cost:{wood:2, glass:1, papyrus:1}, vp:3, science:'sundial' },
       { id:'university', name:'大學', en:'University', age:3, color:'green', cost:{clay:1, glass:1, papyrus:1}, vp:2, science:'globe', chainIn:'harp' },
       { id:'observatory', name:'天文台', en:'Observatory', age:3, color:'green', cost:{stone:1, papyrus:2}, vp:2, science:'globe', chainIn:'lamp' },
@@ -847,7 +915,7 @@
       { id:'tanit', name:'塔尼特', en:'Tanit', myth:'phoenician', desc:'立即獲得 12 金幣', coins:12 },
       { id:'enki', name:'恩基', en:'Enki', myth:'mesopotamian', desc:'從盒中隨機抽 2 枚發展標記，選 1 枚取得', pickUnusedToken:true },
       { id:'ishtar', name:'伊什塔爾', en:'Ishtar', myth:'mesopotamian', desc:'取得天平科技符號', science:'scales' },
-      { id:'nisaba', name:'尼薩巴', en:'Nisaba', myth:'mesopotamian', desc:'每枚發展標記額外 +3 分，並 +3 分', vp:3, coins:3 },
+      { id:'nisaba', name:'尼薩巴', en:'Nisaba', myth:'mesopotamian', desc:'獲得 3 金，終局另計 3 分', vp:3, coins:3 },
       { id:'mars', name:'瑪爾斯', en:'Mars', myth:'roman', desc:'立即推進 2 格軍事盾牌', shields:2 },
       { id:'minerva', name:'密涅瓦', en:'Minerva', myth:'roman', desc:'在軍事軌放置密涅瓦棋，阻擋下一次嘗試進入該格的移動', minerva:true },
       { id:'neptune', name:'涅普頓', en:'Neptune', myth:'roman', desc:'對手 -3 金，推進 1 盾 + 2 分', oppLoseCoins:3, shields:1, vp:2 }
@@ -1005,6 +1073,189 @@
       science() { this.tone(587, 0.1, 'sine', 0.07, 0); this.tone(784, 0.12, 'sine', 0.07, 0.08); this.tone(1046, 0.18, 'sine', 0.07, 0.16); },
       win() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.25, 'triangle', 0.08, i * 0.1)); }
     };
+
+    // =========================================================================
+    // VISUAL EFFECTS
+    // =========================================================================
+    const FX = (() => {
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+      let preference = true;
+      let layer, canvas, context, app;
+      let frame = null;
+      let prevTime = null;
+      let dimensions;
+      let shakeTimer;
+      let flip;
+      let particles = [];
+      const nodes = new Map();
+
+      const enabled = () => preference && !reducedMotion.matches && Boolean(layer);
+      const removeNode = node => {
+        clearTimeout(nodes.get(node));
+        nodes.delete(node);
+        node.remove();
+      };
+      const reset = () => {
+        if (frame !== null) cancelAnimationFrame(frame);
+        frame = prevTime = null;
+        particles = [];
+        flip = null;
+        clearTimeout(shakeTimer);
+        app?.classList.remove('fx-shake');
+        app?.querySelector('.fx-flip-in')?.classList.remove('fx-flip-in');
+        context?.clearRect(0, 0, dimensions?.width || 0, dimensions?.height || 0);
+        for (const node of nodes.keys()) removeNode(node);
+      };
+
+      function add(node, lifespan, limit = 1) {
+        const similar = [...nodes.keys()].filter(other => other.className === node.className);
+        while (similar.length >= limit) removeNode(similar.shift());
+        layer.append(node);
+        nodes.set(node, setTimeout(() => removeNode(node), lifespan));
+      }
+
+      function render(now) {
+        frame = null;
+        if (!enabled()) { reset(); return; }
+        const width = window.innerWidth, height = window.innerHeight;
+        const density = Math.min(2, window.devicePixelRatio || 1);
+        if (!dimensions || width !== dimensions.width || height !== dimensions.height || density !== dimensions.density) {
+          dimensions = { width, height, density };
+          canvas.width = Math.round(width * density);
+          canvas.height = Math.round(height * density);
+          context.setTransform(density, 0, 0, density, 0, 0);
+        }
+        const elapsed = prevTime === null ? 0 : (now - prevTime) / 1000;
+        const dt = Math.min(.05, elapsed);
+        prevTime = now;
+        context.clearRect(0, 0, width, height);
+        // Reduce work on skipped frames and stop scheduling as soon as the last particle expires.
+        particles = particles.filter(particle => {
+          particle.life -= elapsed;
+          if (particle.life <= 0) return false;
+          particle.vy += particle.gravity * dt;
+          particle.x += particle.vx * dt;
+          particle.y += particle.vy * dt;
+          particle.angle += particle.spin * dt;
+          context.save();
+          context.translate(particle.x, particle.y);
+          context.rotate(particle.angle);
+          context.globalAlpha = Math.min(1, particle.life * 2.4);
+          context.fillStyle = particle.color;
+          if (particle.style === 'spark') {
+            context.beginPath();
+            context.arc(0, 0, particle.size / 2, 0, Math.PI * 2);
+            context.fill();
+          } else {
+            context.fillRect(-particle.size / 2, -particle.size / 2, particle.size, particle.size * .58);
+          }
+          context.restore();
+          return true;
+        });
+        if (particles.length) frame = requestAnimationFrame(render);
+        else prevTime = null;
+      }
+
+      return {
+        get enabled() { return enabled(); },
+        init() {
+          layer = document.getElementById('fx-layer');
+          canvas = document.getElementById('fx-canvas');
+          context = canvas.getContext('2d', { alpha:true });
+          app = document.getElementById('app');
+          const button = document.getElementById('btn-fx');
+          try { preference = localStorage.getItem('7wd_fx') !== 'off'; } catch (_) {}
+          const sync = () => {
+            button.disabled = reducedMotion.matches;
+            button.setAttribute('aria-pressed', String(enabled()));
+            button.textContent = reducedMotion.matches ? '動態效果已停用' : enabled() ? '特效開啟' : '特效關閉';
+            if (!enabled()) reset();
+          };
+          reducedMotion.addEventListener('change', sync);
+          button.addEventListener('click', () => {
+            preference = !preference;
+            try { localStorage.setItem('7wd_fx', preference ? 'on' : 'off'); } catch (_) {}
+            sync();
+          });
+          sync();
+        },
+        reset,
+        markFlip(uid) {
+          if (enabled()) flip = { uid, at:performance.now() };
+        },
+        flipElapsed(uid) {
+          if (!enabled() || flip?.uid !== uid) return null;
+          const elapsed = Math.round(performance.now() - flip.at);
+          if (elapsed < 420) return elapsed;
+          flip = null;
+          return null;
+        },
+        floatText(text, tone = 'amber') {
+          if (!enabled()) return;
+          const node = document.createElement('div');
+          node.className = 'fx-float-up';
+          node.dataset.tone = tone;
+          node.textContent = text;
+          const offset = Math.min(2, [...nodes.keys()].filter(other => other.className === node.className).length);
+          node.style.top = `${38 + offset * 5}%`;
+          add(node, 900, 3);
+        },
+        banner(title, subtitle, accentColor) {
+          if (!enabled()) return;
+          const node = document.createElement('div');
+          node.className = 'fx-banner-pop';
+          node.style.setProperty('--fx-accent', accentColor);
+          const heading = document.createElement('strong');
+          const detail = document.createElement('span');
+          heading.textContent = title;
+          detail.textContent = subtitle;
+          node.append(heading, detail);
+          add(node, 1300);
+        },
+        flash(color) {
+          if (!enabled() || !CSS.supports('color', color)) return;
+          const node = document.createElement('div');
+          node.className = 'fx-flash';
+          node.style.background = `radial-gradient(ellipse at center, ${color}, transparent 72%)`;
+          add(node, 650);
+        },
+        shake() {
+          if (!enabled()) return;
+          app.classList.remove('fx-shake');
+          void app.offsetWidth;
+          app.classList.add('fx-shake');
+          clearTimeout(shakeTimer);
+          shakeTimer = setTimeout(() => app.classList.remove('fx-shake'), 350);
+        },
+        burst({ colors, count = 24, originY = .46, style = 'spark' }) {
+          if (!enabled() || !context || !colors?.length) return;
+          const n = Math.min(180, Math.max(0, Math.floor(count)));
+          particles.splice(0, Math.max(0, particles.length + n - 180));
+          const confetti = style === 'confetti';
+          for (let i = 0; i < n; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 40 + Math.random() * (confetti ? 340 : 250);
+            particles.push({
+              x:window.innerWidth * .5, y:window.innerHeight * originY,
+              vx:Math.cos(angle) * speed, vy:Math.sin(angle) * speed - (confetti ? 155 : 65),
+              life:.35 + Math.random() * (confetti ? 1.45 : .65), gravity:confetti ? 225 : 350,
+              angle, spin:(Math.random() - .5) * 12, size:2 + Math.random() * (confetti ? 7 : 4),
+              color:colors[i % colors.length], style
+            });
+          }
+          if (frame === null && particles.length) frame = requestAnimationFrame(render);
+        },
+        playMedia(url, durationMs = 1100) {
+          if (!enabled() || !url) return;
+          const image = new Image();
+          image.alt = '';
+          image.className = 'fx-media';
+          image.addEventListener('error', () => removeNode(image), { once:true });
+          add(image, durationMs);
+          image.src = url;
+        }
+      };
+    })();
 
     // =========================================================================
     // 3. ART MANAGER (Custom ZIP / IndexedDB > Built-in Real Leader > Classical Art)
@@ -1305,6 +1556,7 @@
     }
 
     function initHomeState() {
+      FX.reset();
       if (aiTimer) clearTimeout(aiTimer);
       state = {
         phase: 'setup',
@@ -1325,6 +1577,7 @@
     }
 
     function startNewMatch(mode, quickDraft = false) {
+      FX.reset();
       if (aiTimer) clearTimeout(aiTimer);
       if (Sound.enabled) Sound.init();
       const exp = { ...selectedExp };
@@ -1548,6 +1801,7 @@
       if (!slot || slot.faceUp || !isSlotAvailable(slot)) return false;
       slot.faceUp = true;
       state.committedSlotUid = uid;
+      FX.markFlip(uid);
       return true;
     }
 
@@ -1918,13 +2172,21 @@
       if (leader.freeUnusedLeader) {
         const choices = drawUnusedLeaders(2);
         if (!choices.length) { onDone(); return; }
+        const eligible = choices.filter(canRecruitLeader);
+        if (!eligible.length) {
+          state.unusedLeaders.push(...choices);
+          showToast('梅塞納斯抽到的領袖本時代尚不可招募，已放回牌庫', 'amber');
+          onDone();
+          return;
+        }
         const choose = picked => {
           state.unusedLeaders.push(...choices.filter(card => card !== picked));
-          if (picked) recruitLeader(pIdx, picked, 0, onDone);
-          else onDone();
+          if (!picked) { onDone(); return; }
+          const printedCost = picked.cost === 'age' ? 0 : picked.cost;
+          recruitLeader(pIdx, picked, printedCost, onDone);
         };
-        if (player.isAI) choose(bestAIChoice(choices.filter(canRecruitLeader), aiLeaderValue));
-        else promptLeaderChoice('梅塞納斯 · 選擇免費招募的領袖', choices.filter(canRecruitLeader), choose, true);
+        if (player.isAI) choose(bestAIChoice(eligible, aiLeaderValue));
+        else promptLeaderChoice('梅塞納斯 · 選擇免費招募的領袖', eligible, choose, true);
         return;
       }
       if (leader.passive === 'senateFive' && checkPoliticalSupremacy(pIdx)) return;
@@ -1984,6 +2246,9 @@
           const loser = state.players[1 - pIdx];
           const lost = collectConquestCoins(pIdx, value);
           Sound.conquest(value, i);
+          FX.shake();
+          FX.flash('rgba(244,63,94,0.28)');
+          FX.floatText(`⚔️ 掠奪 -${lost} 金`, 'rose');
           showToast(`⚔️ ${loser.name} 失去 ${lost} 金`, 'rose');
         }
       }
@@ -2072,17 +2337,17 @@
       } else promptLeaderChoice(title, choices, choose, allowPass);
     }
 
-    function resolveMilitarySenateActions(pIdx, actions, index, onDone) {
+    function resolveMilitarySenateActions(pIdx, actions, index, onDone, title = '市政廣場：軍事標記') {
       const type = actions[index];
       if (!type) { onDone(); return; }
       const choices = senateActionOptions(pIdx, [type]);
-      const next = () => resolveMilitarySenateActions(pIdx, actions, index + 1, onDone);
+      const next = () => resolveMilitarySenateActions(pIdx, actions, index + 1, onDone, title);
       if (type === 'remove' && choices.length && hasLeaderPassive(pIdx, 'nero')) {
         chooseSenateAction(pIdx, '市政廣場：移除對手影響力', choices, () => {
           chooseSenateAction(pIdx, '尼祿：可加一枚影響力', senateActionOptions(pIdx, ['place']), next, true, true);
         });
       } else {
-        chooseSenateAction(pIdx, '市政廣場：軍事標記', choices, next, type === 'move');
+        chooseSenateAction(pIdx, title, choices, next, type === 'move');
       }
     }
 
@@ -2142,6 +2407,10 @@
       p.divinities.push(god);
       recordVisibleAction(pIdx, '召喚神祇', god, 'god');
       Sound.summon();
+      const mythColor = MYTH_META[god.myth]?.color || '#fbbf24';
+      FX.flash(`${mythColor}48`);
+      FX.banner('⚡ 神祇降臨', god.name, mythColor);
+      FX.burst({ colors:[mythColor, '#fff3ce'], count:40, style:'spark' });
       showToast(`⚡ ${p.name} 召喚神祇【${god.name}】！`, 'amber');
 
       if (god.coins) p.coins += god.coins;
@@ -2331,7 +2600,11 @@
       const p = state.players[pIdx];
       p.cards.push(card);
       grantBuildingCoins(pIdx, card, freeByChain);
-      if (freeByChain && hasToken(pIdx, 'urbanism')) showToast(`🏘️ 都市計畫：${p.name} +4 金`, 'amber');
+      if (freeByChain && hasToken(pIdx, 'urbanism')) {
+        Sound.coin();
+        FX.floatText('+4 金');
+        showToast(`🏘️ 都市計畫：${p.name} +4 金`, 'amber');
+      }
 
       if (card.senatorType) {
         resolveSenator(pIdx, card, afterEffectsCallback);
@@ -2404,6 +2677,8 @@
       state.players[pIdx].tokens.push(token);
       if (token.id === 'agriculture' || token.id === 'urbanism') state.players[pIdx].coins += 6;
       Sound.science();
+      FX.flash('rgba(16,185,129,0.22)');
+      FX.banner('📜 發展標記', token.name, '#10b981');
       showToast(`${state.players[pIdx].name} 獲得發展標記【${token.name}】！`, 'emerald');
       if (token.id === 'law' && Object.keys(getScienceCounts(pIdx)).length >= 6) {
         endGame(pIdx, '科技壓制勝利 (Scientific Supremacy)');
@@ -2485,6 +2760,7 @@
         p.coins += gain;
         recordVisibleAction(pIdx, '棄牌換金', slot.card, '', `＋${gain} 金`);
         Sound.coin();
+        FX.floatText(`+${gain} 金`);
         showToast(`${p.name} 棄置【${slot.card.name}】獲得 ${gain} 金幣`, 'slate');
         finishTurn(false);
         return;
@@ -2526,14 +2802,17 @@
           wonder.coins && `獲得 ${wonder.coins} 金`, opposingLoss && `對手 −${opposingLoss} 金`, extraTurn && '再一回合'].filter(Boolean).join(' · ');
         recordVisibleAction(pIdx, '建成奇蹟', wonder, 'wonder', detail);
         Sound.wonder();
+        FX.banner('🏛️ 奇蹟落成', wonder.name, '#f59e0b');
+        FX.burst({ colors:['#fbbf24','#fde68a','#f59e0b'], count:45, style:'spark' });
         showToast(`🏛️ ${p.name} 建成奇蹟【${wonder.name}】！${extraTurn ? '獲得額外回合！' : ''}`, 'amber');
 
         if (wonder.coins) p.coins += wonder.coins;
         if (wonder.oppLoseCoins) opp.coins = Math.max(0, opp.coins - wonder.oppLoseCoins);
         const resolveWonder = () => {
           if (wonder.senateInfluence) {
-            const weakest = state.senateChambers.slice().sort((a, b) => (pIdx === 0 ? a.p0 - b.p0 : a.p1 - b.p1))[0];
-            if (weakest && addSenateInfluence(pIdx, weakest.idx, wonder.senateInfluence)) return;
+            resolveMilitarySenateActions(pIdx, Array(wonder.senateInfluence).fill('place'), 0,
+              () => finishTurn(extraTurn), `${wonder.name}：放置影響力`);
+            return;
           }
           if (wonder.buryLeader && p.leaders.length > 0) {
             const bury = leader => {
@@ -2634,6 +2913,11 @@
       state.winReason = reason;
       saveCompletedMatch();
       Sound.win();
+      const colors = reason.startsWith('軍事') ? ['#ef4444','#fb923c','#fde68a']
+        : reason.startsWith('科技') ? ['#38bdf8','#34d399','#a7f3d0']
+        : reason.startsWith('政治') ? ['#a855f7','#ddd6fe','#fbbf24']
+        : ['#f59e0b','#fbbf24','#fef3c7'];
+      FX.burst({ colors, style:'confetti', count:90 });
       renderAll();
       showGameOverModal();
     }
@@ -3101,10 +3385,7 @@
         const [detail, page, rules = pantheonRules] = official;
         const sections = [{ label:'原版牌面', lines:[detail], source:`${rules}#page=${page}` }];
         if (!['gate','tanit','aphrodite','mars','zeus','hades','baal','minerva','ishtar','enki','the_sanctuary','the_divine_theater'].includes(card.id)) {
-          const web = {
-            nisaba:'獲得 3 金，終局另計 3 分。'
-          }[card.id] || card.desc;
-          sections.push({ label:'這個網頁版', lines:[web] });
+          sections.push({ label:'這個網頁版', lines:[card.desc] });
         }
         return sections;
       }
@@ -3201,7 +3482,10 @@
     }
 
     function cardArtUrl(card, kind = '') {
-      if (kind === 'conspiracy' || kind === 'leader' || card.id === 'gate') return ArtPack.get(card.id);
+      if (kind === 'conspiracy') {
+        return ArtPack.get(card.id) || ArtPack.get('conspiracy_back') || ArtPack.get('senator_back', 'purple');
+      }
+      if (kind === 'leader' || card.id === 'gate') return ArtPack.get(card.id);
       const style = kind === 'god' ? 'blue' : kind === 'wonder' ? 'wonder'
         : card.color === 'senator' ? 'purple' : card.color;
       return ArtPack.get(artIdForCard(card), style);
@@ -3376,11 +3660,19 @@
 
     function promptDestroyCard(pIdx, targets, onDone) {
       const opp = state.players[1 - pIdx];
-      if (state.players[pIdx].isAI) {
-        const t = targets[0]; opp.cards = opp.cards.filter(c => c.id !== t.id); state.discardPile.push(t);
-        Sound.impact(0.27, 740, 0.22);
-        showToast(`💥 ${state.players[pIdx].name} 摧毀了【${t.name}】`, 'rose'); onDone(); return;
-      }
+      const destroy = card => {
+        const index = opp.cards.indexOf(card);
+        if (index !== -1) {
+          const [removed] = opp.cards.splice(index, 1);
+          state.discardPile.push(removed);
+          Sound.impact(0.27, 740, 0.22);
+          FX.shake();
+          FX.burst({ colors:['#f97316','#ef4444','#78716c'], count:28, style:'debris' });
+          showToast(`💥 已摧毀【${removed.name}】！`, 'rose');
+        }
+        onDone();
+      };
+      if (state.players[pIdx].isAI) { destroy(targets[0]); return; }
       openModal(`
         <h3 class="text-base font-classical font-black text-rose-400 mb-1">💥 摧毀對手一張建築</h3>
         <div class="grid grid-cols-2 gap-2 mt-2">
@@ -3394,10 +3686,9 @@
       `);
       document.querySelectorAll('[data-destroy-id]').forEach(btn => {
         btn.addEventListener('click', () => {
-          const idx = opp.cards.findIndex(c => c.id === btn.dataset.destroyId);
-          if (idx !== -1) { const [rem] = opp.cards.splice(idx, 1); state.discardPile.push(rem); Sound.impact(0.27, 740, 0.22); showToast(`💥 已摧毀【${rem.name}】！`, 'rose'); }
-          closeModal(); onDone();
-        });
+          closeModal();
+          destroy(targets.find(card => card.id === btn.dataset.destroyId));
+        }, { once:true });
       });
     }
 
@@ -4333,10 +4624,13 @@
           `;
         } else {
           const art = ArtPack.get(artIdForCard(card), card.color === 'senator' ? 'purple' : card.color);
+          const flipElapsed = FX.flipElapsed(slot.uid);
+          const revealClass = flipElapsed !== null ? ' fx-flip-in' : '';
+          const revealDelay = flipElapsed !== null ? `;--fx-delay:-${flipElapsed}ms` : '';
           html += `
             <button data-slot-uid="${slot.uid}" type="button" aria-label="${card.name}${committed ? '，本回合用牌' : ''}" ${locked ? 'disabled' : ''}
-              class="p-card card-${card.color} ${avail && !locked ? 'available' : 'covered'} ${committed ? 'turn-committed' : ''}"
-              style="left:${left}px;top:${top}px;width:${cardW}px;height:${cardH}px;z-index:${z};">
+              class="p-card card-${card.color} ${avail && !locked ? 'available' : 'covered'} ${committed ? 'turn-committed' : ''}${revealClass}"
+              style="left:${left}px;top:${top}px;width:${cardW}px;height:${cardH}px;z-index:${z}${revealDelay};">
               ${art ? `<img src="${art}" alt="${card.name}" class="p-card-art" />` : ''}
               ${committed ? '<span class="reveal-card-label">已選定</span>' : ''}
               ${slot.mythToken ? `<span class="absolute bottom-0.5 right-0.5 z-10 text-[12px] bg-sky-950/90 rounded-full px-0.5" role="img" aria-label="${MYTH_META[slot.mythToken].name}神話標記">${MYTH_META[slot.mythToken].icon}</span>` : ''}
@@ -4644,6 +4938,7 @@
     }
 
     document.addEventListener('DOMContentLoaded', async () => {
+      FX.init();
       const fontLevels = ['font-md', 'font-lg', 'font-xl'];
       const fontLabels = { 'font-md': '中字', 'font-lg': '大字', 'font-xl': '特大' };
       let fontIdx = 1; // Default: 大字 (18px)
@@ -4807,5 +5102,7 @@
       }
     });
   </script>
+  <div id="fx-layer" class="fixed inset-0 pointer-events-none z-[60] overflow-hidden" aria-hidden="true"></div>
+  <canvas id="fx-canvas" class="fixed inset-0 pointer-events-none z-[61] w-full h-full" aria-hidden="true"></canvas>
 </body>
 </html>
