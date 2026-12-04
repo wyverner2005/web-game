@@ -1018,9 +1018,13 @@ export function renderGameBoard(container, state, uiState, handlers) {
           </div>
           ${renderResourcePills(viewerP, true, true, ['prestige'])}
           <div class="compact-only hud-quick-dock" aria-label="快捷功能列">
-            <button type="button" data-dock-open="congress" class="hud-dock-btn">🏛️ 議會提名</button>
+            <button type="button" data-dock-open="actions" class="hud-dock-btn">🎯 九大行動</button>
             <button type="button" data-dock-open="mycards" class="hud-dock-btn">🃏 我方角色</button>
+            <button type="button" data-dock-open="tech" class="hud-dock-btn">⬡ 科技九宮</button>
             <button type="button" data-dock-open="opponents" class="hud-dock-btn">👥 對手資訊</button>
+            <button type="button" data-dock-open="galaxy" class="hud-dock-btn">🌌 星系航路</button>
+            <button type="button" data-dock-open="congress" class="hud-dock-btn">🏛️ 議會提名</button>
+            <button type="button" data-dock-open="scores" class="hud-dock-btn">📊 即時戰績</button>
             <button type="button" data-dock-open="log" class="hud-dock-btn">📜 遊玩紀錄</button>
           </div>
         </section>
@@ -1369,7 +1373,7 @@ export function renderGameBoard(container, state, uiState, handlers) {
   });
 }
 
-function renderLiveStandingsTable(state) {
+export function renderLiveStandingsTable(state) {
   const rows = computeScoring(state);
   return `
     <div class="overflow-x-auto">

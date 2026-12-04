@@ -57,7 +57,8 @@ import {
   renderPlayerFactionsBlock,
   renderLogList,
   renderResourcePills,
-} from './ui.js';
+  renderLiveStandingsTable,
+} from './ui.js?v=responsive-play-1';
 
 let setupConfig = defaultSetupConfig();
 let state = null;
@@ -145,6 +146,7 @@ function showToast(msg) {
 
 // --- Layout & Preferences ---
 function isWideActive() {
+  if (window.innerWidth < 1024) return false;
   if (prefs.layout === 'wide') return true;
   if (prefs.layout === 'compact') return false;
   return window.innerWidth >= 1024;
@@ -161,7 +163,12 @@ function applyPrefs() {
   setSoundEnabled(prefs.sound !== false);
 
   const btnLayout = document.getElementById('btn-layout-mode');
-  if (btnLayout) btnLayout.textContent = wide ? '📱 精簡' : '🖥️ 三欄';
+  if (btnLayout) {
+    const phone = window.innerWidth < 1024;
+    btnLayout.disabled = phone;
+    btnLayout.textContent = phone ? '📱 手機版' : wide ? '📱 精簡' : '🖥️ 三欄';
+    btnLayout.title = phone ? '依螢幕寬度自動使用直向版面，對局與功能相同' : '切換精簡／三欄版面（不重設對局）';
+  }
   const btnSound = document.getElementById('btn-sound');
   if (btnSound) btnSound.textContent = prefs.sound !== false ? '🔊' : '🔇';
   const btnMusic = document.getElementById('btn-music');
@@ -1221,6 +1228,25 @@ function handleDockOpen(kind) {
   const viewerP = state.players[viewerIdx];
   const showPrivate = !isHandoffLocked && !viewerP.isAI && (state.players.filter(p => !p.isAI).length === 1 || activeP.seat === viewerIdx);
 
+  if (kind === 'tech') {
+    openTechTreeModal(viewerIdx);
+    return;
+  }
+  if (kind === 'actions' || kind === 'galaxy') {
+    closeModals();
+    jumpToSectionWithFx(kind === 'actions' ? 'nine-action-board' : 'section-galaxy-map');
+    return;
+  }
+  if (kind === 'scores') {
+    renderDetailModal(document.getElementById('detail-modal'), {
+      title: '即時戰績',
+      subtitle: '與大螢幕相同的公開盤面估分',
+      rows: [{ label: '所有玩家', html: renderLiveStandingsTable(state) }],
+      actions: [],
+      onClose: closeModals,
+    });
+    return;
+  }
   if (kind === 'mycards') {
     renderDetailModal(document.getElementById('detail-modal'), {
       title: `🃏 ${viewerP.name} 的角色卡牌`,
@@ -1771,7 +1797,7 @@ function init() {
   });
 
   window.addEventListener('resize', () => {
-    if (prefs.layout === 'auto') applyPrefs();
+    applyPrefs();
   });
 
   renderApp();

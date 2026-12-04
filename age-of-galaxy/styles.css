@@ -1725,3 +1725,41 @@ strong { font-weight: 600; }
   }
   .faction-gallery-card { padding: 0.65rem; }
 }
+
+
+/* Compact play uses the same controls and state as the desktop board. */
+body:not(.layout-wide).in-match { padding-top: 0; }
+body:not(.layout-wide).in-match .mobile-sticky-hud {
+  position: sticky;
+  top: 0;
+  left: auto;
+  right: auto;
+  width: 100%;
+}
+body:not(.layout-wide) #nine-action-board,
+body:not(.layout-wide) #section-galaxy-map { scroll-margin-top: 280px; }
+body:not(.layout-wide) .hud-dock-btn { min-height: 40px; }
+@media (max-width: 640px) {
+  .app-header > div { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .app-settings-toolbar {
+    width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    padding-bottom: 0.2rem;
+    -webkit-overflow-scrolling: touch;
+  }
+  .app-settings-toolbar button { flex-shrink: 0; min-height: 40px; }
+  body:not(.layout-wide) .app-container { padding: 0.4rem 0.45rem max(1rem, env(safe-area-inset-bottom)); }
+  .hud-dock-btn { font-size: 0.6875rem; }
+  .mobile-sticky-hud .res-pill { min-height: 30px; font-size: 0.75rem; }
+  .aog-nine-btn { min-height: 80px; padding: 0.5rem 0.4rem; }
+  .aog-nine-btn > * { min-width: 0; }
+  .galaxy-scroll { scroll-snap-type: x mandatory; }
+  .galaxy-scroll .system-card { flex-basis: min(265px, 80vw); width: min(265px, 80vw); }
+  .phase-step { font-size: 0.6875rem; padding-inline: 0.2rem; }
+  .modal-card { max-width: 100%; overflow-wrap: anywhere; }
+  .modal-card button { min-height: 40px; }
+  .modal-card input, .modal-card select, #setup-seats-list input, #setup-seats-list select { font-size: 16px; }
+  .modal-backdrop { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+  .hud-quick-dock { gap: 0.3rem; }
+}
