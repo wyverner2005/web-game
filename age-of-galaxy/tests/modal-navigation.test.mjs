@@ -83,10 +83,17 @@ setMatch();const keptHand=[...scope.match.players[0].hand];run('openDraftPreview
 assert.deepEqual(scope.match.players[0].hand,keptHand);
 assert(scope.match.players[0].mulliganDone);
 const chief=scope.match.players[0].hand[0];scope.chief=chief;
-run("openFactionModal('draft',0,chief)");
+run('openDraftPreviewModal()');
+assert.equal(modal.querySelectorAll('[data-preview-chief]').length,7);
+assert.equal(modal.querySelectorAll('[data-preview-toggle]').length,0,'chief preview must not allow a second redraw');
+assert.equal(modal.querySelector('#btn-confirm-preview-mulligan'),null);
+modal.querySelectorAll('[data-preview-faction]')[0].click();
 assert(modal.innerHTML.includes('確認選定'));
-modal.querySelectorAll('[data-modal-action]')[0].click();
+modal.querySelector('#btn-back-detail-modal').click();
+assert.equal(modal.querySelectorAll('[data-preview-chief]').length,7);
+modal.querySelectorAll('[data-preview-chief]')[0].click();
 assert.equal(scope.match.players[0].alliance[0],chief);
+assert.equal(scope.match.players[0].hand.length,6);
 // Complete opponents' draft to test real action-phase menus and private-hand boundaries.
 const { chooseAIAction } = await import('../js/ai.js');
 while(scope.match.phase==='draft') assert(applyAction(scope.match,chooseAIAction(scope.match,scope.match.activePlayerIdx)).ok);

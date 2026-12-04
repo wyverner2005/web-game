@@ -724,12 +724,12 @@ export function renderGameBoard(container, state, uiState, handlers) {
                 : `請「${esc(activeP.name)}」從 7 張手牌中點擊 1 張確認成為首席陣營（餘 6 張留作手牌）！`)}
           </div>
         </div>
-        ${isActiveHuman && !activeP.mulliganDone ? `
+        ${isActiveHuman ? `
           <div class="flex flex-wrap gap-2 shrink-0">
             <button id="btn-preview-draft" type="button" class="btn-secondary rounded-lg px-3.5 py-2 text-xs">🔍 七張角色全卡預覽</button>
-            <button id="btn-confirm-mulligan" type="button" class="btn-primary rounded-lg px-3.5 py-2 text-xs">
+            ${!activeP.mulliganDone ? `<button id="btn-confirm-mulligan" type="button" class="btn-primary rounded-lg px-3.5 py-2 text-xs">
               ${mulliganSet.length > 0 ? `棄置 ${mulliganSet.length} 張並補滿 7 張` : '不棄牌，直接選首席'}
-            </button>
+            </button>` : ''}
           </div>
         ` : ''}
       </div>

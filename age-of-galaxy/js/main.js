@@ -58,7 +58,7 @@ import {
   renderLogList,
   renderResourcePills,
   renderLiveStandingsTable,
-} from './ui.js?v=card-navigation-1';
+} from './ui.js?v=chief-preview-1';
 
 let setupConfig = defaultSetupConfig();
 let state = null;
@@ -626,32 +626,41 @@ function confirmMulligan() {
 
 function openDraftPreviewModal(scrollTop = 0) {
   const p = state?.players[state.activePlayerIdx];
-  if (!p || p.isAI || state.phase !== 'draft' || p.mulliganDone || state.pendingHandoffPlayerIdx !== null) return;
+  if (!p || p.isAI || state.phase !== 'draft' || p.draftDone || state.pendingHandoffPlayerIdx !== null) return;
+  const choosingChief = p.mulliganDone;
   const selected = uiState.mulliganSelection;
   const modal = document.getElementById('detail-modal');
   modal.innerHTML = `
-    <div class="modal-card aog-large-modal selectable-text" role="dialog" aria-modal="true" aria-label="開局七張角色全卡預覽">
+    <div class="modal-card aog-large-modal selectable-text" role="dialog" aria-modal="true" aria-label="${choosingChief ? '選定首席陣營全卡預覽' : '開局七張角色全卡預覽'}">
       <div class="aog-modal-header flex items-center justify-between gap-2 pb-2.5 border-b border-slate-700/70">
-        <div><h3 class="text-base font-bold text-amber-200 m-0">七張角色全卡預覽</h3><p class="text-xs text-cyan-200 m-0 mt-1">先看完整卡面，再選最多 3 張棄換（已選 ${selected.length}/3）。</p></div>
+        <div><h3 class="text-base font-bold text-amber-200 m-0">${choosingChief ? '選定首席陣營 · 七張全卡預覽' : '七張角色全卡預覽'}</h3><p class="text-xs text-cyan-200 m-0 mt-1">${choosingChief ? '比較完整能力與計分，選 1 張作為首席陣營，其餘 6 張保留為手牌。' : `先看完整卡面，再選最多 3 張棄換（已選 ${selected.length}/3）。`}</p></div>
         <button type="button" data-modal-back id="btn-back-draft-preview" class="btn-secondary rounded-lg px-3 py-2 text-xs shrink-0">↩ 返回開局選牌</button>
       </div>
       <div class="aog-modal-scroll draft-preview-grid pt-3">
         ${p.hand.map(fid => {
           const f = getFactionById(fid);
-          const marked = selected.includes(fid);
+          const marked = !choosingChief && selected.includes(fid);
           return `<section class="draft-preview-card ${marked ? 'is-selected' : ''}">
             <button type="button" data-preview-faction="${fid}" class="draft-card-art" aria-label="放大${escapeGalleryHtml(f.name)}完整圖卡">${renderOfficialFactionCardHtml(f)}</button>
-            <button type="button" data-preview-toggle="${fid}" aria-pressed="${marked}" class="${marked ? 'btn-primary' : 'btn-secondary'} rounded-xl px-3 py-3 text-sm w-full">${marked ? '☑ 已選棄換（點此改為保留）' : '☐ 保留此角色（點此選為棄換）'}</button>
+            ${choosingChief
+              ? `<button type="button" data-preview-chief="${fid}" class="btn-primary rounded-xl px-3 py-3 text-sm w-full">選定「${escapeGalleryHtml(f.name)}」為首席陣營</button>`
+              : `<button type="button" data-preview-toggle="${fid}" aria-pressed="${marked}" class="${marked ? 'btn-primary' : 'btn-secondary'} rounded-xl px-3 py-3 text-sm w-full">${marked ? '☑ 已選棄換（點此改為保留）' : '☐ 保留此角色（點此選為棄換）'}</button>`}
           </section>`;
         }).join('')}
       </div>
       <div class="draft-preview-footer">
-        <button type="button" id="btn-confirm-preview-mulligan" class="btn-primary rounded-xl px-4 py-3 text-sm w-full">${selected.length ? `確認棄換 ${selected.length} 張並重抽` : '全部保留，前往選首席'}</button>
+        ${choosingChief
+          ? '<button type="button" id="btn-back-chief-preview" class="btn-secondary rounded-xl px-4 py-3 text-sm w-full">↩ 返回開局選牌</button>'
+          : `<button type="button" id="btn-confirm-preview-mulligan" class="btn-primary rounded-xl px-4 py-3 text-sm w-full">${selected.length ? `確認棄換 ${selected.length} 張並重抽` : '全部保留，前往選首席'}</button>`}
       </div>
     </div>`;
   modal.classList.remove('hidden');
   const back = () => { closeModals(); renderApp(); };
   modal.querySelector('#btn-back-draft-preview')?.addEventListener('click', back);
+  modal.querySelector('#btn-back-chief-preview')?.addEventListener('click', back);
+  modal.querySelectorAll('[data-preview-chief]').forEach(btn => btn.addEventListener('click', () => {
+    executeAndRefresh({ type: 'draft_pick', playerIdx: p.seat, factionId: btn.dataset.previewChief });
+  }));
   modal.onclick = e => { if (e.target === modal) back(); };
   modal.querySelector('#btn-confirm-preview-mulligan')?.addEventListener('click', confirmMulligan);
   modal.querySelector('.aog-modal-scroll').scrollTop = scrollTop;
@@ -661,7 +670,7 @@ function openDraftPreviewModal(scrollTop = 0) {
   }));
   modal.querySelectorAll('[data-preview-faction]').forEach(btn => btn.addEventListener('click', () => {
     const backToPreview = captureModalReturn(openDraftPreviewModal);
-    openFactionModal('hand', p.seat, btn.dataset.previewFaction, { onBack: backToPreview, backLabel: '返回七張全卡預覽' });
+    openFactionModal(choosingChief ? 'draft' : 'hand', p.seat, btn.dataset.previewFaction, { onBack: backToPreview, backLabel: '返回七張全卡預覽' });
   }));
 }
 
