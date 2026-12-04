@@ -262,15 +262,14 @@
     .wide-tabletop .hud-expansion-note { font-size: .56rem; margin: 0; white-space: nowrap; }
     .wide-tabletop #duel-activity:not(.hidden) {
       display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
-      gap: 4px; position: relative; z-index: 1; padding-block: 2px;
+      gap: 4px; padding-block: 2px;
     }
     .wide-tabletop #duel-last-action button { padding-block: 2px; }
     .wide-tabletop #duel-last-action img { height: 25px; width: 20px; }
     .wide-tabletop #duel-action-history { margin: 0; }
+    .wide-tabletop #duel-action-history[open] { grid-column: 1 / -1; }
     .wide-tabletop #duel-action-list {
-      position: absolute; z-index: 1; top: 100%; right: 0; width: min(22rem, 100%);
-      max-height: 160px; padding: 6px; background: var(--bg-panel); border: 1px solid var(--border-gold);
-      border-radius: .5rem; box-shadow: 0 4px 12px #0007;
+      max-height: 160px;
     }
     .wide-tabletop #pantheon-board-panel, .wide-tabletop #agora-senate-panel { padding: 0; border: 0; }
     .wide-tabletop .expansion-board { padding: .38rem; }
@@ -494,14 +493,6 @@
           <button id="duel-discard-button" type="button" class="elevated rounded-lg px-2 py-1.5 text-xs font-bold" aria-haspopup="dialog">棄牌堆</button>
         </div>
 
-        <section id="duel-activity" class="hidden panel rounded-xl px-2.5 py-2" aria-label="對局紀錄">
-          <div id="duel-last-action" aria-live="polite"></div>
-          <details id="duel-action-history" class="text-xs mt-1">
-            <summary class="cursor-pointer py-1 font-bold">對局紀錄</summary>
-            <ol id="duel-action-list" class="grid gap-1.5 max-h-64 overflow-y-auto pr-1"></ol>
-          </details>
-        </section>
-
         <div id="hud-opponent" class="panel rounded-xl px-2.5 py-2"></div>
 
         <!-- Center Stage: Setup / Leader Draft / Wonder Draft / Recruitment / Pyramid -->
@@ -509,6 +500,14 @@
 
         <!-- Player Compact Bar -->
         <div id="hud-player" class="panel rounded-xl px-2.5 py-2"></div>
+
+        <section id="duel-activity" class="hidden panel rounded-xl px-2.5 py-2" aria-label="對局紀錄">
+          <div id="duel-last-action" aria-live="polite"></div>
+          <details id="duel-action-history" class="text-xs mt-1">
+            <summary class="cursor-pointer py-1 font-bold">對局紀錄</summary>
+            <ol id="duel-action-list" class="grid gap-1.5 max-h-64 overflow-y-auto pr-1"></ol>
+          </details>
+        </section>
           </div>
 
           <!-- Right Sidebar (Visible in Desktop / iPad Widescreen Mode) -->
@@ -3586,7 +3585,10 @@
         list.innerHTML = entries.map((entry, index) => `<li>${actionButton(entry, index)}</li>`).join('');
         bind(list);
       }
-      history.ontoggle = () => { if (history.open) renderDuelActivity(); };
+      history.ontoggle = () => {
+        if (history.open) renderDuelActivity();
+        if (document.body.classList.contains('wide-tabletop') && ['playing', 'gameover'].includes(state.phase)) renderCenterStage();
+      };
     }
 
     let returnToArtSettings = false;
@@ -4014,11 +4016,6 @@
       const wide = playing && wideScreenEnabled();
       document.body.classList.toggle('wide-tabletop', wide);
       if (!playing || wide || !state.exp[openExpansion]) openExpansion = '';
-
-      const activity = document.getElementById('duel-activity');
-      const hud = document.getElementById(wide ? 'hud-opponent' : 'hud-player');
-      if (wide && hud.previousElementSibling !== activity) hud.before(activity);
-      if (!wide && hud.nextElementSibling !== activity) hud.after(activity);
 
       document.getElementById('duel-board-controls').classList.toggle('hidden', !playing);
       const overlay = document.getElementById('mobile-expansion-overlay');
@@ -4588,7 +4585,8 @@
         const center = document.getElementById('board-center');
         const stageTop = stage.getBoundingClientRect().top - center.getBoundingClientRect().top + center.scrollTop;
         const playerHeight = document.getElementById('hud-player').offsetHeight;
-        const available = center.clientHeight - stageTop - playerHeight - (state.phase === 'gameover' ? 74 : 32);
+        const activityHeight = document.getElementById('duel-activity').offsetHeight;
+        const available = center.clientHeight - stageTop - playerHeight - activityHeight - (state.phase === 'gameover' ? 74 : 32);
         maxCardW = Math.max(38, Math.min(104, (available - 6) / (1.44 * (1 + maxRow * rowRatio))));
       }
       const cardW = Math.max(1, Math.floor(Math.min(maxCardW, (stageWidth - gap * (numCols - 1)) / numCols)));
@@ -5100,9 +5098,6 @@
         if (!state || activeTab !== 'board') return;
         if (document.body.classList.contains('wide-tabletop') || wideScreenEnabled()) renderAll();
         else if (['playing', 'gameover'].includes(state.phase)) renderCenterStage();
-      });
-      document.getElementById('duel-action-history').addEventListener('toggle', () => {
-        if (document.body.classList.contains('wide-tabletop') && ['playing', 'gameover'].includes(state?.phase)) renderCenterStage();
       });
       document.getElementById('app').addEventListener('click', event => {
         const score = event.target.closest('[data-score-player]');
