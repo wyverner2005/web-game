@@ -736,7 +736,7 @@ export function renderGameBoard(container, state, uiState, handlers) {
         ` : ''}
       </div>
       ${isActiveHuman ? `
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3">
+        <div class="draft-selection-grid grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3" aria-label="左右滑動選擇開局角色">
           ${activeP.hand.map(fid => {
             const f = getFactionById(fid);
             const ideo = IDEOLOGIES[f.ideology];
@@ -1504,8 +1504,9 @@ export function renderDetailModal(modalEl, content) {
         </div>
       </div>
 
+      ${content.cardNavigation ? `<nav class="faction-carousel-nav" aria-label="角色切換"><button type="button" id="faction-card-prev" class="btn-secondary rounded-lg px-3 py-2" ${content.cardNavigation.index===0?'disabled':''} aria-label="前一張角色">上一張</button><span aria-live="polite">${content.cardNavigation.index+1} / ${content.cardNavigation.total} · 左右滑動</span><button type="button" id="faction-card-next" class="btn-secondary rounded-lg px-3 py-2" ${content.cardNavigation.index===content.cardNavigation.total-1?'disabled':''} aria-label="下一張角色">下一張</button></nav>` : ''}
       ${isCompactCardMode ? `
-        <div class="full-card-preview mx-auto mb-3 cursor-zoom-in" id="btn-zoom-inline-card" title="點擊放大圖片並顯示完整文字說明">
+        <div class="full-card-preview mx-auto mb-3 cursor-zoom-in" id="btn-zoom-inline-card" tabindex="0" role="button" aria-label="點擊放大圖卡；左右滑動切換角色" title="點擊放大圖片並顯示完整文字說明">
           ${content.fullCardHtml}
         </div>
       ` : `
@@ -1539,12 +1540,21 @@ export function renderDetailModal(modalEl, content) {
     </div>
   `;
 
+  modalEl.querySelector('#faction-card-prev')?.addEventListener('click',()=>{if(content.cardNavigation.index>0)content.cardNavigation.onPrevious();});
+  modalEl.querySelector('#faction-card-next')?.addEventListener('click',()=>{if(content.cardNavigation.index<content.cardNavigation.total-1)content.cardNavigation.onNext();});
   modalEl.querySelector('#btn-close-detail-modal')?.addEventListener('click', content.onClose);
   modalEl.querySelector('#btn-cancel-detail-modal')?.addEventListener('click', content.onBack || content.onClose);
   modalEl.querySelector('#btn-back-detail-modal')?.addEventListener('click', content.onBack);
   if (content.zoomArt) {
     modalEl.querySelector('#btn-zoom-modal-art')?.addEventListener('click', () => openArtZoomModal(content.zoomArt));
-    modalEl.querySelector('#btn-zoom-inline-card')?.addEventListener('click', () => openArtZoomModal(content.zoomArt));
+    const card=modalEl.querySelector('#btn-zoom-inline-card');
+    let touchStart=null,swiped=false;
+    const move=direction=>{const n=content.cardNavigation;if(!n)return; if(direction<0&&n.index>0)n.onPrevious();if(direction>0&&n.index<n.total-1)n.onNext();};
+    card?.addEventListener('touchstart',e=>{const t=e.touches[0];touchStart={x:t.clientX,y:t.clientY};swiped=false;},{passive:true});
+    card?.addEventListener('touchend',e=>{if(!touchStart)return;const t=e.changedTouches[0],dx=t.clientX-touchStart.x,dy=t.clientY-touchStart.y;touchStart=null;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.3){e.preventDefault();swiped=true;move(dx<0?1:-1);}},{passive:false});
+    card?.addEventListener('click',()=>{if(swiped){swiped=false;return;}openArtZoomModal(content.zoomArt);});
+    card?.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();move(e.key==='ArrowLeft'?-1:1);}if(e.key==='Enter'||e.key===' '){e.preventDefault();openArtZoomModal(content.zoomArt);}});
+
   }
   modalEl.addEventListener('click', e => {
     if (e.target === modalEl) content.onClose();

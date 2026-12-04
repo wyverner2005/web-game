@@ -1783,3 +1783,21 @@ body:not(.layout-wide) .hud-dock-btn { min-height: 40px; }
 }
 
 .official-choice-panel{position:sticky;top:68px;z-index:35;display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin:.75rem 0;padding:.8rem;background:#132b40;border:1px solid #65dbed;border-radius:14px;color:#effcff}.aog-fcard-top{min-height:10rem}.aog-fcard{aspect-ratio:auto;min-height:29rem}.aog-steel-row{align-items:flex-start;line-height:1.65}.aog-steel-row>span:last-child{min-width:0;overflow-wrap:anywhere}.aog-steel-tag{flex-shrink:0;max-width:40%}@media(max-width:600px){.official-choice-panel{top:72px;flex-wrap:wrap}.official-choice-panel button{width:100%}.aog-steel-row{flex-direction:column}.aog-steel-tag{max-width:100%}}
+
+/* Native horizontal card paging on phones; detail paging also has accessible buttons. */
+.draft-carousel-nav{display:none}.faction-carousel-nav{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.65rem;font-size:.75rem;color:#a5e4ef}.faction-carousel-nav button:disabled,.draft-carousel-nav button:disabled{opacity:.35}.full-card-preview{touch-action:pan-y pinch-zoom}
+@media(max-width:640px){
+ .draft-carousel-nav{display:flex;justify-content:space-between;align-items:center;gap:.5rem;font-size:.75rem;color:#a5e4ef;margin-top:.6rem;flex-shrink:0}
+ .draft-preview-grid{display:flex;gap:.6rem;overflow-x:auto;overflow-y:auto;scroll-snap-type:x mandatory;scroll-padding-inline:.15rem;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;align-items:flex-start;padding-inline:.15rem;padding-bottom:.5rem}
+ .draft-preview-card{flex:0 0 86%;max-width:290px;scroll-snap-align:center;padding:.25rem;gap:.45rem}
+ .draft-preview-card .aog-fcard{min-height:0;border-radius:.85rem}
+ .draft-preview-card .aog-fcard-top{min-height:125px;flex:0 0 125px}
+ .draft-preview-card .aog-steel-row{font-size:12px;line-height:1.45;gap:.25rem;padding:.3rem}
+ .draft-preview-card .aog-fcard-steel{padding:.4rem;gap:.35rem}
+ .draft-preview-card .aog-fcard-bottom{min-height:54px;padding:.35rem}
+ .draft-preview-card .aog-steel-tag{font-size:11px;padding:.3rem .5rem}
+ .draft-preview-card>button:last-child{font-size:12px;padding:.6rem .4rem}
+ .full-card-preview{max-width:290px}
+}
+
+@media(max-width:640px){.draft-selection-grid{display:flex;overflow-x:auto;gap:.6rem;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;padding-bottom:.5rem}.draft-selection-grid>.game-card{flex:0 0 86%;max-width:310px;min-width:0;scroll-snap-align:start}.draft-selection-grid .faction-card-thumb{width:44px!important;height:55px!important}.draft-selection-grid .adapt-planet-pill{font-size:11px}}

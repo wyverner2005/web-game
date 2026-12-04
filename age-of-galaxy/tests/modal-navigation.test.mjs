@@ -121,7 +121,29 @@ modal.querySelectorAll('[data-gallery-faction]')[0].click();
 modal.querySelector('#btn-back-detail-modal').click();
 modal.querySelector('#btn-back-gallery').click();
 assert(modal.innerHTML.includes('敵方人物與公開資訊'));
+// Detail cards support previous/next and horizontal swipes without changing mulligan selection.
+setMatch();run('openDraftPreviewModal()');modal.querySelectorAll('[data-preview-faction]')[0].click();
+const hand=scope.match.players[0].hand;scope.nextFaction=hand[1];
+assert(modal.querySelector('#faction-card-next'));
+modal.querySelector('#faction-card-next').click();assert(modal.innerHTML.includes(run('getFactionById(nextFaction).en')));
+modal.querySelector('#faction-card-prev').click();
+const swipeCard=modal.querySelector('#btn-zoom-inline-card');
+swipeCard.events.touchstart[0]({touches:[{clientX:250,clientY:100}]});
+swipeCard.events.touchend[0]({changedTouches:[{clientX:80,clientY:110}],preventDefault(){}});
+assert(modal.innerHTML.includes(run('getFactionById(nextFaction).en')),'swipe changes to next character');
+swipeCard.click();assert(document.getElementById('card-zoom-overlay').classList.contains('hidden'),'a swipe must not also zoom');
+assert.equal(run('uiState.mulliganSelection.length'),0);
+// Enemy paging only traverses public Alliance cards, and portrait zoom keeps the AI reveal paused.
+scope.match.players[1].alliance=scope.match.players[1].hand.splice(0,2);scope.enemyFaction=scope.match.players[1].alliance[0];scope.secondEnemy=scope.match.players[1].alliance[1];
+run("openFactionModal('alliance',1,enemyFaction)");modal.querySelector('#faction-card-next').click();
+assert(modal.innerHTML.includes(run('getFactionById(secondEnemy).en')));
+run('aiPausedByReveal=true;openEnemyRecruitSpotlight(1,enemyFaction,false)');
+modal.querySelector('#btn-zoom-enemy-portrait').click();assert(!document.getElementById('card-zoom-overlay').classList.contains('hidden'));
+assert.equal(run('aiPausedByReveal'),true);
+document.getElementById('card-zoom-overlay').querySelector('#btn-close-art-zoom').click();
+assert.equal(run('aiPausedByReveal'),true,'returning from portrait zoom must keep the reveal paused');
+assert(modal.querySelector('#btn-dismiss-enemy-recruit'));
 // Draft preview must refuse opponent turns and hotseat privacy handoffs.
 setMatch();scope.match.pendingHandoffPlayerIdx=0;modal.innerHTML='unchanged';run('openDraftPreviewModal()');assert.equal(modal.innerHTML,'unchanged');
 scope.match.pendingHandoffPlayerIdx=null;scope.match.activePlayerIdx=1;run('openDraftPreviewModal()');assert.equal(modal.innerHTML,'unchanged');
-console.log('PASS: 7-card preview, 3-card limit, redraw/keep-all, chief selection, nested back routes, scroll restoration, zoom return and opponent privacy');
+console.log('PASS: 7-card preview, 3-card limit, redraw/keep-all, chief selection, nested back routes, scroll restoration, previous/next, touch swipes, enemy portrait zoom and opponent privacy');
