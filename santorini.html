@@ -441,9 +441,10 @@
         <!-- 2. Opponent Mode & Custom Player Names -->
         <div class="space-y-2.5">
           <label class="block text-sm font-black text-[#163245]">2. 對戰模式與玩家命名（自動計入勝率統計）</label>
-          <div class="grid grid-cols-3 gap-2">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <button data-mode="ai-easy" class="mode-btn btn-storybook btn-cream py-2.5 px-2 rounded-xl text-sm font-extrabold">🤖 休閒 AI</button>
             <button data-mode="ai-hard" class="mode-btn btn-storybook btn-cobalt py-2.5 px-2 rounded-xl text-sm font-extrabold">🧠 進階 AI</button>
+            <button data-mode="ai-master" class="mode-btn btn-storybook btn-cream py-2.5 px-2 rounded-xl text-xs sm:text-sm font-extrabold">👑 大師 AI</button>
             <button data-mode="pvp" class="mode-btn btn-storybook btn-cream py-2.5 px-2 rounded-xl text-sm font-extrabold">👥 雙人同機</button>
           </div>
           <div class="grid grid-cols-2 gap-2">
@@ -998,27 +999,166 @@
   }
 
   // =========================================================================
-  // 2. PROCEDURAL WEB AUDIO SFX ENGINE
+  // 2. MUSIC & SOUND EFFECTS
   // =========================================================================
+  const STORAGE_KEY_MUTED = 'santorini_audio_muted_v1';
+  const AUDIO_FILES = ['select', 'place', 'move', 'build_1', 'build_2', 'build_3',
+    'dome', 'rotate', 'power', 'remove', 'undo', 'win', 'lose'];
   const AudioSFX = {
     ctx: null,
+    bgm: null,
     muted: false,
+    unlocked: false,
+    ducked: false,
+    generation: 0,
+    buffers: new Map(),
+    mediaClips: new Set(),
+    restorePreference() {
+      try { this.muted = localStorage.getItem(STORAGE_KEY_MUTED) === '1'; } catch (_) {}
+      this.updateButton();
+    },
+    updateButton() {
+      const button = document.getElementById('btnSound');
+      button.textContent = this.muted ? '🔇' : '🔊';
+      button.setAttribute('aria-pressed', String(this.muted));
+      button.setAttribute('aria-label', this.muted ? '開啟音樂與音效' : '靜音');
+    },
     init() {
-      if (!this.ctx) {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (AC) this.ctx = new AC();
+      if (!this.unlocked) {
+        this.unlocked = true;
+        const Context = window.AudioContext || window.webkitAudioContext;
+        try {
+          if (Context) {
+            this.ctx = new Context();
+            this.masterGain = this.ctx.createGain();
+            this.masterGain.gain.value = this.muted ? 0 : 1;
+            this.masterGain.connect(this.ctx.destination);
+          }
+        } catch (_) { this.ctx = null; }
       }
-      if (this.ctx && this.ctx.state === 'suspended') {
-        this.ctx.resume().catch(() => {});
+      if (this.muted || document.hidden) return;
+      if (this.ctx?.state !== 'running') this.ctx?.resume().catch(() => {});
+      this.startMusic();
+      if (this.ctx && !this.buffers.size) AUDIO_FILES.forEach(name => this.loadClip(name));
+    },
+    setMuted(muted) {
+      this.muted = muted;
+      this.generation += 1;
+      try { localStorage.setItem(STORAGE_KEY_MUTED, muted ? '1' : '0'); } catch (_) {}
+      if (this.masterGain) this.masterGain.gain.setTargetAtTime(muted ? 0 : 1, this.ctx.currentTime, 0.03);
+      this.updateButton();
+      clearTimeout(this.musicPause);
+      if (muted) {
+        this.stopMediaClips();
+        this.musicVolume(0);
+        this.musicPause = setTimeout(() => { if (this.muted) this.bgm?.pause(); }, 180);
+      } else {
+        this.init();
+        this.musicVolume(this.ducked ? 0.07 : 0.24);
       }
     },
-    tone(freq, dur, type = 'sine', vol = 0.14, delay = 0, slideTo = null) {
-      if (this.muted) return;
+    startMusic() {
+      if (!this.bgm) {
+        this.bgm = new Audio('./audio/bgm_santorini_aegean.mp3');
+        this.bgm.loop = true;
+        if (this.ctx) {
+          try {
+            const source = this.ctx.createMediaElementSource(this.bgm);
+            this.musicGain = this.ctx.createGain();
+            this.musicGain.gain.value = 0;
+            source.connect(this.musicGain);
+            this.musicGain.connect(this.masterGain);
+          } catch (_) {}
+        }
+        if (!this.musicGain) this.bgm.volume = 0;
+      }
+      if (!this.bgm.paused || this.bgm.error) return;
+      this.bgm.play().then(() => {
+        if (this.muted || document.hidden) this.bgm.pause();
+        else this.musicVolume(this.ducked ? 0.07 : 0.24);
+      }).catch(() => {});
+    },
+    musicVolume(volume) {
+      if (!this.bgm) return;
+      if (this.musicGain) {
+        this.musicGain.gain.setTargetAtTime(volume, this.ctx.currentTime, 0.05);
+        return;
+      }
+      cancelAnimationFrame(this.musicFade);
+      const start = performance.now(), from = this.bgm.volume;
+      const fade = now => {
+        const p = Math.min(1, (now - start) / 180);
+        this.bgm.volume = from + (volume - from) * p;
+        if (p < 1) this.musicFade = requestAnimationFrame(fade);
+      };
+      this.musicFade = requestAnimationFrame(fade);
+    },
+    stopMediaClips() {
+      for (const clip of this.mediaClips) clip.pause();
+      this.mediaClips.clear();
+    },
+    visibilityChanged() {
+      if (document.hidden) {
+        this.generation += 1;
+        this.bgm?.pause();
+        this.stopMediaClips();
+        this.musicVolume(0);
+      } else if (this.unlocked && !this.muted) {
+        this.init();
+      }
+    },
+    duckMusic(ms) {
+      this.ducked = true;
+      this.musicVolume(0.07);
+      clearTimeout(this.duckTimer);
+      this.duckTimer = setTimeout(() => {
+        this.ducked = false;
+        if (!this.muted && !document.hidden) this.musicVolume(0.24);
+      }, ms);
+    },
+    loadClip(name) {
+      if (!this.buffers.has(name)) {
+        this.buffers.set(name, fetch(`./audio/sfx_${name}.mp3`)
+          .then(response => {
+            if (!response.ok) throw new Error('Audio unavailable');
+            return response.arrayBuffer();
+          })
+          .then(bytes => this.ctx.decodeAudioData(bytes))
+          .catch(() => null));
+      }
+      return this.buffers.get(name);
+    },
+    play(name, volume, fallback) {
+      if (this.muted || document.hidden) return;
       this.init();
-      if (!this.ctx) return;
+      const generation = this.generation;
+      if (!this.ctx) {
+        try {
+          const clip = new Audio(`./audio/sfx_${name}.mp3`);
+          clip.volume = volume;
+          this.mediaClips.add(clip);
+          const clear = () => this.mediaClips.delete(clip);
+          clip.addEventListener('ended', clear, { once: true });
+          clip.play().catch(clear);
+        } catch (_) {}
+        return;
+      }
+      this.loadClip(name).then(buffer => {
+        if (this.muted || document.hidden || generation !== this.generation) return;
+        if (!buffer) { fallback(); return; }
+        const source = this.ctx.createBufferSource();
+        const gain = this.ctx.createGain();
+        gain.gain.value = volume;
+        source.buffer = buffer;
+        source.connect(gain);
+        gain.connect(this.masterGain);
+        source.start();
+      });
+    },
+    tone(freq, dur, type = 'sine', vol = 0.14, delay = 0, slideTo = null) {
+      if (!this.ctx || this.muted || document.hidden) return;
       const now = this.ctx.currentTime + delay;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
+      const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
       osc.type = type;
       osc.frequency.setValueAtTime(freq, now);
       if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
@@ -1026,33 +1166,29 @@
       gain.gain.linearRampToValueAtTime(vol, now + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
       osc.connect(gain);
-      gain.connect(this.ctx.destination);
+      gain.connect(this.masterGain);
       osc.start(now);
       osc.stop(now + dur + 0.02);
     },
-    select() { this.tone(520, 0.08, 'triangle', 0.12, 0, 660); },
-    place() {
-      this.tone(330, 0.1, 'triangle', 0.15, 0, 440);
-      this.tone(495, 0.12, 'sine', 0.1, 0.05);
-    },
-    move() {
-      this.tone(380, 0.12, 'sine', 0.13, 0, 560);
-      this.tone(560, 0.1, 'triangle', 0.09, 0.07, 480);
-    },
+    select() { this.play('select', 0.55, () => this.tone(520, 0.08, 'triangle', 0.12, 0, 660)); },
+    place() { this.play('place', 0.65, () => this.tone(330, 0.1, 'triangle', 0.15, 0, 440)); },
+    move() { this.play('move', 0.6, () => this.tone(380, 0.12, 'sine', 0.13, 0, 560)); },
     build(level) {
       const base = 170 + level * 42;
-      this.tone(base, 0.13, 'triangle', 0.18, 0, base * 0.72);
-      this.tone(base * 2.1, 0.09, 'sine', 0.08, 0.03);
+      this.play(`build_${level}`, 0.72, () => this.tone(base, 0.13, 'triangle', 0.18, 0, base * 0.72));
     },
-    dome() {
-      this.tone(440, 0.22, 'sine', 0.14, 0);
-      this.tone(660, 0.25, 'triangle', 0.12, 0.06);
-      this.tone(880, 0.3, 'sine', 0.1, 0.12);
-    },
-    rotate() { this.tone(290, 0.08, 'sine', 0.08, 0, 360); },
+    dome() { this.play('dome', 0.75, () => this.tone(440, 0.25)); },
+    rotate() { this.play('rotate', 0.45, () => this.tone(290, 0.08, 'sine', 0.08, 0, 360)); },
+    power() { this.play('power', 0.75, () => [523, 659, 784].forEach((f, i) => this.tone(f, 0.22, 'triangle', 0.12, i * 0.06))); },
+    remove() { this.play('remove', 0.75, () => this.tone(220, 0.28, 'sawtooth', 0.11, 0, 80)); },
+    undo() { this.play('undo', 0.6, () => this.tone(620, 0.18, 'sine', 0.12, 0, 420)); },
     win() {
-      const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
-      notes.forEach((n, i) => this.tone(n, 0.32, 'triangle', 0.14, i * 0.09));
+      this.duckMusic(2200);
+      this.play('win', 0.85, () => [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.32, 'triangle', 0.14, i * 0.09)));
+    },
+    lose() {
+      this.duckMusic(2000);
+      this.play('lose', 0.8, () => [440, 392, 349, 220].forEach((f, i) => this.tone(f, 0.3, 'sine', 0.12, i * 0.14)));
     }
   };
 
@@ -1066,7 +1202,7 @@
 
   let config = {
     edition: 'gods', // 'classic' | 'gods' (32 Second Ed) | 'pantheon' (100 Pantheon Ed)
-    mode: 'ai-hard', // 'ai-easy' | 'ai-hard' | 'pvp'
+    mode: 'ai-hard',
     p1Name: '玩家 1',
     p2Name: '進階 AI',
     p1God: '1',  // Apollo (ID 1)
@@ -1092,6 +1228,7 @@
         const n = JSON.parse(rawN);
         if (n && n.p1) config.p1Name = n.p1;
         if (n && n.p2) config.p2Name = n.p2;
+        if (n && Object.hasOwn(MODE_NAMES, n.mode)) config.mode = n.mode;
       }
     } catch (_) {}
   }
@@ -1101,7 +1238,7 @@
   }
 
   function saveNamesStorage() {
-    try { localStorage.setItem(STORAGE_KEY_NAMES, JSON.stringify({ p1: config.p1Name, p2: config.p2Name })); } catch (_) {}
+    try { localStorage.setItem(STORAGE_KEY_NAMES, JSON.stringify({ p1: config.p1Name, p2: config.p2Name, mode: config.mode })); } catch (_) {}
   }
 
   function getPlayerLabel(player) {
@@ -1202,7 +1339,16 @@
   }
 
   function isAIPlayer(player) {
-    return player === 2 && (config.mode === 'ai-easy' || config.mode === 'ai-hard');
+    return player === 2 && config.mode !== 'pvp';
+  }
+
+  const MODE_NAMES = { 'ai-easy': '休閒 AI', 'ai-hard': '進階 AI', 'ai-master': '大師 AI', pvp: '雙人同機' };
+  function getDefaultP2Name(mode) { return mode === 'pvp' ? '玩家 2' : MODE_NAMES[mode]; }
+
+  function selectWorker(id) {
+    state.selectedWorkerId = id;
+    state.bellerophonActive = false;
+    state.atalantaActive = false;
   }
 
   function getWorkerAt(s, r, c) {
@@ -1556,6 +1702,7 @@
   function flashGodPower(godId, subtitle) {
     const g = GODS[String(godId)];
     if (!g || godId === 0) return;
+    AudioSFX.power();
     const el = document.getElementById('powerFlash');
     const img = document.getElementById('powerFlashImg');
     document.getElementById('powerFlashTitle').textContent = `⚡ ${g.name}（${g.en}）神力發動！`;
@@ -1609,56 +1756,29 @@
     return { won: false, reason: '' };
   }
 
-  function finishTurn(s) {
+  function endGame(s, winner, reason) {
+    s.phase = 'GAMEOVER';
+    s.winner = winner;
+    s.winReason = reason;
+  }
+
+  function finishTurn(s, checkMobility = true) {
     const curGod = getPlayerGod(s.currentPlayer);
-    const opp = s.currentPlayer === 1 ? 2 : 1;
-
-    // Chronus(36): 4+ complete towers at end of Chronus's turn
-    if (curGod === 36) {
-      let completeTowers = 0;
-      for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) if (s.board[r][c].level === 3 && s.board[r][c].dome) completeTowers++;
-      if (completeTowers >= 4) {
-        s.phase = 'GAMEOVER'; s.winner = s.currentPlayer;
-        s.winReason = '克羅諾斯神力發動！島上已建成 4 座完整塔樓，時間之神獲勝！';
-        return;
-      }
+    const opp = opposingPlayer(s.currentPlayer);
+    if (curGod === 36 && countCompleteTowers(s) >= 4) {
+      endGame(s, s.currentPlayer, '克羅諾斯神力發動！島上已建成 4 座完整塔樓。');
+      return;
     }
-
-    // Enodia(73): any 3x3 area has all 4 corners occupied by domes or workers
-    if (curGod === 73) {
-      const hasCorner = (r, c) => s.board[r][c].dome || !!getWorkerAt(s, r, c);
-      for (let r = 0; r <= 2; r++) {
-        for (let c = 0; c <= 2; c++) {
-          if (hasCorner(r, c) && hasCorner(r, c + 2) && hasCorner(r + 2, c) && hasCorner(r + 2, c + 2)) {
-            s.phase = 'GAMEOVER'; s.winner = s.currentPlayer;
-            s.winReason = '厄諾狄亞神力發動！3×3 區域四角皆有圓頂或工人，獲勝！';
-            return;
-          }
-        }
-      }
+    if (curGod === 73 && enodiaCorners(s) === 4) {
+      endGame(s, s.currentPlayer, '厄諾狄亞神力發動！3×3 區域四角皆有圓頂或工人。');
+      return;
     }
-
-    // Maenads(93): own two workers sandwich an opponent worker in a straight line
-    if (curGod === 93) {
-      const oppWorkers = s.workers.filter(w => w.player === opp);
-      for (const ow of oppWorkers) {
-        const dirs = [[1,0],[0,1],[1,1],[1,-1]];
-        for (const [dr, dc] of dirs) {
-          const w1 = getWorkerAt(s, ow.r - dr, ow.c - dc);
-          const w2 = getWorkerAt(s, ow.r + dr, ow.c + dc);
-          if (w1 && w2 && w1.player === s.currentPlayer && w2.player === s.currentPlayer) {
-            s.phase = 'GAMEOVER'; s.winner = s.currentPlayer;
-            s.winReason = '酒神女祭團神力發動！在直線上雙側夾住對手工人，獲勝！';
-            return;
-          }
-        }
-      }
+    if (curGod === 93 && maenadPairs(s, s.currentPlayer) === 2) {
+      endGame(s, s.currentPlayer, '酒神女祭團神力發動！在直線上雙側夾住對手工人。');
+      return;
     }
-
-    // Check if opponent lost all workers (Bia / Medusa / Theseus)
-    if (s.workers.filter(w => w.player === opp).length === 0) {
-      s.phase = 'GAMEOVER'; s.winner = s.currentPlayer;
-      s.winReason = '對手場上已無剩餘工人，獲勝！';
+    if (!s.workers.some(w => w.player === opp)) {
+      endGame(s, s.currentPlayer, '對手場上已無剩餘工人。');
       return;
     }
 
@@ -1685,18 +1805,13 @@
     if (nextPlayer === 1) s.turnNumber += 1;
     s.phase = 'MOVE';
 
-    // Melpomene(77): start of turn, if every own worker is adjacent to a higher opponent worker, win!
-    if (getPlayerGod(nextPlayer) === 77) {
-      const myW = s.workers.filter(w => w.player === nextPlayer);
-      const oppW = s.workers.filter(w => w.player !== nextPlayer);
-      if (myW.length > 0 && myW.every(mw => oppW.some(ow => isAdjacent(mw.r, mw.c, ow.r, ow.c) && s.board[ow.r][ow.c].level > s.board[mw.r][mw.c].level))) {
-        s.phase = 'GAMEOVER'; s.winner = nextPlayer;
-        s.winReason = '墨爾波墨涅神力發動！每位己方工人都與更高的對手工人相鄰，獲勝！';
-        return;
-      }
+    if (getPlayerGod(nextPlayer) === 77 &&
+        melpomeneWorkers(s, nextPlayer) === s.workers.filter(w => w.player === nextPlayer).length) {
+      endGame(s, nextPlayer, '墨爾波墨涅神力發動！每位己方工人都與更高的對手工人相鄰。');
+      return;
     }
 
-    if (!hasAnyLegalMove(s, nextPlayer)) {
+    if (checkMobility && !hasAnyLegalMove(s, nextPlayer)) {
       const winner = nextPlayer === 1 ? 2 : 1;
       s.phase = 'GAMEOVER';
       s.winner = winner;
@@ -1805,7 +1920,7 @@
 
     if (count + 1 === 2) {
       if (state.workers.length < 4) state.currentPlayer = p === 1 ? 2 : 1;
-      else { state.currentPlayer = 1; state.phase = 'MOVE'; }
+      else { state.currentPlayer = getPlayerGod(2) === 10 ? 2 : 1; state.phase = 'MOVE'; }
     }
     syncUI();
     scheduleAI();
@@ -1862,17 +1977,17 @@
     if (toLevel < fromLevel) state.movedDownThisTurn = true;
     AudioSFX.move();
 
-    // Bia(10): if opponent worker stands 1 more space in same direction, remove it!
-    if (getPlayerGod(w.player) === 10) {
-      const br = toR + (toR - fromR);
-      const bc = toC + (toC - fromC);
-      if (br >= 0 && br < 5 && bc >= 0 && bc < 5) {
-        const victim = getWorkerAt(state, br, bc);
-        if (victim && victim.player !== w.player) {
-          state.workers = state.workers.filter(x => x.id !== victim.id);
-          spawnBuildDrop(br, bc, state.board[br][bc].level, true);
-          showToast('比亞神力發動！移除了前方的對手工人！');
-        }
+    const victim = biaTarget(state, { ...w, r: fromR, c: fromC }, chosen);
+    if (victim) {
+      state.workers = state.workers.filter(worker => worker.id !== victim.id);
+      AudioSFX.remove();
+      spawnBuildDrop(victim.r, victim.c, state.board[victim.r][victim.c].level, true);
+      flashGodPower(10, '移除了前方的對手工人！');
+      if (!state.workers.some(worker => worker.player !== w.player)) {
+        endGame(state, w.player, '比亞神力發動！對手場上已無工人。');
+        syncUI();
+        triggerVictory();
+        return true;
       }
     }
 
@@ -2093,7 +2208,7 @@
     const removedLv = cell.level;
     cell.level -= 1;
     state.supply[removedLv] += 1;
-    AudioSFX.build(Math.max(1, removedLv - 1));
+    AudioSFX.remove();
     spawnBuildDrop(r, c, cell.level + 0.5, false);
 
     finishTurn(state);
@@ -2119,7 +2234,7 @@
   function performTheseusAttack(hit) {
     state.usedOnce[state.currentPlayer] = true;
     state.workers = state.workers.filter(w => w.id !== hit.targetId);
-    AudioSFX.dome();
+    AudioSFX.remove();
     spawnBuildDrop(hit.r, hit.c, state.board[hit.r][hit.c].level, true);
     flashGodPower(98, '移除相鄰且至少高兩層的對手工人！');
     if (!state.theseusFirstAttack) {
@@ -2173,7 +2288,7 @@
       if (clickedWorker && clickedWorker.player === state.currentPlayer && !state.prometheusPreBuilt) {
         // Clicking the already-selected worker cancels selection!
         if (state.selectedWorkerId === clickedWorker.id) {
-          state.selectedWorkerId = null;
+          selectWorker(null);
           AudioSFX.select();
           syncUI();
           return;
@@ -2182,7 +2297,7 @@
           showToast('這名建築師目前無法移動，請選另一名！');
           return;
         }
-        state.selectedWorkerId = clickedWorker.id;
+        selectWorker(clickedWorker.id);
         AudioSFX.select();
         syncUI();
         return;
@@ -2190,7 +2305,7 @@
       if (state.selectedWorkerId) {
         if (!performMove(state.selectedWorkerId, r, c)) {
           if (!state.prometheusPreBuilt) {
-            state.selectedWorkerId = null;
+            selectWorker(null);
             AudioSFX.select();
             syncUI();
           } else {
@@ -2243,7 +2358,7 @@
       state.board[r][c].dome = true;
       state.supply[4] -= 1;
       state.domesBuilt += 1;
-      AudioSFX.dome();
+      AudioSFX.remove();
       spawnBuildDrop(r, c, state.board[r][c].level, true);
       flashGodPower(20, '石化凝視！對手工人化為藍色圓頂！');
       finishTurn(state); syncUI();
@@ -2299,7 +2414,7 @@
     for (const target of targets) {
       const board = cloneState(state);
       simulate(board, target);
-      const value = evaluatePosition(board, state.currentPlayer);
+      const value = evaluatePosition({ ...board, currentPlayer: opposingPlayer(state.currentPlayer) }, state.currentPlayer);
       if (value > score) {
         best = target;
         score = value;
@@ -2319,7 +2434,7 @@
     const phase = state.phase;
     const player = state.currentPlayer;
     const worker = getWorkerById(state, state.movedWorkerId);
-    const base = evaluatePosition(state, player);
+    const base = evaluatePosition({ ...state, currentPlayer: opposingPlayer(player) }, player);
     let target = null;
     if (phase === 'SCYLLA_PULL') {
       const vacated = state.scyllaVacated;
@@ -2330,7 +2445,7 @@
         for (const build of getValidBuilds(position, mover)) {
           const trial = cloneState(position);
           applySimulatedBuild(trial, build);
-          best = Math.max(best, evaluatePosition(trial, player));
+          best = Math.max(best, evaluatePosition({ ...trial, currentPlayer: opposingPlayer(player) }, player));
         }
         return best;
       };
@@ -2388,179 +2503,347 @@
       for (let c = 0; c < 5; c++) {
         if (getWorkerAt(state, r, c)) continue;
         const distCenter = Math.abs(r - 2) + Math.abs(c - 2);
-        candidates.push({ r, c, score: 10 - distCenter * 2 + Math.random() * 2.5 });
+        const god = getPlayerGod(state.currentPlayer);
+        const master = config.mode === 'ai-master';
+        const opponents = state.workers.filter(w => w.player !== state.currentPlayer);
+        const teammates = state.workers.filter(w => w.player === state.currentPlayer);
+        let score = 10 - distCenter * (config.mode === 'ai-easy' ? 1.5 : 2);
+        if (master && god === 31 && isPerimeter(r, c)) score += 6;
+        if (master && god === 17) score += 4 - distCenter;
+        if (master && god === 10) {
+          score += opponents.reduce((sum, w) => sum +
+            (r === w.r || c === w.c || Math.abs(r - w.r) === Math.abs(c - w.c) ? 3 : 0), 0);
+          if (!opponents.length && !isPerimeter(r, c)) score += 2;
+        }
+        if (master && teammates.some(w => isAdjacent(r, c, w.r, w.c))) score -= 2;
+        candidates.push({ r, c, score: score + (master ? 0 : Math.random() * (config.mode === 'ai-easy' ? 5 : 1.5)) });
       }
     }
     candidates.sort((a, b) => b.score - a.score);
     if (candidates.length > 0) performPlace(candidates[0].r, candidates[0].c);
   }
 
-  function evaluatePosition(s, aiPlayer) {
-    const oppPlayer = aiPlayer === 1 ? 2 : 1;
-    const aiGod = getPlayerGod(aiPlayer);
+  const AI_WIN = 100000;
+  const AI_LEVELS = {
+    'ai-easy': { depth: 1, width: Infinity, noise: 24 },
+    'ai-hard': { depth: 2, width: 12, noise: 2 },
+    'ai-master': { depth: 2, width: 20, noise: 0, budget: 60 }
+  };
+
+  function countCompleteTowers(s) {
+    return s.board.flat().filter(cell => cell.level === 3 && cell.dome).length;
+  }
+
+  function enodiaCorners(s) {
+    let most = 0;
+    for (let r = 0; r <= 2; r++) {
+      for (let c = 0; c <= 2; c++) {
+        const corners = [[r, c], [r, c + 2], [r + 2, c], [r + 2, c + 2]];
+        most = Math.max(most, corners.filter(([y, x]) => s.board[y][x].dome || getWorkerAt(s, y, x)).length);
+      }
+    }
+    return most;
+  }
+
+  function maenadPairs(s, player) {
+    let most = 0;
+    for (const opponent of s.workers.filter(w => w.player !== player)) {
+      for (const [dr, dc] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+        const first = getWorkerAt(s, opponent.r - dr, opponent.c - dc);
+        const second = getWorkerAt(s, opponent.r + dr, opponent.c + dc);
+        most = Math.max(most, Number(first?.player === player) + Number(second?.player === player));
+      }
+    }
+    return most;
+  }
+
+  function melpomeneWorkers(s, player) {
+    return s.workers.filter(w => w.player === player && s.workers.some(other =>
+      other.player !== player && isAdjacent(w.r, w.c, other.r, other.c) &&
+      s.board[other.r][other.c].level > s.board[w.r][w.c].level)).length;
+  }
+
+  function specialProgress(s, player) {
+    switch (getPlayerGod(player)) {
+      case 36: return [countCompleteTowers(s), 4];
+      case 73: return [enodiaCorners(s), 4];
+      case 93: return [maenadPairs(s, player), 2];
+      case 77: return [melpomeneWorkers(s, player), s.workers.filter(w => w.player === player).length];
+      case 10: return [2 - s.workers.filter(w => w.player !== player).length, 2];
+      default: return [0, Infinity];
+    }
+  }
+
+  function opposingPlayer(player) { return player === 1 ? 2 : 1; }
+
+  function biaTarget(s, worker, move) {
+    if (getPlayerGod(worker.player) !== 10) return null;
+    const target = getWorkerAt(s, 2 * move.r - worker.r, 2 * move.c - worker.c);
+    return target && target.player !== worker.player ? target : null;
+  }
+
+  function tacticalWin(s, worker, move) {
+    const victim = biaTarget(s, worker, move);
+    return (victim && !s.workers.some(w => w.player === victim.player && w.id !== victim.id)) ||
+      isLegalWinningMove(s, worker, move);
+  }
+
+  function* aiMoveChoices(s, worker) {
+    const god = getPlayerGod(worker.player);
+    const ordinary = getValidMoves(s, worker);
+    for (const move of ordinary) yield { move, position: s };
+    if (god === 9 && !s.usedOnce[worker.player]) {
+      const powered = { ...s, bellerophonActive: true };
+      const from = s.board[worker.r][worker.c].level;
+      for (const move of getValidMoves(powered, worker)) {
+        if (s.board[move.r][move.c].level - from === 2) yield { move, bell: true, position: powered };
+      }
+    }
+    if (god === 5 && !s.usedOnce[worker.player]) {
+      const powered = { ...s, atalantaActive: true };
+      for (const move of getValidMoves(powered, worker)) yield { move, sprint: true, position: powered };
+    }
+  }
+
+  function simulateAIMove(s, worker, move) {
+    const victim = biaTarget(s, worker, move);
+    const moved = { ...worker, r: move.r, c: move.c };
+    const workers = s.workers.filter(w => w.id !== victim?.id).map(w => {
+      if (w.id === worker.id) return moved;
+      if (w.id === move.swapWith) return { ...w, r: worker.r, c: worker.c };
+      if (w.id === move.pushWith) return { ...w, ...move.pushTo };
+      return w;
+    });
+    const climbed = s.board[move.r][move.c].level > s.board[worker.r][worker.c].level;
+    const blocked = climbed && getPlayerGod(worker.player) === 6 ? opposingPlayer(worker.player) : s.athenaBlockedFor;
+    return { ...s, workers, athenaBlockedFor: blocked, movedWorkerId: worker.id };
+  }
+
+  function scoreWinThreats(s, worker, targets) {
+    const god = getPlayerGod(worker.player);
+    const level = s.board[worker.r][worker.c].level;
+    if (level === 0 && god !== 18 && god !== 10) return;
+    // Only powers that can reach a winning height (or remove the last opponent) need tactical inspection.
+    if (level < 2 && god !== 18 && god !== 3 && god !== 31 && god !== 5 &&
+        !(god === 9 && level === 1 && !s.usedOnce[worker.player]) &&
+        !(god === 10 && s.workers.filter(w => w.player !== worker.player).length === 1)) return;
+    const scan = { ...s, moveOrigin: worker, aphroditeBound: isAphroditeBound(s, worker),
+      bellerophonActive: false, atalantaActive: false, prometheusPreBuilt: false };
+    for (const { move, position, sprint } of aiMoveChoices(scan, worker)) {
+      if (!sprint && tacticalWin(position, worker, move)) targets.add(`${move.r},${move.c}`);
+      if (!mayContinueMoving(position, worker, move, false)) continue;
+      const trial = simulateAIMove(position, worker, move);
+      const mover = getWorkerById(trial, worker.id);
+      for (const extra of getValidMoves(trial, mover, true)) {
+        if (tacticalWin(trial, mover, extra)) targets.add(`${extra.r},${extra.c}`);
+      }
+    }
+  }
+
+  function evaluatePosition(s, viewer, tactical = true) {
+    if (s.winner) return s.winner === viewer ? AI_WIN : -AI_WIN;
     let score = 0;
-
-    for (const w of s.workers.filter(x => x.player === aiPlayer)) {
-      const lv = s.board[w.r][w.c].level;
-      score += lv * lv * 18 + lv * 10 + (4 - (Math.abs(w.r - 2) + Math.abs(w.c - 2))) * 2.5;
-      const moves = getValidMoves(s, w, false);
-      score += moves.length * 1.4;
-      for (const m of moves) {
-        if (s.board[m.r][m.c].level === 3 && lv === 2) score += 26;
+    for (const player of [viewer, opposingPlayer(viewer)]) {
+      const sign = player === viewer ? 1 : -1;
+      const [progress, needed] = specialProgress(s, player);
+      if (progress > 0) score += sign * (12 * progress + (progress >= needed - 1 ? 30 : 0));
+      const winningTargets = new Set();
+      for (const worker of s.workers.filter(w => w.player === player)) {
+        const level = s.board[worker.r][worker.c].level;
+        const center = 4 - Math.abs(worker.r - 2) - Math.abs(worker.c - 2);
+        score += sign * (155 + level * level * 18 + level * 10 + center * 2.5);
+        scoreWinThreats(s, worker, winningTargets);
+        if (!tactical) continue;
+        const ordinary = getValidMoves({ ...s, bellerophonActive: false, atalantaActive: false,
+          prometheusPreBuilt: false }, worker);
+        const canBuild = ordinary.some(move => {
+          const trial = simulateAIMove(s, worker, move);
+          const mover = getWorkerById(trial, worker.id);
+          return getValidBuilds(trial, mover).length > 0 ||
+            (getPlayerGod(player) === 7 && getValidBuilds(trial, mover, false, true).length > 0);
+        });
+        score += sign * (ordinary.length * 1.4 - (canBuild ? 0 : 32));
+      }
+      if (winningTargets.size) {
+        const isNext = s.currentPlayer === player;
+        score += sign * (isNext ? 210 : 50) * Math.min(winningTargets.size, 3);
+        if (winningTargets.size > 1) score += sign * 70;
       }
     }
-
-    for (const w of s.workers.filter(x => x.player === oppPlayer)) {
-      const lv = s.board[w.r][w.c].level;
-      score -= lv * lv * 20 + lv * 11;
-      const moves = getValidMoves(s, w, false);
-      score -= moves.length * 1.4;
-      for (const m of moves) {
-        if ((!isAphroditeBound(s, w) || satisfiesAphrodite(s, w, m)) && isWinningMove(s, w, m)) {
-          score -= 220;
-        }
-      }
-    }
-
-    if (aiGod === 6 && s.athenaBlockedFor === oppPlayer) score += 28;
     return score;
   }
 
-  function runAIMove() {
-    const aiPlayer = state.currentPlayer;
-    const hard = config.mode === 'ai-hard';
-    const myWorkers = state.workers.filter(w => w.player === aiPlayer);
-    let bestPlan = null;
-    let bestScore = -Infinity;
+  function* assembleAITurns(s, mover, plan) {
+    const player = mover.player;
+    const atlas = getPlayerGod(player) === 7;
+    const normal = getValidBuilds(s, mover);
+    const domes = atlas ? getValidBuilds(s, mover, false, true)
+      .filter(build => s.board[build.r][build.c].level < 3 || !normal.some(b => b.r === build.r && b.c === build.c))
+      .map(build => ({ ...build, forceDome: true })) : [];
+    for (const build of [...normal, ...domes]) {
+      const cell = { ...s.board[build.r][build.c] };
+      const row = s.board[build.r].slice();
+      const board = s.board.slice();
+      row[build.c] = cell;
+      board[build.r] = row;
+      const trial = { ...s, board, supply: { ...s.supply } };
+      applySimulatedBuild(trial, build);
+      finishTurn(trial, false);
+      yield { ...plan, build, result: trial };
+    }
+  }
 
-    const god = getPlayerGod(aiPlayer);
-    const bellAvailable = god === 9 && !state.usedOnce[aiPlayer];
-    const moveState = bellAvailable ? { ...state, bellerophonActive: true } : state;
-
-    const considerBuild = (position, mover, plan, penalty = 0) => {
-      const normal = getValidBuilds(position, mover).map(build => ({ ...build, forceDome: false }));
-      const domes = god === 7 ? getValidBuilds(position, mover, false, true)
-        .filter(build => position.board[build.r][build.c].level < 3)
-        .map(build => ({ ...build, forceDome: true })) : [];
-      for (const build of [...normal, ...domes]) {
-        const trial = cloneState(position);
-        applySimulatedBuild(trial, build);
-        const score = evaluatePosition(trial, aiPlayer) - penalty -
-          (build.forceDome && position.board[build.r][build.c].level < 2 ? 12 : 0) +
-          (Math.random() - 0.5) * (hard ? 4 : 38);
-        if (score > bestScore) {
-          bestScore = score;
-          bestPlan = { ...plan, workerId: mover.id, build };
+  function* aiTurnCandidates(s, options = {}) {
+    const player = s.currentPlayer;
+    const god = getPlayerGod(player);
+    const deadline = options.deadline ?? Infinity;
+    for (const worker of s.workers.filter(w => w.player === player)) {
+      if (performance.now() >= deadline) return;
+      const scan = { ...s, moveOrigin: worker, aphroditeBound: isAphroditeBound(s, worker) };
+      for (const { move, position, bell, sprint } of aiMoveChoices(scan, worker)) {
+        if (performance.now() >= deadline) return;
+        const plan = { workerId: worker.id, move, bell, sprint, extra: [] };
+        const trial = simulateAIMove(position, worker, move);
+        if (bell) trial.usedOnce = { ...trial.usedOnce, [player]: true };
+        if (tacticalWin(position, worker, move)) {
+          yield { ...plan, sprint: false, result: { ...trial, winner: player } };
+          continue;
         }
-      }
-    };
-
-    const maySprint = god === 5 && !state.usedOnce[aiPlayer];
-    if (god === 31 || god === 3 || maySprint) {
-      for (const w of myWorkers) {
-        const scan = { ...state, moveOrigin: w, aphroditeBound: isAphroditeBound(state, w), atalantaActive: maySprint };
-        for (const move of getValidMoves(scan, w)) {
-          const route = mayContinueMoving(scan, w, move, false)
-            ? findExtraRoute(scan, w, move, isLegalWinningMove) : [];
-          if (!route.length) continue;
-          state.atalantaActive = maySprint;
-          if (performMove(w.id, move.r, move.c)) {
-            state.aiExtraRoute = route;
-            return;
+        const mover = getWorkerById(trial, worker.id);
+        if (!sprint && (!scan.aphroditeBound || satisfiesAphrodite(position, worker, move))) {
+          yield* assembleAITurns(trial, mover, plan);
+        }
+        if (!mayContinueMoving(position, worker, move, false)) continue;
+        const extras = getValidMoves(trial, mover, true);
+        for (const step of extras) {
+          const extraPlan = { ...plan, extra: [step] };
+          const landing = simulateAIMove(trial, mover, step);
+          if (sprint) landing.usedOnce = { ...landing.usedOnce, [player]: true };
+          if (tacticalWin(trial, mover, step)) {
+            yield { ...extraPlan, result: { ...landing, winner: player } };
+          } else if (!scan.aphroditeBound || satisfiesAphrodite(trial, mover, step)) {
+            yield* assembleAITurns(landing, getWorkerById(landing, worker.id), extraPlan);
           }
         }
-      }
-    }
-
-    for (const w of myWorkers) {
-      for (const m of getValidMoves(moveState, w, false)) {
-        const fromLv = state.board[w.r][w.c].level;
-        const toLv = state.board[m.r][m.c].level;
-        if ((!isAphroditeBound(state, w) || satisfiesAphrodite(state, w, m)) && isWinningMove(state, w, m)) {
-          state.bellerophonActive = bellAvailable && toLv - fromLv === 2;
-          performMove(w.id, m.r, m.c);
-          return;
+        if (options.fullRoutes && (god === 31 || sprint)) {
+          const route = findExtraRoute(trial, mover, mover, isLegalWinningMove);
+          if (route.length > 1) yield { ...plan, extra: route, result: { ...trial, winner: player } };
         }
-
-        if (isAphroditeBound(state, w) && !satisfiesAphrodite(state, w, m)) continue;
-        const sim = cloneState(state);
-        const sw = getWorkerById(sim, w.id);
-        if (m.swapWith) {
-          const opp = getWorkerById(sim, m.swapWith);
-          opp.r = sw.r; opp.c = sw.c;
-        } else if (m.pushWith && m.pushTo) {
-          const opp = getWorkerById(sim, m.pushWith);
-          opp.r = m.pushTo.r; opp.c = m.pushTo.c;
-        }
-        sw.r = m.r; sw.c = m.c;
-        if (getPlayerGod(aiPlayer) === 6 && toLv > fromLv) {
-          sim.athenaBlockedFor = aiPlayer === 1 ? 2 : 1;
-        }
-
-        considerBuild(sim, sw, { move: m }, bellAvailable && toLv - fromLv === 2 ? 10 : 0);
       }
       if (god === 35) {
-        for (const pull of getValidCharonPulls(state, w)) {
-          const sim = cloneState(state);
-          Object.assign(getWorkerById(sim, pull.targetId), { r: pull.toR, c: pull.toC });
-          considerBuild(sim, getWorkerById(sim, w.id), { pull });
+        for (const pull of getValidCharonPulls(s, worker)) {
+          const trial = { ...s, workers: s.workers.map(w => w.id === pull.targetId ? { ...w, r: pull.toR, c: pull.toC } : w) };
+          yield* assembleAITurns(trial, worker, { workerId: worker.id, pull });
         }
       }
       if (god === 96) {
-        for (const preBuild of getPrometheusPreBuilds(state, w)) {
-          const sim = cloneState(state);
-          applySimulatedBuild(sim, preBuild);
-          sim.prometheusPreBuilt = true;
-          sim.selectedWorkerId = w.id;
-          const worker = getWorkerById(sim, w.id);
-          const moves = getValidMoves(sim, worker);
-          for (const move of moves) {
-            const position = cloneState(sim);
-            const mover = getWorkerById(position, w.id);
-            Object.assign(mover, { r: move.r, c: move.c });
-            considerBuild(position, mover, { move, preBuild });
+        for (const preBuild of getPrometheusPreBuilds(s, worker)) {
+          const trial = { ...cloneState(s), prometheusPreBuilt: true, selectedWorkerId: worker.id };
+          applySimulatedBuild(trial, preBuild);
+          for (const move of getValidMoves(trial, worker)) {
+            const moved = simulateAIMove(trial, worker, move);
+            yield* assembleAITurns(moved, getWorkerById(moved, worker.id), { workerId: worker.id, move, preBuild });
           }
         }
       }
     }
+  }
 
-    if (bestPlan) {
-      const worker = getWorkerById(state, bestPlan.workerId);
-      if (bestPlan.pull) {
-        state._aiPlannedBuild = bestPlan.build;
-        performCharonPull(worker, bestPlan.pull);
+  function searchScore(s, depth, alpha, beta, player, stopAt) {
+    if (performance.now() >= stopAt) return null;
+    if (s.winner) return (s.winner === player ? 1 : -1) * (AI_WIN + depth);
+    if (!depth) return evaluatePosition(s, player, false);
+    const maximizing = s.currentPlayer === player;
+    let best = maximizing ? -Infinity : Infinity;
+    for (const plan of aiTurnCandidates(s, { deadline: stopAt })) {
+      const score = searchScore(plan.result, depth - 1, alpha, beta, player, stopAt);
+      if (score === null) return null;
+      if (maximizing) { best = Math.max(best, score); alpha = Math.max(alpha, best); }
+      else { best = Math.min(best, score); beta = Math.min(beta, best); }
+      if (alpha >= beta) break;
+    }
+    if (performance.now() >= stopAt) return null;
+    if (!Number.isFinite(best)) return maximizing ? -AI_WIN : AI_WIN;
+    return best;
+  }
+
+  function isCriticalPosition(s) {
+    return s.workers.some(w => s.board[w.r][w.c].level >= 2) ||
+      [1, 2].some(player => {
+        const [progress, goal] = specialProgress(s, player);
+        return progress > 0 && progress >= goal - 1;
+      });
+  }
+
+  function chooseAITurn(s, level) {
+    const player = s.currentPlayer;
+    const stopAt = level.budget ? performance.now() + level.budget - 2 : Infinity;
+    const candidates = [];
+    for (const plan of aiTurnCandidates(s, { fullRoutes: true, deadline: stopAt })) {
+      if (plan.result.winner === player) return plan;
+      const penalty = plan.bell ? 72 : plan.sprint ? 28 : 0;
+      const noise = level.noise ? (Math.random() * 2 - 1) * level.noise : 0;
+      const score = evaluatePosition(plan.result, player, level.depth === 1) + noise - penalty;
+      candidates.push({ plan, adjustment: noise - penalty, score });
+      if (performance.now() >= stopAt - (level.budget ? 28 : 0)) break;
+    }
+    candidates.sort((a, b) => b.score - a.score);
+    let best = candidates[0]?.plan;
+    const root = candidates.slice(0, level.width);
+    const maxDepth = level.budget && isCriticalPosition(s) ? 3 : level.depth;
+    for (let depth = 2; depth <= maxDepth; depth++) {
+      let value = -Infinity;
+      let selected = null;
+      for (const candidate of root) {
+        const score = searchScore(candidate.plan.result, depth - 1,
+          value - candidate.adjustment, Infinity, player, stopAt);
+        if (score === null) return depth === 2 ? (selected || best) : best;
+        const total = score + candidate.adjustment;
+        if (!selected || total > value) {
+          value = total;
+          selected = candidate.plan;
+        }
+      }
+      if (selected) best = selected;
+      root.sort((a, b) => Number(b.plan === best) - Number(a.plan === best));
+    }
+    return best;
+  }
+
+  function runAIMove() {
+    const player = state.currentPlayer;
+    const plan = chooseAITurn(state, AI_LEVELS[config.mode]);
+    if (plan) {
+      const worker = getWorkerById(state, plan.workerId);
+      if (plan.pull) {
+        performCharonPull(worker, plan.pull);
+        state._aiPlannedBuild = plan.build;
         return;
       }
-      if (bestPlan.preBuild) {
+      if (plan.preBuild) {
         state.selectedWorkerId = worker.id;
         state.phase = 'PRE_BUILD';
-        performTileAction(bestPlan.preBuild.r, bestPlan.preBuild.c);
+        performTileAction(plan.preBuild.r, plan.preBuild.c);
       }
-      state._aiPlannedBuild = bestPlan.build;
-      state.bellerophonActive = bellAvailable &&
-        state.board[bestPlan.move.r][bestPlan.move.c].level - state.board[worker.r][worker.c].level === 2;
-      performMove(bestPlan.workerId, bestPlan.move.r, bestPlan.move.c);
-    } else {
-      for (const w of myWorkers) {
-        const pull = god === 35 ? getValidCharonPulls(state, w)[0] : null;
-        if (pull) { performCharonPull(w, pull); return; }
-        const move = getValidMoves(moveState, w)[0];
-        if (move) {
-          state.bellerophonActive = bellAvailable &&
-            state.board[move.r][move.c].level - state.board[w.r][w.c].level === 2;
-          performMove(w.id, move.r, move.c);
-          return;
-        }
-        if (maySprint) {
-          const sprint = getValidMoves({ ...state, atalantaActive: true }, w)[0];
-          if (sprint) {
-            state.atalantaActive = true;
-            performMove(w.id, sprint.r, sprint.c);
-            return;
-          }
-        }
+      state.bellerophonActive = !!plan.bell;
+      state.atalantaActive = !!plan.sprint;
+      if (performMove(worker.id, plan.move.r, plan.move.c)) {
+        state._aiPlannedBuild = plan.build;
+        state.aiExtraRoute = plan.extra ?? [];
+        return;
       }
     }
+    // A boxed-in player may have a legal move but no complete build.
+    for (const worker of state.workers.filter(w => w.player === player)) {
+      const choice = aiMoveChoices(state, worker).next().value;
+      if (!choice) continue;
+      state.bellerophonActive = !!choice.bell;
+      state.atalantaActive = !!choice.sprint;
+      if (performMove(worker.id, choice.move.r, choice.move.c)) return;
+    }
+    endGame(state, opposingPlayer(player), '紅方 AI 已無合法回合。');
+    syncUI();
+    triggerVictory();
   }
 
   function isWinningMove(s, worker, move) {
@@ -2575,11 +2858,17 @@
   function runAIExtraMove() {
     const w = getWorkerById(state, state.movedWorkerId);
     const curLv = state.board[w.r][w.c].level;
-    let route = state.aiExtraRoute?.length ? state.aiExtraRoute : findExtraRoute(state, w, w, isLegalWinningMove);
+    if (state.aiExtraRoute) {
+      const step = state.aiExtraRoute.shift();
+      if (step && performMove(w.id, step.r, step.c)) return;
+      state.aiExtraRoute = null;
+      if (!mustContinueMoving(state, w)) { enterBuildPhase(); return; }
+    }
+    let route = findExtraRoute(state, w, w, isLegalWinningMove);
     if (!route.length && mustContinueMoving(state, w)) {
       route = findExtraRoute(state, w, w, canFinishMove);
     }
-    if (!route.length && config.mode === 'ai-hard' && getPlayerGod(w.player) !== 5) {
+    if (!route.length && config.mode !== 'ai-easy' && getPlayerGod(w.player) !== 5) {
       route = findExtraRoute(state, w, w, (scan, mover, move) =>
         scan.board[move.r][move.c].level > curLv && canFinishMove(scan, mover, move));
     }
@@ -3942,7 +4231,7 @@
         btnSwitch.className = 'btn-storybook btn-cream px-3.5 py-2 rounded-full text-xs sm:text-sm font-black';
         btnSwitch.textContent = '🔄 換另一位建築師';
         btnSwitch.addEventListener('click', () => {
-          state.selectedWorkerId = other.id;
+          selectWorker(other.id);
           AudioSFX.select();
           syncUI();
         });
@@ -3952,7 +4241,7 @@
       btnCancel.className = 'btn-storybook btn-cream px-3 py-2 rounded-full text-xs sm:text-sm font-extrabold';
       btnCancel.textContent = '✕ 取消選取';
       btnCancel.addEventListener('click', () => {
-        state.selectedWorkerId = null;
+        selectWorker(null);
         AudioSFX.select();
         syncUI();
       });
@@ -4151,8 +4440,9 @@
 
   function triggerVictory() {
     recordMatchResult();
-    AudioSFX.win();
     const winPlayer = state.winner;
+    if (isAIPlayer(winPlayer)) AudioSFX.lose();
+    else AudioSFX.win();
     const winGod = GODS[String(getPlayerGod(winPlayer))];
     const header = document.getElementById('victoryHeader');
     header.className = winPlayer === 1
@@ -4215,6 +4505,12 @@
   }
 
   function renderSetupUI() {
+    document.querySelectorAll('.mode-btn').forEach(button => {
+      const active = button.dataset.mode === config.mode;
+      button.classList.toggle('btn-cobalt', active);
+      button.classList.toggle('btn-cream', !active);
+      button.setAttribute('aria-pressed', String(active));
+    });
     const isClassic = config.edition === 'classic';
     const isBasic = config.edition === 'gods';
     const isPantheon = config.edition === 'pantheon';
@@ -4459,6 +4755,7 @@
           <div class="min-w-0 space-y-1">
             <div class="flex flex-wrap items-center gap-1.5">
               <span class="text-[11px] font-black px-2 py-0.5 rounded-full bg-[#e6f3fa] text-[#135da8]">${edLabels[m.edition] || m.edition}</span>
+              ${Object.hasOwn(MODE_NAMES, m.mode) ? `<span class="text-xs font-bold text-[#135da8]">${MODE_NAMES[m.mode]}</span>` : ''}
               <span class="text-xs font-bold text-[#5e7c91]">${m.date}</span>
               <span class="text-xs font-bold text-[#5e7c91]">・${m.turns} 回合</span>
             </div>
@@ -4487,7 +4784,7 @@
   function startNewGame() {
     clearTimeout(aiTimer);
     config.p1Name = (document.getElementById('inputP1Name').value || '').trim() || '玩家 1';
-    config.p2Name = (document.getElementById('inputP2Name').value || '').trim() || (isAIPlayer(2) ? (config.mode === 'ai-hard' ? '進階 AI' : '休閒 AI') : '玩家 2');
+    config.p2Name = (document.getElementById('inputP2Name').value || '').trim() || getDefaultP2Name(config.mode);
     saveNamesStorage();
     state = newGameState();
     historyStack = [];
@@ -4504,6 +4801,10 @@
 
   function bindEvents() {
     window.addEventListener('resize', resizeCanvas);
+    document.addEventListener('click', event => {
+      if (!event.target.closest('#btnSound') && !AudioSFX.unlocked) AudioSFX.init();
+    }, { capture: true });
+    document.addEventListener('visibilitychange', () => AudioSFX.visibilityChanged());
 
     const activePointers = new Map();
     let dragStart = null;
@@ -4614,15 +4915,18 @@
       let prev = historyStack.pop();
       while (isAIPlayer(prev.currentPlayer) && historyStack.length > 0) prev = historyStack.pop();
       state = prev;
-      AudioSFX.select();
+      animations = [];
+      particles = [];
+      AudioSFX.undo();
       syncUI();
+      if (isAIPlayer(state.currentPlayer)) scheduleAI();
       showToast('已退回上一步');
     });
 
-    document.getElementById('btnSound').addEventListener('click', (e) => {
-      AudioSFX.muted = !AudioSFX.muted;
-      e.currentTarget.textContent = AudioSFX.muted ? '🔇' : '🔊';
+    document.getElementById('btnSound').addEventListener('click', () => {
+      AudioSFX.setMuted(!AudioSFX.muted);
       if (!AudioSFX.muted) AudioSFX.select();
+      showToast(AudioSFX.muted ? '已靜音' : '已開啟音樂與音效');
     });
 
     document.getElementById('btnRules').addEventListener('click', () => document.getElementById('rulesModal').classList.remove('hidden'));
@@ -4688,12 +4992,13 @@
         document.querySelectorAll('.mode-btn').forEach(b => {
           b.classList.remove('btn-cobalt');
           b.classList.add('btn-cream');
+          b.setAttribute('aria-pressed', String(b === btn));
         });
         btn.classList.remove('btn-cream');
         btn.classList.add('btn-cobalt');
         const p2In = document.getElementById('inputP2Name');
-        if (['玩家 2', '休閒 AI', '進階 AI', ''].includes(p2In.value.trim())) {
-          p2In.value = config.mode === 'pvp' ? '玩家 2' : (config.mode === 'ai-hard' ? '進階 AI' : '休閒 AI');
+        if (['玩家 2', '休閒 AI', '進階 AI', '大師 AI', ''].includes(p2In.value.trim())) {
+          p2In.value = getDefaultP2Name(config.mode);
         }
       });
     });
@@ -4825,6 +5130,7 @@
 
   window.onload = () => {
     loadPersistedData();
+    AudioSFX.restorePreference();
     document.getElementById('inputP1Name').value = config.p1Name;
     document.getElementById('inputP2Name').value = config.p2Name;
     resizeCanvas();
