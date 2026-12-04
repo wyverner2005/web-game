@@ -202,6 +202,7 @@
     .p-card.covered { filter: brightness(0.62) saturate(0.82); cursor: default; }
     .p-card.face-down { filter: brightness(0.86); }
     .p-card.reveal-ready { filter: none; }
+    .p-card.turn-committed { box-shadow:0 0 0 2px #ffe49e, 0 0 12px #ffc94c99; }
     .reveal-card-label { position: absolute; bottom: 4px; left: 0; right: 0; width: max-content; max-width: 100%; margin-inline: auto; border-radius: .25rem; padding: 2px 3px; background: #23170a; color: #ffe3a3; font-size: clamp(9px, 2.4vw, 12px); font-weight: 800; }
     #mobile-expansion-overlay:not(.hidden) { display:grid; position:fixed; inset:0; z-index:45; place-items:center; background:#000c; padding:.65rem; }
     .mobile-expansion-dialog { width:min(100%,32rem); max-height:88dvh; overflow-y:auto; overscroll-behavior:contain; padding:.55rem; border-radius:1rem; }
@@ -1156,6 +1157,7 @@
     let activeTab = 'board';
     let openExpansion = '';
     let aiTimer = null;
+    let sheetCloseTimer = null;
     let displayedAction = null;
     let displayedActionArt = '';
 
@@ -1207,7 +1209,7 @@
         turn: 0,
         military: 0,
         loot: { opp2: true, opp5: true, you2: true, you5: true },
-        boardTokens: [], unusedTokens: [], discardPile: [], pyramid: [],
+        boardTokens: [], unusedTokens: [], discardPile: [], pyramid: [], committedSlotUid:null,
         players: [createPlayer(matchSettings.names[0] || '我方', false, 7), createPlayer('AI 對手', true, 7)],
         draft: null, leaderDraft: null, recruit: null,
         pantheonSlots: [], divinityDecks: {},
@@ -1245,6 +1247,7 @@
         unusedTokens: shuffledTokens.slice(5),
         discardPile: [],
         pyramid: [],
+        committedSlotUid:null,
         players: [
           createPlayer(cleanPlayerName(matchSettings.names[0]) || (mode === 'ai' ? '我方' : '玩家 1'), false, startCoins),
           createPlayer(mode === 'ai' ? 'AI 對手' : cleanPlayerName(matchSettings.names[1]) || '玩家 2', mode === 'ai', startCoins)
@@ -1361,6 +1364,7 @@
     }
 
     function setupAge(age, starter) {
+      state.committedSlotUid = null;
       state.age = age;
       state.turn = starter;
       state.conspiracyTriggered = false;
@@ -1386,10 +1390,10 @@
       }));
     }
 
-    function isSlotAvailable(slot, removedUid = null) {
-      if (slot.taken || slot.uid === removedUid) return false;
+    function isSlotAvailable(slot) {
+      if (slot.taken) return false;
       return !state.pyramid.some(other =>
-        !other.taken && other.uid !== removedUid && other.r === slot.r + 1 && (other.x === slot.x - 1 || other.x === slot.x + 1)
+        !other.taken && other.r === slot.r + 1 && (other.x === slot.x - 1 || other.x === slot.x + 1)
       );
     }
 
@@ -1402,11 +1406,17 @@
       collect(0);
     }
 
+    function canPlaySlot(slot) {
+      return state.phase === 'playing' && slot?.faceUp && isSlotAvailable(slot)
+        && (!state.committedSlotUid || state.committedSlotUid === slot.uid);
+    }
+
     function flipAvailableSlot(uid) {
-      if (state.phase !== 'playing') return false;
+      if (state.phase !== 'playing' || state.committedSlotUid) return false;
       const slot = state.pyramid.find(card => card.uid === uid);
       if (!slot || slot.faceUp || !isSlotAvailable(slot)) return false;
       slot.faceUp = true;
+      state.committedSlotUid = uid;
       return true;
     }
 
@@ -1882,7 +1892,7 @@
     }
 
     function invokeDivinity(slotIdx) {
-      if (state.phase !== 'playing' || !state.exp.pantheon || state.age < 2) return;
+      if (state.phase !== 'playing' || state.committedSlotUid || !state.exp.pantheon || state.age < 2) return;
       const god = state.pantheonSlots[slotIdx];
       if (!god) return;
       const pIdx = state.turn;
@@ -2029,7 +2039,7 @@
     }
 
     function triggerConspiracy(cIdx) {
-      if (state.phase !== 'playing' || !state.exp.agora || state.conspiracyTriggered) return false;
+      if (state.phase !== 'playing' || state.committedSlotUid || !state.exp.agora || state.conspiracyTriggered) return false;
       const pIdx = state.turn;
       const p = state.players[pIdx];
       const opp = state.players[1 - pIdx];
@@ -2199,7 +2209,7 @@
     function executeAction(slotUid, actionType, wonderId = null) {
       if (state.phase !== 'playing') return;
       const slot = state.pyramid.find(s => s.uid === slotUid);
-      if (!slot?.faceUp || !isSlotAvailable(slot)) return;
+      if (!canPlaySlot(slot)) return;
 
       const pIdx = state.turn;
       const p = state.players[pIdx];
@@ -2331,6 +2341,7 @@
     }
 
     function advanceTurn(extraTurn) {
+      state.committedSlotUid = null;
       if (!state.pyramid.some(s => !s.taken)) {
         if (state.age < 3) {
           const nextAge = state.age + 1;
@@ -2362,6 +2373,7 @@
     function endGame(winnerIdx, reason) {
       if (state.phase === 'gameover') return;
       state.phase = 'gameover';
+      state.committedSlotUid = null;
       state.winner = winnerIdx;
       state.winReason = reason;
       saveCompletedMatch();
@@ -2457,9 +2469,9 @@
       return value;
     }
 
-    function aiLegalMoves(pIdx, takenUid = null) {
+    function aiLegalMoves(pIdx, requiredUid = null) {
       const p = state.players[pIdx];
-      const available = state.pyramid.filter(slot => slot.faceUp && isSlotAvailable(slot, takenUid));
+      const available = state.pyramid.filter(slot => (!requiredUid || slot.uid === requiredUid) && slot.faceUp && isSlotAvailable(slot));
       const wonders = canBuildAnotherWonder(pIdx) ? p.wonders.filter(wonder => !wonder.built)
         .map(item => ({ item, price:computeBuildCost(pIdx, item, true) })).filter(({ price }) => price.canAfford) : [];
       const moves = available.flatMap(slot => {
@@ -2470,7 +2482,7 @@
           ...wonders.map(({ item, price }) => ({ type:'wonder', uid:slot.uid, item, cost:price.total, price }))
         ];
       });
-      if (state.exp.pantheon && state.age >= 2) {
+      if (!requiredUid && state.exp.pantheon && state.age >= 2) {
         state.pantheonSlots.forEach((item, slotIdx) => {
           if (!item) return;
           const cost = getPantheonSlotCost(pIdx, slotIdx);
@@ -2490,7 +2502,11 @@
       state = {
         ...actual,
         players:actual.players.map(player => ({ ...player, cards:player.cards.slice() })),
-        pyramid:actual.pyramid.map(slot => slot.uid === move.uid ? { ...slot, taken:true } : slot),
+        pyramid:actual.pyramid.map(slot => {
+          if (slot.uid !== move.uid) return slot;
+          // A candidate flip removes an occupied position in this projection without inspecting the card.
+          return { uid:slot.uid, r:slot.r, x:slot.x, taken:true };
+        }),
         pantheonSlots:actual.pantheonSlots.slice(),
         loot:{ ...actual.loot }
       };
@@ -2499,6 +2515,7 @@
         const opponent = state.players[1 - pIdx];
         const { item, type, cost, price } = move;
         let shields = 0;
+        if (type === 'flip') return evaluate();
         if (type === 'discard') {
           player.coins += discardCoinGain(pIdx);
           state.discardPile = [...state.discardPile, item];
@@ -2619,10 +2636,21 @@
     }
 
     function pickAIMove(pIdx, difficulty = state.difficulty || 'normal') {
-      const rank = player => aiLegalMoves(player).map(move => ({ move, score:aiMoveValue(player, move) }))
+      const rank = (player, requiredUid) => aiLegalMoves(player, requiredUid).map(move => ({ move, score:aiMoveValue(player, move) }))
         .sort((a, b) => b.score - a.score);
-      const scores = rank(pIdx);
-      if (!scores.length || scores[0].score === aiSupremacyScore) return scores[0]?.move;
+      const committedUid = state.committedSlotUid;
+      const scores = rank(pIdx, committedUid);
+      if (scores[0]?.score === aiSupremacyScore) return scores[0].move;
+      if (!committedUid) {
+        // Score card backs using only their positions and the age. Their effects are unknown until chosen.
+        for (const slot of state.pyramid) {
+          if (!slot.faceUp && isSlotAvailable(slot)) {
+            scores.push({ move:{ type:'flip', uid:slot.uid }, score:state.age + 2 });
+          }
+        }
+        scores.sort((a, b) => b.score - a.score);
+      }
+      if (!scores.length) return;
       if (difficulty === 'easy') {
         const best = scores.slice(0, 4);
         return best[Math.floor(Math.random() * best.length)].move;
@@ -2704,17 +2732,15 @@
           } else advanceRecruitPhase();
           return;
         }
-        const faceDown = state.pyramid.filter(slot => !slot.faceUp && isSlotAvailable(slot));
-        if (faceDown.length) {
-          faceDown.forEach(slot => flipAvailableSlot(slot.uid));
-          renderCenterStage();
-          maybeRunAI();
-          return;
-        }
         if (state.exp.agora && triggerConspiracy(ai.conspiracies.findIndex(card => card.prepared && !card.triggered))) return;
         const move = pickAIMove(pIdx);
         if (!move) return;
-        if (move.type === 'god') invokeDivinity(move.slotIdx);
+        if (move.type === 'flip') {
+          if (flipAvailableSlot(move.uid)) {
+            renderCenterStage();
+            maybeRunAI();
+          }
+        } else if (move.type === 'god') invokeDivinity(move.slotIdx);
         else {
           const unprepared = ai.conspiracies.findIndex(card => !card.prepared && !card.triggered);
           if (move.type === 'discard' && unprepared !== -1 && ai.coins >= 5) executeAction(move.uid, 'prepare', unprepared);
@@ -3190,7 +3216,7 @@
 
     function openCardSheet(slotUid) {
       const slot = state.pyramid.find(s => s.uid === slotUid);
-      if (!slot?.faceUp || !isSlotAvailable(slot)) return;
+      if (!canPlaySlot(slot)) return;
       if (state.players[state.turn].isAI) return;
       Sound.tap();
 
@@ -3285,6 +3311,7 @@
       });
 
       const sheet = document.getElementById('card-sheet'), bd = document.getElementById('card-sheet-backdrop'), pn = document.getElementById('card-sheet-panel');
+      clearTimeout(sheetCloseTimer);
       sheet.classList.remove('hidden');
       requestAnimationFrame(() => { bd.classList.remove('opacity-0'); pn.classList.remove('translate-y-full'); });
     }
@@ -3292,7 +3319,8 @@
     function closeCardSheet() {
       const sheet = document.getElementById('card-sheet'), bd = document.getElementById('card-sheet-backdrop'), pn = document.getElementById('card-sheet-panel');
       bd.classList.add('opacity-0'); pn.classList.add('translate-y-full');
-      setTimeout(() => sheet.classList.add('hidden'), 200);
+      clearTimeout(sheetCloseTimer);
+      sheetCloseTimer = setTimeout(() => sheet.classList.add('hidden'), 200);
     }
 
     // =========================================================================
@@ -3567,7 +3595,7 @@
     }
 
     function renderPantheonBoard(panel) {
-      const canInvoke = state.phase === 'playing' && state.age >= 2 && !state.players[state.turn].isAI;
+      const canInvoke = state.phase === 'playing' && !state.committedSlotUid && state.age >= 2 && !state.players[state.turn].isAI;
       const tokenRow = pIdx => {
         const player = state.players[pIdx];
         return `<div class="flex items-center flex-wrap gap-1 mt-1 text-[11px]">
@@ -3621,7 +3649,7 @@
 
     function renderSenateBoard(panel) {
       const curP = state.players[state.turn];
-      const canTrigger = state.phase === 'playing' && !curP.isAI && !state.conspiracyTriggered;
+      const canTrigger = state.phase === 'playing' && !state.committedSlotUid && !curP.isAI && !state.conspiracyTriggered;
       const sideSummary = pIdx => {
         const player = state.players[pIdx];
         const target = hasLeaderPassive(pIdx, 'senateFive') ? 5 : 6;
@@ -3922,6 +3950,8 @@
       if (canUseRail) html += resourceSummary;
       visibleSlots.forEach(slot => {
         const avail = isSlotAvailable(slot);
+        const committed = state.committedSlotUid === slot.uid;
+        const locked = Boolean(state.committedSlotUid && !committed);
         const left = slotLeft(slot);
         const top = slot.r * rowStep;
         const z = slot.r * 5 + 1;
@@ -3930,9 +3960,9 @@
         if (!slot.faceUp) {
           const backArt = ArtPack.get(card.color === 'senator' ? 'senator_back' : `age${state.age}_back`);
           const roman = state.age === 1 ? 'I' : state.age === 2 ? 'II' : 'III';
-          const canFlip = avail && state.phase === 'playing' && !state.players[state.turn].isAI;
+          const canFlip = avail && !state.committedSlotUid && state.phase === 'playing' && !state.players[state.turn].isAI;
           const tag = canFlip ? 'button' : 'div';
-          const flipAction = canFlip ? `type="button" data-flip-slot="${slot.uid}" aria-label="翻開可用牌"` : '';
+          const flipAction = canFlip ? `type="button" data-flip-slot="${slot.uid}" aria-label="翻牌並選定為本回合用牌"` : '';
           html += `
             <${tag} ${flipAction} class="p-card card-back-${state.age} face-down ${canFlip ? 'available reveal-ready' : 'covered'}" style="left:${left}px;top:${top}px;width:${cardW}px;height:${cardH}px;z-index:${z};">
               ${backArt ? `<img src="${backArt}" alt="牌背" class="p-card-art" />` : `
@@ -3942,7 +3972,7 @@
                   </div>
                 </div>
               `}
-              ${canFlip ? '<span class="reveal-card-label">點此翻牌</span>' : ''}
+              ${canFlip ? '<span class="reveal-card-label">翻牌選定</span>' : ''}
               ${!canFlip && slot.mythToken ? `<button type="button" class="pyramid-marker" data-pantheon-help="${slot.mythToken}" aria-label="${MYTH_META[slot.mythToken].name}神話標記">${MYTH_META[slot.mythToken].icon}</button>` : ''}
               ${!canFlip && slot.offeringToken ? `<button type="button" class="pyramid-marker" data-pantheon-help="offering-${slot.offeringToken}" aria-label="祭品標記，折抵 ${slot.offeringToken} 金">−${slot.offeringToken}</button>` : ''}
             </${tag}>
@@ -3950,10 +3980,11 @@
         } else {
           const art = ArtPack.get(artIdForCard(card), card.color === 'senator' ? 'purple' : card.color);
           html += `
-            <button data-slot-uid="${slot.uid}" type="button" aria-label="${card.name}"
-              class="p-card card-${card.color} ${avail ? 'available' : 'covered'}"
+            <button data-slot-uid="${slot.uid}" type="button" aria-label="${card.name}${committed ? '，本回合用牌' : ''}" ${locked ? 'disabled' : ''}
+              class="p-card card-${card.color} ${avail && !locked ? 'available' : 'covered'} ${committed ? 'turn-committed' : ''}"
               style="left:${left}px;top:${top}px;width:${cardW}px;height:${cardH}px;z-index:${z};">
               ${art ? `<img src="${art}" alt="${card.name}" class="p-card-art" />` : ''}
+              ${committed ? '<span class="reveal-card-label">已選定</span>' : ''}
               ${slot.mythToken ? `<span class="absolute bottom-0.5 right-0.5 z-10 text-[12px] bg-sky-950/90 rounded-full px-0.5" role="img" aria-label="${MYTH_META[slot.mythToken].name}神話標記">${MYTH_META[slot.mythToken].icon}</span>` : ''}
             </button>
           `;
@@ -3971,6 +4002,7 @@
         const uid = button.dataset.flipSlot;
         if (state.players[state.turn].isAI || !flipAvailableSlot(uid)) return;
         Sound.tap();
+        renderExpansionPanels();
         renderCenterStage();
         stage.querySelector(`[data-slot-uid="${uid}"]`)?.focus({ preventScroll:true });
       }));
@@ -3985,7 +4017,7 @@
       stage.querySelectorAll('[data-slot-uid]').forEach(btn => btn.addEventListener('click', () => {
         const slot = state.pyramid.find(x => x.uid === btn.dataset.slotUid);
         if (!slot || slot.taken || !slot.faceUp) return;
-        if (isSlotAvailable(slot) && !state.players[state.turn].isAI) {
+        if (canPlaySlot(slot) && !state.players[state.turn].isAI) {
           openCardSheet(slot.uid);
         } else {
           const c = slot.card;
