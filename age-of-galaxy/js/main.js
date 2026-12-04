@@ -30,6 +30,7 @@ import {
 import {
   getFactionById,
   getTechById,
+  hasTech,
   getContractById,
   checkColonize,
   checkUpgrade,
@@ -1003,7 +1004,7 @@ function openTechTreeModal(seatIdx) {
 
     return `
       <div class="tech-modal-card ${statusCls}">
-        <div class="flex items-center justify-between gap-1">
+        <div class="tech-modal-card-header flex items-center justify-between gap-1">
           <span class="inline-flex items-center gap-1 text-sm font-black text-white">${tierIcon}${escapeGalleryHtml(t.name)}</span>
           <span class="px-1.5 py-0.5 rounded text-[11px] font-bold ${owned ? 'bg-emerald-600 text-white' : canDo ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-400'}">
             ${owned ? '✓ 已研發' : `${t.vp}分`}
@@ -1024,15 +1025,15 @@ function openTechTreeModal(seatIdx) {
   const modalEl = document.getElementById('detail-modal');
   modalEl.classList.remove('hidden');
   modalEl.innerHTML = `
-    <div class="modal-card selectable-text max-w-[960px] w-[96vw] max-h-[90vh] flex flex-col p-4" role="dialog" aria-modal="true" aria-label="${escapeGalleryHtml(p.name)} 科技樹">
-      <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-700/70 shrink-0">
+    <div class="modal-card aog-large-modal selectable-text" role="dialog" aria-modal="true" aria-label="${escapeGalleryHtml(p.name)} 科技樹">
+      <div class="aog-modal-header flex items-center justify-between gap-2 pb-2.5 border-b border-slate-700/70 shrink-0">
         <div>
           <div class="text-xs text-cyan-300">由下往上解鎖（底排 T1 → 中排 T2 → 頂排 T3；頂排只需任一相連箭頭之中排科技）</div>
           <h3 class="text-base font-black text-white m-0">⬡ ${escapeGalleryHtml(p.name)} · 星際科技樹（${p.techs.length}/9）</h3>
         </div>
         <button id="btn-close-tech-modal" type="button" class="btn-secondary rounded-lg px-3 py-1.5 text-xs">✕ 關閉</button>
       </div>
-      <div class="overflow-y-auto pt-3 space-y-2">
+      <div class="aog-modal-scroll tech-modal-scroll pt-3 space-y-2">
         <div class="grid grid-cols-3 gap-2 text-center text-xs font-bold text-cyan-300">
           ${cols.map(c => `<div class="rounded-lg bg-slate-900 border border-slate-700/70 py-1">${c.short}</div>`).join('')}
         </div>
@@ -1115,15 +1116,15 @@ function openFactionGalleryModal(scope, seatIdx) {
   modalEl.classList.remove('hidden');
 
   modalEl.innerHTML = `
-    <div class="modal-card selectable-text max-w-[960px] w-[96vw] max-h-[88vh] flex flex-col p-4" role="dialog" aria-modal="true" aria-label="${escapeGalleryHtml(title)}">
-      <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-700/70 shrink-0">
+    <div class="modal-card aog-large-modal selectable-text" role="dialog" aria-modal="true" aria-label="${escapeGalleryHtml(title)}">
+      <div class="aog-modal-header flex items-center justify-between gap-2 pb-2.5 border-b border-slate-700/70 shrink-0">
         <div>
           <div class="text-[11px] font-bold text-cyan-300">${scope === 'hand' ? '免逐張點擊 · 一次檢視所有手牌能力' : '免逐張點擊 · 一次檢視全部聯盟能力'}</div>
           <h3 class="text-base font-black text-white m-0">${escapeGalleryHtml(title)}</h3>
         </div>
         <button id="btn-close-gallery" type="button" class="btn-secondary rounded-lg px-3 py-1.5 text-xs font-black">✕ 關閉</button>
       </div>
-      <div class="overflow-y-auto pt-3 faction-gallery-grid">
+      <div class="aog-modal-scroll pt-3 faction-gallery-grid">
         ${ids.length ? ids.map((fid, idx) => {
           const f = getFactionById(fid);
           const ideo = IDEOLOGIES[f.ideology];
@@ -1227,6 +1228,15 @@ function handleDockOpen(kind) {
       rows: [{ label: '聯盟與手牌', html: renderPlayerFactionsBlock(state, viewerP, showPrivate, isActiveHuman) }],
       actions: [],
       onClose: closeModals,
+    });
+    // The dock is rendered outside the board, so bind its gallery controls here.
+    document.querySelectorAll('#detail-modal [data-open-faction-gallery]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        const [scope, seatStr] = btn.dataset.openFactionGallery.split(':');
+        openFactionGalleryModal(scope, Number(seatStr));
+      });
     });
     // Bind faction card clicks inside this dock modal!
     document.querySelectorAll('#detail-modal [data-inspect-faction]').forEach(btn => {
