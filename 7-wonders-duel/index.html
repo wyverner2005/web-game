@@ -360,7 +360,10 @@
       <a class="elevated rounded-lg px-3 py-1.5" href="https://journeys-on-earth.wyverner.chatgpt.site/#creativeShelf">返回故事星球・創作網站</a>
       <a class="elevated rounded-lg px-3 py-1.5" href="../7-wonders-duel-guide/#rules" target="_blank" rel="noopener" aria-label="原版規則（在新分頁開啟）">原版規則</a>
       <a class="elevated rounded-lg px-3 py-1.5" href="../7-wonders-duel-guide/#cards">卡圖圖鑑</a>
+      <button id="btn-music" class="elevated rounded-lg px-3 py-1.5" type="button" aria-pressed="false">背景音樂</button>
+      <audio id="duel-music" src="battle-music.mp3" preload="none" loop></audio>
     </nav>
+    <p id="age-starter-note" class="hidden mx-2.5 mt-1 text-xs" aria-live="polite"></p>
     <!-- Toast Banner -->
     <div id="toast-container" class="fixed top-14 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none flex flex-col gap-1.5"></div>
 
@@ -633,7 +636,7 @@
       horseshoe: '🧲', sword: '🗡️', tower: '🏰', book: '📖', gear: '🔧',
       vase: '🏺', mask: '🎭', moon: '🌙', drop: '💧', target: '🎯',
       helmet: '🪖', harp: '🪕', lamp: '🪔', barrel: '🛢️', pillar: '🏛️',
-      sun: '☀️', senate_link: '⚖️'
+      sun: '☀️', senate_link: '⚖️', flask: '🧪', set_square: '📐'
     };
 
     const COLOR_LABEL = {
@@ -655,10 +658,10 @@
       { id:'stable', name:'馬廄', en:'Stable', age:1, color:'red', cost:{wood:1}, shields:1, chainOut:'horseshoe' },
       { id:'garrison', name:'駐軍營', en:'Garrison', age:1, color:'red', cost:{clay:1}, shields:1, chainOut:'sword' },
       { id:'palisade', name:'木柵欄', en:'Palisade', age:1, color:'red', cost:{coins:2}, shields:1, chainOut:'tower' },
-      { id:'workshop', name:'工坊', en:'Workshop', age:1, color:'green', cost:{papyrus:1}, vp:1, science:'compass' },
-      { id:'apothecary', name:'藥劑坊', en:'Apothecary', age:1, color:'green', cost:{glass:1}, vp:1, science:'wheel' },
+      { id:'workshop', name:'工坊', en:'Workshop', age:1, color:'green', cost:{papyrus:1}, vp:1, science:'compass', chainOut:'set_square' },
+      { id:'apothecary', name:'藥劑坊', en:'Apothecary', age:1, color:'green', cost:{glass:1}, vp:1, science:'wheel', chainOut:'gear' },
       { id:'scriptorium', name:'抄經室', en:'Scriptorium', age:1, color:'green', cost:{coins:2}, science:'quill', chainOut:'book' },
-      { id:'pharmacist', name:'藥房', en:'Pharmacist', age:1, color:'green', cost:{coins:2}, science:'mortar', chainOut:'gear' },
+      { id:'pharmacist', name:'藥房', en:'Pharmacist', age:1, color:'green', cost:{coins:2}, science:'mortar', chainOut:'flask' },
       { id:'stone_reserve', name:'石料儲備', en:'Stone Reserve', age:1, color:'yellow', cost:{coins:3}, discount:['stone'] },
       { id:'clay_reserve', name:'黏土儲備', en:'Clay Reserve', age:1, color:'yellow', cost:{coins:3}, discount:['clay'] },
       { id:'wood_reserve', name:'木材儲備', en:'Wood Reserve', age:1, color:'yellow', cost:{coins:3}, discount:['wood'] },
@@ -679,10 +682,10 @@
       { id:'barracks', name:'兵營', en:'Barracks', age:2, color:'red', cost:{coins:3}, shields:1, chainIn:'sword' },
       { id:'archery_range', name:'射箭場', en:'Archery Range', age:2, color:'red', cost:{stone:1, wood:1, papyrus:1}, shields:2, chainOut:'target' },
       { id:'parade_ground', name:'閱兵場', en:'Parade Ground', age:2, color:'red', cost:{clay:2, glass:1}, shields:2, chainOut:'helmet' },
-      { id:'library', name:'圖書館', en:'Library', age:2, color:'green', cost:{stone:1, wood:1, glass:1}, vp:2, science:'quill', chainIn:'book' },
+      { id:'library', name:'圖書館', en:'Library', age:2, color:'green', cost:{stone:1, wood:1, glass:1}, vp:2, science:'sundial', chainIn:'book', chainOut:'book' },
       { id:'dispensary', name:'醫務室', en:'Dispensary', age:2, color:'green', cost:{clay:2, stone:1}, vp:2, science:'mortar', chainIn:'gear' },
-      { id:'school', name:'學校', en:'School', age:2, color:'green', cost:{wood:1, papyrus:2}, vp:1, science:'wheel', chainOut:'harp' },
-      { id:'laboratory', name:'實驗室', en:'Laboratory', age:2, color:'green', cost:{wood:1, glass:2}, vp:1, science:'compass', chainOut:'lamp' },
+      { id:'school', name:'學校', en:'School', age:2, color:'green', cost:{wood:1, papyrus:2}, vp:1, science:'wheel', chainIn:'flask', chainOut:'harp' },
+      { id:'laboratory', name:'實驗室', en:'Laboratory', age:2, color:'green', cost:{wood:1, glass:2}, vp:1, science:'compass', chainIn:'set_square', chainOut:'lamp' },
       { id:'forum', name:'廣場', en:'Forum', age:2, color:'yellow', cost:{coins:3, clay:1}, wild:['glass','papyrus'] },
       { id:'caravansery', name:'商隊驛站', en:'Caravansery', age:2, color:'yellow', cost:{coins:2, glass:1, papyrus:1}, wild:['wood','clay','stone'] },
       { id:'customs_house', name:'海關', en:'Customs House', age:2, color:'yellow', cost:{coins:4}, discount:['glass','papyrus'] },
@@ -700,7 +703,7 @@
       { id:'fortifications', name:'要塞', en:'Fortifications', age:3, color:'red', cost:{stone:2, clay:1, papyrus:1}, shields:2, chainIn:'tower' },
       { id:'siege_workshop', name:'攻城工坊', en:'Siege Workshop', age:3, color:'red', cost:{wood:3, glass:1}, shields:2, chainIn:'target' },
       { id:'circus', name:'競技場', en:'Circus', age:3, color:'red', cost:{clay:2, stone:2}, shields:2, chainIn:'helmet' },
-      { id:'academy', name:'學院', en:'Academy', age:3, color:'green', cost:{stone:1, wood:1, glass:2}, vp:3, science:'sundial' },
+      { id:'academy', name:'學院', en:'Academy', age:3, color:'green', cost:{stone:1, wood:1, glass:2}, vp:3, science:'sundial', chainIn:'book' },
       { id:'study', name:'書房', en:'Study', age:3, color:'green', cost:{wood:2, glass:1, papyrus:1}, vp:3, science:'sundial' },
       { id:'university', name:'大學', en:'University', age:3, color:'green', cost:{clay:1, glass:1, papyrus:1}, vp:2, science:'globe', chainIn:'harp' },
       { id:'observatory', name:'天文台', en:'Observatory', age:3, color:'green', cost:{stone:1, papyrus:2}, vp:2, science:'globe', chainIn:'lamp' },
@@ -729,7 +732,7 @@
 
     const BASE_WONDERS = [
       { id:'the_appian_way', name:'阿庇亞大道', en:'The Appian Way', cost:{stone:2, clay:2, papyrus:1}, vp:3, coins:3, oppLoseCoins:3, extraTurn:true, desc:'+3金、對手-3金、再一回合、3分' },
-      { id:'circus_maximus', name:'大競技場', en:'Circus Maximus', cost:{stone:2, wood:1, glass:1}, vp:3, shields:1, destroyColor:'grey', desc:'摧毀對手1張灰卡、1盾、3分' },
+      { id:'circus_maximus', name:'大競技場', en:'Circus Maximus', cost:{stone:2, wood:1, glass:1}, vp:3, shields:1, extraTurn:true, destroyColor:'grey', desc:'摧毀對手1張灰卡、1盾、再一回合、3分' },
       { id:'the_colossus', name:'太陽神銅像', en:'The Colossus', cost:{clay:3, glass:1}, vp:3, shields:2, desc:'2盾、3分' },
       { id:'the_great_library', name:'亞歷山大圖書館', en:'The Great Library', cost:{wood:3, glass:1, papyrus:1}, vp:4, pickUnusedToken:true, desc:'從3枚未用發展標記選1枚、4分' },
       { id:'the_great_lighthouse', name:'亞歷山大燈塔', en:'The Great Lighthouse', cost:{wood:1, stone:1, papyrus:2}, vp:4, wild:['wood','clay','stone'], desc:'每回合產出1木/磚/石、4分' },
@@ -929,10 +932,10 @@
     // 2. SOUND ENGINE
     // =========================================================================
     const Sound = {
-      enabled: true, ctx: null,
+      enabled: true, ctx: null, noiseBuffer: null,
       init() {
         if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) this.ctx = new AC(); }
-        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
       },
       tone(freq, dur, type = 'triangle', gainVal = 0.08, delay = 0) {
         if (!this.enabled) return;
@@ -945,6 +948,51 @@
           osc.connect(g); g.connect(this.ctx.destination);
           osc.start(now); osc.stop(now + dur);
         } catch (_) {}
+      },
+      impact(duration, cutoff, volume, delay = 0) {
+        if (!this.enabled) return;
+        try {
+          this.init();
+          if (!this.ctx) return;
+          if (!this.noiseBuffer) {
+            this.noiseBuffer = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate);
+            const samples = this.noiseBuffer.getChannelData(0);
+            for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+          }
+          const at = this.ctx.currentTime + delay;
+          const source = this.ctx.createBufferSource();
+          const filter = this.ctx.createBiquadFilter();
+          const envelope = this.ctx.createGain();
+          source.buffer = this.noiseBuffer;
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(cutoff, at);
+          envelope.gain.setValueAtTime(volume, at);
+          envelope.gain.exponentialRampToValueAtTime(0.001, at + duration);
+          source.connect(filter);
+          filter.connect(envelope);
+          envelope.connect(this.ctx.destination);
+          source.start(at);
+          source.stop(at + duration);
+        } catch (_) {}
+      },
+      marchStep(index) {
+        const at = Math.min(index, 5) * 0.105;
+        this.impact(0.13, 580, 0.17, at);
+        this.tone(94, 0.14, 'triangle', 0.14, at);
+      },
+      conquest(amount, index) {
+        const at = Math.min(index, 5) * 0.105 + 0.07;
+        const heavy = amount === 5;
+        this.impact(heavy ? 0.42 : 0.23, heavy ? 450 : 950, 0.24, at);
+        this.tone(heavy ? 52 : 80, heavy ? 0.38 : 0.18, 'triangle', 0.18, at);
+        [820, 1080, 1430].slice(0, heavy ? 3 : 2).forEach((f, i) => this.tone(f, 0.18, 'sine', 0.045, at + 0.08 + i * 0.06));
+      },
+      summon() {
+        [146.8, 220, 293.7, 349.2, 587.3].forEach((f, i) => this.tone(f, 0.65, i < 2 ? 'triangle' : 'sine', 0.09, i * 0.08));
+      },
+      wonder() {
+        this.impact(0.36, 620, 0.20);
+        [98, 147, 196, 294, 392].forEach((f, i) => this.tone(f, 0.41, 'triangle', 0.085, i * 0.065));
       },
       tap() { this.tone(520, 0.06, 'sine', 0.05); },
       build() { this.tone(330, 0.09, 'triangle', 0.08, 0); this.tone(495, 0.14, 'triangle', 0.08, 0.07); },
@@ -1109,9 +1157,9 @@
     const expansionNames = { leaders:'領袖', pantheon:'萬神殿', agora:'市政廣場' };
     const difficultyNames = { easy:'簡單', normal:'一般', hard:'困難' };
     const difficultyHelp = {
-      easy:'在幾個可行選擇中變化，適合熟悉規則。',
+      easy:'優先建造有用的建築與奇蹟，仍會在接近的選項間變化。',
       normal:'兼顧資源、金幣與軍事、科技威脅。',
-      hard:'預估對手下一步，優先封住軍事或科技的致勝路線。'
+      hard:'推演對手下一步和額外回合，強化對軍事、科技和資源的封鎖。'
     };
     const setupStorageKey = '7wd_match_settings';
     const matchStoragePrefix = '7wd_match_result:';
@@ -1196,8 +1244,6 @@
     let openExpansion = '';
     let aiTimer = null;
     let sheetCloseTimer = null;
-    let displayedAction = null;
-    let displayedActionArt = '';
 
     function shuffle(arr) {
       const a = arr.slice();
@@ -1431,6 +1477,13 @@
 
     function setupAge(age, starter) {
       state.committedSlotUid = null;
+      if (state.pyramidAge && state.pyramidAge !== age) {
+        for (const slot of state.pyramid) {
+          if (!slot.taken && slot.card) state.discardPile.push(slot.card);
+        }
+      }
+      state.pyramidAge = age;
+      state.actionSequence = (state.actionSequence || 0) + 1;
       state.age = age;
       state.turn = starter;
       state.conspiracyTriggered = false;
@@ -1454,7 +1507,9 @@
       const offeringPositions = state.exp.agora ? [7, 9, 12] : [6, 8, 10];
       const mythOrder = shuffle([...Object.keys(MYTH_META), ...Object.keys(MYTH_META)]);
       const offerings = shuffle([2, 3, 4]);
-      state.pyramid = getPyramidTemplate(age).map((slot, idx) => ({
+      const positions = getPyramidTemplate(age);
+      if (positions.length !== cards.length) throw new Error(`時代 ${age} 牌陣與牌數不一致（${positions.length}／${cards.length}）`);
+      state.pyramid = positions.map((slot, idx) => ({
         ...slot, uid:`a${age}_${idx}`, taken:false, card:cards[idx],
         mythToken: state.exp.pantheon && age === 1 ? mythOrder[mythPositions.indexOf(idx)] || null : null,
         offeringToken: state.exp.pantheon && age === 2 ? offerings[offeringPositions.indexOf(idx)] || 0 : 0
@@ -1463,8 +1518,9 @@
 
     function isSlotAvailable(slot) {
       if (slot.taken) return false;
+      const coveringRow = slot.r + (state.age === 2 ? -1 : 1);
       return !state.pyramid.some(other =>
-        !other.taken && other.r === slot.r + 1 && (other.x === slot.x - 1 || other.x === slot.x + 1)
+        !other.taken && other.r === coveringRow && Math.abs(other.x - slot.x) === 1
       );
     }
 
@@ -1574,10 +1630,11 @@
       const bilkis = !isWonder && hasLeaderPassive(pIdx, 'bilkis');
       let minTrade = Infinity;
       let normalTradeUnits = 0;
+      let wildUsed = [];
       const prices = {};
       ['wood','clay','stone','glass','papyrus'].forEach(r => prices[r] = getTradePrice(pIdx, r));
 
-      function dfs(wIdx, rem) {
+      function dfs(wIdx, rem, selected) {
         if (wIdx === wilds.length) {
           const purchases = rem.map(r => prices[r]).sort((a, b) => b - a).slice(rebate);
           const savings = bilkis ? Math.max(0, (purchases[0] || 0) - 2) : 0;
@@ -1586,6 +1643,7 @@
           if (sum < minTrade || (sum === minTrade && units < normalTradeUnits)) {
             minTrade = sum;
             normalTradeUnits = units;
+            wildUsed = selected;
           }
           return;
         }
@@ -1595,15 +1653,15 @@
           const r = rem[i];
           if (options.includes(r) && !tried.has(r)) {
             tried.add(r);
-            dfs(wIdx + 1, rem.slice(0, i).concat(rem.slice(i + 1)));
+            dfs(wIdx + 1, rem.slice(0, i).concat(rem.slice(i + 1)), [...selected, r]);
           }
         }
-        dfs(wIdx + 1, rem);
+        dfs(wIdx + 1, rem, selected);
       }
 
-      dfs(0, missing);
+      dfs(0, missing, []);
       const total = coinCost + minTrade;
-      return { total, tradeCost: minTrade, normalTradeUnits, coinCost, freeByChain: false, canAfford: state.players[pIdx].coins >= total };
+      return { total, tradeCost: minTrade, normalTradeUnits, coinCost, wildUsed, freeByChain: false, canAfford: state.players[pIdx].coins >= total };
     }
 
     function getScienceCounts(pIdx) {
@@ -1672,7 +1730,7 @@
         }
         if (l.vpCond === 'chains2') {
           for (const card of p.cards.filter(item => item.chainIn)) {
-            const buildings = p.cards.filter(item => item.chainOut === card.chainIn).length;
+            const buildings = p.cards.filter(item => item !== card && item.chainOut === card.chainIn).length;
             const leaders = p.leaders.filter(leader => leader.chains?.includes(card.chainIn)).length;
             expVP += 2 * (buildings + leaders);
           }
@@ -1895,7 +1953,6 @@
         showToast('阿斯帕西婭取消了這次衝突棋移動', 'amber');
         return false;
       }
-      Sound.military();
       const direction = pIdx === 0 ? 1 : -1;
       const senateActions = [];
       let counterShields = 0;
@@ -1907,6 +1964,7 @@
           break;
         }
         state.military = destination;
+        Sound.marchStep(i);
         if (Math.abs(state.military) === 9) {
           endGame(pIdx, '軍事壓制勝利 (Military Supremacy)');
           return true;
@@ -1923,6 +1981,7 @@
         } else {
           const loser = state.players[1 - pIdx];
           const lost = collectConquestCoins(pIdx, value);
+          Sound.conquest(value, i);
           showToast(`⚔️ ${loser.name} 失去 ${lost} 金`, 'rose');
         }
       }
@@ -2080,7 +2139,7 @@
       const opp = state.players[1 - pIdx];
       p.divinities.push(god);
       recordVisibleAction(pIdx, '召喚神祇', god, 'god');
-      Sound.science();
+      Sound.summon();
       showToast(`⚡ ${p.name} 召喚神祇【${god.name}】！`, 'amber');
 
       if (god.coins) p.coins += god.coins;
@@ -2459,14 +2518,14 @@
         }
         slot.taken = true;
         wonder.built = true;
-        recordVisibleAction(pIdx, '建成奇蹟', wonder, 'wonder', `使用「${slot.card.name}」`);
-        Sound.build();
         const extraTurn = Boolean(wonder.extraTurn || hasToken(pIdx, 'theology'));
+        const opposingLoss = Math.min(opp.coins, wonder.oppLoseCoins || 0);
+        const detail = [`使用「${slot.card.name}」`, c.total ? `支付 ${c.total} 金` : '免費',
+          wonder.coins && `獲得 ${wonder.coins} 金`, opposingLoss && `對手 −${opposingLoss} 金`, extraTurn && '再一回合'].filter(Boolean).join(' · ');
+        recordVisibleAction(pIdx, '建成奇蹟', wonder, 'wonder', detail);
+        Sound.wonder();
         showToast(`🏛️ ${p.name} 建成奇蹟【${wonder.name}】！${extraTurn ? '獲得額外回合！' : ''}`, 'amber');
 
-        if (totalWondersBuilt() >= 7 && !state.exp.leaders) {
-          state.players.forEach(pl => { pl.wonders = pl.wonders.filter(w => w.built); });
-        }
         if (wonder.coins) p.coins += wonder.coins;
         if (wonder.oppLoseCoins) opp.coins = Math.max(0, opp.coins - wonder.oppLoseCoins);
         const resolveWonder = () => {
@@ -2543,7 +2602,7 @@
 
           if (state.players[chooser].isAI) {
             const aiChoice = state.difficulty === 'easy' && Math.random() < 0.35 ? 1 - chooser : chooser;
-            beginAgeOrRecruitment(nextAge, aiChoice);
+            announceAgeStarter(chooser, nextAge, aiChoice);
           } else {
             promptAgeStarter(chooser, nextAge);
           }
@@ -2556,7 +2615,10 @@
           return;
         }
       }
-      if (!extraTurn) state.turn = 1 - state.turn;
+      if (!extraTurn) {
+        state.turn = 1 - state.turn;
+        state.actionSequence = (state.actionSequence || 0) + 1;
+      }
       state.conspiracyTriggered = false;
       renderAll();
       maybeRunAI();
@@ -2843,7 +2905,15 @@
       const rank = (player, requiredUid) => aiLegalMoves(player, requiredUid).map(move => ({ move, score:aiMoveValue(player, move) }))
         .sort((a, b) => b.score - a.score);
       const committedUid = state.committedSlotUid;
-      const scores = rank(pIdx, committedUid);
+      const candidates = rank(pIdx, committedUid);
+      const militaryLead = state.military * (pIdx === 0 ? 1 : -1);
+      const ownCoins = state.players[pIdx].coins;
+      const buildable = new Set(candidates.filter(({ move }) => move.type === 'build').map(({ move }) => move.uid));
+      const scores = candidates.filter(({ move }) =>
+        !(move.type === 'discard' && move.item.color === 'red' && militaryLead <= 0 && buildable.has(move.uid)));
+      const avoidDiscard = move => move.type === 'discard' && buildable.has(move.uid) &&
+        ((move.item.color === 'blue' && move.item.vp >= 4) || move.item.prod || move.item.wild || move.item.discount);
+      const cashSurplus = ownCoins > 10;
       if (scores[0]?.score === aiSupremacyScore) return scores[0].move;
       if (!committedUid) {
         // Score card backs using only their positions and the age. Their effects are unknown until chosen.
@@ -2856,8 +2926,16 @@
       }
       if (!scores.length) return;
       if (difficulty === 'easy') {
-        const best = scores.slice(0, 4);
-        return best[Math.floor(Math.random() * best.length)].move;
+        const sensible = scores.filter(({ move }) => !avoidDiscard(move));
+        for (const entry of sensible) {
+          const { move } = entry;
+          if (move.type === 'build') entry.score += cashSurplus ? 3.5 : 1.4;
+          if (move.type === 'wonder') entry.score += state.age < 3 ? (cashSurplus ? 6 : 3.4) : 1.5;
+          if (move.type === 'discard' && cashSurplus) entry.score -= 6;
+        }
+        sensible.sort((a, b) => b.score - a.score);
+        const top = sensible.slice(0, 3).filter(({ score }) => score >= sensible[0].score - 2.1);
+        return top[Math.random() < 0.72 ? 0 : Math.floor(Math.random() * top.length)].move;
       }
 
       const rival = 1 - pIdx;
@@ -2865,11 +2943,30 @@
       const resources = aiResourcePressure(pIdx);
       const replyPenalty = () => {
         if (!state.pyramid.some(slot => !slot.taken)) return 0;
-        const best = rank(rival)[0]?.score || 0;
-        return best === aiSupremacyScore ? 2000 : Math.max(0, best) * (hard ? 0.82 : 0.42);
+        const replies = rank(rival);
+        const best = replies[0]?.score || 0;
+        if (best === aiSupremacyScore) return 2000;
+        const rivalScience = getScienceCounts(rival);
+        const distinct = Object.keys(rivalScience).length;
+        let danger = 0;
+        for (const { move } of replies) {
+          if (move.type !== 'build' && move.type !== 'god' && move.type !== 'wonder') continue;
+          const ownLead = state.military * (pIdx === 0 ? 1 : -1);
+          const { item } = move;
+          const shields = (item.shields || 0) + Number(move.type === 'build' && item.color === 'red' && hasToken(rival, 'strategy'));
+          const projected = aiMilitaryProjection(rival, shields, state.military, state.minervaPosition);
+          const effectiveShields = Math.abs(projected.position - state.military);
+          if (item.science && !rivalScience[item.science] && distinct >= 4) danger = Math.max(danger, 15);
+          if (effectiveShields && (ownLead <= -6 || Math.abs(projected.position) >= 7 && Math.sign(projected.position) !== (pIdx === 0 ? 1 : -1))) {
+            danger = Math.max(danger, 8 + effectiveShields * 2);
+          }
+        }
+        return Math.max(0, best) * (hard ? 0.82 : 0.42) + danger * (hard ? 1 : 0.68);
       };
       for (const entry of scores) {
         const { move } = entry;
+        if (avoidDiscard(move)) entry.score -= 9;
+        if (move.type === 'build' && move.item.color === 'red' && militaryLead <= 0) entry.score += move.item.shields * 1.4;
         const resource = resources.get(move.uid);
         if (resource) {
           entry.score += resource.denial * (hard ? 1.35 : 0.95);
@@ -3147,7 +3244,7 @@
     }
 
     function recordVisibleAction(pIdx, verb, card, kind = '', detail = '') {
-      state.visibleActions.unshift({ pIdx, verb, card, kind, detail });
+      state.visibleActions.unshift({ pIdx, verb, card, kind, detail, sequence:state.phase === 'playing' ? state.actionSequence : null });
       renderDuelActivity();
     }
 
@@ -3157,7 +3254,6 @@
       const entries = state.visibleActions;
       panel.classList.toggle('hidden', !entries.length);
       if (!entries.length) {
-        displayedAction = null;
         history.open = false;
         document.getElementById('duel-last-action').replaceChildren();
         document.getElementById('duel-action-list').replaceChildren();
@@ -3174,13 +3270,9 @@
         </button>`;
       };
       const latest = document.getElementById('duel-last-action');
-      const currentArt = cardArtUrl(lastOpponent.card, lastOpponent.kind);
-      if (displayedAction !== lastOpponent || displayedActionArt !== currentArt) {
-        latest.innerHTML = actionButton(lastOpponent, entries.indexOf(lastOpponent));
-        displayedAction = lastOpponent;
-        displayedActionArt = currentArt;
-      }
-      latest.querySelector('button').dataset.actionIndex = entries.indexOf(lastOpponent);
+      const group = lastOpponent.sequence == null ? [lastOpponent] : entries
+        .filter(entry => entry.pIdx === lastOpponent.pIdx && entry.sequence === lastOpponent.sequence).reverse();
+      latest.innerHTML = group.map(entry => actionButton(entry, entries.indexOf(entry))).join('');
       const bind = container => {
         container.querySelectorAll('[data-action-index]').forEach(button => {
           button.onclick = () => {
@@ -3285,6 +3377,7 @@
       const opp = state.players[1 - pIdx];
       if (state.players[pIdx].isAI) {
         const t = targets[0]; opp.cards = opp.cards.filter(c => c.id !== t.id); state.discardPile.push(t);
+        Sound.impact(0.27, 740, 0.22);
         showToast(`💥 ${state.players[pIdx].name} 摧毀了【${t.name}】`, 'rose'); onDone(); return;
       }
       openModal(`
@@ -3301,7 +3394,7 @@
       document.querySelectorAll('[data-destroy-id]').forEach(btn => {
         btn.addEventListener('click', () => {
           const idx = opp.cards.findIndex(c => c.id === btn.dataset.destroyId);
-          if (idx !== -1) { const [rem] = opp.cards.splice(idx, 1); state.discardPile.push(rem); showToast(`💥 已摧毀【${rem.name}】！`, 'rose'); }
+          if (idx !== -1) { const [rem] = opp.cards.splice(idx, 1); state.discardPile.push(rem); Sound.impact(0.27, 740, 0.22); showToast(`💥 已摧毀【${rem.name}】！`, 'rose'); }
           closeModal(); onDone();
         });
       });
@@ -3358,6 +3451,13 @@
       bindDiscardPreviews(cards, card => ({ label:'免費建造', run:() => build(card) }));
     }
 
+    function announceAgeStarter(chooser, age, starter) {
+      const reason = state.military === 0 ? '軍事平手' : '軍事落後方';
+      const roman = age === 2 ? 'II' : 'III';
+      state.ageStarterNote = `時代 ${roman} · ${reason}，由 ${state.players[chooser].name} 決定，${state.players[starter].name} 先行`;
+      beginAgeOrRecruitment(age, starter);
+    }
+
     function promptAgeStarter(chooserIdx, nextAge) {
       openModal(`
         <h3 class="text-base font-classical font-black text-amber-400 mb-1">進入時代 ${nextAge === 2 ? 'II' : 'III'}</h3>
@@ -3367,19 +3467,22 @@
           <button id="btn-start-p1" type="button" class="py-3 rounded-xl elevated font-black text-sm">${escapeHtml(state.players[1].name)} 先手</button>
         </div>
       `);
-      document.getElementById('btn-start-p0').addEventListener('click', () => { closeModal(); beginAgeOrRecruitment(nextAge, 0); });
-      document.getElementById('btn-start-p1').addEventListener('click', () => { closeModal(); beginAgeOrRecruitment(nextAge, 1); });
+      document.getElementById('btn-start-p0').addEventListener('click', () => { closeModal(); announceAgeStarter(chooserIdx, nextAge, 0); });
+      document.getElementById('btn-start-p1').addEventListener('click', () => { closeModal(); announceAgeStarter(chooserIdx, nextAge, 1); });
+    }
+
+    function scoreCategories(score) {
+      return [
+        ['市政（藍）', score.blue], ['科技（綠）', score.green], ['商業（黃）', score.yellow],
+        ['公會／大神廟（紫）', score.purple], ['奇蹟', score.wonder], ['發展標記', score.progress],
+        ['擴充（領袖／神祇／議院）', score.expVP], ['金幣（每 3 金 1 分）', score.coinsVP], ['軍事', score.militaryVP]
+      ];
     }
 
     function showGameOverModal() {
       const s0 = computeScoreBreakdown(0), s1 = computeScoreBreakdown(1);
-      const rows = [
-        ['🏛️ 市政 (藍)', s0.blue, s1.blue], ['🔬 科技 (綠)', s0.green, s1.green],
-        ['💰 商業 (黃)', s0.yellow, s1.yellow], ['🍇 公會／神廟 (紫)', s0.purple, s1.purple],
-        ['✨ 奇蹟', s0.wonder, s1.wonder], ['📜 發展標記', s0.progress, s1.progress],
-        ['👑 擴充加分 (領袖/神祇/議院)', s0.expVP, s1.expVP],
-        [`${COIN_ICON} 金幣 (÷3)`, s0.coinsVP, s1.coinsVP], ['⚔️ 軍事分數', s0.militaryVP, s1.militaryVP]
-      ];
+      const opponentRows = scoreCategories(s1);
+      const rows = scoreCategories(s0).map(([label, points], i) => [label, points, opponentRows[i][1]]);
       openModal(`
         <div class="text-center mb-3">
           <div class="text-3xl mb-1">🏆</div>
@@ -3452,6 +3555,10 @@
       return `<span class="card-cost">${parts.join('')}</span>`;
     }
 
+    function wildAllocationHtml(cost) {
+      return cost.wildUsed?.length ? `<span class="text-xs block">已自動配入 ${cost.wildUsed.map(id => RES_META[id].icon).join(' ')}</span>` : '';
+    }
+
     function openCardSheet(slotUid) {
       const slot = state.pyramid.find(s => s.uid === slotUid);
       if (!canPlaySlot(slot)) return;
@@ -3485,6 +3592,7 @@
               <span style="color:var(--text-muted)">實付金幣：</span>
               <span class="font-extrabold ${costInfo.canAfford ? 'text-emerald-400' : 'text-rose-400'}">
                 ${costInfo.freeByChain ? '🔗 免費 (連鎖/神話)' : costInfo.total === 0 ? '免費 (0 金)' : `${costInfo.total} 金幣`}
+                ${wildAllocationHtml(costInfo)}
               </span>
             </div>
           </div>
@@ -3519,6 +3627,7 @@
                     <div class="min-w-0 flex-1">
                       <div class="font-bold text-xs truncate">${w.name}</div>
                       <div class="text-[13px] mt-0.5">${formatCostHtml(w.cost)}</div>
+                      ${wildAllocationHtml(wc)}
                     </div>
                     <span class="shrink-0 text-xs font-black px-2 py-1 rounded-lg ${wc.canAfford ? 'bg-amber-500 text-stone-950' : 'bg-white/10'}">${wc.total === 0 ? '免費' : `-${wc.total}金`}</span>
                   </button>
@@ -3645,16 +3754,13 @@
     function showPlayerScore(pIdx) {
       const player = state.players[pIdx];
       const score = computeScoreBreakdown(pIdx);
-      const rows = [
-        ['建築', score.blue + score.green + score.yellow + score.purple],
-        ['奇蹟', score.wonder], ['發展標記', score.progress], ['軍事', score.militaryVP], ['擴充', score.expVP]
-      ];
+      const rows = scoreCategories(score);
+      const senate = player.cards.find(card => card.id === 'senate');
       showBoardInfo(`${escapeHtml(player.name)} · ${state.phase === 'gameover' ? '終局' : '目前'} ${score.total} 分`, `
         <dl class="grid grid-cols-[1fr_auto] gap-1 text-sm">
-          <dt>金幣（目前持有 ${player.coins} 金）</dt><dd class="font-bold">${score.coinsVP} 分</dd>
           ${rows.map(([name, points]) => `<dt>${name}</dt><dd>${points} 分</dd>`).join('')}
         </dl>
-        <p class="mt-2 text-xs" style="color:var(--text-muted)">每滿 3 金折 1 分。對局中花掉金幣，這部分的分數也會改變。</p>
+        <p class="mt-2 text-xs" style="color:var(--text-muted)">目前持有 ${player.coins} 金。公會與金幣分數會隨盤面變動。${senate ? `元老院的 ${senate.vp} 分列入市政。` : ''}</p>
       `);
     }
 
@@ -3681,7 +3787,7 @@
             <span class="text-emerald-400">🔬${Object.keys(sci).length}/6</span>
             <span class="text-sky-300">🏛️${builtW}/${p.wonders.length}</span>
             ${wideScreenEnabled() && badges.length ? `<span class="hud-expansion-note">${badges.join(' · ')}</span>` : ''}
-            ${wideScreenEnabled() ? laurelScore(pIdx, score) : `<span class="inline-flex items-center whitespace-nowrap rounded-md border border-amber-400/40 px-1.5 py-0.5" style="color:var(--text-main)" data-hud-score title="${state.phase === 'gameover' ? '終局分數' : '目前預估分數'}">🏆 ${score.total} 分</span>`}
+            ${wideScreenEnabled() ? laurelScore(pIdx, score) : `<button type="button" data-score-player="${pIdx}" class="inline-flex items-center whitespace-nowrap rounded-md border border-amber-400/40 px-1.5 py-0.5" style="color:var(--text-main)" title="查看計分明細">🏆 ${score.total} 分</button>`}
           </div>
         </div>
         ${badges.length && !wideScreenEnabled() ? `<div class="mt-1 text-right text-[12px] font-bold text-amber-300">${badges.join(' · ')}</div>` : ''}
@@ -3710,7 +3816,7 @@
               return `<tr class="${color}"><th scope="row">${label}</th>
                 ${resources.map(([id]) => `<td class="${prod[id] ? '' : 'zero'}">${prod[id]}</td>`).join('')}
                 <td class="treasury">${state.players[index].coins}</td>
-              </tr>${wilds.length ? `<tr class="${color}"><th scope="row">可選產出</th>
+              </tr>${wilds.length ? `<tr class="${color}"><th scope="row">自動配料</th>
                 <td colspan="6" class="resource-wild">${wilds.map(ids =>
                   `<small>${ids.map(id => RES_META[id].icon).join(' / ')}</small>`).join('')}</td></tr>` : ''}`;
             }).join('')}
@@ -3977,16 +4083,19 @@
                   <div class="text-base">👑</div>
                   <div class="text-[13px]">領袖 Leaders</div>
                   <div class="text-[13px] opacity-80">${selectedExp.leaders ? '已啟用' : '未啟用'}</div>
+                  <div class="mt-1 text-[11px] leading-snug">選秀領袖，每個時代可招募一名。</div>
                 </button>
                 <button data-exp-toggle="pantheon" type="button" class="rounded-lg p-2 border text-center transition ${selectedExp.pantheon ? 'bg-sky-500/25 border-sky-400 text-sky-200 font-black' : 'border-white/15 opacity-60'}">
                   <div class="text-base">⚡</div>
                   <div class="text-[13px]">萬神殿</div>
                   <div class="text-[13px] opacity-80">${selectedExp.pantheon ? '已啟用' : '未啟用'}</div>
+                  <div class="mt-1 text-[11px] leading-snug">安奉並召喚神祇，運用神話與祭品標記。</div>
                 </button>
                 <button data-exp-toggle="agora" type="button" class="rounded-lg p-2 border text-center transition ${selectedExp.agora ? 'bg-purple-500/25 border-purple-400 text-purple-200 font-black' : 'border-white/15 opacity-60'}">
                   <div class="text-base">🏛️</div>
                   <div class="text-[13px]">市政廣場</div>
                   <div class="text-[13px] opacity-80">${selectedExp.agora ? '已啟用' : '未啟用'}</div>
+                  <div class="mt-1 text-[11px] leading-snug">招募元老、發動陰謀，可用政治霸權獲勝。</div>
                 </button>
               </div>
             </div>
@@ -4200,7 +4309,7 @@
         const locked = Boolean(state.committedSlotUid && !committed);
         const left = slotLeft(slot);
         const top = slot.r * rowStep;
-        const z = slot.r * 5 + 1;
+        const z = (state.age === 2 ? maxRow - slot.r : slot.r) * 5 + 1;
         const card = slot.card;
 
         if (!slot.faceUp) {
@@ -4269,7 +4378,7 @@
           const c = slot.card;
           openCardZoom({
             card: c, title: c.name,
-            subtitle: `${c.en || ''}（目前被下排卡牌壓住，尚不可拿取）`,
+            subtitle: `${c.en || ''}（目前被${state.age === 2 ? '上排' : '下排'}卡牌壓住，尚不可拿取）`,
             artUrl: ArtPack.get(artIdForCard(c), c.color === 'senator' ? 'purple' : c.color),
             badge: `${COLOR_LABEL[c.color]} · 時代 ${c.age === 1 ? 'I' : c.age === 2 ? 'II' : 'III'}`,
             costHtml: formatCostHtml(c.senatorType ? { coins:computeBuildCost(state.turn, c).coinCost } : c.cost, c.chainIn)
@@ -4294,7 +4403,7 @@
             ${items.map(([id, resource]) => `<div title="${resource.name}：產量 ${fixed[id]}，購買價 ${getTradePrice(pIdx, id)} 金">${resource.icon}<strong class="block text-xs">${fixed[id]}</strong><small>${getTradePrice(pIdx, id)}金</small></div>`).join('')}
             <div title="目前金幣">${COIN_ICON}<strong class="block text-xs">${p.coins}</strong></div>
           </div>
-          ${getWildProducers(pIdx).map(ids => `<p class="resource-wild mt-1 text-[11px]">可選 1 份 ${ids.map(id => RES_META[id].icon).join('／')}</p>`).join('')}
+          ${getWildProducers(pIdx).map(ids => `<p class="resource-wild mt-1 text-[11px]">建造時自動配 1 份 ${ids.map(id => RES_META[id].icon).join('／')}</p>`).join('')}
         </section>`;
       }
       const colors = ['brown','grey','yellow','blue','green','red','purple','senator'];
@@ -4312,7 +4421,7 @@
               <button data-city-zoom-wonder="${w.id}" type="button" class="rounded-xl border overflow-hidden text-left active:scale-95 transition ${w.built ? 'card-wonder text-white ring-1 ring-emerald-400/70' : 'elevated opacity-95'}">
                 <div class="w-full aspect-[16/10] relative overflow-hidden bg-stone-950 flex items-center justify-center ${isSidebar ? 'wide-wonder-art' : ''}">
                   <img src="${ArtPack.get(w.id, 'wonder')}" alt="${w.name}" class="w-full h-full object-contain ${w.built ? '' : 'opacity-85'}" />
-                  <span class="absolute top-1 right-1 text-[11px] px-1.5 py-0.5 rounded ${w.built ? 'bg-emerald-500 text-stone-950 font-black' : 'bg-stone-950/85 text-amber-200 border border-amber-400/40'}">${w.built ? '✓ 已建成' : '未建'}</span>
+                  <span class="absolute top-1 right-1 text-[11px] px-1.5 py-0.5 rounded ${w.built ? 'bg-emerald-500 text-stone-950 font-black' : 'bg-stone-950/85 text-amber-200 border border-amber-400/40'}">${w.built ? '✓ 已建成' : canBuildAnotherWonder(pIdx) ? '未建' : '已達上限'}</span>
                 </div>
                 <div class="p-1.5">
                   <div class="font-classical font-bold text-xs truncate">${w.name}</div>
@@ -4474,6 +4583,9 @@
     }
 
     function renderHeader() {
+      const note = document.getElementById('age-starter-note');
+      note.textContent = state.ageStarterNote || '';
+      note.classList.toggle('hidden', !state.ageStarterNote);
       const badge = document.getElementById('age-badge');
       const turnText = document.getElementById('turn-indicator');
       if (state.phase === 'setup') { badge.textContent = '待機'; turnText.textContent = '勾選擴充模組後開始對戰'; }
@@ -4581,7 +4693,35 @@
       await ArtPack.initDB();
 
       document.querySelectorAll('.nav-btn').forEach(btn => btn.addEventListener('click', () => { Sound.tap(); setTab(btn.dataset.tab); }));
-      document.getElementById('btn-sound').addEventListener('click', () => { Sound.enabled = !Sound.enabled; document.getElementById('btn-sound').textContent = Sound.enabled ? '🔊' : '🔇'; if (Sound.enabled) Sound.tap(); });
+      const effectsButton = document.getElementById('btn-sound');
+      const syncEffectsButton = () => {
+        effectsButton.textContent = Sound.enabled ? '🔊' : '🔇';
+        effectsButton.setAttribute('aria-label', Sound.enabled ? '關閉音效' : '開啟音效');
+        effectsButton.setAttribute('aria-pressed', String(Sound.enabled));
+      };
+      try { Sound.enabled = localStorage.getItem('7wd_effects') !== 'off'; } catch (_) {}
+      syncEffectsButton();
+      effectsButton.addEventListener('click', () => {
+        Sound.enabled = !Sound.enabled;
+        syncEffectsButton();
+        try { localStorage.setItem('7wd_effects', Sound.enabled ? 'on' : 'off'); } catch (_) {}
+        if (Sound.enabled) Sound.tap();
+      });
+
+      const musicButton = document.getElementById('btn-music');
+      const music = document.getElementById('duel-music');
+      const syncMusicButton = () => {
+        musicButton.setAttribute('aria-pressed', String(!music.paused));
+        musicButton.textContent = music.paused ? '♫ 播放背景音樂' : '♫ 暫停背景音樂';
+      };
+      music.volume = 0.55;
+      syncMusicButton();
+      music.addEventListener('play', syncMusicButton);
+      music.addEventListener('pause', syncMusicButton);
+      musicButton.addEventListener('click', () => {
+        if (!music.paused) { music.pause(); syncMusicButton(); return; }
+        music.play().catch(() => showToast('背景音樂暫時無法播放', 'rose'));
+      });
       document.getElementById('btn-theme').addEventListener('click', () => {
         const isP = document.body.classList.toggle('theme-parchment');
         try { localStorage.setItem('7wd_theme', isP ? 'parchment' : 'dark'); } catch (_) {}
