@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {FACTIONS,TECHS,renderOfficialFactionCardHtml} from '../js/data.js';
+import {FACTIONS,TECHS,TRADE_CONTRACTS,renderOfficialFactionCardHtml} from '../js/data.js';
 import {createMatchState,defaultSetupConfig} from '../js/state.js';
 import {applyAction,checkColonize,checkUpgrade,checkResearch,checkRetrieve,checkManufacture,checkNominate,getReachableMaxIndex,getFreeFactionActions,getLegalActions,syncFactionStrength,gainResources,getMajorIdeology,computeScoring,isProtected} from '../js/rules.js';
 import {chooseAIAction} from '../js/ai.js';
@@ -60,7 +60,7 @@ role('sojourner',()=>{s=make(['sojourner']);s.players[0].credits=0;act(s,{type:'
 role('dhafizah',()=>{s=debut('dhafizah');eq(s.players[0].prestige,1);eq(s.players[0].influence,9);s=make(['dhafizah']);eq(checkRetrieve(s,0,3).cost,{credits:6,research:3});});
 role('morosol',()=>{s=production(['morosol'],[[3]],s=>s.players[0].industry=1);eq(s.players[0].industry,1);s=make(['morosol'],[[2]]);act(s,{type:'upgrade',sysIdx:0,planetIdx:2,developReward:'influence'});eq(s.players[0].industry,7);eq(s.players[0].research,11);});
 role('wudu',()=>{s=production(['wudu'],[[0]],s=>s.players[0].research=0);eq(s.players[0].research,1);s=make(['wudu'],[[1]]);act(s,{type:'colonize',sysIdx:0,planetIdx:0});eq(s.players[0].relics,1);});
-role('ujamba',()=>{s=debut('ujamba');eq(s.players[0].relics,1);eq(s.players[0].industry,7);s=make(['ujamba']);const c=s.activeContracts[0];act(s,{type:'trade',contractId:c,crafts:'industry'});eq(s.players[0].industry,5);assert(s.players[0].prestige>=1);});
+role('ujamba',()=>{s=debut('ujamba');eq(s.players[0].relics,1);eq(s.players[0].industry,7);s=make(['ujamba']);const c=s.activeContracts[0];act(s,{type:'trade',contractId:c,crafts:'industry'});eq(s.players[0].industry,5+(TRADE_CONTRACTS.find(t=>t.id===c).gain.industry||0));assert(s.players[0].prestige>=1);});
 role('ichorpion',()=>{s=debut('ichorpion');eq(s.players[0].influence,9);eq(s.players[1].influence,7);s=make(['ichorpion']);act(s,{type:'free_exchange',exchange:'resonance'});eq(s.players[0].research,8);eq(s.players[0].relics,1);});
 role('rt182',()=>{s=make(['rt182']);for(let pi=0;pi<5;pi++)eq(checkColonize(s,0,0,pi).ok,true);s.players[0].techs=['subspace_sensor'];act(s,{type:'explore',sysIdx:0,anomIdx:0});eq(s.players[0].relics,1);eq(s.players[0].research,11);});
 role('inaam',()=>{s=make(['inaam']);act(s,{type:'colonize',sysIdx:0,planetIdx:2});eq(s.players[0].relics,1);s=make(['inaam']);act(s,{type:'retrieve',qty:2,fanatic:true});eq(s.players[0].relics,2);eq(s.players[0].influence,10);eq(s.players[0].credits,3);});
@@ -68,6 +68,8 @@ role('pholtar',()=>{s=make([],[[0],[1],[2,2]]);s.players[0].credits=0;debut('pho
 // All 16 technologies: ownership gate, real AP/cost payment, instant bonuses, repeat rejection.
 for(const t of TECHS.filter(t=>t.factionId)){
  s=make([t.factionId],[[0],[1]]);s.players[0].fleet=0;s.players[0].credits=12;if(t.prereq)s.players[0].techs=[t.prereq];
+ eq(s.players[0].power,3,t.id+' does not activate on Alliance membership');
+ s.players[0].ap=0;eq(checkResearch(s,0,t.id).ok,false,t.id+' requires AP');s.players[0].ap=3;
  eq(checkResearch(s,0,t.id).ok,true,t.id);const expectedCredits=12-checkResearch(s,0,t.id).cost.credits;const old=s.players[0].ap;
  act(s,{type:'research',techId:t.id,psionicSpend:t.id==='psionic_connection'?2:undefined});
  eq(s.players[0].ap,old-1,t.id+' AP');eq(s.players[0].credits,expectedCredits,t.id+' credits');eq(checkResearch(s,0,t.id).ok,false,t.id+' once');
@@ -79,6 +81,7 @@ for(const t of TECHS.filter(t=>t.factionId)){
  if(t.id==='psionic_connection')eq(s.players[0].prestige,5);
  s=make();eq(checkResearch(s,0,t.id).ok,false,t.id+' alliance gate');
 }
+eq(FACTIONS.find(f=>f.id==='ophrellic').debut,{});
 eq([...covered].sort(),FACTIONS.map(f=>f.id).sort(),'all 45 factions exercised');
 for(const f of FACTIONS){const html=renderOfficialFactionCardHtml(f);assert(html.includes(f.abilities[0][0])&&html.includes(f.abilities[1][0]),f.id+' card both abilities');}
 s=make(['human','legarchaea','cheiki'],[[0],[1,2]]);eq(getMajorIdeology(s.players[0]),'science');s.players[0].techs=['warp_drive','aegis_citadel'];s.players[0].relics=3;s.players[0].prestige=4;const score=computeScoring(s).find(r=>r.seat===0);eq([score.outpostPts,score.starportPts,score.relicPts,score.techPts,score.ideologyPts,score.total],[1,2,3,0,1,11]);

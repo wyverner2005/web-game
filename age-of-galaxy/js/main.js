@@ -15,7 +15,7 @@ import {
   iconImgHtml,
   ideologyImgHtml,
   annotateIconsHtml,
-} from './data.js?v=official-engine-2';
+} from './data.js?v=official-engine-3';
 import {
   defaultSetupConfig,
   createMatchState,
@@ -27,7 +27,7 @@ import {
   loadMatchHistory,
   recordMatchHistory,
   clearMatchHistory,
-} from './state.js?v=official-engine-2';
+} from './state.js?v=official-engine-3';
 import {
   getFactionById,
   getActionVariants,
@@ -49,9 +49,9 @@ import {
   checkNominate,
   getWarRanking,
   getConquerableTargets,
-} from './rules.js?v=official-engine-2';
-import { chooseAIAction } from './ai.js?v=official-engine-2';
-import { playTone, setSoundEnabled, toggleMusic, isMusicEnabled } from './audio.js?v=official-engine-2';
+} from './rules.js?v=official-engine-3';
+import { chooseAIAction } from './ai.js?v=official-engine-3';
+import { playTone, setSoundEnabled, toggleMusic, isMusicEnabled } from './audio.js?v=official-engine-3';
 import {
   renderSetupScreen,
   renderGameBoard,
@@ -63,7 +63,7 @@ import {
   renderLogList,
   renderResourcePills,
   renderLiveStandingsTable,
-} from './ui.js?v=official-engine-2';
+} from './ui.js?v=official-engine-3';
 
 let setupConfig = defaultSetupConfig();
 let state = null;
@@ -1153,7 +1153,7 @@ function openTechTreeModal(seatIdx) {
         <div class="tech-modal-grid">${cols.map(c => renderBigCell(c.ids[1])).join('')}</div>
         <div class="aog-tech-arrow-row text-sm"><span>▲</span><span>▲</span><span>▲</span></div>
         <div class="tech-modal-grid">${cols.map(c => renderBigCell(c.ids[2])).join('')}</div>
-        <h4 class="text-cyan-200 font-bold">已入盟派系的專屬科技（須另外研發）</h4><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${TECHS.filter(t=>t.factionId&&p.alliance.includes(t.factionId)).map(t=>renderBigCell(t.id)).join('')||'<p class="text-sm text-slate-300">目前聯盟沒有專屬科技。</p>'}</div>
+        <h4 class="text-cyan-200 font-bold">已入盟派系的專屬科技（每項須另花 1 AP 與研發資源）</h4><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${TECHS.filter(t=>t.factionId&&p.alliance.includes(t.factionId)).map(t=>renderBigCell(t.id)).join('')||'<p class="text-sm text-slate-300">目前聯盟沒有專屬科技。</p>'}</div>
       </div>
     </div>
   `;

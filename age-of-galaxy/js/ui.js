@@ -21,7 +21,7 @@ import {
   renderOfficialFactionCardHtml,
   COVER_HERO_PATH,
   ideologyImgHtml,
-} from './data.js?v=official-engine-2';
+} from './data.js?v=official-engine-3';
 import {
   getFactionById,
   getTechById,
@@ -42,7 +42,7 @@ import {
   computeScoring,
   getWarRanking,
   getConquerableTargets,
-} from './rules.js?v=official-engine-2';
+} from './rules.js?v=official-engine-3';
 
 function esc(str) {
   return String(str ?? '')
@@ -388,7 +388,7 @@ export function renderPlayerFactionsBlock(state, player, isPrivateVisible, isAct
           </div>
         </summary>
         <div class="text-[10.5px] mb-1.5 ${canDeployNow ? 'text-emerald-300 font-bold' : 'text-slate-400'}">
-          ${state.phase === 'draft' ? '點卡預覽並選定首席陣營' : state.phase === 'production' ? '✦ 生產階段：現在即可免費部署角色！' : player.freeCardUsedThisTurn ? '本回合已打牌（下回合或生產階段可再部署）' : '✦ 本回合可免費部署 1 張角色卡（行動前）'}
+          ${state.phase === 'draft' ? '點卡預覽並選定首席陣營' : state.phase === 'production' ? '生產效果已結算；進入行動階段後可打派系卡。' : player.freeCardUsedThisTurn ? '本回合已打過 1 張派系卡，下回合可再打。' : '✦ 本回合可打 1 張角色卡（主要行動前或後）'}
         </div>
         ${player.hand.length ? `
           <div class="grid grid-cols-1 gap-1.5">
@@ -874,7 +874,7 @@ export function renderGameBoard(container, state, uiState, handlers) {
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div class="text-xs font-black text-amber-300">① 第 ${rep.round} 紀元 · 生產階段（時間已暫停）</div>
-            <div class="text-sm font-black text-white mt-0.5">領取本紀元行動點與金幣，並可於現在免費部署角色卡！</div>
+            <div class="text-sm font-black text-white mt-0.5">領取本紀元行動點與金錢，生產力減 1 後結算派系生產能力。</div>
           </div>
           <button id="btn-confirm-production" type="button" class="btn-primary rounded-xl px-4 py-2 text-xs font-black shrink-0">
             ✅ 確定生產完成，進入行動階段 ▶

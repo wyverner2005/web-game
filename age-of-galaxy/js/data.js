@@ -1,4 +1,4 @@
-import { OFFICIAL_FACTIONS, UNIQUE_TECHS } from './official.js?v=official-engine-2';
+import { OFFICIAL_FACTIONS, UNIQUE_TECHS } from './official.js?v=official-engine-3';
 // Original game data and procedural SVG artwork for 《星環開拓紀》 (Astral Frontier)
 
 export const SEAT_COLORS = [
@@ -1018,7 +1018,8 @@ export const FACTIONS = [
 // One authoritative description for thumbnails, full cards and the engine.
 for (const f of FACTIONS) {
  const official=OFFICIAL_FACTIONS.find(o=>o.id===f.id);
- f.abilities=official.abilities; f.abilityName=official.abilities[0][0]; f.trigger=official.abilities[0][1]; f.abilityText=official.abilities[0][2]; f.flavor=official.abilities.map(a=>a.join('：')).join('；');
+ f.abilities=official.abilities.map(([name,timing,effect])=>[name,timing+(timing.startsWith('專屬科技')?'（須另花 1 AP 研發）':''),effect]); f.abilityName=f.abilities[0][0]; f.trigger=f.abilities[0][1]; f.abilityText=official.abilities[0][2]; f.flavor=official.abilities.map(a=>a.join('：')).join('；');
+ if(f.id==='ophrellic')f.debut={};
  f.effectTag='official:'+f.id;
 }
 
