@@ -3060,6 +3060,7 @@
       const ov = document.getElementById('card-zoom-overlay');
       const box = document.getElementById('card-zoom-box');
       const explanation = cardExplanation(card);
+      const actionButton = action ? `<button type="button" id="zoom-card-action" class="rounded-lg bg-amber-300 text-stone-950 font-bold p-2 text-sm" ${action.run ? '' : 'disabled'}>${action.label}</button>` : '';
       box.innerHTML = `
         <div class="w-full flex items-center justify-between text-amber-200 px-1">
           <div class="min-w-0">
@@ -3078,7 +3079,7 @@
             ${badge ? `<span class="text-xs font-bold px-2 py-0.5 rounded-lg elevated text-amber-300">${badge}</span>` : '<span></span>'}
             ${costHtml ? `<div class="flex items-center flex-wrap gap-1 text-xs"><span>網頁版成本</span>${costHtml}</div>` : ''}
           </div>
-          ${action ? `<button type="button" id="zoom-card-action" class="rounded-lg bg-amber-300 text-stone-950 font-bold p-2 text-sm" ${action.run ? '' : 'disabled'}>${action.label}</button>` : ''}
+          ${action?.afterDetails ? '' : actionButton}
         </div>
         ${explanation.length ? `<section class="w-full panel rounded-2xl p-3 text-left text-sm leading-relaxed">
           ${explanation.map(({label, lines, source}, index) => `<div class="${index ? 'mt-2 pt-2 border-t border-amber-500/25' : ''}">
@@ -3087,6 +3088,7 @@
             ${source ? `<a class="mt-1 inline-block text-xs underline text-amber-200" href="${source}" target="_blank" rel="noopener noreferrer">官方規則書</a>` : ''}
           </div>`).join('')}
         </section>` : ''}
+        ${action?.afterDetails ? `<div class="w-full grid">${actionButton}</div>` : ''}
       `;
       ov.classList.remove('hidden');
       ov.classList.add('flex');
@@ -3113,6 +3115,34 @@
         card, title:card.name, subtitle:card.en, artUrl:cardArtUrl(card, kind),
         badge:label, costHtml:card.cost && typeof card.cost === 'object' && !card.senatorType
           ? formatCostHtml(card.cost, card.chainIn) : '', ...options
+      });
+    }
+
+    function previewDraftCard(kind, id) {
+      const isLeader = kind === 'leader';
+      const phase = isLeader ? 'leader_draft' : 'draft';
+      const draft = isLeader ? state.leaderDraft : state.draft;
+      const card = draft?.pool.find(entry => entry.id === id);
+      if (state.phase !== phase || !card) return;
+
+      const turn = state.turn;
+      const step = draft.step;
+      const round = draft.round;
+      const label = isLeader ? '領袖' : '奇蹟';
+      const badge = isLeader ? `領袖選秀 · 招募費 ${card.cost === 'age' ? '等於招募時代' : `${card.cost} 金`}` : '奇蹟選秀';
+      inspectDuelCard(card, kind, {
+        badge,
+        action:state.players[turn].isAI ? null : {
+          label:`選擇這${isLeader ? '名' : '座'}${label}`,
+          afterDetails:true,
+          run:() => {
+            const currentDraft = isLeader ? state.leaderDraft : state.draft;
+            if (state.phase !== phase || currentDraft !== draft || state.turn !== turn ||
+                draft.step !== step || draft.round !== round || state.players[turn].isAI) return;
+            if (isLeader) pickDraftLeader(id);
+            else pickDraftWonder(id);
+          }
+        }
       });
     }
 
@@ -4018,7 +4048,7 @@
             <div class="flex items-center justify-between mb-2">
               <div>
                 <h2 class="text-sm font-classical font-black text-amber-300">👑 領袖選秀 — 第 ${d.round}/2 輪</h2>
-                <p class="text-[13px]" style="color:var(--text-muted)">輪到 <strong>${escapeHtml(state.players[state.turn].name)}</strong> 挑選 1 名領袖</p>
+                <p class="text-[13px]" style="color:var(--text-muted)">輪到 <strong>${escapeHtml(state.players[state.turn].name)}</strong> 挑選 1 名領袖。點卡可放大查看能力。</p>
               </div>
               <span class="text-[13px] elevated px-2 py-0.5 rounded-full">剩餘 ${d.pool.length} 名</span>
             </div>
@@ -4026,7 +4056,7 @@
               ${d.pool.map(l => {
                 const art = cardArtUrl(l, 'leader');
                 return `
-                  <button data-draft-leader="${l.id}" type="button" class="card-leader border-2 rounded-xl overflow-hidden text-left text-white relative active:scale-95 transition flex flex-col justify-between shadow-lg">
+                  <button data-draft-leader="${l.id}" type="button" aria-label="查看${l.name}能力" class="cursor-zoom-in card-leader border-2 rounded-xl overflow-hidden text-left text-white relative active:scale-95 transition flex flex-col justify-between shadow-lg">
                     <div class="w-full aspect-[2/3] relative overflow-hidden bg-stone-950 flex items-center justify-center">
                       ${art ? `<img src="${art}" alt="${l.name}" class="w-full h-full object-contain" />` : `<span class="px-2 pt-5 text-xs text-amber-100">${l.desc}</span>`}
                       <span class="absolute top-1 left-1 text-[11px] font-black px-1.5 py-0.5 rounded bg-stone-950/85 border border-amber-400/60 text-amber-300"> ${COIN_ICON}${l.cost === 'age' ? '＝時代' : l.cost}</span>
@@ -4041,7 +4071,7 @@
           </div>
         `;
         stage.querySelectorAll('[data-draft-leader]').forEach(btn => {
-          btn.addEventListener('click', () => { if (!state.players[state.turn].isAI) pickDraftLeader(btn.dataset.draftLeader); });
+          btn.addEventListener('click', () => previewDraftCard('leader', btn.dataset.draftLeader));
         });
         return;
       }
@@ -4101,7 +4131,7 @@
             <div class="flex items-center justify-between mb-2">
               <div>
                 <h2 class="text-sm font-classical font-black text-amber-300">✨ 奇蹟選秀 — 第 ${d.round}/2 輪</h2>
-                <p class="text-[13px]" style="color:var(--text-muted)">輪到 <strong>${escapeHtml(state.players[state.turn].name)}</strong> 挑選 1 座奇蹟</p>
+                <p class="text-[13px]" style="color:var(--text-muted)">輪到 <strong>${escapeHtml(state.players[state.turn].name)}</strong> 挑選 1 座奇蹟。點卡可放大查看能力。</p>
               </div>
               <span class="text-[13px] elevated px-2 py-0.5 rounded-full">剩餘 ${d.pool.length} 座</span>
             </div>
@@ -4109,7 +4139,7 @@
               ${d.pool.map(w => {
                 const art = ArtPack.get(w.id, 'wonder');
                 return `
-                  <button data-draft-id="${w.id}" type="button" class="card-wonder border-2 rounded-xl overflow-hidden text-left text-white active:scale-95 transition flex flex-col justify-between shadow-lg">
+                  <button data-draft-id="${w.id}" type="button" aria-label="查看${w.name}能力" class="cursor-zoom-in card-wonder border-2 rounded-xl overflow-hidden text-left text-white active:scale-95 transition flex flex-col justify-between shadow-lg">
                     <div class="w-full aspect-[16/10] relative overflow-hidden bg-stone-950 flex items-center justify-center">
                       ${art ? `<img src="${art}" alt="${w.name}" class="w-full h-full object-contain" />` : ''}
                     </div>
@@ -4122,7 +4152,7 @@
           </div>
         `;
         stage.querySelectorAll('[data-draft-id]').forEach(btn => {
-          btn.addEventListener('click', () => { if (!state.players[state.turn].isAI) pickDraftWonder(btn.dataset.draftId); });
+          btn.addEventListener('click', () => previewDraftCard('wonder', btn.dataset.draftId));
         });
         return;
       }
