@@ -1,0 +1,1770 @@
+import {
+  AI_DIFFICULTIES,
+  PLANET_TYPES,
+  RESOURCE_META,
+  IDEOLOGIES,
+  formatBundle,
+  formatBundleHtml,
+  planetSvg,
+  systemBackSvg,
+  factionEmblemSvg,
+  officialLogoSvg,
+  factionArtHtml,
+  renderOfficialFactionCardHtml,
+  iconImgHtml,
+} from './data.js';
+import {
+  defaultSetupConfig,
+  createMatchState,
+  saveState,
+  loadState,
+  clearSavedState,
+  loadPrefs,
+  savePrefs,
+  loadMatchHistory,
+  recordMatchHistory,
+  clearMatchHistory,
+} from './state.js';
+import {
+  getFactionById,
+  getTechById,
+  getContractById,
+  checkColonize,
+  checkUpgrade,
+  checkExplore,
+  checkResearch,
+  checkTrade,
+  checkPlayFaction,
+  applyAction,
+  checkManufacture,
+  checkRetrieve,
+  checkNominate,
+  getWarRanking,
+  getConquerableTargets,
+} from './rules.js';
+import { chooseAIAction } from './ai.js';
+import { playTone, setSoundEnabled, toggleMusic, isMusicEnabled } from './audio.js';
+import {
+  renderSetupScreen,
+  renderGameBoard,
+  renderDetailModal,
+  renderHandoffOverlay,
+  renderRulesCodexModal,
+  renderHistoryModal,
+  renderPlayerFactionsBlock,
+  renderLogList,
+  renderResourcePills,
+} from './ui.js';
+
+let setupConfig = defaultSetupConfig();
+let state = null;
+let prefs = loadPrefs();
+let aiTimer = null;
+let aiPausedByReveal = false;
+
+const uiState = {
+  mobileTab: 'factions',
+  mobileOthersOpen: false,
+  mobilePanelOpen: false,
+  mobileLogOpen: false,
+  inspectedSeat: null,
+  mulliganSelection: [],
+};
+
+// --- Toast ---
+function triggerActionFx(label, color = '#fde047', shake = false) {
+  const host = document.getElementById('fx-layer');
+  if (!host || !label) return;
+  const el = document.createElement('div');
+  el.className = 'fx-burst-banner';
+  el.style.borderColor = color;
+  el.textContent = label;
+  host.appendChild(el);
+  setTimeout(() => el.remove(), 1400);
+
+  const ring = document.createElement('div');
+  ring.className = 'fx-shockwave';
+  ring.style.setProperty('--fx-color', color);
+  host.appendChild(ring);
+  setTimeout(() => ring.remove(), 820);
+
+  for (let i = 0; i < 12; i++) {
+    const sp = document.createElement('div');
+    sp.className = 'fx-spark';
+    const angle = (Math.PI * 2 * i) / 12 + (Math.random() * 0.25);
+    const dist = 58 + Math.random() * 68;
+    sp.style.setProperty('--dx', `${Math.round(Math.cos(angle) * dist)}px`);
+    sp.style.setProperty('--dy', `${Math.round(Math.sin(angle) * dist)}px`);
+    sp.style.setProperty('--fx-color', color);
+    host.appendChild(sp);
+    setTimeout(() => sp.remove(), 900);
+  }
+
+  if (shake) {
+    document.body.classList.remove('fx-war-shake');
+    void document.body.offsetWidth;
+    document.body.classList.add('fx-war-shake');
+    setTimeout(() => document.body.classList.remove('fx-war-shake'), 400);
+  }
+}
+
+function showReturnPill(show) {
+  const pill = document.getElementById('return-actions-pill');
+  if (!pill) return;
+  pill.classList.toggle('hidden', !show);
+}
+
+function jumpToSectionWithFx(sectionId, tipMsg) {
+  const el = document.getElementById(sectionId);
+  if (!el) return;
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  el.classList.remove('fx-spotlight');
+  void el.offsetWidth;
+  el.classList.add('fx-spotlight');
+  showReturnPill(true);
+  if (tipMsg) showToast(tipMsg);
+}
+
+function showToast(msg) {
+  const host = document.getElementById('toast-container');
+  if (!host || !msg) return;
+  host.innerHTML = '';
+  const el = document.createElement('div');
+  el.className = 'toast-item';
+  el.textContent = msg;
+  host.appendChild(el);
+  setTimeout(() => {
+    el.style.opacity = '0';
+    el.style.transition = 'opacity 0.25s ease';
+    setTimeout(() => el.remove(), 260);
+  }, 2200);
+}
+
+// --- Layout & Preferences ---
+function isWideActive() {
+  if (prefs.layout === 'wide') return true;
+  if (prefs.layout === 'compact') return false;
+  return window.innerWidth >= 1024;
+}
+
+function applyPrefs() {
+  const wide = isWideActive();
+  document.body.classList.toggle('layout-wide', wide);
+
+  document.documentElement.classList.remove('font-lg', 'font-xl');
+  if (prefs.fontScale === 'lg') document.documentElement.classList.add('font-lg');
+  if (prefs.fontScale === 'xl') document.documentElement.classList.add('font-xl');
+
+  setSoundEnabled(prefs.sound !== false);
+
+  const btnLayout = document.getElementById('btn-layout-mode');
+  if (btnLayout) btnLayout.textContent = wide ? '📱 精簡' : '🖥️ 三欄';
+  const btnSound = document.getElementById('btn-sound');
+  if (btnSound) btnSound.textContent = prefs.sound !== false ? '🔊' : '🔇';
+  const btnMusic = document.getElementById('btn-music');
+  if (btnMusic) btnMusic.textContent = isMusicEnabled() ? '🎵開' : '🎵';
+  const btnSpeed = document.getElementById('btn-ai-speed');
+  if (btnSpeed) btnSpeed.textContent = prefs.fastAI ? '⚡AI快' : '🤖AI常';
+}
+
+function updateHeaderStatus() {
+  const badge = document.getElementById('header-phase-badge');
+  const turnText = document.getElementById('header-turn-text');
+  if (!badge || !turnText) return;
+  if (!state) {
+    badge.textContent = '自訂對局';
+    turnText.textContent = '2–4 人銀河探索策略';
+    return;
+  }
+  if (state.phase === 'finished') {
+    badge.textContent = '終局結算';
+    const champ = state.winnerSummary?.[0];
+    turnText.textContent = champ ? `冠軍：${champ.name}（${champ.total} 分）` : '對局結束';
+    return;
+  }
+  const activeP = state.players[state.activePlayerIdx];
+  badge.textContent = state.phase === 'draft' ? '開局準備'
+      : state.phase === 'production' ? `第 ${state.round}/${state.totalRounds} 紀元 · 生產階段`
+      : state.phase === 'war_conquer' || state.phase === 'war_summary' ? `第 ${state.round}/${state.totalRounds} 紀元 · 戰爭階段`
+      : state.phase === 'galactic_summary' ? `第 ${state.round - 1}/${state.totalRounds} 紀元 · 星際階段`
+      : `第 ${state.round}/${state.totalRounds} 紀元 · 行動階段`;
+  turnText.textContent = activeP.isAI
+    ? `🤖 ${activeP.name}（AI·${AI_DIFFICULTIES[activeP.difficulty].name}）行動中`
+    : `輪到：${activeP.name}${state.phase === 'action' ? `（AP ${activeP.ap}）` : ''}`;
+}
+
+function closeModals() {
+  const _dm = document.getElementById('detail-modal'); if (_dm) { _dm.classList.add('hidden'); _dm.innerHTML = ''; }
+  document.getElementById('rules-modal')?.classList.add('hidden');
+  document.getElementById('confirm-modal')?.classList.add('hidden');
+  document.getElementById('card-zoom-overlay')?.classList.add('hidden');
+  document.getElementById('history-modal')?.classList.add('hidden');
+}
+
+// --- Action Execution & AI Scheduling ---
+
+function clearAITimer() {
+  if (aiTimer) {
+    clearTimeout(aiTimer);
+    aiTimer = null;
+  }
+}
+
+function executeAndRefresh(action) {
+  const res = applyAction(state, action);
+  if (!res.ok) {
+    playTone('error');
+    showToast(res.error || '無法執行此行動');
+    return false;
+  }
+  const lastLogActor = state.log[0]?.actor;
+  if (state.phase === 'finished') {
+    playTone('victory');
+    triggerActionFx('🏆 五紀元落幕 · 終局結算！', '#fde047', false);
+  } else if (lastLogActor === '黃金時代') {
+    playTone('golden_age');
+    triggerActionFx('🌟 黃金時代啟動！', '#fbbf24', false);
+  } else if (action.type === 'war_conquer') {
+    playTone('war_conquer');
+    triggerActionFx(res.toast || '⚔️ 霸主佔領敵星！', '#fb7185', true);
+  } else if (action.type === 'recruit_faction' || action.type === 'draft_pick') {
+    playTone('recruit');
+    if (!state.players[action.playerIdx]?.isAI) triggerActionFx(res.toast || '✦ 陣營入盟', '#38bdf8', false);
+  } else if (action.type === 'colonize' || action.type === 'upgrade') {
+    playTone(action.type);
+    if (!state.players[action.playerIdx]?.isAI) triggerActionFx(res.toast || '✦ 據點完成', '#34d399', false);
+  } else if (action.type === 'explore') {
+    playTone('explore');
+    if (!state.players[action.playerIdx]?.isAI) triggerActionFx(res.toast || '✦ 探索發現', '#a78bfa', false);
+  } else if (action.type === 'research') {
+    playTone('research');
+    if (!state.players[action.playerIdx]?.isAI) triggerActionFx(res.toast || '⬡ 科技突破', '#38bdf8', false);
+  } else {
+    playTone('confirm');
+  }
+  showReturnPill(false);
+  if (state.phase === 'finished') recordMatchHistory(state);
+  saveState(state);
+  closeModals();
+  if (res.toast) showToast(res.toast);
+  renderApp();
+
+  // Enemy Recruit Spotlight: pause & show dramatic character reveal modal when AI recruits a faction!
+  const actorP = state.players[action.playerIdx];
+  const hasHuman = state.players.some(pl => !pl.isAI);
+  if (hasHuman && actorP && actorP.isAI && (action.type === 'recruit_faction' || action.type === 'draft_pick')) {
+    aiPausedByReveal = true;
+    openEnemyRecruitSpotlight(action.playerIdx, action.factionId, action.type === 'draft_pick');
+    return true;
+  }
+
+  scheduleAIIfNeeded();
+  return true;
+}
+
+function scheduleAIIfNeeded() {
+  clearAITimer();
+  aiPausedByReveal = false;
+  if (!state || state.phase === 'finished' || state.pendingHandoffPlayerIdx !== null || aiPausedByReveal) return;
+  const activeP = state.players[state.activePlayerIdx];
+  if (!activeP || !activeP.isAI) return;
+
+  const delay = prefs.fastAI ? 240 : 850;
+  aiTimer = setTimeout(() => {
+    aiTimer = null;
+    if (!state || state.phase === 'finished') return;
+    const p = state.players[state.activePlayerIdx];
+    if (!p || !p.isAI) return;
+    const action = chooseAIAction(state, p.seat);
+    if (action) {
+      executeAndRefresh(action);
+    }
+  }, delay);
+}
+
+// --- Card Inspection Modal Builders ---
+
+function openResourceDetailModal(resKey) {
+  if (!state) return;
+  const activeP = state.players[state.activePlayerIdx];
+  const viewerIdx = (!activeP.isAI && state.pendingHandoffPlayerIdx === null)
+    ? activeP.seat
+    : (state.lastHumanViewerIdx >= 0 ? state.lastHumanViewerIdx : 0);
+  const p = state.players[viewerIdx];
+
+  // Official Image 2 style 0-12 Gold & Industry brushed-steel track
+  const track0to12Html = `
+    <div class="rounded-xl p-2.5 border border-slate-500/60 overflow-x-auto" style="background:linear-gradient(180deg,#d7dfe9 0%,#b8c4d4 100%);color:#0f172a">
+      <div class="text-[11px] font-black mb-1.5 flex items-center justify-between">
+        <span>官方個人圖板 · 金幣與產能軌（0–12）</span>
+        <span class="text-amber-900">金幣 ${p.credits} ｜ 產能 ${p.industry}</span>
+      </div>
+      <div class="grid grid-cols-13 gap-0.5 min-w-[320px]" style="grid-template-columns:repeat(13,minmax(0,1fr))">
+        ${Array.from({ length: 13 }, (_, n) => {
+          const hasGold = Math.min(12, p.credits) === n;
+          const hasInd = Math.min(12, p.industry) === n;
+          return `
+            <div class="flex flex-col items-center">
+              <div class="w-full h-11 rounded-sm border border-stone-600/70 flex flex-col items-center justify-center gap-0.5" style="background:linear-gradient(180deg,#ebe3d0 0%,#d7cab0 100%)">
+                ${hasGold ? iconImgHtml('credits', 15, '金幣') : ''}
+                ${hasInd ? iconImgHtml('industry', 15, '產能') : ''}
+              </div>
+              <span class="text-[10px] font-black mt-0.5">${n}</span>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+
+  // Official Image 1 style 0-19 Prestige Board
+  const prestigeBoardHtml = `
+    <div class="rounded-xl p-2.5 border border-amber-600/60" style="background:linear-gradient(180deg,#e4d8bb 0%,#cbb790 60%,#b59e72 100%);color:#1c1917">
+      <div class="flex items-center justify-between mb-1.5 text-[11px] font-black">
+        <span class="inline-flex items-center gap-1">${iconImgHtml('prestige', 15, '聲望')} 官方聲望軌（0–19）</span>
+        <span class="text-purple-950">對局即時分數（1 聲望 = 1 分）</span>
+      </div>
+      <div class="grid grid-cols-5 gap-1">
+        ${Array.from({ length: 20 }, (_, n) => {
+          const here = state.players.filter(pl => (pl.prestige % 20) === n);
+          return `
+            <div class="rounded border border-amber-900/35 bg-amber-50/75 px-1 py-1 flex items-center justify-between min-h-[26px]">
+              <span class="text-[10px] font-black text-stone-700">${n}</span>
+              <span class="flex gap-0.5">${here.map(pl => `<span class="inline-block w-2.5 h-2.5 rounded-full border border-black/50" style="background:${pl.colorHex}" title="${pl.name}：${pl.prestige}"></span>`).join('')}</span>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+
+  if (resKey === 'ap') {
+    renderDetailModal(document.getElementById('detail-modal'), {
+      title: `行動點 AP（目前剩餘 ${p.ap}）`,
+      subtitle: '資源與系統圖示詳解',
+      visualHtml: iconImgHtml('ap', 48, 'AP'),
+      rows: [
+        { label: '取得方式', text: '每輪整備階段領取 3 行動點；若上輪觸發「黃金時代」，可額外獲得最多 +3 行動點。' },
+        { label: '主要用途', text: '每執行 1 次九大主要行動消耗 1 行動點；打出 1 張手牌陣營（入盟／支援／指定意識形態）為免費行動，不消耗 AP。' },
+      ],
+      actions: [],
+      onClose: closeModals,
+    });
+    return;
+  }
+
+  const m = RESOURCE_META[resKey];
+  if (!m) return;
+  const rows = [
+    { label: '目前持有量', text: `${p.name} 目前擁有 ${p[resKey]} ${m.label}。` },
+    { label: '功能與規則說明', text: m.desc },
+  ];
+
+  if (resKey === 'credits' || resKey === 'industry') {
+    rows.unshift({ label: '官方 0–12 金幣／產能軌（對照實體個人圖板）', html: track0to12Html });
+    rows.push({ label: '整備階段運作', text: '每紀元開始時，依目前「產能」數值領取等量「金幣」（第 2 紀元起領完後產能會下降 1 格，最低保底 1）。' });
+  } else if (resKey === 'prestige') {
+    rows.unshift({ label: '官方 0–19 聲望軌（對照實體公共圖板）', html: prestigeBoardHtml });
+    rows.push({ label: '聲望與終局總分關係', text: '聲望（紫色地球）是對局中累積的即時分數（1 聲望 = 1 分），並決定每輪順位與平手勝負；終局結算時會再加計星球據點、星港、文物、科技與意識形態分。' });
+  } else if (resKey === 'fleet' || resKey === 'power') {
+    rows.push({ label: '戰爭階段關聯', text: '第 2–5 紀元結束進入戰爭階段：先比艦隊數、平手比軍力領聲望；唯一霸主可派 1 艘戰艦佔領敵方星球；戰後最多保留等於軍力數的戰艦。' });
+  }
+
+  renderDetailModal(document.getElementById('detail-modal'), {
+    title: `${m.label}（目前 ${p[resKey]}）`,
+    subtitle: '資源與圖板詳解',
+    visualHtml: iconImgHtml(resKey, 52, m.label),
+    rows,
+    actions: [],
+    onClose: closeModals,
+  });
+}
+
+function openWarPreviewModal() {
+  if (!state) return;
+  const warRank = getWarRanking(state);
+  const first = warRank[0];
+  const second = warRank[1];
+  const isSole = first && first.fleet > 0 && (!second || first.fleet > second.fleet || first.power > second.power);
+
+  const tableHtml = `
+    <table class="w-full text-xs border-collapse">
+      <thead>
+        <tr class="text-slate-400 border-b border-slate-700 text-left">
+          <th class="py-1.5">預計名次／玩家</th>
+          <th class="py-1.5 text-right">艦隊</th>
+          <th class="py-1.5 text-right">軍力</th>
+          <th class="py-1.5 text-right">戰後留艦上限</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${warRank.map((w, i) => `
+          <tr class="border-b border-slate-800/80 ${i === 0 ? 'bg-rose-500/15' : ''}">
+            <td class="py-1.5 font-bold text-white">
+              <span class="text-amber-300 mr-1">#${i + 1}</span>
+              <span class="seat-dot mr-1" style="width:0.5rem;height:0.5rem;background:${w.colorHex};color:${w.colorHex}"></span>
+              ${w.name}${i === 0 && isSole ? ' <span class="text-[10px] text-rose-300 font-black">（預計霸主）</span>' : ''}
+            </td>
+            <td class="py-1.5 text-right font-black text-rose-200 tabular-nums">${iconImgHtml('fleet', 13, '艦隊')} ${w.fleet}</td>
+            <td class="py-1.5 text-right font-black text-amber-200 tabular-nums">${iconImgHtml('power', 13, '軍力')} ${w.power}</td>
+            <td class="py-1.5 text-right text-slate-300 tabular-nums">最多 ${Math.max(1, w.power)} 艘</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+
+  renderDetailModal(document.getElementById('detail-modal'), {
+    title: `⚔️ 戰爭階段預覽（第 ${state.round}/${state.totalRounds} 紀元）`,
+    subtitle: 'War Phase · 即時戰力對比與規則',
+    visualHtml: iconImgHtml('power', 46, '軍力'),
+    rows: [
+      { label: '目前全體戰力排行', html: tableHtml },
+      { label: '1. 排名聲望獎勵（第 2–5 紀元結算，首輪跳過）', text: '先比較各玩家手邊「艦隊數」，相同時再比較「軍力」。2 人局第一名 +2 聲望；3–4 人局第一名 +3 聲望、第二名 +1 聲望。' },
+      { label: '2. 唯一霸主佔領敵方星球', text: '若第一名無平手且至少有 1 艘戰艦，霸主可消耗 1 艘戰艦佔領 1 顆航程內敵方星球（神盾要塞保護之星港除外），原持有者立即失去該星球與終局分數！' },
+      { label: '3. 戰後留艦上限', text: '戰爭階段結束時，每位玩家最多只能保留等於「軍力」數量的艦隊（最低保底 1 艘），超出的艦隊將自動退役。' },
+    ],
+    actions: [],
+    onClose: closeModals,
+  });
+}
+
+function openPlanetModal(sysIdx, planetIdx) {
+  if (!state) return;
+  playTone('click');
+  const sys = state.systems[sysIdx];
+  const pl = sys.planets[planetIdx];
+  const pt = PLANET_TYPES[pl.type];
+  const activeP = state.players[state.activePlayerIdx];
+  const isHumanTurn = !activeP.isAI && state.pendingHandoffPlayerIdx === null && state.phase === 'action';
+
+  const owner = pl.owner !== null ? state.players[pl.owner] : null;
+  const rows = [
+    { label: '星系位置', text: `${sys.code} ${sys.name} · ${pt.name}` },
+    { label: '建立據點即時獎勵', text: `${pl.label}（終局據點 2 分，升級星港後 4 分）` },
+    {
+      label: '目前狀態',
+      text: owner
+        ? `由「${owner.name}」控制（${pl.level === 2 ? '升級星港 · 4 分' : '星際據點 · 2 分'}）`
+        : '空置星球，可派遣開拓隊建立據點。',
+    },
+  ];
+
+  const actions = [];
+  let unavailableReason = '';
+
+  if (owner === null) {
+    const chk = checkColonize(state, activeP.seat, sysIdx, planetIdx);
+    const adaptReqText = pl.type === 'barren'
+      ? '荒蕪需先研發「行星改造工程」或結盟具荒蕪適應之陣營。'
+      : `需具備「${pt.name}」適應（結盟對應角色卡，或於殖民時棄置 1 張對應手牌提供一次性適應）。`;
+    rows.push({
+      label: '殖民條件與費用',
+      text: `${adaptReqText} 費用：1 金幣 + 已有據點數，消耗 1 行動點。`,
+    });
+    if (isHumanTurn) {
+      if (chk.ok) {
+        if (chk.adaptMode === 'hand') {
+          for (const fid of chk.handAdaptCards) {
+            const f = getFactionById(fid);
+            actions.push({
+              label: `棄置手牌「${f.name}」一次性適應並殖民（付 ${chk.cost.credits} 金幣）`,
+              primary: actions.length === 0,
+              run: () => executeAndRefresh({ type: 'colonize', playerIdx: activeP.seat, sysIdx, planetIdx, adaptCardId: fid }),
+            });
+          }
+        } else {
+          actions.push({
+            label: `確認建立據點（付 ${chk.cost.credits} 金幣）`,
+            primary: true,
+            run: () => executeAndRefresh({ type: 'colonize', playerIdx: activeP.seat, sysIdx, planetIdx }),
+          });
+        }
+      } else {
+        unavailableReason = chk.reason;
+      }
+    }
+  } else if (owner.seat === activeP.seat && pl.level === 1) {
+    const chk = checkUpgrade(state, activeP.seat, sysIdx, planetIdx);
+    rows.push({
+      label: '升級星港效果與費用',
+      text: `花費 ${chk.cost.credits || 5} 金幣與 1 行動點，即時獲得 +2 聲望、+1 產能，終局分數由 2 分提升至 4 分。`,
+    });
+    if (isHumanTurn) {
+      if (chk.ok) {
+        actions.push({
+          label: `確認升級星港（付 ◈${chk.cost.credits} 金幣）`,
+          primary: true,
+          run: () => executeAndRefresh({ type: 'upgrade', playerIdx: activeP.seat, sysIdx, planetIdx }),
+        });
+      } else {
+        unavailableReason = chk.reason;
+      }
+    }
+  } else if (owner.seat === activeP.seat && pl.level === 2) {
+    unavailableReason = '此星球已完成最高階星港升級。';
+  } else if (isHumanTurn) {
+    unavailableReason = `此星球已由「${owner.name}」佔領。`;
+  }
+
+  renderDetailModal(document.getElementById('detail-modal'), {
+    title: `${pt.name}（${sys.code} ${sys.name}）`,
+    subtitle: '星球卡詳情',
+    visualHtml: planetSvg(pl.type, 56),
+    rows,
+    unavailableReason,
+    actions,
+    onClose: closeModals,
+  });
+}
+
+function openAnomalyModal(sysIdx, anomIdx) {
+  if (!state) return;
+  playTone('click');
+  const sys = state.systems[sysIdx];
+  const an = sys.anomalies[anomIdx];
+  const activeP = state.players[state.activePlayerIdx];
+  const isHumanTurn = !activeP.isAI && state.pendingHandoffPlayerIdx === null && state.phase === 'action';
+
+  const claimed = an.claimedBy !== null;
+  const rows = [
+    { label: '星系位置', text: `${sys.code} ${sys.name}` },
+    {
+      label: '探索內容',
+      text: claimed
+        ? `已由「${state.players[an.claimedBy].name}」揭露：「${an.revealedName}」（${an.revealedLabel}）。`
+        : '未知的星雲異象，探索後將隨機揭露高價值資源、發現、聲望或星際文物！',
+    },
+    { label: '費用與觸發時機', text: '主要行動 · 消耗 1 艦隊（▲）與 1 行動點。若已研發「深空掃描陣列」額外 +1 發現。' },
+  ];
+
+  const actions = [];
+  let unavailableReason = '';
+  if (isHumanTurn) {
+    const chk = checkExplore(state, activeP.seat, sysIdx, anomIdx);
+    if (chk.ok) {
+      actions.push({
+        label: '確認派遣 1 艦隊探索',
+        primary: true,
+        run: () => executeAndRefresh({ type: 'explore', playerIdx: activeP.seat, sysIdx, anomIdx }),
+      });
+    } else {
+      unavailableReason = chk.reason;
+    }
+  }
+
+  renderDetailModal(document.getElementById('detail-modal'), {
+    title: claimed ? `✦ ${an.revealedName}` : '✦ 未知星雲異象',
+    subtitle: '探索節點詳情',
+    visualHtml: '<div class="w-12 h-12 rounded-xl bg-violet-950 border border-violet-400/60 flex items-center justify-center text-2xl text-amber-300 shrink-0">✦</div>',
+    rows,
+    unavailableReason,
+    actions,
+    onClose: closeModals,
+  });
+}
+
+function openSystemBackModal(sysIdx) {
+  if (!state) return;
+  playTone('click');
+  const sys = state.systems[sysIdx];
+  renderDetailModal(document.getElementById('detail-modal'), {
+    title: `${sys.code} 未知星系（卡背）`,
+    subtitle: '未揭露星域',
+    visualHtml: '<div class="w-14 shrink-0">' + systemBackSvg().replace('h-44', 'h-16') + '</div>',
+    rows: [
+      { label: '隱藏資訊保護', text: '此星系目前尚未揭露，所有玩家與 AI 皆無法查看其中的星球與異象。' },
+      { label: '揭露時機', text: '每當一個紀元結束、進入「星域推進」時，星環艦隊將向前推進並自動翻開下一張未知星系卡。' },
+    ],
+    unavailableReason: '此星系尚未翻開，暫時無法進入。',
+    actions: [],
+    onClose: closeModals,
+  });
+}
+
+function openFactionModal(context, ownerSeat, factionId) {
+  if (!state) return;
+  playTone('click');
+  const f = getFactionById(factionId);
+  const ideo = IDEOLOGIES[f.ideology];
+  const pt = PLANET_TYPES[f.planet];
+  const activeP = state.players[state.activePlayerIdx];
+  const isHumanTurn = !activeP.isAI && state.pendingHandoffPlayerIdx === null;
+
+  const rows = [
+    { label: '意識形態與終局計分（若為首席陣營）', text: `${ideo.icon} ${ideo.name} — ${ideo.scoringText}` },
+    { label: '適應星球', html: `<span class="inline-flex items-center gap-2">${planetSvg(f.planet, 24)} <strong class="text-cyan-200">${pt.name}</strong><span class="text-xs text-slate-300">（結盟後可永久殖民此類星球，或於殖民時棄置此手牌提供一次性適應）</span></span>` },
+    { label: '登場獎勵（入盟時獲得）', text: formatBundle(f.debut) },
+    { label: '戰術支援（棄牌時獲得）', text: formatBundle(f.support) },
+    { label: `專屬能力：${f.abilityName}（${f.trigger}）`, text: f.abilityText },
+    { label: '陣營背景', text: f.flavor },
+  ];
+
+  const actions = [];
+  let unavailableReason = '';
+
+  if (context === 'draft' && isHumanTurn && ownerSeat === activeP.seat && state.phase === 'draft') {
+    actions.push({
+      label: `確認選定「${f.name}」為首席陣營`,
+      primary: true,
+      run: () => executeAndRefresh({ type: 'draft_pick', playerIdx: activeP.seat, factionId }),
+    });
+  } else if (context === 'hand' && isHumanTurn && ownerSeat === activeP.seat && (state.phase === 'action' || state.phase === 'production')) {
+    const rec = checkPlayFaction(state, activeP.seat, factionId, 'recruit');
+    const sup = checkPlayFaction(state, activeP.seat, factionId, 'support');
+    if (rec.ok) {
+      actions.push({
+        label: '確認招募入盟（免費）',
+        primary: true,
+        run: () => executeAndRefresh({ type: 'recruit_faction', playerIdx: activeP.seat, factionId }),
+      });
+    }
+    if (sup.ok) {
+      actions.push({
+        label: `一次性支援棄牌（得 ${formatBundle(f.support)}）`,
+        html: `<span>一次性支援棄牌（得</span>${formatBundleHtml(f.support)}<span>）</span>`,
+        primary: !rec.ok,
+        run: () => executeAndRefresh({ type: 'support_faction', playerIdx: activeP.seat, factionId }),
+      });
+    }
+    const adaptTargets = [];
+    for (let sIdx = 0; sIdx < state.systems.length; sIdx++) {
+      const sys = state.systems[sIdx];
+      if (!sys.revealed) continue;
+      for (let pIdx2 = 0; pIdx2 < sys.planets.length; pIdx2++) {
+        const pl2 = sys.planets[pIdx2];
+        if (pl2.type === f.planet && pl2.owner === null) {
+          const cChk = checkColonize(state, activeP.seat, sIdx, pIdx2, factionId);
+          if (cChk.ok && cChk.adaptMode === 'hand') {
+            adaptTargets.push({ sIdx, pIdx2, sysCode: sys.code, cost: cChk.cost.credits });
+          }
+        }
+      }
+    }
+    if (adaptTargets.length > 0) {
+      const t0 = adaptTargets[0];
+      actions.push({
+        label: `一次性適應：棄牌殖民 ${t0.sysCode} ${pt.name}（付 ${t0.cost} 金幣）`,
+        html: `${planetSvg(f.planet, 16)}<span>一次性適應：棄牌殖民 ${t0.sysCode} ${pt.name}（付</span>${iconImgHtml('credits', 14, '金幣')}<span>${t0.cost}）</span>`,
+        primary: false,
+        run: () => executeAndRefresh({ type: 'colonize', playerIdx: activeP.seat, sysIdx: t0.sIdx, planetIdx: t0.pIdx2, adaptCardId: factionId }),
+      });
+    } else {
+      actions.push({
+        label: `一次性適應（${pt.name}）：航程內無空置或已具備聯盟適應`,
+        html: `${planetSvg(f.planet, 15)}<span class="text-xs">一次性適應（${pt.name}）：航程內無空置或已具備聯盟適應</span>`,
+        primary: false,
+        disabled: true,
+      });
+    }
+    const idChk = checkPlayFaction(state, activeP.seat, factionId, 'ideology');
+    if (idChk.ok) {
+      actions.push({
+        label: `指定終局意識形態：${ideo.name}（每局限 1 次）`,
+        primary: false,
+        run: () => executeAndRefresh({ type: 'set_ideology', playerIdx: activeP.seat, factionId }),
+      });
+    }
+    if (!rec.ok && !sup.ok) unavailableReason = rec.reason || sup.reason;
+    else if (!rec.ok) unavailableReason = rec.reason;
+  }
+
+  renderDetailModal(document.getElementById('detail-modal'), {
+    title: `${f.name} (${f.en})`,
+    subtitle: context === 'alliance' ? `已入盟陣營 · ${state.players[ownerSeat].name}` : '私人手牌陣營',
+    visualHtml: factionArtHtml(f, 52),
+    fullCardHtml: renderOfficialFactionCardHtml(f),
+    zoomArt: f.art ? { src: f.art, title: `${f.name} (${f.en})`, subtitle: `${ideo.name} · 適應：${pt.name}`, accent: f.accent, faction: f, detailRows: rows } : null,
+    rows,
+    unavailableReason,
+    actions,
+    onClose: closeModals,
+  });
+}
+
+function openTechModal(techId) {
+  if (!state) return;
+  playTone('click');
+  const t = getTechById(techId);
+  const activeP = state.players[state.activePlayerIdx];
+  const isHumanTurn = !activeP.isAI && state.pendingHandoffPlayerIdx === null && state.phase === 'action';
+  const pre = t.prereq ? getTechById(t.prereq) : null;
+
+  const chkStd = checkResearch(state, activeP.seat, techId, 'standard');
+  const chkAlt = checkResearch(state, activeP.seat, techId, 'alt');
+
+  const rows = [
+    { label: '分支與階級', text: `${t.branch} · 第 ${t.tier} 階（終局 ${t.vp} 分）` },
+    { label: '前置科技', text: pre ? pre.name : '無（可直接研發）' },
+    {
+      label: '研發費用（消耗 1 行動點）',
+      text: `標準：${formatBundle(chkStd.stdCost || { credits: t.costCredits, research: t.costResearch })} ｜ 或純發現替代：${formatBundle({ research: t.altResearch })}`,
+    },
+    { label: `效果與觸發時機（${t.trigger}）`, text: t.effectText },
+  ];
+
+  const actions = [];
+  let unavailableReason = '';
+  if (isHumanTurn) {
+    if (chkStd.stdOk) {
+      actions.push({
+        label: `確認研發（付 ${formatBundle(chkStd.stdCost)}）`,
+        primary: true,
+        run: () => executeAndRefresh({ type: 'research', playerIdx: activeP.seat, techId, payMode: 'standard' }),
+      });
+    }
+    if (chkAlt.ok) {
+      actions.push({
+        label: `以發現替代研發（付 ⬡${t.altResearch} 發現）`,
+        primary: !chkStd.stdOk,
+        run: () => executeAndRefresh({ type: 'research', playerIdx: activeP.seat, techId, payMode: 'alt' }),
+      });
+    }
+    if (!chkStd.stdOk && !chkAlt.ok) {
+      unavailableReason = chkStd.reason;
+    }
+  }
+
+  renderDetailModal(document.getElementById('detail-modal'), {
+    title: t.name,
+    subtitle: '星際科技卡詳情',
+    visualHtml: '<div class="w-12 h-12 rounded-xl bg-cyan-950 border border-cyan-400/60 flex items-center justify-center text-2xl text-cyan-300 shrink-0">⬡</div>',
+    rows,
+    unavailableReason,
+    actions,
+    onClose: closeModals,
+  });
+}
+
+function openTradeModal(contractId) {
+  if (!state) return;
+  playTone('click');
+  const c = getContractById(contractId);
+  const activeP = state.players[state.activePlayerIdx];
+  const isHumanTurn = !activeP.isAI && state.pendingHandoffPlayerIdx === null && state.phase === 'action';
+  const chk = checkTrade(state, activeP.seat, contractId);
+
+  const slotIdx = state.tradeSlots ? state.tradeSlots.findIndex(s => s.id === contractId) : -1;
+  const slot = slotIdx >= 0 ? state.tradeSlots[slotIdx] : null;
+  const transferFrom = ['製造', '考古', '拾荒'][slotIdx] || '對應行動';
+  const goldenStatus = slot
+    ? (slot.isInfinite
+        ? '🌟 此貿易卡已觸發「黃金時代」並翻面為無限格（∞），之後可無限放置行動點，不再重複觸發黃金時代。'
+        : `目前進度：${slot.cubes.length}/${slot.capacity} 格（星際階段「${transferFrom}」格的行動點也會移至此卡）。只要填滿 ${slot.capacity} 格即觸發「黃金時代」：卡上所有玩家行動點退還供下紀元額外使用（每人上限 +3 AP），卡片隨後翻面為無限格！`)
+    : '填滿貿易卡容量格即觸發「黃金時代」，下紀元額外獲得最多 +3 行動點。';
+
+  const rows = [
+    { label: '支付費用（消耗 1 行動點）', html: formatBundleHtml(chk.cost || c.cost) },
+    { label: '獲得獎勵', html: formatBundleHtml(c.gain) },
+    { label: '🌟 黃金時代機制（Golden Age）', text: goldenStatus },
+    { label: '合約說明', text: c.desc },
+  ];
+
+  const actions = [];
+  let unavailableReason = '';
+  if (isHumanTurn) {
+    if (chk.ok) {
+      actions.push({
+        label: `確認執行「${c.name}」`,
+        primary: true,
+        run: () => executeAndRefresh({ type: 'trade', playerIdx: activeP.seat, contractId }),
+      });
+    } else {
+      unavailableReason = chk.reason;
+    }
+  }
+
+  renderDetailModal(document.getElementById('detail-modal'), {
+    title: c.name,
+    subtitle: '星際貿易合約詳情',
+    visualHtml: '<div class="w-12 h-12 rounded-xl bg-amber-950 border border-amber-400/60 flex items-center justify-center text-2xl text-amber-300 shrink-0">⇄</div>',
+    rows,
+    unavailableReason,
+    actions,
+    onClose: closeModals,
+  });
+}
+
+function openCongressPickerModal(preselectedSlot = null) {
+  if (!state) return;
+  const slots = state.congressSlots || [];
+  const pCount = state.players.length;
+  const activeP = state.players[state.activePlayerIdx];
+  const isHumanTurn = !activeP.isAI && state.pendingHandoffPlayerIdx === null && state.phase === 'action';
+  const openSlots = slots.filter(s => pCount >= s.minPlayers && s.owner === null);
+  let selectedIdx = preselectedSlot !== null
+    ? preselectedSlot
+    : (openSlots.length ? openSlots[0].index : null);
+
+  function drawModal() {
+    const modalEl = document.getElementById('detail-modal');
+    const chk = selectedIdx !== null ? checkNominate(state, activeP.seat, selectedIdx) : checkNominate(state, activeP.seat, null);
+    const chosenSlot = selectedIdx !== null ? slots[selectedIdx] : null;
+
+    modalEl.classList.remove('hidden');
+    modalEl.innerHTML = `
+      <div class="modal-card selectable-text max-w-[440px] p-0 overflow-hidden" role="dialog" aria-modal="true" aria-label="銀河議會提名">
+        <!-- Top Cosmic Galactic Congress Amphitheater Header (Image 2 Style) -->
+        <div class="relative h-32 w-full overflow-hidden" style="background:radial-gradient(ellipse at 70% 20%, rgba(124,58,237,0.55), #090d1f 75%)">
+          <svg viewBox="0 0 440 130" class="w-full h-full object-cover" aria-hidden="true">
+            <defs>
+              <linearGradient id="cg_arc" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#e2e8f0" stop-opacity="0.75"/>
+                <stop offset="50%" stop-color="#94a3b8" stop-opacity="0.35"/>
+                <stop offset="100%" stop-color="#f5c563" stop-opacity="0.65"/>
+              </linearGradient>
+            </defs>
+            <path d="M-20,120 Q160,18 390,125" fill="none" stroke="url(#cg_arc)" stroke-width="10"/>
+            <path d="M-20,95 Q165,2 380,98" fill="none" stroke="url(#cg_arc)" stroke-width="6" opacity="0.75"/>
+            <path d="M-20,72 Q170,-10 370,74" fill="none" stroke="url(#cg_arc)" stroke-width="4" opacity="0.5"/>
+            <circle cx="355" cy="36" r="24" fill="none" stroke="rgba(245,197,99,0.5)" stroke-width="3"/>
+            <line x1="322" y1="32" x2="388" y2="32" stroke="rgba(245,197,99,0.5)" stroke-width="2.5"/>
+            <line x1="322" y1="40" x2="388" y2="40" stroke="rgba(245,197,99,0.5)" stroke-width="2.5"/>
+          </svg>
+          <button id="btn-close-detail-modal" type="button" class="absolute top-2.5 right-2.5 btn-secondary rounded-lg px-2.5 py-1 text-xs">✕ 關閉</button>
+          <div class="absolute bottom-2 left-3.5 right-3.5 flex items-end justify-between gap-2">
+            <div>
+              <div class="text-[10px] font-bold text-cyan-300 tracking-wider">GALACTIC CONGRESS</div>
+              <h3 class="font-sci metallic-title text-xl font-black m-0 leading-tight">銀河議會 · 提名</h3>
+            </div>
+            <span class="px-2 py-0.5 rounded bg-slate-950/80 border border-amber-400/50 text-[10px] font-bold text-amber-200">${pCount} 人局席位</span>
+          </div>
+        </div>
+
+        <!-- Champagne-Gold Interactive 5-Seat Board (Image 2 Style) -->
+        <div class="p-3.5" style="background:repeating-linear-gradient(0deg,rgba(255,255,255,0.06) 0px,rgba(255,255,255,0.06) 1px,transparent 1px,transparent 3px),linear-gradient(180deg,#e4d8bb 0%,#cbb790 60%,#b59e72 100%);color:#1c1917">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <div class="flex items-center gap-1.5">
+              <span class="aog-action-pill" style="--pill-stripe:#a855f7">提名 Nominate</span>
+              <span class="text-sm font-black text-rose-800 inline-flex items-center gap-0.5">×${iconImgHtml('influence', 18, '影響力')}3</span>
+            </div>
+            <span class="text-[11px] font-extrabold text-stone-900 bg-white/55 px-2 py-0.5 rounded border border-amber-900/25">條件：至少 1 座已發展星港</span>
+          </div>
+
+          <div class="grid grid-cols-5 gap-1.5 bg-white/60 rounded-xl p-2.5 border border-amber-900/30 shadow-inner">
+            ${slots.map(s => {
+              const locked = pCount < s.minPlayers;
+              const owner = s.owner !== null ? state.players[s.owner] : null;
+              const isSelected = !locked && !owner && selectedIdx === s.index;
+              return `
+                <button type="button" data-pick-congress="${s.index}" ${locked || owner ? 'disabled' : ''}
+                  class="flex flex-col items-center gap-1 p-1.5 rounded-lg border-2 transition ${
+                    locked
+                      ? 'border-transparent opacity-35 cursor-not-allowed'
+                      : owner
+                        ? 'border-stone-500/40 bg-stone-900/15 cursor-default'
+                        : isSelected
+                          ? 'border-emerald-600 bg-emerald-200/75 shadow-md scale-[1.04] cursor-pointer'
+                          : 'border-transparent hover:border-amber-600/70 bg-white/40 cursor-pointer'
+                  }">
+                  <span class="text-[10px] font-black text-stone-800">${s.minPlayers > 1 ? `${s.minPlayers}+` : '常駐'}</span>
+                  <div class="w-10 h-10 rounded-lg flex items-center justify-center border-2 ${
+                    locked ? 'bg-stone-500/40 border-stone-600 text-stone-700 text-xs'
+                    : owner ? 'border-slate-900 text-white shadow'
+                    : isSelected ? 'bg-purple-600 border-emerald-700 text-white shadow'
+                    : 'bg-purple-400/55 border-purple-700/70 text-purple-950'
+                  }" style="${owner ? `background:${owner.colorHex}` : ''}">
+                    ${locked ? '✕' : owner ? '■' : '🤝'}
+                  </div>
+                  <span class="text-[11px] font-black text-stone-800 leading-none">▾</span>
+                  <span class="inline-flex items-center gap-0.5 text-sm font-black text-purple-950">
+                    ${iconImgHtml('prestige', 18, '聲望')}${s.reward}
+                  </span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+          <p class="text-[11px] font-bold text-stone-800 mt-2 mb-0 text-center">點選上方任一空置席位，行動方塊將永久留於議會並立刻領取聲望。</p>
+        </div>
+
+        <!-- Bottom Action Confirm Area -->
+        <div class="p-3.5 bg-[#0d152e] space-y-2">
+          ${(!isHumanTurn || !chk.ok) ? `
+            <div class="rounded-xl bg-rose-950/75 border border-rose-500/60 px-3 py-2 text-xs text-rose-200 font-bold">
+              ⚠ ${!isHumanTurn ? '目前不在你的行動回合。' : chk.reason}
+            </div>
+          ` : ''}
+          <button id="btn-confirm-congress-pick" type="button" ${isHumanTurn && chk.ok && chosenSlot ? '' : 'disabled'}
+            class="btn-primary rounded-xl py-2.5 px-4 text-sm w-full">
+            ${chosenSlot ? `確認提名席位 #${chosenSlot.index + 1}（付 3 影響力，得 +${chosenSlot.reward} 聲望）` : '目前無空置席位'}
+          </button>
+          <button id="btn-cancel-detail-modal" type="button" class="btn-secondary rounded-xl py-2 px-4 text-xs w-full">取消（不扣資源）</button>
+        </div>
+      </div>
+    `;
+
+    modalEl.querySelector('#btn-close-detail-modal')?.addEventListener('click', closeModals);
+    modalEl.querySelector('#btn-cancel-detail-modal')?.addEventListener('click', closeModals);
+    modalEl.addEventListener('click', e => {
+      if (e.target === modalEl) closeModals();
+    }, { once: true });
+    modalEl.querySelectorAll('[data-pick-congress]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        selectedIdx = Number(btn.dataset.pickCongress);
+        drawModal();
+      });
+    });
+    modalEl.querySelector('#btn-confirm-congress-pick')?.addEventListener('click', () => {
+      if (selectedIdx !== null) {
+        executeAndRefresh({ type: 'nominate', playerIdx: activeP.seat, slotIndex: selectedIdx });
+      }
+    });
+  }
+
+  drawModal();
+}
+
+function openCongressModal(slotIdx) {
+  if (!state) return;
+  const slot = state.congressSlots?.[slotIdx];
+  if (!slot) return;
+  const activeP = state.players[state.activePlayerIdx];
+  const isHumanTurn = !activeP.isAI && state.pendingHandoffPlayerIdx === null && state.phase === 'action';
+  const chk = checkNominate(state, activeP.seat, slotIdx);
+
+  renderDetailModal(document.getElementById('detail-modal'), {
+    title: `銀河議會席位 #${slot.index + 1}（+${slot.reward} 聲望）`,
+    subtitle: 'Galactic Congress · 提名行動',
+    visualHtml: iconImgHtml('prestige', 44, '聲望'),
+    rows: [
+      { label: '前置條件與費用', text: '須至少擁有 1 座已發展星球（升級星港）；支付 3 影響力與 1 行動點（此行動點永久留在議會席位上）。' },
+      { label: '獎勵效果', text: `立刻獲得 +${slot.reward} 聲望（終局每點聲望值 1 分）。` },
+      { label: '席位狀態', text: slot.owner !== null ? `已由「${state.players[slot.owner].name}」佔領。` : (state.players.length < slot.minPlayers ? `此席位需 ${slot.minPlayers} 人以上對局才開放。` : '目前空置，可派遣代表提名！') },
+    ],
+    unavailableReason: isHumanTurn && !chk.ok ? chk.reason : (!isHumanTurn ? '目前不在你的行動回合。' : ''),
+    actions: isHumanTurn && chk.ok ? [{
+      label: `確認提名此席位（付 3 影響力，得 +${slot.reward} 聲望）`,
+      primary: true,
+      run: () => executeAndRefresh({ type: 'nominate', playerIdx: activeP.seat, slotIndex: slotIdx }),
+    }] : [],
+    onClose: closeModals,
+  });
+}
+
+function openSupplyModal() {
+  if (!state) return;
+  playTone('click');
+  const activeP = state.players[state.activePlayerIdx];
+  const isHumanTurn = !activeP.isAI && state.pendingHandoffPlayerIdx === null && state.phase === 'action';
+  const canDo = isHumanTurn && activeP.ap > 0;
+
+  renderDetailModal(document.getElementById('detail-modal'), {
+    title: '休整補給',
+    subtitle: '基礎行動（無資源門檻）',
+    visualHtml: '<div class="w-12 h-12 rounded-xl bg-indigo-950 border border-indigo-400/60 flex items-center justify-center text-2xl text-cyan-300 shrink-0">⚡</div>',
+    rows: [
+      { label: '費用', text: '僅消耗 1 行動點（AP），不消耗任何資源。' },
+      { label: '效果', text: '立刻獲得 +2 金幣（上限 15）與 +1 艦隊（上限 6），確保任何局勢下都不會卡關。' },
+    ],
+    unavailableReason: canDo ? '' : '目前不在你的行動回合或行動點已用完。',
+    actions: canDo ? [{
+      label: '確認執行休整補給',
+      primary: true,
+      run: () => executeAndRefresh({ type: 'supply', playerIdx: activeP.seat }),
+    }] : [],
+    onClose: closeModals,
+  });
+}
+
+// --- New Match Confirmation Modal ---
+
+function escapeGalleryHtml(s) {
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function openTechTreeModal(seatIdx) {
+  if (!state) return;
+  const p = state.players[seatIdx];
+  if (!p) return;
+  const activeP = state.players[state.activePlayerIdx];
+  const isMyActionTurn = !activeP.isAI && state.pendingHandoffPlayerIdx === null && activeP.seat === seatIdx && state.phase === 'action' && activeP.ap > 0;
+  const cols = [
+    { short: '殖民工程', ids: ['aegis_citadel', 'orbital_engineering', 'terraforming'] },
+    { short: '航行探索', ids: ['quantum_archive', 'deep_scanner', 'warp_drive'] },
+    { short: '星際軍工', ids: ['dyson_ring', 'galactic_charter', 'ion_cannons'] },
+  ];
+
+  const renderBigCell = (tid) => {
+    const t = getTechById(tid);
+    const owned = hasTech(p, t.id);
+    const stdChk = isMyActionTurn ? checkResearch(state, p.seat, t.id, 'standard') : { ok: false };
+    const altChk = isMyActionTurn ? checkResearch(state, p.seat, t.id, 'alt') : { ok: false };
+    const canDo = !owned && (stdChk.ok || altChk.ok);
+    const statusCls = owned ? 'is-owned' : canDo ? 'is-ready' : 'is-locked';
+    const tierIcon = t.tier === 3 ? iconImgHtml('adv_tech', 15, '高階') : iconImgHtml('tech', 14, '基礎');
+    const costHtml = t.tier === 3
+      ? `${iconImgHtml('credits', 13, '金幣')}${t.costCredits}＋${iconImgHtml('research', 13, '發現')}${t.costResearch} 或 ${iconImgHtml('research', 13, '發現')}${t.altResearch}`
+      : `${iconImgHtml('credits', 13, '金幣')}${t.costCredits} 或 ${iconImgHtml('research', 13, '發現')}${t.altResearch}`;
+
+    return `
+      <div class="tech-modal-card ${statusCls}">
+        <div class="flex items-center justify-between gap-1">
+          <span class="inline-flex items-center gap-1 text-sm font-black text-white">${tierIcon}${escapeGalleryHtml(t.name)}</span>
+          <span class="px-1.5 py-0.5 rounded text-[11px] font-bold ${owned ? 'bg-emerald-600 text-white' : canDo ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-400'}">
+            ${owned ? '✓ 已研發' : `${t.vp}分`}
+          </span>
+        </div>
+        <div class="text-[11px] text-amber-200 flex items-center gap-1 flex-wrap">費用：${costHtml}</div>
+        <div class="text-xs text-slate-200 leading-relaxed flex-1">${annotateIconsHtml(t.effectText)}</div>
+        ${!owned && isMyActionTurn && (stdChk.stdOk || altChk.ok) ? `
+          <div class="flex flex-wrap gap-1 pt-1 mt-auto">
+            ${stdChk.stdOk ? `<button type="button" data-tech-res="${t.id}:standard" class="btn-primary rounded-lg px-2 py-1 text-[11px] flex-1">研發（金幣）</button>` : ''}
+            ${altChk.ok ? `<button type="button" data-tech-res="${t.id}:alt" class="btn-secondary rounded-lg px-2 py-1 text-[11px] border-cyan-400/60 text-cyan-200 flex-1">研發（${t.altResearch}發現）</button>` : ''}
+          </div>
+        ` : ''}
+      </div>
+    `;
+  };
+
+  const modalEl = document.getElementById('detail-modal');
+  modalEl.classList.remove('hidden');
+  modalEl.innerHTML = `
+    <div class="modal-card selectable-text max-w-[960px] w-[96vw] max-h-[90vh] flex flex-col p-4" role="dialog" aria-modal="true" aria-label="${escapeGalleryHtml(p.name)} 科技樹">
+      <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-700/70 shrink-0">
+        <div>
+          <div class="text-xs text-cyan-300">由下往上解鎖（底排 T1 → 中排 T2 → 頂排 T3；頂排只需任一相連箭頭之中排科技）</div>
+          <h3 class="text-base font-black text-white m-0">⬡ ${escapeGalleryHtml(p.name)} · 星際科技樹（${p.techs.length}/9）</h3>
+        </div>
+        <button id="btn-close-tech-modal" type="button" class="btn-secondary rounded-lg px-3 py-1.5 text-xs">✕ 關閉</button>
+      </div>
+      <div class="overflow-y-auto pt-3 space-y-2">
+        <div class="grid grid-cols-3 gap-2 text-center text-xs font-bold text-cyan-300">
+          ${cols.map(c => `<div class="rounded-lg bg-slate-900 border border-slate-700/70 py-1">${c.short}</div>`).join('')}
+        </div>
+        <div class="tech-modal-grid">${cols.map(c => renderBigCell(c.ids[0])).join('')}</div>
+        <div class="aog-tech-diag-row text-sm"><span>↑ ↖</span><span>↗ ↑ ↖</span><span>↗ ↑</span></div>
+        <div class="tech-modal-grid">${cols.map(c => renderBigCell(c.ids[1])).join('')}</div>
+        <div class="aog-tech-arrow-row text-sm"><span>▲</span><span>▲</span><span>▲</span></div>
+        <div class="tech-modal-grid">${cols.map(c => renderBigCell(c.ids[2])).join('')}</div>
+      </div>
+    </div>
+  `;
+
+  modalEl.querySelector('#btn-close-tech-modal')?.addEventListener('click', closeModals);
+  modalEl.addEventListener('click', e => { if (e.target === modalEl) closeModals(); }, { once: true });
+  modalEl.querySelectorAll('[data-tech-res]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const [tid, payMode] = btn.dataset.techRes.split(':');
+      executeAndRefresh({ type: 'research', playerIdx: p.seat, techId: tid, payMode });
+    });
+  });
+}
+
+function openEnemyRecruitSpotlight(seatIdx, factionId, isChief) {
+  if (!state) return;
+  const p = state.players[seatIdx];
+  const f = getFactionById(factionId);
+  if (!p || !f) {
+    aiPausedByReveal = false;
+    scheduleAIIfNeeded();
+    return;
+  }
+  const ideo = IDEOLOGIES[f.ideology];
+  const pt = PLANET_TYPES[f.planet];
+  playTone('recruit');
+
+  const modalEl = document.getElementById('detail-modal');
+  modalEl.classList.remove('hidden');
+  modalEl.innerHTML = `
+    <div class="modal-card enemy-recruit-card selectable-text max-w-[440px] w-[92vw] p-5 space-y-3.5" role="dialog" aria-modal="true" aria-label="敵方陣營登場">
+      <div class="enemy-recruit-ring"></div>
+      <div class="flex items-center justify-between gap-2">
+        <span class="px-2.5 py-1 rounded-full bg-rose-500/25 border border-rose-400/75 text-xs text-rose-200 font-bold">
+          ⚡ ${isChief ? '敵方首席陣營登場' : '敵方招募新陣營入盟'}
+        </span>
+        <span class="text-xs font-bold" style="color:${p.colorHex}">${escapeGalleryHtml(p.name)}</span>
+      </div>
+      <div class="flex items-center gap-3.5">
+        <img src="${f.art}" alt="${escapeGalleryHtml(f.name)}" class="w-20 h-20 rounded-xl object-cover border-2 border-amber-400/80 shadow-lg shrink-0"/>
+        <div class="min-w-0 flex-1 space-y-1">
+          <h3 class="text-lg font-black text-white m-0">${escapeGalleryHtml(f.name)}</h3>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-xs text-cyan-200">${ideologyImgHtml(f.ideology, 16)} ${ideo.name}</span>
+            <span class="adapt-planet-pill">${planetSvg(f.planet, 15)} 適應：${pt.name}</span>
+          </div>
+          <div class="text-xs text-amber-200">登場獎勵：${formatBundleHtml(f.debut)}</div>
+        </div>
+      </div>
+      <div class="rounded-xl bg-black/55 border border-slate-700/70 p-3 space-y-1.5 text-xs">
+        <div><span class="text-cyan-300 font-bold">${escapeGalleryHtml(f.abilityName)}：</span><span class="text-slate-100">${annotateIconsHtml(f.abilityText)}</span></div>
+        <div><span class="text-purple-300 font-bold">意識形態計分：</span><span class="text-slate-300">${escapeGalleryHtml(ideo.scoringText)}</span></div>
+      </div>
+      <button id="btn-dismiss-enemy-recruit" type="button" class="btn-primary rounded-xl py-2.5 px-4 text-sm w-full">
+        ✓ 確定（繼續對局）
+      </button>
+    </div>
+  `;
+
+  modalEl.querySelector('#btn-dismiss-enemy-recruit')?.addEventListener('click', () => {
+    aiPausedByReveal = false;
+    closeModals();
+    scheduleAIIfNeeded();
+  });
+}
+
+function openFactionGalleryModal(scope, seatIdx) {
+  if (!state) return;
+  const p = state.players[seatIdx];
+  if (!p) return;
+  const activeP = state.players[state.activePlayerIdx];
+  const isHumanTurn = !activeP.isAI && state.pendingHandoffPlayerIdx === null && activeP.seat === seatIdx && (state.phase === 'action' || state.phase === 'production');
+  const ids = scope === 'hand' ? p.hand : p.alliance;
+  const title = scope === 'hand' ? `${p.name} · 私人手牌全部能力（${ids.length} 張）` : `${p.name} · 已入盟陣營全部能力（${ids.length}/3）`;
+  const modalEl = document.getElementById('detail-modal');
+  modalEl.classList.remove('hidden');
+
+  modalEl.innerHTML = `
+    <div class="modal-card selectable-text max-w-[960px] w-[96vw] max-h-[88vh] flex flex-col p-4" role="dialog" aria-modal="true" aria-label="${escapeGalleryHtml(title)}">
+      <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-700/70 shrink-0">
+        <div>
+          <div class="text-[11px] font-bold text-cyan-300">${scope === 'hand' ? '免逐張點擊 · 一次檢視所有手牌能力' : '免逐張點擊 · 一次檢視全部聯盟能力'}</div>
+          <h3 class="text-base font-black text-white m-0">${escapeGalleryHtml(title)}</h3>
+        </div>
+        <button id="btn-close-gallery" type="button" class="btn-secondary rounded-lg px-3 py-1.5 text-xs font-black">✕ 關閉</button>
+      </div>
+      <div class="overflow-y-auto pt-3 faction-gallery-grid">
+        ${ids.length ? ids.map((fid, idx) => {
+          const f = getFactionById(fid);
+          const ideo = IDEOLOGIES[f.ideology];
+          const pt = PLANET_TYPES[f.planet];
+          const recChk = (scope === 'hand' && isHumanTurn) ? checkPlayFaction(state, p.seat, fid, 'recruit') : { ok: false };
+          const supChk = (scope === 'hand' && isHumanTurn) ? checkPlayFaction(state, p.seat, fid, 'support') : { ok: false };
+          const ideoChk = (scope === 'hand' && isHumanTurn) ? checkPlayFaction(state, p.seat, fid, 'ideology') : { ok: false };
+          return `
+            <div class="faction-gallery-card">
+              <div class="flex items-center gap-2.5">
+                <img src="${f.art}" alt="${escapeGalleryHtml(f.name)}" class="w-14 h-14 rounded-lg object-cover border border-amber-400/50 shrink-0"/>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-sm font-black text-white truncate">${escapeGalleryHtml(f.name)}</span>
+                    ${scope === 'alliance' && idx === 0 ? '<span class="px-1.5 py-0.5 rounded bg-amber-400/25 text-amber-200 text-[10px] font-black">首席</span>' : ''}
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                    <span class="text-xs font-bold text-cyan-200">${ideologyImgHtml(f.ideology, 15)} ${ideo.name}</span>
+                    <span class="adapt-planet-pill">${planetSvg(f.planet, 14)} 適應：${pt.name}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="rounded-lg bg-slate-950/75 border border-slate-700/60 p-2 space-y-1 text-xs">
+                <div><span class="text-amber-300 font-black">登場獎勵：</span>${formatBundleHtml(f.debut)}</div>
+                <div><span class="text-cyan-300 font-black">${escapeGalleryHtml(f.abilityName)}：</span><span class="text-slate-200">${annotateIconsHtml(f.abilityText)}</span></div>
+                <div><span class="text-purple-300 font-black">意識形態計分：</span><span class="text-slate-300">${escapeGalleryHtml(ideo.scoringText)}</span></div>
+                <div><span class="text-emerald-300 font-black">一次性支援：</span>${formatBundleHtml(f.support)}</div>
+              </div>
+              ${scope === 'hand' && isHumanTurn ? (() => {
+                // Find reachable open planets matching this card's planet adaptation
+                const adaptTargets = [];
+                if (state.phase === 'action' && p.ap > 0) {
+                  for (let si = 0; si < state.systems.length; si++) {
+                    const sys = state.systems[si];
+                    if (!sys.revealed) continue;
+                    for (let pi = 0; pi < sys.planets.length; pi++) {
+                      const pl = sys.planets[pi];
+                      if (pl.type === f.planet && pl.owner === null) {
+                        const cChk = checkColonize(state, p.seat, si, pi, fid);
+                        if (cChk.ok && cChk.adaptMode === 'hand') {
+                          adaptTargets.push({ si, pi, code: sys.code, cost: cChk.cost.credits });
+                        }
+                      }
+                    }
+                  }
+                }
+                return `
+                  <div class="flex flex-wrap gap-1.5 mt-auto pt-1">
+                    ${recChk.ok ? `<button type="button" data-gal-act="recruit:${fid}" class="btn-primary rounded-lg px-2.5 py-1.5 text-[11px] flex-1">免費招募入盟</button>` : ''}
+                    ${supChk.ok ? `<button type="button" data-gal-act="support:${fid}" class="btn-secondary rounded-lg px-2.5 py-1.5 text-[11px] flex-1">棄牌支援</button>` : ''}
+                    ${ideoChk.ok ? `<button type="button" data-gal-act="ideology:${fid}" class="btn-secondary rounded-lg px-2.5 py-1.5 text-[11px]">指定${ideo.name}</button>` : ''}
+                    ${adaptTargets.length > 0
+                      ? adaptTargets.map(t => `<button type="button" data-gal-adapt="${fid}:${t.si}:${t.pi}" class="btn-secondary rounded-lg px-2.5 py-1.5 text-[11px] border-emerald-400/65 text-emerald-200 w-full">一次性適應：棄牌殖民 ${t.code} ${pt.name}（付 ${t.cost} 金幣）</button>`).join('')
+                      : `<button type="button" disabled class="btn-secondary rounded-lg px-2.5 py-1.5 text-[11px] opacity-55 w-full" title="需於行動階段且星系航程內有空置的「${pt.name}」時可使用">一次性適應：棄牌殖民 ${pt.name}（${state.phase === 'production' ? '行動階段可用' : '目前無可殖民之' + pt.name}）</button>`
+                    }
+                  </div>
+                `;
+              })() : ''}
+            </div>
+          `;
+        }).join('') : '<div class="text-sm text-slate-400 py-6 text-center col-span-full">目前無角色卡。</div>'}
+      </div>
+    </div>
+  `;
+
+  modalEl.querySelector('#btn-close-gallery')?.addEventListener('click', closeModals);
+  modalEl.addEventListener('click', e => { if (e.target === modalEl) closeModals(); }, { once: true });
+  modalEl.querySelectorAll('[data-gal-act]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const [mode, fid] = btn.dataset.galAct.split(':');
+      if (mode === 'recruit') executeAndRefresh({ type: 'recruit_faction', playerIdx: p.seat, factionId: fid });
+      else if (mode === 'support') executeAndRefresh({ type: 'support_faction', playerIdx: p.seat, factionId: fid });
+      else if (mode === 'ideology') executeAndRefresh({ type: 'set_ideology', playerIdx: p.seat, factionId: fid });
+    });
+  });
+  modalEl.querySelectorAll('[data-gal-adapt]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const [fid, siStr, piStr] = btn.dataset.galAdapt.split(':');
+      executeAndRefresh({ type: 'colonize', playerIdx: p.seat, sysIdx: Number(siStr), planetIdx: Number(piStr), adaptCardId: fid });
+    });
+  });
+}
+
+function handleDockOpen(kind) {
+  if (!state) return;
+  if (kind === 'congress') {
+    openCongressPickerModal();
+    return;
+  }
+  const activeP = state.players[state.activePlayerIdx];
+  const isHandoffLocked = state.pendingHandoffPlayerIdx !== null;
+  const isActiveHuman = !activeP.isAI && !isHandoffLocked;
+  const viewerIdx = isActiveHuman ? activeP.seat : (state.lastHumanViewerIdx >= 0 ? state.lastHumanViewerIdx : 0);
+  const viewerP = state.players[viewerIdx];
+  const showPrivate = !isHandoffLocked && !viewerP.isAI && (state.players.filter(p => !p.isAI).length === 1 || activeP.seat === viewerIdx);
+
+  if (kind === 'mycards') {
+    renderDetailModal(document.getElementById('detail-modal'), {
+      title: `🃏 ${viewerP.name} 的角色卡牌`,
+      subtitle: `已入盟 ${viewerP.alliance.length}/3 · 手牌 ${viewerP.hand.length} 張（點任一角色卡可預覽並打出）`,
+      rows: [{ label: '聯盟與手牌', html: renderPlayerFactionsBlock(state, viewerP, showPrivate, isActiveHuman) }],
+      actions: [],
+      onClose: closeModals,
+    });
+    // Bind faction card clicks inside this dock modal!
+    document.querySelectorAll('#detail-modal [data-inspect-faction]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const [ctx, seatStr, fid] = btn.dataset.inspectFaction.split(':');
+        openFactionModal(ctx, Number(seatStr), fid);
+      });
+    });
+    return;
+  }
+  if (kind === 'opponents') {
+    const others = state.players.filter(p => p.seat !== viewerIdx);
+    const html = others.map(op => `
+      <div class="rounded-xl bg-slate-900/90 border border-slate-700 p-2.5 mb-2">
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <span class="font-black text-white text-sm inline-flex items-center gap-1.5">
+            <span class="seat-dot" style="background:${op.colorHex};color:${op.colorHex}"></span>${op.name}
+          </span>
+          <span class="text-xs font-bold text-amber-300">AP ${op.ap} · 手牌 ${op.hand.length} 張</span>
+        </div>
+        ${renderResourcePills(op, true)}
+        <div class="mt-2 flex flex-wrap gap-1">
+          ${op.alliance.map(fid => {
+            const f = getFactionById(fid);
+            return `<button type="button" data-inspect-faction="alliance:${op.seat}:${fid}" class="text-xs px-2 py-0.5 rounded bg-indigo-950 border border-indigo-400/50 text-indigo-100 font-bold">${f.name}</button>`;
+          }).join('') || '<span class="text-xs text-slate-400">尚未入盟</span>'}
+        </div>
+      </div>
+    `).join('');
+    renderDetailModal(document.getElementById('detail-modal'), {
+      title: '👥 對手公開資訊',
+      subtitle: `其他 ${others.length} 位玩家之資源、聯盟與科技`,
+      rows: [{ label: '公開盤面情報', html }],
+      actions: [],
+      onClose: closeModals,
+    });
+    document.querySelectorAll('#detail-modal [data-inspect-faction]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const [ctx, seatStr, fid] = btn.dataset.inspectFaction.split(':');
+        openFactionModal(ctx, Number(seatStr), fid);
+      });
+    });
+    return;
+  }
+  if (kind === 'log') {
+    renderDetailModal(document.getElementById('detail-modal'), {
+      title: `📜 本局遊玩紀錄（共 ${state.log.length} 筆）`,
+      subtitle: '最新行動顯示於最上方',
+      rows: [{ label: '完整行動紀錄', html: renderLogList(state) }],
+      actions: [],
+      onClose: closeModals,
+    });
+  }
+}
+
+function openHistoryModal() {
+  playTone('click');
+  renderHistoryModal(
+    document.getElementById('history-modal'),
+    loadMatchHistory(),
+    closeModals,
+    () => {
+      clearMatchHistory();
+      showToast('已清除本機玩家紀錄');
+      openHistoryModal();
+    }
+  );
+}
+
+function handleNineAction(actionId) {
+  if (!state) return;
+  playTone('click');
+  const activeP = state.players[state.activePlayerIdx];
+  const isHumanTurn = !activeP.isAI && state.pendingHandoffPlayerIdx === null && state.phase === 'action';
+
+  if (actionId === 'supply') {
+    openSupplyModal();
+    return;
+  }
+  if (actionId === 'manufacture') {
+    const chk1 = checkManufacture(state, activeP.seat, 1);
+    const actions = [];
+    if (isHumanTurn && chk1.ok) {
+      for (let q = 1; q <= chk1.maxQty; q++) {
+        actions.push({
+          label: `確認製造 +${q} 艘戰艦（付 ${q * 2} 金幣，共 1 AP）`,
+          primary: q === Math.min(2, chk1.maxQty),
+          run: () => executeAndRefresh({ type: 'manufacture', playerIdx: activeP.seat, qty: q }),
+        });
+      }
+    }
+    renderDetailModal(document.getElementById('detail-modal'), {
+      title: '製造艦隊（Manufacture）',
+      subtitle: '九大核心行動 · 一次可造多艘戰艦',
+      visualHtml: iconImgHtml('fleet', 44, '艦隊'),
+      rows: [
+        { label: '官方規則與費用', html: annotateIconsHtml('消耗 1 行動點，每付 2 金幣即可建造 1 艘艦隊（單次行動可依金幣一次建造多艘，上限 6 艘艦隊）。') },
+        { label: '目前可建造數量', html: `目前金幣 <strong>${activeP.credits}</strong>、現有艦隊 <strong>${activeP.fleet}/6</strong>，本次最多可一次建造 <strong class="text-amber-300">${chk1.maxQty} 艘</strong>戰艦。` },
+      ],
+      unavailableReason: isHumanTurn && !chk1.ok ? chk1.reason : (!isHumanTurn ? '目前不在你的行動回合。' : ''),
+      actions,
+      onClose: closeModals,
+    });
+    return;
+  }
+  if (actionId === 'retrieve') {
+    const chk = checkRetrieve(state, activeP.seat);
+    renderDetailModal(document.getElementById('detail-modal'), {
+      title: '考古文物（Retrieve）',
+      subtitle: '九大核心行動 · 考古',
+      visualHtml: iconImgHtml('relics', 44, '文物'),
+      rows: [
+        { label: '費用', text: `${chk.cost.credits} 金幣、1 發現、1 行動點。` },
+        { label: '效果', text: '獲得 +1 文物（終局值 2 分）與 +1 聲望。' },
+      ],
+      unavailableReason: isHumanTurn && !chk.ok ? chk.reason : (!isHumanTurn ? '目前不在你的行動回合。' : ''),
+      actions: isHumanTurn && chk.ok ? [{
+        label: `確認考古（付 ${chk.cost.credits} 金幣＋1 發現）`,
+        primary: true,
+        run: () => executeAndRefresh({ type: 'retrieve', playerIdx: activeP.seat }),
+      }] : [],
+      onClose: closeModals,
+    });
+    return;
+  }
+  if (actionId === 'nominate') {
+    openCongressPickerModal();
+    return;
+  }
+
+  // Jump-to-section with Spotlight FX + Return Pill for board-based actions
+  if (actionId === 'colonize' || actionId === 'upgrade' || actionId === 'explore') {
+    const labelMap = {
+      colonize: '已跳轉至星系航路圖：請點選可建立據點的空置星球',
+      upgrade: '已跳轉至星系航路圖：請點選自有據點升級星港',
+      explore: '已跳轉至星系航路圖：請點選星雲異象（✦）派遣艦隊探索',
+    };
+    jumpToSectionWithFx('section-galaxy-map', labelMap[actionId]);
+    return;
+  }
+  if (actionId === 'research') {
+    openTechTreeModal(activeP.seat);
+    return;
+  }
+  if (actionId === 'trade') {
+    jumpToSectionWithFx('section-trade-board', '已跳轉至星際貿易合約區：請點選要執行的貿易合約');
+    return;
+  }
+
+  // Target-picker modals for colonize / upgrade / explore / research / trade
+  const actions = [];
+  let title = '', subtitle = '', info = '', emptyReason = '';
+
+  if (actionId === 'colonize') {
+    title = '殖民星球（Colonize）';
+    subtitle = '選擇可殖民之空置星球';
+    info = '需具備該星球適應（結盟或棄手牌一次性適應），花費 1＋已有據點數 金幣與 1 行動點。';
+    emptyReason = '目前航程內沒有同時滿足「空置、具備適應、金幣足夠」的星球，可先招募陣營、研發曲速或拾荒補金幣。';
+    if (isHumanTurn) {
+      state.systems.forEach((sys, sIdx) => {
+        if (!sys.revealed) return;
+        sys.planets.forEach((pl, pIdx) => {
+          const chk = checkColonize(state, activeP.seat, sIdx, pIdx);
+          if (chk.ok) {
+            const pt = PLANET_TYPES[pl.type];
+            actions.push({
+              label: `${sys.code} ${pt.name}（${pl.label}）· ${chk.adaptMode === 'hand' ? '棄牌適應 ' : ''}付 ${chk.cost.credits} 金幣`,
+              primary: actions.length === 0,
+              run: () => openPlanetModal(sIdx, pIdx),
+            });
+          }
+        });
+      });
+    }
+  } else if (actionId === 'upgrade') {
+    title = '發展星港（Develop）';
+    subtitle = '選擇可升級之自有據點';
+    info = '花費 5 金幣（軌道工法／陣營可折扣）與 1 行動點，將自有據點升級為星港（+2 聲望、+1 產能，終局 4 分）。';
+    emptyReason = '目前沒有可升級的自有據點，或金幣不足。';
+    if (isHumanTurn) {
+      state.systems.forEach((sys, sIdx) => {
+        sys.planets.forEach((pl, pIdx) => {
+          const chk = checkUpgrade(state, activeP.seat, sIdx, pIdx);
+          if (chk.ok) {
+            const pt = PLANET_TYPES[pl.type];
+            actions.push({
+              label: `升級 ${sys.code} ${pt.name} 為星港（付 ${chk.cost.credits} 金幣）`,
+              primary: actions.length === 0,
+              run: () => openPlanetModal(sIdx, pIdx),
+            });
+          }
+        });
+      });
+    }
+  } else if (actionId === 'explore') {
+    title = '探索異象（Explore）';
+    subtitle = '選擇可探索之星雲異象';
+    info = '消耗 1 艦隊與 1 行動點，揭露未知異象並領取獎勵。';
+    emptyReason = '目前艦隊不足（需 1 艦隊）或航程內異象皆已探索完畢。';
+    if (isHumanTurn) {
+      state.systems.forEach((sys, sIdx) => {
+        if (!sys.revealed) return;
+        sys.anomalies.forEach((an, aIdx) => {
+          const chk = checkExplore(state, activeP.seat, sIdx, aIdx);
+          if (chk.ok) {
+            actions.push({
+              label: `探索 ${sys.code} ${sys.name} 異象 #${aIdx + 1}（付 1 艦隊）`,
+              primary: actions.length === 0,
+              run: () => openAnomalyModal(sIdx, aIdx),
+            });
+          }
+        });
+      });
+    }
+  } else if (actionId === 'research') {
+    title = '研發科技（Research）';
+    subtitle = '選擇目前可研發之科技';
+    info = '支付金幣與發現（或純發現替代）解鎖科技，獲得即時與持續加成及終局分數。';
+    emptyReason = '目前金幣／發現不足，或尚未滿足前置科技。';
+    if (isHumanTurn) {
+      for (const tid of ['terraforming', 'warp_drive', 'ion_cannons', 'orbital_engineering', 'deep_scanner', 'galactic_charter', 'dyson_ring', 'quantum_archive', 'aegis_citadel']) {
+        const chk = checkResearch(state, activeP.seat, tid, 'standard');
+        if (chk.ok) {
+          const t = getTechById(tid);
+          actions.push({
+            label: `研發 T${t.tier} ${t.name}（${t.vp}分）`,
+            primary: actions.length === 0,
+            run: () => openTechModal(tid),
+          });
+        }
+      }
+    }
+  } else if (actionId === 'trade') {
+    title = '星際貿易（Trade）';
+    subtitle = '選擇目前可執行之貿易合約';
+    info = '消耗 1 行動點並支付合約費用，立刻領取對應資源獎勵。';
+    emptyReason = '目前資源不足以執行場上 3 張貿易合約。';
+    if (isHumanTurn) {
+      for (const cid of state.activeContracts) {
+        const chk = checkTrade(state, activeP.seat, cid);
+        if (chk.ok) {
+          const c = getContractById(cid);
+          actions.push({
+            label: `${c.name}（付 ${formatBundle(chk.cost)}）`,
+            primary: actions.length === 0,
+            run: () => openTradeModal(cid),
+          });
+        }
+      }
+    }
+  }
+
+  renderDetailModal(document.getElementById('detail-modal'), {
+    title,
+    subtitle,
+    rows: [{ label: '行動說明', text: info }],
+    unavailableReason: !isHumanTurn ? '目前不在你的行動回合。' : (actions.length === 0 ? emptyReason : ''),
+    actions: actions.slice(0, 5),
+    onClose: closeModals,
+  });
+}
+
+function openReturnSetupConfirm() {
+  if (!state) return;
+  playTone('click');
+  const modal = document.getElementById('confirm-modal');
+  modal.classList.remove('hidden');
+  modal.innerHTML = `
+    <div class="modal-card max-w-sm text-center" role="dialog" aria-modal="true">
+      <h3 class="text-base font-black text-amber-300 mt-0 mb-2">返回自訂對局設定？</h3>
+      <p class="text-xs text-slate-300 mb-4">目前對局已自動保存在本機，你可以隨時從設定頁點擊「繼續對局」回來，或開啟一場全新對局。</p>
+      <div class="flex gap-2">
+        <button id="btn-confirm-go-setup" type="button" class="btn-primary rounded-xl py-2 px-4 text-xs flex-1">返回設定頁</button>
+        <button id="btn-cancel-go-setup" type="button" class="btn-secondary rounded-xl py-2 px-4 text-xs flex-1">留在對局</button>
+      </div>
+    </div>
+  `;
+  modal.querySelector('#btn-confirm-go-setup')?.addEventListener('click', () => {
+    clearAITimer();
+    state = null;
+    closeModals();
+    renderApp();
+  });
+  modal.querySelector('#btn-cancel-go-setup')?.addEventListener('click', closeModals);
+}
+
+// --- Master Render ---
+
+function renderApp() {
+  document.body.classList.toggle('in-match', !!(state && state.phase !== 'finished'));
+  applyPrefs();
+  updateHeaderStatus();
+  const root = document.getElementById('main-content');
+  const handoffEl = document.getElementById('handoff-overlay');
+
+  if (!state) {
+    handoffEl.classList.add('hidden');
+    const logoHost = document.getElementById('header-logo-host');
+  if (logoHost) logoHost.innerHTML = officialLogoSvg(true);
+  const saved = loadState();
+    renderSetupScreen(root, setupConfig, saved, {
+      onResume: () => {
+        const s = loadState();
+        if (s) {
+          state = s;
+          playTone('confirm');
+          renderApp();
+          scheduleAIIfNeeded();
+        }
+      },
+      onDiscardSave: () => {
+        clearSavedState();
+        showToast('已清除本機存檔');
+        renderApp();
+      },
+      onSeatCount: n => {
+        setupConfig.seatCount = n;
+        if (!setupConfig.seats.slice(0, n).some(s => s.type === 'human')) {
+          setupConfig.seats[0].type = 'human';
+        }
+        renderApp();
+      },
+      onPreset: code => {
+        if (code === '1v1') {
+          setupConfig.seatCount = 2;
+          setupConfig.seats[0] = { name: '指揮官一號', type: 'human', difficulty: 'standard' };
+          setupConfig.seats[1] = { name: '星環 AI-2', type: 'ai', difficulty: 'standard' };
+        } else if (code === '2h') {
+          setupConfig.seatCount = 2;
+          setupConfig.seats[0] = { name: '指揮官一號', type: 'human', difficulty: 'standard' };
+          setupConfig.seats[1] = { name: '指揮官二號', type: 'human', difficulty: 'standard' };
+        } else if (code === '1v3') {
+          setupConfig.seatCount = 4;
+          setupConfig.seats[0] = { name: '指揮官一號', type: 'human', difficulty: 'standard' };
+          setupConfig.seats[1] = { name: '獵戶 AI-2', type: 'ai', difficulty: 'easy' };
+          setupConfig.seats[2] = { name: '天琴 AI-3', type: 'ai', difficulty: 'standard' };
+          setupConfig.seats[3] = { name: '天龍 AI-4', type: 'ai', difficulty: 'expert' };
+        } else if (code === '2v2') {
+          setupConfig.seatCount = 4;
+          setupConfig.seats[0] = { name: '指揮官一號', type: 'human', difficulty: 'standard' };
+          setupConfig.seats[1] = { name: '指揮官二號', type: 'human', difficulty: 'standard' };
+          setupConfig.seats[2] = { name: '天琴 AI-3', type: 'ai', difficulty: 'standard' };
+          setupConfig.seats[3] = { name: '天龍 AI-4', type: 'ai', difficulty: 'expert' };
+        } else if (code === '4h') {
+          setupConfig.seatCount = 4;
+          setupConfig.seats[0] = { name: '指揮官一號', type: 'human', difficulty: 'standard' };
+          setupConfig.seats[1] = { name: '指揮官二號', type: 'human', difficulty: 'standard' };
+          setupConfig.seats[2] = { name: '指揮官三號', type: 'human', difficulty: 'standard' };
+          setupConfig.seats[3] = { name: '指揮官四號', type: 'human', difficulty: 'standard' };
+        }
+        renderApp();
+      },
+      onSeatName: (idx, val) => { setupConfig.seats[idx].name = val; },
+      onSeatType: (idx, type) => {
+        setupConfig.seats[idx].type = type;
+        if (type === 'ai' && setupConfig.seats[idx].name.startsWith('指揮官')) {
+          setupConfig.seats[idx].name = `星環 AI-${idx + 1}`;
+        } else if (type === 'human' && setupConfig.seats[idx].name.includes('AI')) {
+          setupConfig.seats[idx].name = `指揮官 ${idx + 1}`;
+        }
+        renderApp();
+      },
+      onSeatDiff: (idx, diff) => { setupConfig.seats[idx].difficulty = diff; },
+      onStart: () => {
+        state = createMatchState(setupConfig);
+        uiState.inspectedSeat = state.players.length > 1 ? 1 : 0;
+        saveState(state);
+        playTone('confirm');
+        renderApp();
+        scheduleAIIfNeeded();
+      },
+      onOpenHistory: openHistoryModal,
+      onOpenRules: () => {
+        renderRulesCodexModal(document.getElementById('rules-modal'), closeModals);
+      },
+    });
+    return;
+  }
+
+  renderGameBoard(root, state, uiState, {
+    onMobileOthersToggle: open => { uiState.mobileOthersOpen = open; },
+    onMobilePanelToggle: open => { uiState.mobilePanelOpen = open; },
+    onMobileLogToggle: open => { uiState.mobileLogOpen = open; },
+    onDockOpen: handleDockOpen,
+    onMobileTab: tab => { uiState.mobileTab = tab; renderApp(); },
+    onInspectSeat: seat => { uiState.inspectedSeat = seat; renderApp(); },
+    onInspectPlanet: openPlanetModal,
+    onInspectAnomaly: openAnomalyModal,
+    onInspectSystemBack: openSystemBackModal,
+    onInspectFaction: openFactionModal,
+    onInspectTech: openTechModal,
+    onInspectTrade: openTradeModal,
+    onInspectCongress: openCongressPickerModal,
+    onInspectSupply: openSupplyModal,
+    onNineAction: handleNineAction,
+    onToggleMulligan: fid => {
+      const idx = uiState.mulliganSelection.indexOf(fid);
+      if (idx >= 0) {
+        uiState.mulliganSelection.splice(idx, 1);
+      } else if (uiState.mulliganSelection.length < 3) {
+        uiState.mulliganSelection.push(fid);
+      } else {
+        showToast('最多只能棄置 3 張牌重抽');
+        return;
+      }
+      playTone('click');
+      renderApp();
+    },
+    onInspectResource: openResourceDetailModal,
+    onWarPreview: openWarPreviewModal,
+    onWarConquer: (sysIdx, planetIdx) => executeAndRefresh({ type: 'war_conquer', playerIdx: state.activePlayerIdx, sysIdx, planetIdx }),
+    onWarSkip: () => executeAndRefresh({ type: 'war_skip', playerIdx: state.activePlayerIdx }),
+    onConfirmProduction: () => executeAndRefresh({ type: 'confirm_production', playerIdx: state.activePlayerIdx }),
+    onConfirmWar: () => executeAndRefresh({ type: 'confirm_war', playerIdx: state.activePlayerIdx }),
+    onConfirmGalactic: () => executeAndRefresh({ type: 'confirm_galactic', playerIdx: state.activePlayerIdx }),
+    onOpenFactionGallery: (scope, seatIdx) => openFactionGalleryModal(scope, seatIdx),
+    onOpenTechModal: (seatIdx) => openTechTreeModal(seatIdx),
+    onConfirmMulligan: () => {
+      if (!state) return;
+      const discards = [...uiState.mulliganSelection];
+      uiState.mulliganSelection = [];
+      executeAndRefresh({ type: 'draft_mulligan', playerIdx: state.activePlayerIdx, discardIds: discards });
+    },
+    onNewSetup: () => {
+      clearAITimer();
+      clearSavedState();
+      state = null;
+      renderApp();
+    },
+    onRematch: () => {
+      clearAITimer();
+      state = createMatchState(setupConfig);
+      saveState(state);
+      playTone('confirm');
+      renderApp();
+      scheduleAIIfNeeded();
+    },
+  });
+
+  renderHandoffOverlay(handoffEl, state, () => {
+    if (!state) return;
+    state.lastHumanViewerIdx = state.pendingHandoffPlayerIdx;
+    state.pendingHandoffPlayerIdx = null;
+    saveState(state);
+    playTone('click');
+    renderApp();
+  });
+}
+
+// --- Bootstrap ---
+
+function init() {
+  // Auto-resume saved active match on reload!
+  const logoHost = document.getElementById('header-logo-host');
+  if (logoHost) logoHost.innerHTML = officialLogoSvg(true);
+  const saved = loadState();
+  if (saved && saved.phase !== 'finished') {
+    state = saved;
+  }
+
+  document.getElementById('btn-layout-mode')?.addEventListener('click', () => {
+    const nextWide = !isWideActive();
+    prefs.layout = nextWide ? 'wide' : 'compact';
+    savePrefs(prefs);
+    applyPrefs();
+    showToast(nextWide ? '已切換為大螢幕三欄版（已記住偏好）' : '已切換為精簡單欄版（已記住偏好）');
+  });
+
+  document.getElementById('btn-font-scale')?.addEventListener('click', () => {
+    const order = ['md', 'lg', 'xl'];
+    prefs.fontScale = order[(order.indexOf(prefs.fontScale) + 1) % order.length];
+    savePrefs(prefs);
+    applyPrefs();
+  });
+
+  document.getElementById('btn-music')?.addEventListener('click', () => {
+    const on = toggleMusic();
+    applyPrefs();
+    showToast(on ? '🎵 宇宙背景音樂已開啟' : '🎵 背景音樂已關閉');
+  });
+
+  document.getElementById('return-actions-pill')?.addEventListener('click', () => {
+    showReturnPill(false);
+    const el = document.getElementById('nine-action-board');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.remove('fx-spotlight');
+      void el.offsetWidth;
+      el.classList.add('fx-spotlight');
+    }
+  });
+
+  document.getElementById('btn-sound')?.addEventListener('click', () => {
+    prefs.sound = prefs.sound === false;
+    savePrefs(prefs);
+    applyPrefs();
+  });
+
+  document.getElementById('btn-ai-speed')?.addEventListener('click', () => {
+    prefs.fastAI = !prefs.fastAI;
+    savePrefs(prefs);
+    applyPrefs();
+    showToast(prefs.fastAI ? 'AI 行動速度：快速' : 'AI 行動速度：標準');
+  });
+
+  document.getElementById('btn-icons-header')?.addEventListener('click', () => {
+    playTone('click');
+    renderRulesCodexModal(document.getElementById('rules-modal'), closeModals, 'icons');
+  });
+
+  document.getElementById('btn-history-header')?.addEventListener('click', openHistoryModal);
+
+  document.getElementById('btn-rules-header')?.addEventListener('click', () => {
+    playTone('click');
+    renderRulesCodexModal(document.getElementById('rules-modal'), closeModals);
+  });
+
+  document.getElementById('btn-setup-header')?.addEventListener('click', () => {
+    if (state) openReturnSetupConfirm();
+    else renderApp();
+  });
+
+  window.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      const zoomOv = document.getElementById('card-zoom-overlay');
+      if (zoomOv && !zoomOv.classList.contains('hidden')) {
+        zoomOv.classList.add('hidden');
+      } else {
+        closeModals();
+      }
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    if (prefs.layout === 'auto') applyPrefs();
+  });
+
+  renderApp();
+  scheduleAIIfNeeded();
+}
+
+window.addEventListener('DOMContentLoaded', init);

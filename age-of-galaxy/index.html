@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Age of Galaxy｜銀河開拓史 — 銀河探索策略網頁版</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app-shell">
+    <header class="app-header sticky top-0 z-40 panel border-x-0 border-t-0 px-2.5 sm:px-4 py-2">
+      <div class="max-w-[1760px] mx-auto flex flex-wrap items-center justify-between gap-1.5">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="header-logo-host" class="inline-flex items-center shrink-0"></span>
+          <span id="header-phase-badge" class="hidden sm:inline-flex text-[11px] font-extrabold px-2 py-0.5 rounded bg-amber-400/20 border border-amber-400/50 text-amber-200 shrink-0">自訂對局</span>
+          <span id="header-turn-text" class="text-xs text-slate-300 truncate hidden sm:inline">2–4 人銀河探索策略</span>
+        </div>
+
+        <div class="flex items-center gap-1 shrink-0">
+          <button id="btn-layout-mode" type="button" title="切換精簡／三欄版面（記住偏好且不重設對局）" class="btn-secondary rounded-lg px-2 py-1 text-xs">🖥️ 三欄</button>
+          <button id="btn-ai-speed" type="button" title="切換 AI 思考速度" class="btn-secondary rounded-lg px-2 py-1 text-xs hidden sm:inline-flex">🤖AI常</button>
+          <button id="btn-font-scale" type="button" title="切換字級大小" class="btn-secondary rounded-lg px-2 py-1 text-xs">A+</button>
+          <button id="btn-music" type="button" title="背景音樂開關" class="btn-secondary rounded-lg px-2 py-1 text-xs">🎵</button>
+          <button id="btn-sound" type="button" title="音效開關" class="btn-secondary rounded-lg px-2 py-1 text-xs">🔊</button>
+          <button id="btn-icons-header" type="button" title="圖示與星球說明" class="btn-secondary rounded-lg px-2 py-1 text-xs">❓圖示</button>
+          <button id="btn-history-header" type="button" title="玩家對戰紀錄" class="btn-secondary rounded-lg px-2 py-1 text-xs">🏆紀錄</button>
+          <button id="btn-rules-header" type="button" title="繁中規則教學與圖鑑" class="btn-secondary rounded-lg px-2 py-1 text-xs">📖</button>
+          <button id="btn-setup-header" type="button" title="自訂對局設定" class="btn-secondary rounded-lg px-2 py-1 text-xs">⚙</button>
+        </div>
+      </div>
+    </header>
+
+    <button id="return-actions-pill" type="button" class="hidden">↩ 返回九大行動</button>
+    <div id="fx-layer"></div>
+    <div id="toast-container" aria-live="polite"></div>
+
+    <div class="app-container flex-1">
+      <div id="main-content"></div>
+    </div>
+  </div>
+
+  <!-- Card Detail Preview & Confirm Modal -->
+  <div id="detail-modal" class="modal-backdrop hidden"></div>
+
+  <!-- Rules Tutorial & Codex Modal -->
+  <div id="rules-modal" class="modal-backdrop hidden"></div>
+
+  <!-- Player Match History Modal -->
+  <div id="history-modal" class="modal-backdrop hidden"></div>
+
+  <!-- Confirmation Dialog Modal -->
+  <div id="confirm-modal" class="modal-backdrop hidden"></div>
+
+  <!-- Card Art Zoom Overlay (7WD Style) -->
+  <div id="card-zoom-overlay" class="zoom-backdrop hidden"></div>
+
+  <!-- Hotseat Privacy Handoff Screen -->
+  <div id="handoff-overlay" class="handoff-overlay hidden"></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

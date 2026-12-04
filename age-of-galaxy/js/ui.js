@@ -1,0 +1,1860 @@
+import {
+  SEAT_COLORS,
+  AI_DIFFICULTIES,
+  RESOURCE_META,
+  PLANET_TYPES,
+  IDEOLOGIES,
+  FACTIONS,
+  TECHS,
+  TRADE_CONTRACTS,
+  formatBundle,
+  iconImgHtml,
+  formatBundleHtml,
+  annotateIconsHtml,
+  planetSvg,
+  systemBackSvg,
+  factionEmblemSvg,
+  SYSTEM_COORDS,
+  anomalyStarSvg,
+  officialLogoSvg,
+  factionArtHtml,
+  renderOfficialFactionCardHtml,
+  COVER_HERO_PATH,
+  ideologyImgHtml,
+} from './data.js';
+import {
+  getFactionById,
+  getTechById,
+  getContractById,
+  getPlayerOutpostCounts,
+  getReachableMaxIndex,
+  checkColonize,
+  checkUpgrade,
+  checkExplore,
+  checkResearch,
+  checkTrade,
+  checkManufacture,
+  checkRetrieve,
+  checkNominate,
+  checkPlayFaction,
+  hasTech,
+  computeScoring,
+  getWarRanking,
+  getConquerableTargets,
+} from './rules.js';
+
+function esc(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+export function renderResourcePills(player, compact = false, clickable = false, excludeKeys = []) {
+  const keys = ['credits', 'industry', 'research', 'influence', 'fleet', 'power', 'prestige', 'relics']
+    .filter(k => !excludeKeys.includes(k));
+  return `<div class="flex flex-wrap gap-1.5">
+    ${keys.map(k => {
+      const m = RESOURCE_META[k];
+      if (clickable) {
+        return `<button type="button" data-inspect-resource="${k}" class="res-pill cursor-pointer hover:border-amber-400 active:scale-95 transition" title="點此放大檢視「${esc(m.label)}」說明與圖板">
+          ${iconImgHtml(k, 15, m.label)}
+          <span class="text-slate-200 text-[11px]">${compact ? m.short : m.label}</span>
+          <strong class="text-white tabular-nums">${player[k]}</strong>
+        </button>`;
+      }
+      return `<span class="res-pill" title="${esc(m.label)}：${esc(m.desc)}">
+        ${iconImgHtml(k, 15, m.label)}
+        <span class="text-slate-300 text-[11px]">${compact ? m.short : m.label}</span>
+        <strong class="text-white tabular-nums">${player[k]}</strong>
+      </span>`;
+    }).join('')}
+  </div>`;
+}
+
+// --- Setup Screen ---
+
+export function renderSetupScreen(container, setupConfig, savedMatch, handlers) {
+  const seatCount = setupConfig.seatCount;
+  const activeSeats = setupConfig.seats.slice(0, seatCount);
+  const humanCount = activeSeats.filter(s => s.type === 'human').length;
+
+  let resumeBanner = '';
+  if (savedMatch && savedMatch.phase !== 'finished') {
+    const activeP = savedMatch.players[savedMatch.activePlayerIdx];
+    const phaseLabel = savedMatch.phase === 'draft' ? '開局選陣營' : `第 ${savedMatch.round}/${savedMatch.totalRounds} 紀元`;
+    resumeBanner = `
+      <div class="panel-elevated rounded-2xl p-3.5 mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-amber-400/50">
+        <div>
+          <div class="text-xs font-bold text-amber-300">偵測到本機未完成對局</div>
+          <div class="text-sm font-bold text-white mt-0.5">
+            ${savedMatch.players.length} 人對局 · ${phaseLabel} · 目前輪到「${esc(activeP ? activeP.name : '')}」
+          </div>
+        </div>
+        <div class="flex gap-2 shrink-0">
+          <button id="btn-resume-match" type="button" class="btn-primary rounded-xl px-4 py-2 text-sm">繼續對局</button>
+          <button id="btn-discard-save" type="button" class="btn-secondary rounded-xl px-3 py-2 text-xs text-rose-300">捨棄存檔</button>
+        </div>
+      </div>
+    `;
+  }
+
+  container.innerHTML = `
+    <div class="max-w-2xl mx-auto py-3">
+      <div class="cover-hero-box mb-4">
+        <img src="${COVER_HERO_PATH}" alt="Age of Galaxy 銀河開拓史 封面主視覺" />
+        <div class="cover-hero-vignette">
+          <div class="inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-slate-950/80 border border-amber-400/50 text-[11px] font-extrabold text-amber-200 mb-1">
+            <span>銀河開拓史 · 繁體中文網頁版</span>
+            <span>·</span>
+            <span>2–4 人自訂對局</span>
+          </div>
+          <p class="text-xs text-slate-200 m-0 text-center drop-shadow">收錄全 45 位星際派系角色、官方風格星系航路與多難度 AI 對戰</p>
+        </div>
+      </div>
+
+      ${resumeBanner}
+
+      <div class="panel rounded-2xl p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h2 class="text-base font-black text-amber-300 m-0">自訂對局設定</h2>
+          <div class="flex gap-1.5">
+            ${[2, 3, 4].map(n => `
+              <button type="button" data-seat-count="${n}" class="px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${seatCount === n ? 'btn-primary' : 'btn-secondary'}">
+                ${n} 位玩家
+              </button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-1.5 mb-4">
+          <button type="button" data-preset="1v1" class="btn-secondary rounded-lg px-2.5 py-1 text-xs">1 真人 vs 1 AI</button>
+          <button type="button" data-preset="2h" class="btn-secondary rounded-lg px-2.5 py-1 text-xs">雙人同機輪流</button>
+          <button type="button" data-preset="1v3" class="btn-secondary rounded-lg px-2.5 py-1 text-xs">1 真人＋3 AI</button>
+          <button type="button" data-preset="2v2" class="btn-secondary rounded-lg px-2.5 py-1 text-xs">2 真人＋2 AI</button>
+          <button type="button" data-preset="4h" class="btn-secondary rounded-lg px-2.5 py-1 text-xs">4 人同機輪流</button>
+        </div>
+
+        <div class="space-y-2.5" id="setup-seats-list">
+          ${activeSeats.map((s, idx) => {
+            const c = SEAT_COLORS[idx];
+            const isLastHuman = s.type === 'human' && humanCount <= 1;
+            return `
+              <div class="rounded-xl p-3 bg-slate-950/70 border border-slate-700/60 flex flex-col sm:flex-row sm:items-center gap-2.5">
+                <div class="flex items-center gap-2 flex-1 min-w-0">
+                  <span class="seat-dot" style="background:${c.hex};color:${c.hex}"></span>
+                  <span class="text-xs font-bold text-slate-400 shrink-0">玩家 ${idx + 1}</span>
+                  <input type="text" maxlength="16" data-seat-name="${idx}" value="${esc(s.name)}"
+                    class="flex-1 min-w-0 rounded-lg bg-slate-900 border border-slate-600/70 px-2.5 py-1.5 text-sm text-white focus:outline-none focus:border-cyan-400" />
+                </div>
+                <div class="flex items-center gap-2 shrink-0 flex-wrap">
+                  <div class="inline-flex rounded-lg overflow-hidden border border-slate-600/70">
+                    <button type="button" data-seat-type="${idx}:human" class="px-2.5 py-1 text-xs font-bold ${s.type === 'human' ? 'bg-cyan-500 text-slate-950' : 'bg-slate-900 text-slate-300'}">真人</button>
+                    <button type="button" data-seat-type="${idx}:ai" ${isLastHuman ? 'disabled title="至少需保留 1 位真人玩家"' : ''}
+                      class="px-2.5 py-1 text-xs font-bold ${s.type === 'ai' ? 'bg-amber-400 text-slate-950' : 'bg-slate-900 text-slate-300'} disabled:opacity-35">AI</button>
+                  </div>
+                  ${s.type === 'ai' ? `
+                    <select data-seat-diff="${idx}" aria-label="玩家 ${idx + 1} AI 難度"
+                      class="rounded-lg bg-slate-900 border border-amber-400/50 px-2 py-1 text-xs font-bold text-amber-200 focus:outline-none">
+                      ${Object.values(AI_DIFFICULTIES).map(d => `<option value="${d.id}" ${s.difficulty === d.id ? 'selected' : ''}>難度：${d.name}</option>`).join('')}
+                    </select>
+                  ` : `<span class="text-[11px] text-cyan-300 font-semibold px-1">${humanCount > 1 ? '同機交接保護' : '本機玩家'}</span>`}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+
+        <p class="text-[11px] text-slate-400 mt-3 mb-4">
+          ※ 至少保留 1 位真人玩家。多位真人同機時，換手將自動顯示交接畫面以隱藏手牌；多位 AI 將依順位逐一根據最新盤面決策。
+        </p>
+
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <button id="btn-start-match" type="button" class="btn-primary rounded-xl py-3 px-5 text-base flex-1">開始銀河開拓史</button>
+          <button id="btn-open-rules-setup" type="button" class="btn-secondary rounded-xl py-3 px-4 text-sm">📖 教學圖鑑</button>
+          <button id="btn-open-history-setup" type="button" class="btn-secondary rounded-xl py-3 px-4 text-sm">🏆 玩家紀錄</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  if (savedMatch && savedMatch.phase !== 'finished') {
+    container.querySelector('#btn-resume-match')?.addEventListener('click', handlers.onResume);
+    container.querySelector('#btn-discard-save')?.addEventListener('click', handlers.onDiscardSave);
+  }
+  container.querySelectorAll('[data-seat-count]').forEach(btn => {
+    btn.addEventListener('click', () => handlers.onSeatCount(Number(btn.dataset.seatCount)));
+  });
+  container.querySelectorAll('[data-preset]').forEach(btn => {
+    btn.addEventListener('click', () => handlers.onPreset(btn.dataset.preset));
+  });
+  container.querySelectorAll('[data-seat-name]').forEach(inp => {
+    inp.addEventListener('input', () => handlers.onSeatName(Number(inp.dataset.seatName), inp.value));
+  });
+  container.querySelectorAll('[data-seat-type]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const [idx, type] = btn.dataset.seatType.split(':');
+      handlers.onSeatType(Number(idx), type);
+    });
+  });
+  container.querySelectorAll('[data-seat-diff]').forEach(sel => {
+    sel.addEventListener('change', () => handlers.onSeatDiff(Number(sel.dataset.seatDiff), sel.value));
+  });
+  container.querySelector('#btn-start-match')?.addEventListener('click', handlers.onStart);
+  container.querySelector('#btn-open-rules-setup')?.addEventListener('click', handlers.onOpenRules);
+  container.querySelector('#btn-open-history-setup')?.addEventListener('click', handlers.onOpenHistory);
+}
+
+// --- Star System Card ---
+
+function renderSystemCard(state, sys, viewerIdx, isActiveHuman) {
+  const reachMax = getReachableMaxIndex(state, viewerIdx);
+  const isFleetHere = sys.index === state.fleetPos;
+  const isReachable = sys.revealed && sys.index <= reachMax;
+
+  if (!sys.revealed) {
+    return `
+      <div class="system-card is-unrevealed p-2 cursor-pointer" data-inspect-system-back="${sys.index}" role="button" tabindex="0" aria-label="未揭露星系 ${sys.code}">
+        <div class="relative w-full flex-1 rounded-lg overflow-hidden">
+          ${systemBackSvg()}
+          <div class="absolute top-1.5 left-2 right-2 flex items-center justify-between text-[11px] font-bold">
+            <span class="font-sci text-amber-200/90 bg-slate-950/75 px-1.5 py-0.5 rounded">${sys.code}</span>
+            <span class="px-1.5 py-0.5 rounded bg-slate-950/80 text-slate-300 border border-slate-600/50">未揭露</span>
+          </div>
+          <div class="absolute bottom-2 inset-x-2 text-center bg-slate-950/80 rounded-lg py-1 px-1.5 border border-slate-700/60">
+            <div class="text-xs font-extrabold text-amber-200">未知星系</div>
+            <div class="text-[10px] text-slate-300">星域推進後翻開</div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  const coords = SYSTEM_COORDS[sys.id] || { p: [[28,24],[72,28],[28,75]], a: [[73,74],[52,82]] };
+  const spreadPlanets = sys.planets.map((pl, pi) => ({
+    x: Math.max(18, Math.min(82, pl.x ?? (coords.p[pi]?.[0] || 50))),
+    y: Math.max(17, Math.min(76, pl.y ?? (coords.p[pi]?.[1] || 50))),
+  }));
+  for (let iter = 0; iter < 8; iter++) {
+    for (let i = 0; i < spreadPlanets.length; i++) {
+      for (let j = i + 1; j < spreadPlanets.length; j++) {
+        const dx = spreadPlanets[j].x - spreadPlanets[i].x;
+        const dy = spreadPlanets[j].y - spreadPlanets[i].y;
+        const minDx = 30, minDy = 27;
+        if (Math.abs(dx) < minDx && Math.abs(dy) < minDy) {
+          const pushX = dx === 0 ? 4 : (dx > 0 ? 1 : -1) * ((minDx - Math.abs(dx)) * 0.35);
+          const pushY = dy === 0 ? 4 : (dy > 0 ? 1 : -1) * ((minDy - Math.abs(dy)) * 0.35);
+          spreadPlanets[i].x = Math.max(18, Math.min(82, spreadPlanets[i].x - pushX));
+          spreadPlanets[j].x = Math.max(18, Math.min(82, spreadPlanets[j].x + pushX));
+          spreadPlanets[i].y = Math.max(17, Math.min(76, spreadPlanets[i].y - pushY));
+          spreadPlanets[j].y = Math.max(17, Math.min(76, spreadPlanets[j].y + pushY));
+        }
+      }
+    }
+  }
+
+  return `
+    <div class="system-card ${isFleetHere ? 'is-fleet' : isReachable ? 'is-reachable' : ''} p-2">
+      <div class="system-nebula" style="background:${sys.nebula}"></div>
+      <div class="relative z-10 flex flex-col h-full">
+        <div class="flex items-center justify-between gap-1 mb-1">
+          <div class="min-w-0 flex items-center gap-1">
+            <span class="font-sci text-[11px] font-black text-amber-300">${sys.code}</span>
+            <span class="text-xs font-black text-white truncate">${esc(sys.name)}</span>
+          </div>
+          ${isFleetHere
+            ? '<span class="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 text-[10px] font-black shrink-0 shadow">🚀 艦隊在此</span>'
+            : (isReachable && sys.index > state.fleetPos)
+              ? '<span class="px-1.5 py-0.5 rounded bg-sky-400/25 border border-sky-400/70 text-[10px] font-extrabold text-sky-200 shrink-0">⚡ 曲速可達</span>'
+              : isReachable
+                ? '<span class="px-1.5 py-0.5 rounded bg-teal-400/20 border border-teal-400/55 text-[10px] font-bold text-teal-200 shrink-0">可達</span>'
+                : '<span class="px-1.5 py-0.5 rounded bg-violet-950/90 border border-violet-400/55 text-[10px] font-bold text-violet-200 shrink-0">🔒 需曲速</span>'}
+        </div>
+
+        <div class="sys-map-canvas">
+          ${isFleetHere ? `
+            <div class="sys-fleet-center" title="星際艦隊目前駐紮位置">
+              <svg width="38" height="38" viewBox="0 0 48 48" aria-hidden="true">
+                <defs>
+                  <linearGradient id="ship_gold" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#fffbeb"/>
+                    <stop offset="50%" stop-color="#f5c563"/>
+                    <stop offset="100%" stop-color="#b45309"/>
+                  </linearGradient>
+                </defs>
+                <polygon points="44,24 14,10 20,24 14,38" fill="url(#ship_gold)" stroke="#1e1b4b" stroke-width="1.6"/>
+                <polygon points="32,24 18,18 21,24 18,30" fill="#38bdf8"/>
+                <circle cx="11" cy="24" r="4" fill="#5eead4" opacity="0.85"/>
+              </svg>
+              <span class="sys-fleet-tag">星際艦隊</span>
+            </div>
+          ` : '<div class="sys-pulsar"></div>'}
+
+          ${sys.planets.map((pl, pi) => {
+            const pt = PLANET_TYPES[pl.type];
+            const px = Math.round(spreadPlanets[pi].x);
+            const py = Math.round(spreadPlanets[pi].y);
+            const owner = pl.owner !== null ? state.players[pl.owner] : null;
+            let ringStyle = '';
+            let orbExtraCls = '';
+            let subTag = '';
+            if (pl.conqueredBy !== undefined && pl.conqueredBy !== null) {
+              const conq = state.players[pl.conqueredBy];
+              ringStyle = `box-shadow: 0 0 0 2.5px #fb7185, 0 0 12px #fb7185;`;
+              subTag = `<span class="sys-owner-tag bg-rose-950/90 border border-rose-400/75 text-rose-200">⚔ ${esc(conq.name.slice(0, 3))}佔領</span>`;
+            } else if (owner) {
+              const canUpg = isActiveHuman && state.phase === 'action' && owner.seat === viewerIdx && pl.level === 1 && checkUpgrade(state, viewerIdx, sys.index, pi).ok;
+              if (canUpg) {
+                orbExtraCls = 'sys-upgrade-ready';
+                subTag = `<span class="sys-owner-tag bg-amber-400 text-slate-950 border border-amber-200 shadow">⬆ 可發展星港</span>`;
+              } else {
+                ringStyle = `box-shadow: 0 0 0 2.5px ${owner.colorHex}, 0 0 12px ${owner.colorHex};`;
+                subTag = `<span class="sys-owner-tag" style="background:${owner.colorSoft};border:1px solid ${owner.colorBorder};color:${owner.colorHex}">${pl.level === 2 ? '★星港' : '●據點'} ${esc(owner.name.slice(0, 3))}</span>`;
+              }
+            } else if (isActiveHuman && state.phase === 'action') {
+              const chk = checkColonize(state, viewerIdx, sys.index, pi);
+              if (chk.ok) {
+                subTag = `<span class="sys-owner-tag bg-emerald-950/95 border border-emerald-400/80 text-emerald-200">${chk.adaptMode === 'hand' ? '棄牌建' : '可建'} ${iconImgHtml("credits", 12, "金幣")}${chk.cost.credits}</span>`;
+              }
+            }
+            const rewardIcons = Object.entries(pl.reward || {}).map(([rk, rv]) => `${iconImgHtml(rk, 15, rk)}+${rv}`).join(' ');
+            return `
+              <button type="button" class="sys-planet-spot" style="left:${px}%;top:${py}%;" data-inspect-planet="${sys.index}:${pi}" title="${pt.name}：${esc(pl.label)}">
+                <div class="sys-planet-orb ${orbExtraCls}" style="${ringStyle}">
+                  ${planetSvg(pl.type, 38)}
+                  <span class="sys-rim-badge">${rewardIcons || esc(pl.label.replace(/\s+/g, ''))}</span>
+                </div>
+                <span class="sys-planet-caption">${pt.name}</span>
+                ${subTag}
+              </button>
+            `;
+          }).join('')}
+
+          ${sys.anomalies.map((an, ai) => {
+            const ax = Math.max(15, Math.min(85, an.x ?? (coords.a[ai]?.[0] || 72))); const ay = Math.max(16, Math.min(76, an.y ?? (coords.a[ai]?.[1] || 74)));
+            const claimed = an.claimedBy !== null;
+            const claimer = claimed ? state.players[an.claimedBy] : null;
+            return `
+              <button type="button" class="sys-anomaly-spot ${claimed ? 'opacity-65' : ''}" style="left:${ax}%;top:${ay}%;" data-inspect-anomaly="${sys.index}:${ai}" title="${claimed ? esc(an.revealedName) : '未知星雲異象（▲1 探索）'}">
+                ${anomalyStarSvg(claimed, 30)}
+                <span class="sys-planet-caption" style="${claimed ? `color:${claimer.colorHex}` : 'color:#a5f3fc;border-color:rgba(94,234,212,0.55)'}">
+                  ${claimed ? esc(an.revealedName.slice(0, 4)) : '▲1 探索'}
+                </span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// --- Faction & Tech & Trade Sub-views ---
+
+export function renderPlayerFactionsBlock(state, player, isPrivateVisible, isActiveHuman) {
+  const allianceHtml = player.alliance.length
+    ? player.alliance.map((fid, idx) => {
+        const f = getFactionById(fid);
+        const ideo = IDEOLOGIES[f.ideology];
+        const pt = PLANET_TYPES[f.planet];
+        return `
+          <button type="button" class="game-card is-owned w-full flex items-center gap-2.5" data-inspect-faction="alliance:${player.seat}:${fid}">
+            ${factionArtHtml(f, 44)}
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-black text-white truncate">${esc(f.name)}</span>
+                ${idx === 0 ? '<span class="px-1.5 py-0.2 rounded bg-amber-400/25 text-amber-200 text-[10px] font-bold shrink-0">首席</span>' : ''}
+              </div>
+              <div class="flex flex-wrap items-center gap-1 mt-0.5"><span class="text-[11px] text-slate-300">${ideologyImgHtml(f.ideology, 15)} ${ideo.name}</span><span class="adapt-planet-pill">${planetSvg(f.planet, 14)} ${pt.name}</span></div>
+              <div class="text-[11px] text-cyan-200/90 truncate">${esc(f.abilityName)}</div>
+            </div>
+          </button>
+        `;
+      }).join('')
+    : '<div class="text-xs text-slate-400 py-2">尚未建立陣營聯盟</div>';
+
+  let handHtml = '';
+  if (isPrivateVisible) {
+    const canDeployNow = isActiveHuman && (state.phase === 'production' || (state.phase === 'action' && !player.freeCardUsedThisTurn));
+    handHtml = `
+      <details open class="mt-2.5">
+        <summary class="cursor-pointer list-none flex items-center justify-between gap-1.5 mb-1.5">
+          <span class="text-xs font-extrabold text-cyan-300">▾ 私人手牌（${player.hand.length} 張）</span>
+          <div class="flex items-center gap-1.5">
+            ${player.hand.length ? `<button type="button" data-open-faction-gallery="hand:${player.seat}" class="px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/60 text-[10.5px] font-black text-cyan-200 hover:bg-cyan-500/35">🔍 全部能力</button>` : ''}
+          </div>
+        </summary>
+        <div class="text-[10.5px] mb-1.5 ${canDeployNow ? 'text-emerald-300 font-bold' : 'text-slate-400'}">
+          ${state.phase === 'draft' ? '點卡預覽並選定首席陣營' : state.phase === 'production' ? '✦ 生產階段：現在即可免費部署角色！' : player.freeCardUsedThisTurn ? '本回合已打牌（下回合或生產階段可再部署）' : '✦ 本回合可免費部署 1 張角色卡（行動前）'}
+        </div>
+        ${player.hand.length ? `
+          <div class="grid grid-cols-1 gap-1.5">
+            ${player.hand.map(fid => {
+              const f = getFactionById(fid);
+              const pt = PLANET_TYPES[f.planet];
+              return `
+                <button type="button" class="game-card w-full flex items-center gap-2" data-inspect-faction="hand:${player.seat}:${fid}">
+                  ${factionArtHtml(f, 40)}
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center justify-between gap-1">
+                      <span class="text-xs font-black text-white truncate">${esc(f.name)}</span>
+                      <span class="adapt-planet-pill shrink-0">${planetSvg(f.planet, 13)} ${pt.name}</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 text-[10.5px] mt-1">
+                      <span class="text-amber-200 whitespace-nowrap">登場 ${formatBundleHtml(f.debut)}</span>
+                      <span class="px-1.5 py-0.5 rounded bg-emerald-950/85 border border-emerald-400/50 text-emerald-200 whitespace-nowrap shrink-0">支援 ${formatBundleHtml(f.support)}</span>
+                    </div>
+                  </div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        ` : '<div class="text-xs text-slate-400">手牌已全數使用。</div>'}
+      </details>
+    `;
+  } else {
+    handHtml = `<div class="mt-2 text-[11px] text-slate-400">私人手牌：${player.hand.length} 張（隱藏資訊）</div>`;
+  }
+
+  return `
+    <div>
+      <details open>
+        <summary class="cursor-pointer list-none flex items-center justify-between gap-1.5 mb-1.5">
+          <span class="text-xs font-extrabold text-amber-300">▾ 已入盟陣營（${player.alliance.length}/3）</span>
+          <div class="flex items-center gap-1.5">
+            ${player.alliance.length ? `<button type="button" data-open-faction-gallery="alliance:${player.seat}" class="px-2 py-0.5 rounded bg-amber-400/20 border border-amber-400/60 text-[10.5px] font-black text-amber-200 hover:bg-amber-400/35">🔍 全部能力</button>` : ''}
+          </div>
+        </summary>
+        <div class="grid grid-cols-1 gap-1.5">${allianceHtml}</div>
+      </details>
+      ${handHtml}
+    </div>
+  `;
+}
+
+function renderTechTreeBlock(state, player, isInteractive) {
+  const cols = [
+    { branch: '殖民工程', short: '殖民工程', ids: ['aegis_citadel', 'orbital_engineering', 'terraforming'] },
+    { branch: '航行探索', short: '航行探索', ids: ['quantum_archive', 'deep_scanner', 'warp_drive'] },
+    { branch: '星際軍工', short: '星際軍工', ids: ['dyson_ring', 'galactic_charter', 'ion_cannons'] },
+  ];
+  const shortEffect = {
+    terraforming: '+1產能｜殖民荒蕪',
+    orbital_engineering: '+1產能｜發展-2金',
+    aegis_citadel: '+1聲望｜星港免佔領',
+    warp_drive: '+1艦隊｜航程+1星系',
+    deep_scanner: '+1發現｜探索+1發現',
+    quantum_archive: '+1聲望 +2影響 +1文物',
+    ion_cannons: '+1軍力',
+    galactic_charter: '+1產能 +1軍力｜貿+1金',
+    dyson_ring: '+2軍力 +1聲望',
+  };
+
+  const renderCell = (tid) => {
+    const t = getTechById(tid);
+    const owned = hasTech(player, t.id);
+    const chk = isInteractive ? checkResearch(state, player.seat, t.id, 'standard') : { ok: false };
+    const tierIcon = t.tier === 3 ? iconImgHtml('adv_tech', 13, '高階') : iconImgHtml('tech', 12, '基礎');
+    const statusCls = owned ? 'is-owned' : chk.ok ? 'is-ready' : 'is-locked';
+    return `
+      <button type="button" class="aog-tech-cell ${statusCls}" data-inspect-tech="${t.id}" title="T${t.tier} ${esc(t.name)}：${esc(t.effectText)}">
+        <div class="aog-tech-cell-head">
+          <span class="inline-flex items-center gap-0.5 truncate">${tierIcon}<span class="truncate">${esc(t.name)}</span></span>
+          <span class="text-[9px] shrink-0 ${owned ? 'text-emerald-300' : chk.ok ? 'text-amber-300' : 'text-slate-400'}">${owned ? '✓' : `T${t.tier}`}</span>
+        </div>
+        <div class="aog-tech-cell-body">
+          <div class="flex items-center gap-1">
+            <span class="aog-tech-slot" style="width:1.15rem;height:1.15rem;font-size:0.65rem">${owned ? '✓' : ''}</span>
+            <span class="text-[9.5px] font-black text-slate-800">${t.vp}分</span>
+          </div>
+          <div class="text-[9.5px] font-bold text-slate-900 leading-tight">${annotateIconsHtml(shortEffect[t.id] || t.effectText)}</div>
+        </div>
+      </button>
+    `;
+  };
+
+  return `
+    <div class="space-y-1.5">
+      <div class="grid grid-cols-3 gap-1 text-center text-[10.5px] font-extrabold text-cyan-300">
+        ${cols.map(c => `<div class="rounded bg-slate-950/75 border border-slate-700/60 py-0.5">${c.short}</div>`).join('')}
+      </div>
+      <div class="text-[10px] text-slate-300 text-center">由下往上研發；頂排只需任一相連箭頭之中排科技即可解鎖</div>
+      <div class="aog-tech-grid-3x3">${cols.map(c => renderCell(c.ids[0])).join('')}</div>
+      <div class="aog-tech-diag-row"><span>↑ ↖</span><span>↗ ↑ ↖</span><span>↗ ↑</span></div>
+      <div class="aog-tech-grid-3x3">${cols.map(c => renderCell(c.ids[1])).join('')}</div>
+      <div class="aog-tech-arrow-row"><span>▲</span><span>▲</span><span>▲</span></div>
+      <div class="aog-tech-grid-3x3">${cols.map(c => renderCell(c.ids[2])).join('')}</div>
+    </div>
+  `;
+}
+
+function renderNineActionBoard(state, viewerIdx, isActiveHuman) {
+  const canAct = isActiveHuman && state.phase === 'action' && state.players[viewerIdx].ap > 0;
+  let colCount = 0, upgCount = 0, expCount = 0, techCount = 0, tradeCount = 0;
+  if (canAct) {
+    for (let s = 0; s < state.systems.length; s++) {
+      const sys = state.systems[s];
+      if (!sys.revealed) continue;
+      for (let pi = 0; pi < sys.planets.length; pi++) {
+        if (checkColonize(state, viewerIdx, s, pi).ok) colCount++;
+        if (checkUpgrade(state, viewerIdx, s, pi).ok) upgCount++;
+      }
+      for (let ai = 0; ai < sys.anomalies.length; ai++) {
+        if (checkExplore(state, viewerIdx, s, ai).ok) expCount++;
+      }
+    }
+    techCount = TECHS.filter(t => checkResearch(state, viewerIdx, t.id, 'standard').ok).length;
+    tradeCount = state.activeContracts.filter(cid => checkTrade(state, viewerIdx, cid).ok).length;
+  }
+  const mfgOk = canAct && checkManufacture(state, viewerIdx).ok;
+  const retOk = canAct && checkRetrieve(state, viewerIdx).ok;
+  const nomOk = canAct && checkNominate(state, viewerIdx).ok;
+
+  const items = [
+    { id: 'colonize',    name: '殖民', stripe: '#22c55e', ready: colCount > 0,   badge: colCount > 0 ? `${colCount}星` : '不可', sub: `${iconImgHtml('credits', 14, '金幣')}1+ 建據點` },
+    { id: 'upgrade',     name: '發展', stripe: '#eab308', ready: upgCount > 0,   badge: upgCount > 0 ? `${upgCount}星` : '不可', sub: `${iconImgHtml('credits', 14, '金幣')}5 升星港` },
+    { id: 'explore',     name: '探索', stripe: '#ef4444', ready: expCount > 0,   badge: expCount > 0 ? `${expCount}點` : '不可', sub: `${iconImgHtml('fleet', 14, '艦隊')}1 探異象` },
+    { id: 'research',    name: '研發', stripe: '#38bdf8', ready: techCount > 0,  badge: techCount > 0 ? `${techCount}項` : '不可', sub: `${iconImgHtml('tech', 14, '科技')}放大九宮格` },
+    { id: 'trade',       name: '貿易', stripe: '#3b82f6', ready: tradeCount > 0, badge: tradeCount > 0 ? `${tradeCount}約` : '不可', sub: `執行貿易合約` },
+    { id: 'manufacture', name: '製造', stripe: '#f97316', ready: mfgOk,          badge: mfgOk ? '可執行' : '不可', sub: `${iconImgHtml('credits', 14, '金幣')}2/艘➜多艘` },
+    { id: 'retrieve',    name: '考古', stripe: '#10b981', ready: retOk,          badge: retOk ? '可執行' : '不可', sub: `${iconImgHtml('credits', 14, '金幣')}3${iconImgHtml('research', 14, '發現')}1➜${iconImgHtml('relics', 14, '文物')}1` },
+    { id: 'nominate',    name: '提名', stripe: '#a855f7', ready: nomOk,          badge: nomOk ? '可執行' : '不可', sub: `${iconImgHtml('influence', 14, '影響')}3➜${iconImgHtml('prestige', 14, '聲望')}3~4` },
+    { id: 'supply',      name: '拾荒', stripe: '#78716c', ready: canAct,         badge: canAct ? '免費' : '不可', sub: `免費➜${iconImgHtml('credits', 14, '金幣')}2${iconImgHtml('fleet', 14, '艦隊')}1` },
+  ];
+
+  return `
+    <section class="panel rounded-xl p-2.5" id="nine-action-board">
+      <div class="flex items-center justify-between gap-2 mb-2">
+        <h3 class="text-xs font-black text-amber-300 m-0">九大行動選擇（每回合選 1 項，消耗 1 AP）</h3>
+        <span class="text-[11px] font-bold text-emerald-300">${canAct ? `可用 AP：${state.players[viewerIdx].ap}` : '待機中'}</span>
+      </div>
+      <div class="aog-nine-grid">
+        ${items.map(it => `
+          <button type="button" class="aog-nine-btn ${it.ready ? 'is-ready' : 'is-dim'}" data-nine-action="${it.id}">
+            <div class="flex items-center justify-between gap-1 w-full">
+              <span class="aog-action-pill" style="--pill-stripe:${it.stripe};font-size:0.95rem;padding:0.16rem 0.52rem;letter-spacing:0.04em">${it.name}</span>
+              <span class="text-xs font-black px-1.5 py-0.5 rounded ${it.ready ? 'bg-emerald-700 text-white' : 'bg-stone-700/70 text-stone-200'}">${it.badge}</span>
+            </div>
+            <div class="text-[12.5px] font-bold text-stone-900 flex items-center gap-1 flex-wrap leading-snug mt-0.5">${it.sub}</div>
+          </button>
+        `).join('')}
+      </div>
+    </section>
+  `;
+}
+
+function renderGalacticCongressBoard(state, viewerIdx, isActiveHuman, defaultOpen = false) {
+  const slots = state.congressSlots || [];
+  const pCount = state.players.length;
+  const occupiedCount = slots.filter(s => s.owner !== null).length;
+  return `
+    <details id="section-congress-board" class="panel rounded-xl p-2.5" ${defaultOpen ? 'open' : ''}>
+      <summary class="cursor-pointer list-none flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="aog-action-pill" style="--pill-stripe:#a855f7">銀河議會 · 提名</span>
+          <span class="text-xs font-extrabold text-amber-200 inline-flex items-center gap-1">
+            ×${iconImgHtml('influence', 14, '影響力')}3
+          </span>
+        </div>
+        <span class="text-xs text-slate-300">已佔 ${occupiedCount}/${slots.filter(s => pCount >= s.minPlayers).length} 席 · 展開／收合 ▾</span>
+      </summary>
+      <div class="mt-2.5">
+      <div class="grid grid-cols-5 gap-1.5">
+        ${slots.map(s => {
+          const lockedByCount = pCount < s.minPlayers;
+          const owner = s.owner !== null ? state.players[s.owner] : null;
+          const chk = (!lockedByCount && !owner && isActiveHuman && state.phase === 'action')
+            ? checkNominate(state, viewerIdx, s.index)
+            : { ok: false };
+          return `
+            <button type="button" data-inspect-congress="${s.index}"
+              class="rounded-xl p-2 flex flex-col items-center justify-between gap-1 border text-center transition ${
+                lockedByCount
+                  ? 'bg-slate-950/60 border-slate-800 opacity-45 cursor-not-allowed'
+                  : owner
+                    ? 'bg-slate-900/90 border-slate-600'
+                    : chk.ok
+                      ? 'bg-gradient-to-b from-amber-100/90 to-amber-200/80 border-emerald-400 text-slate-900 shadow cursor-pointer hover:scale-[1.03]'
+                      : 'bg-gradient-to-b from-stone-200/80 to-stone-300/75 border-amber-700/45 text-slate-900 opacity-80 cursor-pointer'
+              }">
+              <span class="text-[9.5px] font-black ${lockedByCount ? 'text-slate-400' : owner ? 'text-slate-300' : 'text-stone-700'}">
+                ${s.minPlayers > 1 ? `${s.minPlayers}+` : '常駐'}
+              </span>
+              <div class="w-8 h-8 rounded-lg flex items-center justify-center border ${
+                lockedByCount
+                  ? 'bg-slate-800 border-slate-700 text-slate-500 text-xs'
+                  : owner
+                    ? 'border-white/50 shadow'
+                    : 'bg-purple-400/45 border-purple-700/50 text-purple-950 text-sm'
+              }" style="${owner ? `background:${owner.colorHex}` : ''}">
+                ${lockedByCount ? '✕' : owner ? '■' : '🤝'}
+              </div>
+              <span class="text-[10px] font-black ${owner || lockedByCount ? 'text-slate-300' : 'text-stone-700'}">▾</span>
+              <div class="inline-flex items-center gap-0.5 font-black text-xs ${owner || lockedByCount ? 'text-amber-200' : 'text-purple-950'}">
+                ${iconImgHtml('prestige', 15, '聲望')}<span>${s.reward}</span>
+              </div>
+            </button>
+          `;
+        }).join('')}
+      </div>
+      </div>
+    </details>
+  `;
+}
+
+function renderTradeContractsBlock(state, viewerIdx, isActiveHuman) {
+  const stripeColors = ['#f97316', '#22c55e', '#3b82f6', '#a855f7', '#eab308'];
+  return `
+    <div class="grid grid-cols-3 gap-1.5">
+      ${state.activeContracts.map((cid, idx) => {
+        const c = getContractById(cid);
+        const chk = isActiveHuman && state.phase === 'action' ? checkTrade(state, viewerIdx, cid) : { ok: false };
+        const stripe = stripeColors[idx % stripeColors.length];
+        return `
+          <button type="button" class="aog-trade-tile aog-trade-tile-mini ${chk.ok ? '' : 'is-locked'}" data-inspect-trade="${cid}">
+            <div class="flex items-center justify-between gap-1">
+              <span class="aog-action-pill" style="--pill-stripe:${stripe}">${esc(c.name.slice(0, 4))}</span>
+              ${chk.ok ? '<span class="w-2 h-2 rounded-full bg-emerald-600 shrink-0" title="可執行"></span>' : ''}
+            </div>
+            <div class="aog-trade-tray">
+              <div class="text-[11px] font-extrabold text-rose-800 flex items-center gap-1 flex-wrap">
+                <span class="text-rose-700 font-black">×</span>${formatBundleHtml(c.cost)}
+              </div>
+              <div class="text-[11px] font-black text-slate-900 flex items-center gap-1 flex-wrap">
+                <span class="text-emerald-800">➜</span>${formatBundleHtml(c.gain)}
+              </div>
+              ${(() => {
+                const slot = state.tradeSlots ? state.tradeSlots[idx] : null;
+                if (!slot) return '';
+                const transferMeta = [
+                  { label: '← 製造轉移', key: 'manufacture' },
+                  { label: '← 考古轉移', key: 'retrieve' },
+                  { label: '← 拾荒轉移', key: 'supply' },
+                ][idx] || { label: '', key: '' };
+                const pendingCnt = (state.pendingTransferCubes && transferMeta.key) ? (state.pendingTransferCubes[transferMeta.key]?.length || 0) : 0;
+                if (slot.isInfinite) {
+                  return '<div class="mt-1 pt-1 border-t border-amber-900/20 flex items-center justify-between text-[10px] font-black text-amber-900"><span>🌟 黃金時代 ∞</span></div>';
+                }
+                const cubesHtml = Array.from({ length: slot.capacity }, (_, ci) => {
+                  const seat = slot.cubes[ci];
+                  const srcLbl = slot.cubeSources?.[ci] || '貿易';
+                  if (seat !== undefined) {
+                    const owner = state.players[seat];
+                    return `<span class="inline-block w-3 h-3 rounded-sm border border-black/40" style="background:${owner.colorHex}" title="${esc(owner.name)}（${srcLbl}）"></span>`;
+                  }
+                  return '<span class="inline-block w-3 h-3 rounded-sm bg-stone-400/50 border border-stone-700/40"></span>';
+                }).join('');
+                return `<div class="mt-1 pt-1 border-t border-amber-900/20 flex flex-wrap items-center justify-between gap-1 text-[10px] font-bold text-stone-800">
+                  <span class="inline-flex items-center gap-1">${cubesHtml} <span>${slot.cubes.length}/${slot.capacity}</span></span>
+                  <span class="text-[9.5px] px-1 rounded bg-amber-900/15 text-amber-950 font-black whitespace-nowrap">${transferMeta.label}${pendingCnt > 0 ? `(+${pendingCnt})` : ''}</span>
+                </div>`;
+              })()}
+            </div>
+          </button>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
+export function renderLogList(state) {
+  return `
+    <ol class="space-y-1.5 max-h-64 overflow-y-auto pr-1 text-xs m-0 p-0 list-none">
+      ${state.log.map(item => `
+        <li class="rounded-lg bg-slate-950/75 border border-slate-800/90 px-2.5 py-1.5 leading-snug">
+          <div class="flex items-center justify-between gap-2 mb-0.5">
+            <span class="font-extrabold" style="color:${item.colorHex}">${esc(item.actor)}</span>
+            <span class="text-[10px] text-slate-400">${item.round ? `第 ${item.round} 紀元` : '開局'}</span>
+          </div>
+          <div class="text-slate-200">${esc(item.text)}</div>
+        </li>
+      `).join('')}
+    </ol>
+  `;
+}
+
+// --- Main Board Render ---
+
+export function renderGameBoard(container, state, uiState, handlers) {
+  if (state.phase === 'finished') {
+    renderGameOverView(container, state, handlers);
+    return;
+  }
+
+  const activeP = state.players[state.activePlayerIdx];
+  const isHandoffLocked = state.pendingHandoffPlayerIdx !== null;
+  const isActiveHuman = !activeP.isAI && !isHandoffLocked;
+
+  // Determine whose perspective we show in the main player area:
+  // If active is human (and not locked), show activeP; if AI is acting, show lastHumanViewerIdx (public/own) or activeP public info
+  const viewerIdx = isActiveHuman
+    ? activeP.seat
+    : (state.lastHumanViewerIdx >= 0 ? state.lastHumanViewerIdx : 0);
+  const viewerP = state.players[viewerIdx];
+  const showViewerPrivateHand = !isHandoffLocked && !viewerP.isAI && (state.players.filter(p => !p.isAI).length === 1 || activeP.seat === viewerIdx);
+
+  // Inspected player in right sidebar (wide mode)
+  let inspectSeat = uiState.inspectedSeat;
+  if (inspectSeat === null || inspectSeat === undefined || inspectSeat >= state.players.length) {
+    const other = state.players.find(p => p.seat !== viewerIdx);
+    inspectSeat = other ? other.seat : 0;
+  }
+  const inspectedP = state.players[inspectSeat];
+
+  const otherPlayers = state.players.filter(p => p.seat !== viewerIdx);
+  const liveScores = computeScoring(state);
+  const viewerScore = liveScores.find(r => r.seat === viewerP.seat)?.total ?? 0;
+
+  // Draft Banner if in draft phase (Step 1: 7-card Mulligan up to 3 discards -> Step 2: Pick 1 Chief)
+  const mulliganSet = uiState.mulliganSelection || [];
+  const draftBanner = state.phase === 'draft' ? `
+    <div class="panel-elevated rounded-xl p-3 border-amber-400/60">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div class="text-xs font-extrabold text-amber-300">
+            開局準備（${state.players.filter(p => p.draftDone).length}/${state.players.length} 已完成）
+            ${!activeP.isAI ? (!activeP.mulliganDone ? ' · 步驟 1/2：重調手牌' : ' · 步驟 2/2：選定首席陣營') : ''}
+          </div>
+          <div class="text-sm font-bold text-white mt-0.5">
+            ${activeP.isAI
+              ? `🤖 ${esc(activeP.name)}（${AI_DIFFICULTIES[activeP.difficulty].name}）正在進行開局重調與選首席…`
+              : (!activeP.mulliganDone
+                ? `「${esc(activeP.name)}」已抽 7 張：可勾選最多 3 張棄牌重抽（已選 ${mulliganSet.length}/3），點卡面可先預覽！`
+                : `請「${esc(activeP.name)}」從 7 張手牌中點擊 1 張確認成為首席陣營（餘 6 張留作手牌）！`)}
+          </div>
+        </div>
+        ${isActiveHuman && !activeP.mulliganDone ? `
+          <div class="flex gap-2 shrink-0">
+            <button id="btn-confirm-mulligan" type="button" class="btn-primary rounded-lg px-3.5 py-2 text-xs">
+              ${mulliganSet.length > 0 ? `棄置 ${mulliganSet.length} 張並補滿 7 張` : '不棄牌，直接選首席'}
+            </button>
+          </div>
+        ` : ''}
+      </div>
+      ${isActiveHuman ? `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3">
+          ${activeP.hand.map(fid => {
+            const f = getFactionById(fid);
+            const ideo = IDEOLOGIES[f.ideology];
+            const pt = PLANET_TYPES[f.planet];
+            const isMarked = mulliganSet.includes(fid);
+            if (!activeP.mulliganDone) {
+              return `
+                <div class="game-card flex items-center gap-2.5 ${isMarked ? 'border-rose-400 bg-rose-950/45' : 'border-amber-400/45'}">
+                  <button type="button" class="flex items-center gap-2.5 min-w-0 flex-1 text-left bg-transparent border-0 p-0 cursor-pointer" data-inspect-faction="hand:${activeP.seat}:${fid}">
+                    ${factionArtHtml(f, 48)}
+                    <div class="min-w-0 flex-1">
+                      <div class="text-xs font-black text-white truncate">${esc(f.name)}</div>
+                      <div class="flex flex-wrap items-center gap-1 mt-0.5">
+                        <span class="text-[11px] text-cyan-200">${ideologyImgHtml(f.ideology, 14)} ${ideo.name}</span>
+                        <span class="adapt-planet-pill">${planetSvg(f.planet, 13)} ${pt.name}</span>
+                      </div>
+                      <div class="text-[10.5px] text-amber-200 mt-0.5">登場：${formatBundle(f.debut)}</div>
+                    </div>
+                  </button>
+                  <button type="button" data-toggle-mulligan="${fid}"
+                    class="px-2.5 py-1.5 rounded-lg text-[11px] font-black shrink-0 border ${isMarked ? 'bg-rose-500 text-white border-rose-300' : 'bg-slate-900 text-slate-200 border-slate-600'}">
+                    ${isMarked ? '✓ 棄換' : '換掉'}
+                  </button>
+                </div>
+              `;
+            }
+            return `
+              <button type="button" class="game-card flex items-center gap-2.5 border-amber-400/45" data-inspect-faction="draft:${activeP.seat}:${fid}">
+                ${factionArtHtml(f, 52)}
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="text-sm font-black text-white">${esc(f.name)}</span>
+                    <span class="text-[11px] font-bold text-amber-300">點卡預覽</span>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5 mt-1"><span class="text-xs text-cyan-200">${ideologyImgHtml(f.ideology, 15)} ${ideo.name}</span><span class="adapt-planet-pill">${planetSvg(f.planet, 15)} 適應星球：${pt.name}</span></div>
+                  <div class="text-[11px] text-slate-300 mt-0.5">登場：${formatBundle(f.debut)}</div>
+                </div>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      ` : ''}
+    </div>
+  ` : '';
+
+  // AI acting status bar
+  const aiStatusBar = activeP.isAI ? `
+    <div class="ai-thinking-badge rounded-xl px-3 py-2 bg-cyan-950/90 border border-cyan-400/65 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="seat-dot" style="background:${activeP.colorHex};color:${activeP.colorHex}"></span>
+        <span class="text-xs sm:text-sm font-extrabold text-cyan-200 truncate">
+          🤖 目前行動：${esc(activeP.name)}（AI · ${AI_DIFFICULTIES[activeP.difficulty].name}）思考決策中…
+        </span>
+      </div>
+      <span class="text-[11px] font-bold text-amber-300 shrink-0">AP ${activeP.ap}/3</span>
+    </div>
+  ` : '';
+
+  // Mobile expandable other players bar
+  const mobileOtherPlayers = `
+    <details class="compact-only panel rounded-xl p-2.5" ${uiState.mobileOthersOpen ? 'open' : ''} id="mobile-others-details">
+      <summary class="cursor-pointer list-none flex items-center justify-between gap-2">
+        <span class="text-xs font-extrabold text-sky-300">其他玩家公開資訊（${otherPlayers.length} 位）</span>
+        <span class="text-[11px] text-slate-300">點此展開／收合 ▾</span>
+      </summary>
+      <div class="mt-2.5 space-y-2">
+        ${otherPlayers.map(op => {
+          const cnt = getPlayerOutpostCounts(state, op.seat);
+          return `
+            <div class="rounded-lg bg-slate-950/75 border border-slate-700/70 p-2">
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="seat-dot" style="background:${op.colorHex};color:${op.colorHex}"></span>
+                  <span class="text-xs font-black text-white truncate">${esc(op.name)}</span>
+                  ${op.isAI ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-amber-400/20 text-amber-200 font-bold">AI·${AI_DIFFICULTIES[op.difficulty].name}</span>` : ''}
+                  ${op.seat === state.activePlayerIdx ? '<span class="text-[10px] px-1.5 rounded bg-cyan-400/25 text-cyan-200 font-bold">行動中</span>' : ''}
+                </div>
+                <span class="text-[11px] font-bold text-amber-300 shrink-0">★${op.prestige} · 據點${cnt.outposts} 星港${cnt.starports} · AP ${op.ap}</span>
+              </div>
+              ${renderResourcePills(op, true)}
+              <div class="mt-1.5 flex flex-wrap items-center gap-1">
+                ${op.alliance.map(fid => {
+                  const f = getFactionById(fid);
+                  return `<button type="button" data-inspect-faction="alliance:${op.seat}:${fid}" class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-950 border border-indigo-400/40 text-indigo-200 font-bold">${esc(f.name)}</button>`;
+                }).join('') || '<span class="text-[10px] text-slate-500">尚未入盟</span>'}
+                ${op.alliance.length ? `<button type="button" data-open-faction-gallery="alliance:${op.seat}" class="text-[10px] px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-400/60 text-amber-200 font-black">🔍 全部聯盟</button>` : ''}
+              </div>
+              <button type="button" data-open-tech-modal="${op.seat}" class="mt-1.5 w-full rounded-lg bg-slate-900/80 border border-emerald-500/45 px-2 py-1.5 flex items-center justify-between text-[11px] font-bold text-emerald-300 cursor-pointer">
+                <span>⬡ 已研發科技（${op.techs.length}/9）</span>
+                <span class="text-sky-300">🔍 放大九宮格</span>
+              </button>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </details>
+  `;
+
+  // Mobile expandable tabs (Factions / Tech / Standings)
+  const mTab = uiState.mobileTab || 'factions';
+
+  // Build 4-Phase Stepper + Explicit Phase Pause Confirmation Panels
+  const phaseStepIdx = state.phase === 'production' ? 0
+    : state.phase === 'action' ? 1
+    : (state.phase === 'war_conquer' || state.phase === 'war_summary') ? 2
+    : state.phase === 'galactic_summary' ? 3 : -1;
+
+  const phaseStepperHtml = state.phase !== 'draft' ? `
+    <div class="phase-stepper" aria-label="紀元四大階段">
+      <div class="phase-step ${phaseStepIdx === 0 ? 'is-active' : ''}">① 生產階段</div>
+      <div class="phase-step ${phaseStepIdx === 1 ? 'is-active' : ''}">② 行動階段</div>
+      <div class="phase-step is-war ${phaseStepIdx === 2 ? 'is-active' : ''}">③ 戰爭階段</div>
+      <div class="phase-step ${phaseStepIdx === 3 ? 'is-active' : ''}">④ 星際階段</div>
+    </div>
+  ` : '';
+
+  // Opponent latest action broadcast bar (so player never misses what opponent just did)
+  const latestOppLog = state.log.find(l => l.actor !== '系統' && l.actor !== viewerP.name && l.round === state.round);
+  const oppBroadcastHtml = (state.phase === 'action' && latestOppLog) ? `
+    <div class="rounded-lg px-3 py-1.5 bg-indigo-950/85 border border-indigo-400/55 flex items-center justify-between gap-2 text-xs">
+      <div class="min-w-0 flex items-center gap-1.5">
+        <span class="px-1.5 py-0.5 rounded bg-indigo-500/30 text-indigo-200 font-black text-[10px] shrink-0">對手動態</span>
+        <span class="font-extrabold shrink-0" style="color:${latestOppLog.colorHex}">${esc(latestOppLog.actor)}</span>
+        <span class="text-slate-100 truncate">${esc(latestOppLog.text)}</span>
+      </div>
+    </div>
+  ` : '';
+
+  // Phase Pause Panels (Production / War Summary / Galactic + Golden Age Summary)
+  let phasePausePanel = '';
+  const rep = state.phaseReport;
+  if (state.phase === 'production' && rep && rep.type === 'production') {
+    phasePausePanel = `
+      <section class="panel-elevated rounded-xl p-3.5 border-amber-400/80 bg-amber-950/35 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-black text-amber-300">① 第 ${rep.round} 紀元 · 生產階段（時間已暫停）</div>
+            <div class="text-sm font-black text-white mt-0.5">領取本紀元行動點與金幣，並可於現在免費部署角色卡！</div>
+          </div>
+          <button id="btn-confirm-production" type="button" class="btn-primary rounded-xl px-4 py-2 text-xs font-black shrink-0">
+            ✅ 確定生產完成，進入行動階段 ▶
+          </button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+          ${rep.items.map(it => `
+            <div class="rounded-lg bg-slate-950/80 border border-slate-700/70 px-2.5 py-1.5 text-xs flex items-center justify-between gap-2">
+              <span class="font-black" style="color:${it.colorHex}">${esc(it.name)}</span>
+              <span class="text-slate-200 font-bold">
+                +${it.ap} AP${it.bonusAp > 0 ? ` <span class="text-amber-300">(🌟黃金+${it.bonusAp})</span>` : ''} · +${it.creditGain} 金幣${it.industryDecayed ? ' · 產能-1' : ''}${esc(it.extraNote)}
+              </span>
+            </div>
+          `).join('')}
+        </div>
+        <div class="flex flex-wrap items-center gap-2 pt-0.5">
+          <button type="button" data-open-faction-gallery="hand:${viewerP.seat}" class="btn-secondary rounded-xl px-3.5 py-2 text-xs border-cyan-400/65 text-cyan-200 hover:bg-cyan-500/20">
+            🃏 招募角色（檢視私人手牌）
+          </button>
+        </div>
+      </section>
+    `;
+  } else if (state.phase === 'war_summary' && rep && rep.type === 'war') {
+    phasePausePanel = `
+      <section class="panel-elevated rounded-xl p-3.5 border-rose-400/85 bg-rose-950/55 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-black text-rose-300">③ 第 ${rep.round} 紀元 · 戰爭階段結算（時間已暫停）</div>
+            <div class="text-sm font-black text-white mt-0.5">比較艦隊數（平手比軍力）並結算戰爭聲望與霸主佔領</div>
+          </div>
+          <button id="btn-confirm-war" type="button" class="btn-primary rounded-xl px-4 py-2 text-xs font-black shrink-0">
+            確定，進入星際階段 ▶
+          </button>
+        </div>
+        <div class="space-y-1">
+          ${rep.ranked.map((r, i) => `
+            <div class="rounded-lg bg-slate-950/85 border border-slate-700/70 px-3 py-1.5 text-xs flex items-center justify-between gap-2">
+              <span class="font-black" style="color:${r.colorHex}">#${i + 1} ${esc(r.name)}</span>
+              <span class="inline-flex items-center gap-2 text-slate-200 font-bold">
+                <span>${iconImgHtml('fleet', 13, '艦隊')} ${r.fleet}</span>
+                <span>${iconImgHtml('power', 13, '軍力')} ${r.power}</span>
+                ${r.reward > 0 ? `<span class="px-1.5 py-0.5 rounded bg-purple-500/30 text-purple-200">+${r.reward} 聲望</span>` : '<span class="text-slate-400">+0</span>'}
+              </span>
+            </div>
+          `).join('')}
+        </div>
+        ${rep.conquerNote ? `<div class="rounded-lg bg-rose-900/60 border border-rose-400/60 px-3 py-2 text-xs font-bold text-rose-100">${esc(rep.conquerNote)}</div>` : '<div class="text-xs text-slate-300">本輪無可佔領之敵方星球或平手未產生唯一霸主。</div>'}
+      </section>
+    `;
+  } else if (state.phase === 'galactic_summary' && rep && rep.type === 'galactic') {
+    phasePausePanel = `
+      <section class="panel-elevated rounded-xl p-3.5 border-cyan-400/80 bg-indigo-950/60 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-black text-cyan-300">④ 第 ${rep.completedRound} 紀元 · 星際階段結算（時間已暫停）</div>
+            <div class="text-sm font-black text-white mt-0.5">戰艦留存、貿易格轉移、黃金時代與星域推進</div>
+          </div>
+          <button id="btn-confirm-galactic" type="button" class="btn-primary rounded-xl px-4 py-2 text-xs font-black shrink-0">
+            確定，進入第 ${rep.nextRound} 紀元（生產階段）▶
+          </button>
+        </div>
+        ${rep.goldenAges.length ? `
+          <div class="rounded-xl p-3 bg-gradient-to-r from-amber-500/30 to-yellow-500/20 border-2 border-amber-300 shadow-lg space-y-1">
+            <div class="text-sm font-black text-amber-200">🌟 黃金時代正式啟動！</div>
+            ${rep.goldenAges.map(g => `
+              <div class="text-xs text-white font-bold">
+                「${esc(g.contractName)}」格數填滿翻面為 ∞ 無限格！下紀元退還行動點：
+                ${g.returns.map(rt => `<span style="color:${rt.colorHex}">${esc(rt.name)} +${rt.ap} AP${rt.detail ? `（${esc(rt.detail)}）` : ''}</span>`).join('、') || '無'}
+              </div>
+            `).join('')}
+          </div>
+        ` : `<div class="text-xs text-slate-300">本紀元尚無貿易卡填滿黃金時代格數${rep.transferred.length ? `（已轉移方塊：${rep.transferred.map(t => `${t.from}→${t.to} +${t.count}`).join('、')}）` : ''}。</div>`}
+        ${rep.retired.length ? `
+          <div class="rounded-lg bg-slate-950/80 border border-slate-700/70 px-3 py-2 text-xs text-slate-200">
+            <strong class="text-rose-300">戰艦留存上限：</strong>
+            ${rep.retired.map(rt => `${esc(rt.name)} 退役 ${rt.lost} 艘（留存上限 ${rt.keepLimit}）`).join('；')}
+          </div>
+        ` : ''}
+        ${rep.revealedSystem ? `
+          <div class="rounded-lg bg-teal-950/70 border border-teal-400/55 px-3 py-2 text-xs font-bold text-teal-200">
+            🚀 星際艦隊推進至第 ${rep.revealedSystem.fleetPos} 星系，新星系「${esc(rep.revealedSystem.code)} ${esc(rep.revealedSystem.name)}」已翻開揭露！
+          </div>
+        ` : ''}
+        <div class="text-xs text-slate-300">
+          下紀元行動順位（依聲望高至低）：${rep.nextTurnOrder.map((p, i) => `<strong style="color:${p.colorHex}">${i + 1}. ${esc(p.name)}(${p.prestige})</strong>`).join(' → ')}
+        </div>
+      </section>
+    `;
+  }
+
+  const vCounts = getPlayerOutpostCounts(state, viewerP.seat);
+  const desktopTopHudHtml = `
+    <section class="desktop-top-hud" aria-label="我方資源狀態列">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="seat-dot" style="background:${viewerP.colorHex};color:${viewerP.colorHex}"></span>
+          <span class="text-sm font-black text-white whitespace-nowrap">${esc(viewerP.name)}</span>
+          <span class="text-xs font-bold text-slate-300 whitespace-nowrap">
+            ${state.phase === 'draft' ? '開局選陣營' : `第 ${state.round}/${state.totalRounds} 紀元`} · 據點 ${vCounts.outposts} · 星港 ${vCounts.starports}
+          </span>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" data-inspect-resource="prestige" class="vp-total-badge cursor-pointer" title="點此放大檢視 0–19 聲望軌圖板">
+            ${iconImgHtml("prestige", 15, "聲望")} <span>聲望</span> <strong class="tabular-nums text-sm">${viewerP.prestige}</strong>
+          </button>
+          <button type="button" data-inspect-resource="ap" class="px-2 py-1 rounded-lg bg-amber-400/20 border border-amber-400/60 text-xs font-black text-amber-200 cursor-pointer">
+            ${iconImgHtml("ap", 13, "AP")} AP ${viewerP.ap}${viewerP.ap > 3 ? " 🌟" : ""}
+          </button>
+          <button type="button" data-open-war-modal="1" class="px-2 py-1 rounded-lg bg-rose-500/25 border border-rose-400/65 text-xs font-black text-rose-200 cursor-pointer hover:bg-rose-500/40">
+            ⚔️ 戰爭
+          </button>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 flex-wrap">
+        ${renderResourcePills(viewerP, true, true, ['prestige'])}
+      </div>
+    </section>
+  `;
+
+  container.innerHTML = `
+    <div class="game-grid">
+      <!-- LEFT COLUMN (Pinned Top-Left Player Resources + Factions + Collapsible Tech) -->
+      <aside class="col-sticky left-col-wrap flex flex-col gap-2">
+        <section class="panel rounded-xl p-2.5 mobile-sticky-hud" id="player-hud-card">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="seat-dot" style="background:${viewerP.colorHex};color:${viewerP.colorHex}"></span>
+              <span class="text-sm font-black text-white truncate">${esc(viewerP.name)}</span>
+            </div>
+            <span class="text-[11px] font-bold text-slate-300 shrink-0">
+              ${state.phase === 'draft' ? '開局' : `R${state.round}/${state.totalRounds}`} · 據點${vCounts.outposts} 星港${vCounts.starports}
+            </span>
+          </div>
+          <div class="flex items-center gap-1.5 mb-2">
+            <button type="button" data-inspect-resource="prestige" class="vp-total-badge flex-1 justify-center cursor-pointer active:scale-95 transition" title="點此放大檢視 0–19 聲望軌圖板">
+              ${iconImgHtml("prestige", 15, "聲望")} <span>聲望</span> <strong class="tabular-nums text-sm">${viewerP.prestige}</strong>
+            </button>
+            <button type="button" data-inspect-resource="ap" class="px-2.5 py-1 rounded-lg bg-amber-400/20 border border-amber-400/60 text-xs font-black text-amber-200 shrink-0 cursor-pointer hover:border-amber-300">
+              ${iconImgHtml("ap", 13, "AP")} AP ${viewerP.ap}${viewerP.ap > 3 ? " 🌟" : ""}
+            </button>
+            <button type="button" data-open-war-modal="1" class="px-2.5 py-1 rounded-lg bg-rose-500/25 border border-rose-400/65 text-xs font-black text-rose-200 shrink-0 cursor-pointer hover:bg-rose-500/40" title="查看目前戰爭階段戰力排行與佔領規則">
+              ⚔️ 戰爭
+            </button>
+          </div>
+          ${renderResourcePills(viewerP, true, true, ['prestige'])}
+          <div class="compact-only hud-quick-dock" aria-label="快捷功能列">
+            <button type="button" data-dock-open="congress" class="hud-dock-btn">🏛️ 議會提名</button>
+            <button type="button" data-dock-open="mycards" class="hud-dock-btn">🃏 我方角色</button>
+            <button type="button" data-dock-open="opponents" class="hud-dock-btn">👥 對手資訊</button>
+            <button type="button" data-dock-open="log" class="hud-dock-btn">📜 遊玩紀錄</button>
+          </div>
+        </section>
+
+        ${mobileOtherPlayers}
+
+        <!-- Desktop-only Left Column Factions & Tech -->
+        <section class="wide-only panel rounded-xl p-3">
+          ${renderPlayerFactionsBlock(state, viewerP, showViewerPrivateHand, isActiveHuman)}
+        </section>
+
+        <section id="section-tech-tree-wide" class="wide-only panel rounded-xl p-2.5">
+          <button type="button" data-open-tech-modal="${viewerP.seat}" class="w-full flex items-center justify-between gap-2 bg-transparent border-0 p-0 cursor-pointer text-left">
+            <span class="text-xs font-extrabold text-amber-300">⬡ 星際科技樹（${viewerP.techs.length}/9）</span>
+            <span class="px-2 py-0.5 rounded bg-sky-500/20 border border-sky-400/60 text-[11px] text-sky-200 font-bold">🔍 放大九宮格</span>
+          </button>
+        </section>
+      </aside>
+
+      <!-- CENTER COLUMN (Phase Stepper, Pause Panels, Galaxy Map, Trade Contracts) -->
+      <main class="min-w-0 flex flex-col gap-2.5">
+        ${phaseStepperHtml}
+        ${phasePausePanel}
+        ${aiStatusBar}
+        ${oppBroadcastHtml}
+        ${draftBanner}
+
+        <!-- Public Prestige Track & War Phase Preview Box -->
+        <section class="compact-only panel rounded-xl px-3 py-2 flex flex-col gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <button type="button" data-inspect-resource="prestige" class="inline-flex items-center gap-1.5 flex-wrap bg-transparent border-0 p-0 cursor-pointer text-left" title="點此放大檢視官方 0–19 聲望軌">
+              <span class="inline-flex items-center gap-1 text-xs font-extrabold text-purple-300 mr-0.5">${iconImgHtml('prestige', 15, '聲望')} 聲望軌</span>
+              ${[...state.players].sort((a,b) => b.prestige - a.prestige || a.seat - b.seat).map(p => `
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-950/85 border" style="border-color:${p.colorBorder};color:${p.colorHex}">
+                  <span class="seat-dot" style="width:0.5rem;height:0.5rem;background:${p.colorHex};color:${p.colorHex}"></span>
+                  <span>${esc(p.name.slice(0, 5))}</span>
+                  <strong class="text-white tabular-nums">${p.prestige}</strong>
+                </span>
+              `).join('')}
+            </button>
+            <div class="flex items-center gap-1 text-[11px] font-bold">
+              <span class="text-slate-400 mr-0.5">紀元：</span>
+              ${[1,2,3,4,5].map(r => `
+                <span class="px-1.5 py-0.5 rounded ${state.round === r ? 'bg-amber-400 text-slate-950 font-black' : state.round > r ? 'bg-slate-800 text-slate-400' : 'bg-slate-900 text-slate-300 border border-slate-700'}">
+                  R${r}${r >= 2 ? '⚔' : ''}
+                </span>
+              `).join('')}
+            </div>
+          </div>
+
+          ${(() => {
+            const warRank = getWarRanking(state);
+            const leader = warRank[0];
+            return `
+              <button type="button" id="btn-war-preview" class="w-full rounded-lg bg-rose-950/55 hover:bg-rose-950/80 border border-rose-500/45 px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-left cursor-pointer transition">
+                <div class="flex items-center gap-2 flex-wrap text-xs">
+                  <span class="font-black text-rose-300">⚔️ 戰爭階段戰力預覽</span>
+                  <span class="text-slate-200 text-[11px]">
+                    ${state.round === 1 ? '首輪跳過戰爭（R2–R5 結算）' : `目前領先：<strong style="color:${leader.colorHex}">${esc(leader.name)}</strong>（${iconImgHtml('fleet', 12, '艦隊')}${leader.fleet} · ${iconImgHtml('power', 12, '軍力')}${leader.power}）`}
+                  </span>
+                </div>
+                <span class="text-[11px] font-bold text-amber-300 shrink-0">點此看全體戰力與戰爭規則 ▸</span>
+              </button>
+            `;
+          })()}
+        </section>
+
+        ${state.phase === 'war_conquer' && isActiveHuman ? (() => {
+          const targets = getConquerableTargets(state, activeP.seat);
+          return `
+            <section class="panel-elevated rounded-xl p-3 border-rose-400/80 bg-rose-950/60">
+              <div class="text-xs font-black text-rose-300">③ 第 ${state.round} 紀元戰爭階段 · 唯一霸主佔領決策（時間已暫停）</div>
+              ${state.phaseReport && state.phaseReport.type === 'war' ? `
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-1 my-2">
+                  ${state.phaseReport.ranked.map((r, i) => `
+                    <div class="rounded bg-slate-950/80 border border-slate-700/70 px-2.5 py-1 text-xs flex items-center justify-between">
+                      <span class="font-black" style="color:${r.colorHex}">#${i + 1} ${esc(r.name)}</span>
+                      <span class="text-slate-200 font-bold">${iconImgHtml('fleet', 12, '艦隊')}${r.fleet} · ${iconImgHtml('power', 12, '軍力')}${r.power}${r.reward > 0 ? ` <span class="text-purple-300">+${r.reward}聲望</span>` : ''}</span>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : ''}
+              <p class="text-xs text-slate-100 mt-1 mb-2.5">你是本輪唯一戰爭霸主「<strong>${esc(activeP.name)}</strong>」！可選擇消耗 1 艘戰艦佔領下方 1 顆可達敵方星球（原持有者失去該星分數），或跳過保留戰艦。</p>
+              <div class="flex flex-wrap gap-2">
+                ${targets.map(t => {
+                  const pt = PLANET_TYPES[t.planetType];
+                  const victim = state.players[t.ownerSeat];
+                  return `
+                    <button type="button" data-war-conquer="${t.sysIdx}:${t.planetIdx}" class="btn-primary rounded-lg px-3 py-2 text-xs">
+                      ⚔ 佔領 ${t.sysCode} ${pt.name}（${esc(victim.name)}之${t.level === 2 ? '星港' : '據點'}）
+                    </button>
+                  `;
+                }).join('')}
+                <button type="button" id="btn-war-skip" class="btn-secondary rounded-lg px-3 py-2 text-xs">跳過佔領（保留戰艦）</button>
+              </div>
+            </section>
+          `;
+        })() : ''}
+
+        <section id="section-galaxy-map" class="panel rounded-xl p-2.5">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <h2 class="text-sm font-black text-white m-0">星系航路圖（5 星系）</h2>
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-indigo-950 border border-indigo-400/40 text-cyan-200">
+              航程：${getReachableMaxIndex(state, viewerIdx) === 0 ? '第 1 星系' : `第 1–${getReachableMaxIndex(state, viewerIdx) + 1} 星系`}${hasTech(viewerP, 'warp_drive') ? '（含曲速）' : ''}
+            </span>
+          </div>
+          <div class="galaxy-scroll" id="galaxy-strip">
+            ${state.systems.map(sys => renderSystemCard(state, sys, viewerIdx, isActiveHuman)).join('')}
+          </div>
+        </section>
+
+        ${renderNineActionBoard(state, viewerIdx, isActiveHuman)}
+
+        <div class="wide-bottom-split flex flex-col gap-2">
+          <section id="section-trade-board" class="panel rounded-xl p-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
+              <h3 class="text-xs font-extrabold text-amber-300 m-0">星際貿易合約（點卡放大看黃金時代）</h3>
+              <button type="button" id="btn-inspect-supply"
+                ${isActiveHuman && state.phase === 'action' && activeP.ap > 0 ? '' : 'disabled'}
+                class="btn-secondary rounded-lg px-2 py-1 text-[11px] font-extrabold border-cyan-400/50 text-cyan-200">
+                ⚡ 拾荒
+              </button>
+            </div>
+            ${renderTradeContractsBlock(state, viewerIdx, isActiveHuman)}
+          </section>
+
+          ${renderGalacticCongressBoard(state, viewerIdx, isActiveHuman, document.body.classList.contains("layout-wide"))}
+        </div>
+
+        <!-- Mobile-only Collapsible Player Panel (Factions / Tech / Standings) -->
+        <details id="section-mobile-tabs" class="compact-only panel rounded-xl p-2.5" ${uiState.mobilePanelOpen ? 'open' : ''}>
+          <summary class="cursor-pointer list-none flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-amber-300">🃏 角色卡（手牌 ${viewerP.hand.length}）／⬡ 科技樹（${viewerP.techs.length}/9）／戰績</span>
+            <span class="text-xs text-slate-300">展開／收合 ▾</span>
+          </summary>
+          <div class="mt-2.5">
+            <div class="flex gap-1.5 mb-3">
+              <button type="button" data-mobile-tab="factions" class="flex-1 py-1.5 rounded-lg text-xs font-extrabold ${mTab === 'factions' ? 'btn-primary' : 'btn-secondary'}">陣營（${viewerP.alliance.length}/3）</button>
+              <button type="button" data-mobile-tab="tech" class="flex-1 py-1.5 rounded-lg text-xs font-extrabold ${mTab === 'tech' ? 'btn-primary' : 'btn-secondary'}">科技（${viewerP.techs.length}/9）</button>
+              <button type="button" data-mobile-tab="scores" class="flex-1 py-1.5 rounded-lg text-xs font-extrabold ${mTab === 'scores' ? 'btn-primary' : 'btn-secondary'}">即時戰績</button>
+            </div>
+            ${mTab === 'factions'
+              ? renderPlayerFactionsBlock(state, viewerP, showViewerPrivateHand, isActiveHuman)
+              : mTab === 'tech'
+                ? renderTechTreeBlock(state, viewerP, isActiveHuman && state.phase === 'action')
+                : renderLiveStandingsTable(state)}
+          </div>
+        </details>
+
+        <!-- Mobile-only Collapsible Battle Log -->
+        <details class="compact-only panel rounded-xl p-2.5" ${uiState.mobileLogOpen ? 'open' : ''} id="mobile-log-details">
+          <summary class="cursor-pointer list-none flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-amber-300">📜 本局對戰紀錄（共 ${state.log.length} 筆）</span>
+            <span class="text-xs text-slate-300">展開／收合 ▾</span>
+          </summary>
+          <div class="mt-2.5">${renderLogList(state)}</div>
+        </details>
+      </main>
+
+      <!-- RIGHT COLUMN (Prestige/War Summary, Opponent Info, Collapsible Standings & Log) -->
+      <aside class="wide-only col-sticky flex flex-col gap-2">
+        <section class="panel rounded-xl p-2.5 flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-1">
+            <button type="button" data-inspect-resource="prestige" class="inline-flex items-center gap-1 text-xs font-extrabold text-purple-300 bg-transparent border-0 p-0 cursor-pointer" title="點此放大檢視官方 0–19 聲望軌">
+              ${iconImgHtml('prestige', 14, '聲望')} 聲望軌
+            </button>
+            <div class="flex items-center gap-0.5 text-[10px] font-bold">
+              ${[1,2,3,4,5].map(r => `
+                <span class="px-1 py-0.5 rounded ${state.round === r ? 'bg-amber-400 text-slate-950 font-black' : state.round > r ? 'bg-slate-800 text-slate-400' : 'bg-slate-900 text-slate-300 border border-slate-700'}">R${r}${r >= 2 ? '⚔' : ''}</span>
+              `).join('')}
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-1">
+            ${[...state.players].sort((a,b) => b.prestige - a.prestige || a.seat - b.seat).map(p => `
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-slate-950/85 border" style="border-color:${p.colorBorder};color:${p.colorHex}">
+                <span class="seat-dot" style="width:0.45rem;height:0.45rem;background:${p.colorHex};color:${p.colorHex}"></span>
+                <span>${esc(p.name.slice(0, 5))}</span>
+                <strong class="text-white tabular-nums">${p.prestige}</strong>
+              </span>
+            `).join('')}
+          </div>
+          ${(() => {
+            const warRank = getWarRanking(state);
+            const leader = warRank[0];
+            return `
+              <button type="button" id="btn-war-preview-right" data-open-war-modal="1" class="w-full rounded-lg bg-rose-950/55 hover:bg-rose-950/85 border border-rose-500/45 px-2.5 py-1.5 flex items-center justify-between gap-1 text-left cursor-pointer transition">
+                <span class="text-[11px] font-black text-rose-300 truncate">
+                  ⚔️ ${state.round === 1 ? '首輪免戰（R2–R5）' : `領先：<span style="color:${leader.colorHex}">${esc(leader.name.slice(0,5))}</span> ${iconImgHtml('fleet',11,'艦隊')}${leader.fleet} ${iconImgHtml('power',11,'軍力')}${leader.power}`}
+                </span>
+                <span class="text-[10px] font-bold text-amber-300 shrink-0">戰力/規則 ▸</span>
+              </button>
+            `;
+          })()}
+        </section>
+        <section class="panel rounded-xl p-3">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-xs font-extrabold text-sky-300 m-0">玩家公開資訊切換</h3>
+            <span class="text-[11px] text-slate-400">${state.players.length} 人對局</span>
+          </div>
+          <div class="flex flex-wrap gap-1 mb-2.5">
+            ${state.players.map(p => `
+              <button type="button" data-inspect-seat="${p.seat}"
+                class="px-2 py-1 rounded-lg text-[11px] font-extrabold border transition flex items-center gap-1 ${inspectSeat === p.seat ? 'bg-indigo-800/90 border-amber-400 text-white' : 'bg-slate-900/80 border-slate-700 text-slate-300'}">
+                <span class="seat-dot" style="width:0.5rem;height:0.5rem;background:${p.colorHex};color:${p.colorHex}"></span>
+                <span>${esc(p.name.slice(0, 6))}</span>
+                ${p.seat === state.activePlayerIdx ? '<span class="text-cyan-300">●</span>' : ''}
+              </button>
+            `).join('')}
+          </div>
+          <div class="rounded-lg bg-slate-950/75 border border-slate-700/70 p-2.5">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="seat-dot" style="background:${inspectedP.colorHex};color:${inspectedP.colorHex}"></span>
+                <span class="text-xs font-black text-white truncate">${esc(inspectedP.name)}</span>
+                ${inspectedP.isAI ? `<span class="text-[10px] px-1.5 rounded bg-amber-400/20 text-amber-200 font-bold">AI·${AI_DIFFICULTIES[inspectedP.difficulty].name}</span>` : '<span class="text-[10px] px-1.5 rounded bg-cyan-400/20 text-cyan-200 font-bold">真人</span>'}
+              </div>
+              <span class="text-[11px] font-bold text-amber-300">AP ${inspectedP.ap}/3</span>
+            </div>
+            ${renderResourcePills(inspectedP, true)}
+            <div class="mt-2 pt-2 border-t border-slate-800">
+              <div class="flex items-center justify-between gap-1 mb-1">
+                <span class="text-[11px] font-bold text-slate-400">聯盟陣營（${inspectedP.alliance.length}/3） · 手牌 ${inspectedP.hand.length}</span>
+                ${inspectedP.alliance.length ? `<button type="button" data-open-faction-gallery="alliance:${inspectedP.seat}" class="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-400/60 text-[10px] font-black text-amber-200 hover:bg-amber-400/35">🔍 一次看全部</button>` : ''}
+              </div>
+              <div class="flex flex-wrap gap-1">
+                ${inspectedP.alliance.map(fid => {
+                  const f = getFactionById(fid);
+                  return `<button type="button" data-inspect-faction="alliance:${inspectedP.seat}:${fid}" class="text-[11px] px-2 py-0.5 rounded bg-indigo-950 border border-indigo-400/40 text-indigo-100 font-bold">${esc(f.name)}</button>`;
+                }).join('') || '<span class="text-[11px] text-slate-500">尚未入盟</span>'}
+              </div>
+              <button type="button" data-open-tech-modal="${inspectedP.seat}" class="mt-2 w-full rounded-lg bg-slate-900/80 hover:bg-slate-800/90 border border-emerald-500/45 px-2.5 py-1.5 flex items-center justify-between text-[11px] font-bold text-emerald-300 cursor-pointer transition">
+                <span>⬡ 已研發科技（${inspectedP.techs.length}/9）</span>
+                <span class="text-[10.5px] text-sky-300">🔍 放大九宮格</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <details open class="panel rounded-xl p-2.5">
+          <summary class="cursor-pointer list-none flex items-center justify-between">
+            <span class="text-xs font-extrabold text-amber-300">▾ 即時戰績摘要</span>
+            <span class="text-[10px] text-slate-400">展開／收合</span>
+          </summary>
+          <div class="mt-2">${renderLiveStandingsTable(state)}</div>
+        </details>
+
+        <details class="panel rounded-xl p-2.5">
+          <summary class="cursor-pointer list-none flex items-center justify-between">
+            <span class="text-xs font-extrabold text-amber-300">▾ 對戰紀錄（共 ${state.log.length} 筆）</span>
+            <span class="text-[10px] text-slate-400">展開／收合</span>
+          </summary>
+          <div class="mt-2">${renderLogList(state)}</div>
+        </details>
+      </aside>
+    </div>
+  `;
+
+  // Bind board events
+  container.querySelector('#mobile-others-details')?.addEventListener('toggle', e => {
+    handlers.onMobileOthersToggle(e.target.open);
+  });
+  container.querySelector('#section-mobile-tabs')?.addEventListener('toggle', e => {
+    handlers.onMobilePanelToggle(e.target.open);
+  });
+  container.querySelector('#mobile-log-details')?.addEventListener('toggle', e => {
+    handlers.onMobileLogToggle(e.target.open);
+  });
+  container.querySelectorAll('[data-dock-open]').forEach(btn => {
+    btn.addEventListener('click', () => handlers.onDockOpen(btn.dataset.dockOpen));
+  });
+  container.querySelectorAll('[data-mobile-tab]').forEach(btn => {
+    btn.addEventListener('click', () => handlers.onMobileTab(btn.dataset.mobileTab));
+  });
+  container.querySelectorAll('[data-inspect-seat]').forEach(btn => {
+    btn.addEventListener('click', () => handlers.onInspectSeat(Number(btn.dataset.inspectSeat)));
+  });
+  container.querySelectorAll('[data-inspect-planet]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const [s, p] = btn.dataset.inspectPlanet.split(':').map(Number);
+      handlers.onInspectPlanet(s, p);
+    });
+  });
+  container.querySelectorAll('[data-inspect-anomaly]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const [s, a] = btn.dataset.inspectAnomaly.split(':').map(Number);
+      handlers.onInspectAnomaly(s, a);
+    });
+  });
+  container.querySelectorAll('[data-inspect-system-back]').forEach(el => {
+    el.addEventListener('click', () => handlers.onInspectSystemBack(Number(el.dataset.inspectSystemBack)));
+  });
+  container.querySelectorAll('[data-inspect-faction]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const [ctx, seatStr, fid] = btn.dataset.inspectFaction.split(':');
+      handlers.onInspectFaction(ctx, Number(seatStr), fid);
+    });
+  });
+  container.querySelectorAll('[data-inspect-tech]').forEach(btn => {
+    btn.addEventListener('click', () => handlers.onInspectTech(btn.dataset.inspectTech));
+  });
+  container.querySelectorAll('[data-inspect-congress]').forEach(btn => {
+    btn.addEventListener('click', () => handlers.onInspectCongress(Number(btn.dataset.inspectCongress)));
+  });
+  container.querySelectorAll('[data-inspect-trade]').forEach(btn => {
+    btn.addEventListener('click', () => handlers.onInspectTrade(btn.dataset.inspectTrade));
+  });
+  container.querySelector('#btn-inspect-supply')?.addEventListener('click', handlers.onInspectSupply);
+  container.querySelectorAll('[data-toggle-mulligan]').forEach(btn => {
+    btn.addEventListener('click', () => handlers.onToggleMulligan(btn.dataset.toggleMulligan));
+  });
+  container.querySelector('#btn-confirm-mulligan')?.addEventListener('click', handlers.onConfirmMulligan);
+  container.querySelectorAll('[data-inspect-resource]').forEach(btn => {
+    btn.addEventListener('click', () => handlers.onInspectResource(btn.dataset.inspectResource));
+  });
+  container.querySelector('#btn-war-preview')?.addEventListener('click', handlers.onWarPreview);
+  container.querySelectorAll('[data-open-war-modal]').forEach(btn => {
+    btn.addEventListener('click', handlers.onWarPreview);
+  });
+  container.querySelectorAll('[data-war-conquer]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const [s, p] = btn.dataset.warConquer.split(':').map(Number);
+      handlers.onWarConquer(s, p);
+    });
+  });
+  container.querySelector('#btn-war-skip')?.addEventListener('click', handlers.onWarSkip);
+  container.querySelectorAll('[data-nine-action]').forEach(btn => {
+    btn.addEventListener('click', () => handlers.onNineAction(btn.dataset.nineAction));
+  });
+  container.querySelector('#btn-confirm-production')?.addEventListener('click', () => handlers.onConfirmProduction?.());
+  container.querySelector('#btn-confirm-war')?.addEventListener('click', () => handlers.onConfirmWar?.());
+  container.querySelector('#btn-confirm-galactic')?.addEventListener('click', () => handlers.onConfirmGalactic?.());
+  container.querySelectorAll('[data-open-tech-modal]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      handlers.onOpenTechModal?.(Number(btn.dataset.openTechModal));
+    });
+  });
+  container.querySelectorAll('[data-open-faction-gallery]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const [scope, seatStr] = btn.dataset.openFactionGallery.split(':');
+      handlers.onOpenFactionGallery?.(scope, Number(seatStr));
+    });
+  });
+}
+
+function renderLiveStandingsTable(state) {
+  const rows = computeScoring(state);
+  return `
+    <div class="overflow-x-auto">
+      <table class="w-full text-xs border-collapse">
+        <thead>
+          <tr class="text-slate-400 border-b border-slate-700/80 text-left">
+            <th class="py-1 pr-2">玩家</th>
+            <th class="py-1 px-1 text-right">★聲望</th>
+            <th class="py-1 px-1 text-right">據/港</th>
+            <th class="py-1 px-1 text-right">◆文物</th>
+            <th class="py-1 pl-1 text-right text-amber-300">估分</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows.map(r => `
+            <tr class="border-b border-slate-800/70">
+              <td class="py-1.5 pr-2 font-bold text-white whitespace-nowrap">
+                <span class="seat-dot mr-1" style="width:0.5rem;height:0.5rem;background:${r.colorHex};color:${r.colorHex}"></span>${esc(r.name.slice(0, 7))}
+              </td>
+              <td class="py-1.5 px-1 text-right tabular-nums text-amber-200">${r.prestigePts}</td>
+              <td class="py-1.5 px-1 text-right tabular-nums text-cyan-200">${r.outposts}/${r.starports}</td>
+              <td class="py-1.5 px-1 text-right tabular-nums text-pink-300">${r.relics}</td>
+              <td class="py-1.5 pl-1 text-right tabular-nums font-black text-amber-300">${r.total}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+// --- End-Game Scoring View ---
+
+export function renderGameOverView(container, state, handlers) {
+  const rows = state.winnerSummary || computeScoring(state);
+  const champ = rows[0];
+
+  container.innerHTML = `
+    <div class="max-w-3xl mx-auto py-3 space-y-4">
+      <div class="panel-elevated rounded-2xl p-5 text-center border-amber-400/65">
+        <div class="text-xs font-extrabold text-cyan-300 tracking-widest">五紀元終局結算</div>
+        <h2 class="font-sci metallic-title text-2xl sm:text-3xl font-black mt-1 mb-2">
+          🏆 冠軍：${esc(champ.name)}
+        </h2>
+        <p class="text-sm text-slate-200 m-0">
+          以總分 <strong class="text-amber-300 text-lg">${champ.total} 分</strong>（聲望 ${champ.prestigePts}、星港 ${champ.starports}、據點 ${champ.outposts}）稱霸星環！
+        </p>
+        <div class="flex flex-wrap justify-center gap-2.5 mt-4">
+          <button id="btn-new-match-over" type="button" class="btn-primary rounded-xl px-5 py-2.5 text-sm">開啟新自訂對局</button>
+          <button id="btn-rematch-over" type="button" class="btn-secondary rounded-xl px-4 py-2.5 text-sm">原班人馬再戰一局</button>
+        </div>
+      </div>
+
+      <div class="panel rounded-2xl p-4 overflow-x-auto">
+        <h3 class="text-sm font-black text-amber-300 mt-0 mb-3">對局結算明細（${rows.length} 位玩家）</h3>
+        <table class="w-full text-xs sm:text-sm border-collapse min-w-[520px]">
+          <thead>
+            <tr class="text-slate-400 border-b border-slate-700 text-left">
+              <th class="py-2 pr-2">名次／玩家</th>
+              <th class="py-2 px-1.5 text-right">★聲望</th>
+              <th class="py-2 px-1.5 text-right">據點(×2)</th>
+              <th class="py-2 px-1.5 text-right">星港(×4)</th>
+              <th class="py-2 px-1.5 text-right">◆文物(×2)</th>
+              <th class="py-2 px-1.5 text-right">科技分</th>
+              <th class="py-2 px-1.5 text-right">意識形態加分</th>
+              <th class="py-2 pl-2 text-right text-amber-300">總分</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map(r => `
+              <tr class="border-b border-slate-800/80 ${r.rank === 1 ? 'bg-amber-400/10' : ''}">
+                <td class="py-2.5 pr-2 font-bold text-white">
+                  <span class="inline-block w-5 text-amber-300 font-black">#${r.rank}</span>
+                  <span class="seat-dot mr-1.5" style="background:${r.colorHex};color:${r.colorHex}"></span>
+                  ${esc(r.name)}
+                  ${r.isAI ? `<span class="text-[10px] text-slate-400 ml-1">AI·${AI_DIFFICULTIES[r.difficulty].name}</span>` : ''}
+                  <div class="text-[10px] text-slate-400 pl-6">意識形態：${esc(r.ideologyLabel)}${r.factionBonusPts ? `（含陣營額外 +${r.factionBonusPts}）` : ''}</div>
+                </td>
+                <td class="py-2.5 px-1.5 text-right tabular-nums">${r.prestigePts}</td>
+                <td class="py-2.5 px-1.5 text-right tabular-nums">${r.outpostPts} <span class="text-[10px] text-slate-400">(${r.outposts})</span></td>
+                <td class="py-2.5 px-1.5 text-right tabular-nums">${r.starportPts} <span class="text-[10px] text-slate-400">(${r.starports})</span></td>
+                <td class="py-2.5 px-1.5 text-right tabular-nums">${r.relicPts} <span class="text-[10px] text-slate-400">(${r.relics})</span></td>
+                <td class="py-2.5 px-1.5 text-right tabular-nums">${r.techPts} <span class="text-[10px] text-slate-400">(${r.techCount})</span></td>
+                <td class="py-2.5 px-1.5 text-right tabular-nums text-cyan-300">+${r.ideologyPts + r.factionBonusPts}</td>
+                <td class="py-2.5 pl-2 text-right tabular-nums font-black text-base text-amber-300">${r.total}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="panel rounded-2xl p-4">
+        <h3 class="text-sm font-black text-amber-300 mt-0 mb-2">完整對戰紀錄</h3>
+        ${renderLogList(state)}
+      </div>
+    </div>
+  `;
+
+  container.querySelector('#btn-new-match-over')?.addEventListener('click', handlers.onNewSetup);
+  container.querySelector('#btn-rematch-over')?.addEventListener('click', handlers.onRematch);
+}
+
+// --- Card Detail Inspection Modal ---
+
+export function renderDetailModal(modalEl, content) {
+  modalEl.classList.remove('hidden');
+  const isCompactCardMode = !!content.fullCardHtml;
+
+  modalEl.innerHTML = `
+    <div class="modal-card selectable-text ${isCompactCardMode ? 'max-w-[400px] p-3.5' : ''}" role="dialog" aria-modal="true" aria-label="${esc(content.title)}">
+      <div class="flex items-center justify-between gap-2 mb-2.5">
+        <div class="flex items-center gap-2.5 min-w-0">
+          ${!isCompactCardMode ? (content.visualHtml || '') : ''}
+          <div class="min-w-0">
+            <div class="text-[11px] font-bold text-cyan-300">${esc(content.subtitle || '')}</div>
+            <h3 class="text-base sm:text-lg font-black text-white m-0 leading-tight truncate">${esc(content.title)}</h3>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          ${content.zoomArt ? `<button id="btn-zoom-modal-art" type="button" class="btn-secondary rounded-lg px-2.5 py-1.5 text-xs text-amber-200 border-amber-400/50">🔍 放大詳情</button>` : ''}
+          <button id="btn-close-detail-modal" type="button" class="btn-secondary rounded-lg px-2.5 py-1.5 text-xs" aria-label="關閉預覽">✕ 關閉</button>
+        </div>
+      </div>
+
+      ${isCompactCardMode ? `
+        <div class="w-[268px] sm:w-[290px] mx-auto mb-3 cursor-zoom-in" id="btn-zoom-inline-card" title="點擊放大圖片並顯示完整文字說明">
+          ${content.fullCardHtml}
+        </div>
+      ` : `
+        <div class="space-y-2.5 text-sm text-slate-200 leading-relaxed">
+          ${content.rows.map(r => `
+            <div class="rounded-xl bg-slate-950/75 border border-slate-800 px-3 py-2">
+              <div class="text-[11px] font-extrabold text-amber-300 mb-0.5">${esc(r.label)}</div>
+              <div class="text-xs sm:text-sm text-slate-100 leading-relaxed">${r.html || annotateIconsHtml(r.text)}</div>
+            </div>
+          `).join('')}
+        </div>
+      `}
+
+      ${content.unavailableReason ? `
+        <div class="rounded-xl bg-rose-950/70 border border-rose-500/60 px-3 py-2 text-xs text-rose-200 font-bold mt-2">
+          ⚠ 目前不可執行：${esc(content.unavailableReason)}
+        </div>
+      ` : ''}
+
+      <div class="flex flex-col gap-2 mt-3 pt-2.5 border-t border-slate-800">
+        ${(content.actions || []).map((act, idx) => `
+          <button type="button" data-modal-action="${idx}" ${act.disabled ? 'disabled' : ''}
+            class="${act.primary ? 'btn-primary' : 'btn-cyan'} rounded-xl py-2.5 px-4 text-sm w-full inline-flex items-center justify-center gap-1 flex-wrap">
+            ${act.html || esc(act.label)}
+          </button>
+        `).join('')}
+        <button id="btn-cancel-detail-modal" type="button" class="btn-secondary rounded-xl py-2 px-4 text-xs w-full">
+          ${content.actions && content.actions.length ? '取消（不扣資源）' : '返回盤面'}
+        </button>
+      </div>
+    </div>
+  `;
+
+  modalEl.querySelector('#btn-close-detail-modal')?.addEventListener('click', content.onClose);
+  modalEl.querySelector('#btn-cancel-detail-modal')?.addEventListener('click', content.onClose);
+  if (content.zoomArt) {
+    modalEl.querySelector('#btn-zoom-modal-art')?.addEventListener('click', () => openArtZoomModal(content.zoomArt));
+    modalEl.querySelector('#btn-zoom-inline-card')?.addEventListener('click', () => openArtZoomModal(content.zoomArt));
+  }
+  modalEl.addEventListener('click', e => {
+    if (e.target === modalEl) content.onClose();
+  }, { once: true });
+  modalEl.querySelectorAll('[data-modal-action]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.modalAction);
+      const act = content.actions[idx];
+      if (act && !act.disabled && act.run) act.run();
+    });
+  });
+}
+
+// --- Hotseat Handoff Overlay ---
+
+export function renderHandoffOverlay(overlayEl, state, onConfirm) {
+  if (!state || state.pendingHandoffPlayerIdx === null || state.phase === 'finished') {
+    overlayEl.classList.add('hidden');
+    overlayEl.innerHTML = '';
+    return;
+  }
+  const p = state.players[state.pendingHandoffPlayerIdx];
+  const phaseText = state.phase === 'draft' ? '開局選陣營階段' : `第 ${state.round}/${state.totalRounds} 紀元 · 行動階段`;
+  overlayEl.classList.remove('hidden');
+  overlayEl.innerHTML = `
+    <div class="panel-elevated rounded-2xl p-6 max-w-md w-full text-center border-amber-400/60">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 border border-slate-700 text-xs font-bold text-slate-300 mb-3">
+        <span>🔒 同機隱私保護交接畫面</span>
+      </div>
+      <div class="flex items-center justify-center gap-2.5 mb-2">
+        <span class="seat-dot" style="width:1rem;height:1rem;background:${p.colorHex};color:${p.colorHex}"></span>
+        <h2 class="text-2xl font-black text-white m-0">${esc(p.name)}</h2>
+      </div>
+      <p class="text-sm text-cyan-200 font-bold mb-1">${phaseText}</p>
+      <p class="text-xs text-slate-300 mb-5">其他玩家的手牌已隱藏。請確認裝置已交給「${esc(p.name)}」，再點擊下方按鈕顯示手牌並開始回合。</p>
+      <button id="btn-confirm-handoff" type="button" class="btn-primary rounded-xl py-3 px-6 text-base w-full">
+        確認接手並顯示手牌
+      </button>
+    </div>
+  `;
+  overlayEl.querySelector('#btn-confirm-handoff')?.addEventListener('click', onConfirm);
+}
+
+// --- Rules Tutorial & Searchable Faction/Tech Codex Modal ---
+
+export function renderRulesCodexModal(modalEl, onClose, initialTab = 'rules') {
+  let tab = initialTab;
+  let query = '';
+
+  function draw() {
+    const q = query.trim().toLowerCase();
+    const filteredFactions = FACTIONS.filter(f =>
+      !q || f.name.toLowerCase().includes(q) || f.en.toLowerCase().includes(q) ||
+      f.abilityText.toLowerCase().includes(q) || IDEOLOGIES[f.ideology].name.includes(q) ||
+      PLANET_TYPES[f.planet].name.includes(q)
+    );
+
+    modalEl.classList.remove('hidden');
+    modalEl.innerHTML = `
+      <div class="modal-card selectable-text max-w-2xl" role="dialog" aria-modal="true" aria-label="繁中規則教學與圖鑑">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <h3 class="text-lg font-black text-amber-300 m-0">📖 Age of Galaxy｜銀河開拓史 · 繁中教學與圖鑑</h3>
+          <button id="btn-close-rules" type="button" class="btn-secondary rounded-lg px-3 py-1.5 text-xs">✕ 關閉</button>
+        </div>
+
+        <div class="flex gap-2 mb-3">
+          <button type="button" data-rtab="rules" class="flex-1 py-2 rounded-lg text-xs font-extrabold ${tab === 'rules' ? 'btn-primary' : 'btn-secondary'}">簡明規則</button>
+          <button type="button" data-rtab="icons" class="flex-1 py-2 rounded-lg text-xs font-extrabold ${tab === 'icons' ? 'btn-primary' : 'btn-secondary'}">圖示說明</button>
+          <button type="button" data-rtab="factions" class="flex-1 py-2 rounded-lg text-xs font-extrabold ${tab === 'factions' ? 'btn-primary' : 'btn-secondary'}">陣營圖鑑（45）</button>
+          <button type="button" data-rtab="techs" class="flex-1 py-2 rounded-lg text-xs font-extrabold ${tab === 'techs' ? 'btn-primary' : 'btn-secondary'}">科技圖鑑（9）</button>
+        </div>
+
+        ${tab === 'rules' ? `
+          <div class="space-y-3 text-xs sm:text-sm text-slate-200 leading-relaxed">
+            <div class="rounded-xl bg-slate-950/75 border border-slate-800 p-3">
+              <div class="font-black text-cyan-300 mb-1">1. 開局與自訂對局</div>
+              <p class="m-0">支援 2–4 位玩家（任意組合真人與多難度 AI）。開局時星系航路擺出 5 張星系卡（前 2 張翻開，後 3 張維持卡背）。每位玩家開局抽 <strong>7 張</strong>私人陣營卡，可棄置最多 <strong>3 張</strong>補滿 7 張（重調一次，之後不再補牌），再依順位挑選 1 張成為<strong>首席陣營</strong>，其餘 6 張留作手牌。每張手牌打出時可從「招募入盟／一次性支援／一次性適應」中<strong>擇一使用</strong>（不可同時發動）。</p>
+            </div>
+            <div class="rounded-xl bg-slate-950/75 border border-slate-800 p-3">
+              <div class="font-black text-cyan-300 mb-1">2. 五紀元回合流程</div>
+              <ul class="m-0 pl-4 space-y-1">
+                <li><strong>整備階段</strong>：每人領取 3 行動點（AP），依產能領取等量金幣，並結算每輪陣營能力。</li>
+                <li><strong>行動階段</strong>：依順位輪流花費 1 AP 執行 1 項主要行動（建立據點、升級星港、探索異象、研發科技、星際貿易、休整補給）。每回合另可免費打出 1 張手牌陣營（招募入盟上限 3 個，或棄牌換取戰術支援）。</li>
+                <li><strong>星域推進與艦隊檢閱</strong>：第 2–5 紀元結束時比較「艦隊 + 軍力」，領取檢閱聲望獎勵並依軍力保留艦隊；第 1–4 紀元結束後星際艦隊右移並揭露下一張星系卡；同時將製造、考古、拾荒格的行動點移至對應貿易卡，<strong>凡填滿容量格即觸發「黃金時代」</strong>——退還該卡行動點供下紀元額外使用（每人最多 +3 AP）並翻面為無限格。</li>
+              </ul>
+            </div>
+            <div class="rounded-xl bg-slate-950/75 border border-slate-800 p-3">
+              <div class="font-black text-cyan-300 mb-1">3. 終局計分</div>
+              <p class="m-0">第 5 紀元結束後結算：<strong>聲望</strong>（1 分/點）＋<strong>星際據點</strong>（2 分/座）＋<strong>升級星港</strong>（4 分/座）＋<strong>星際文物</strong>（2 分/件）＋<strong>科技分</strong>（1/2/4 分）＋<strong>首席陣營意識形態加分</strong>。總分最高者獲勝（平手比聲望，再比剩餘金幣）。</p>
+            </div>
+          </div>
+        ` : tab === 'icons' ? `
+          <div class="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
+            <div>
+              <h4 class="text-xs font-black text-amber-300 mt-0 mb-2">官方資源與系統圖示（10 項）</h4>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                ${[
+                  ['credits', '金幣', '建造據點、升級星港、研發科技與貿易之主要貨幣（上限 15）。'],
+                  ['industry', '產能／生產力', '每輪整備階段產出等量金幣（上限 12，特定陣營可至 14）。'],
+                  ['research', '發現（科技點）', '用於研發科技與執行文物考古合約。'],
+                  ['influence', '影響力', '用於外交合約與提升聲望。'],
+                  ['fleet', '艦隊／戰艦', '用於探索星雲異象，並計入第 2–4 紀元艦隊檢閱（上限 6）。'],
+                  ['power', '軍力', '決定艦隊檢閱戰力與戰後可保留之艦隊上限（上限 10）。'],
+                  ['prestige', '聲望', '直接計為終局分數（1 點 = 1 分），亦為平手決勝依據。'],
+                  ['relics', '文物', '古代星環遺物，終局每件值 2 分。'],
+                  ['ap', '行動點（AP）', '每輪整備階段領取 3 顆，每執行 1 次主要行動消耗 1 顆。'],
+                  ['tech', '星際科技', '解鎖永久被動加成、航程延伸與終局高分（1/2/4 分）。'],
+                ].map(([key, title, desc]) => `
+                  <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-2.5 flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-lg bg-slate-900 border border-slate-700 flex items-center justify-center shrink-0">
+                      ${iconImgHtml(key, 28, title)}
+                    </div>
+                    <div class="min-w-0 text-xs">
+                      <div class="font-black text-white">${title}</div>
+                      <div class="text-slate-300 text-[11px] leading-snug mt-0.5">${desc}</div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+            <div>
+              <h4 class="text-xs font-black text-amber-300 mt-0 mb-2">五大派系意識形態標誌</h4>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                ${Object.values(IDEOLOGIES).map(idObj => `
+                  <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-2 flex items-center gap-2.5 text-xs">
+                    ${ideologyImgHtml(idObj.id, 34)}
+                    <div class="min-w-0">
+                      <div class="font-black text-white">${idObj.name}</div>
+                      <div class="text-[11px] text-cyan-200">${idObj.scoringText}</div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+            <div>
+              <h4 class="text-xs font-black text-cyan-300 mt-0 mb-2">六大星球地形與適應機制</h4>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                ${Object.values(PLANET_TYPES).map(pt => `
+                  <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-2 flex items-center gap-2 text-xs">
+                    ${planetSvg(pt.id, 26)}
+                    <div class="min-w-0">
+                      <div class="font-black text-white">${pt.name}</div>
+                      <div class="text-[10px] text-slate-400">${pt.id === 'barren' ? '需行星改造或專屬能力' : '需結盟或棄手牌適應方可殖民'}</div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        ` : tab === 'factions' ? `
+          <div>
+            <input id="codex-search" type="text" value="${esc(query)}" placeholder="搜尋陣營名稱、意識形態（科學/工業/文化/軍事/外交）或星球…"
+              class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white mb-2.5 focus:outline-none focus:border-cyan-400" />
+            <div class="space-y-2 max-h-96 overflow-y-auto pr-1">
+              ${filteredFactions.map(f => {
+                const id = IDEOLOGIES[f.ideology];
+                const pt = PLANET_TYPES[f.planet];
+                return `
+                  <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-2.5 flex gap-2.5 items-start">
+                    ${factionArtHtml(f, 48)}
+                    <div class="min-w-0 flex-1 text-xs">
+                      <div class="font-black text-white">${esc(f.name)} <span class="text-slate-400 font-normal">${esc(f.en)}</span></div>
+                      <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                        <span class="text-cyan-300">${ideologyImgHtml(f.ideology, 15)} ${id.name}（${annotateIconsHtml(id.scoringText)}）</span>
+                        <span class="adapt-planet-pill">${planetSvg(f.planet, 14)} 適應星球：${pt.name}</span>
+                      </div>
+                      <div class="text-amber-200 mt-0.5">登場：${formatBundle(f.debut)} ｜ 支援：${formatBundle(f.support)}</div>
+                      <div class="text-slate-200 mt-1"><strong>${esc(f.abilityName)}</strong>（${esc(f.trigger)}）：${annotateIconsHtml(f.abilityText)}</div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        ` : `
+          <div class="space-y-2 max-h-96 overflow-y-auto pr-1 text-xs">
+            ${TECHS.map(t => `
+              <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="font-black text-white">[${t.branch} · T${t.tier}] ${esc(t.name)}</span>
+                  <span class="font-bold text-amber-300">終局 ${t.vp} 分</span>
+                </div>
+                <div class="text-slate-400 mt-0.5">費用：◈${t.costCredits}${t.costResearch ? ` + ⬡${t.costResearch}` : ''}（或 ⬡${t.altResearch} 發現） · 前置：${t.prereq ? getTechById(t.prereq).name : '無'}</div>
+                <div class="text-cyan-200 mt-1">${annotateIconsHtml(t.effectText)}</div>
+              </div>
+            `).join('')}
+          </div>
+        `}
+      </div>
+    `;
+
+    modalEl.querySelector('#btn-close-rules')?.addEventListener('click', onClose);
+    modalEl.querySelectorAll('[data-rtab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        tab = btn.dataset.rtab;
+        draw();
+      });
+    });
+    const inp = modalEl.querySelector('#codex-search');
+    if (inp) {
+      inp.addEventListener('input', e => {
+        query = e.target.value;
+        draw();
+        const nextInp = modalEl.querySelector('#codex-search');
+        if (nextInp) {
+          nextInp.focus();
+          nextInp.setSelectionRange(query.length, query.length);
+        }
+      });
+    }
+  }
+
+  draw();
+}
+
+export function openArtZoomModal({ src, title, subtitle, accent, faction, detailRows }) {
+  const ov = document.getElementById('card-zoom-overlay');
+  if (!ov) return;
+  ov.classList.remove('hidden');
+  ov.innerHTML = `
+    <div class="w-full max-w-md max-h-[92dvh] overflow-y-auto flex flex-col items-center gap-3 p-1 selectable-text" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+      <div class="w-full flex items-center justify-between gap-2 text-amber-200 px-1">
+        <div class="min-w-0">
+          <div class="text-base font-black text-white truncate">${esc(title)}</div>
+          <div class="text-xs text-cyan-300 truncate">${esc(subtitle)}</div>
+        </div>
+        <button id="btn-close-art-zoom" type="button" class="btn-secondary rounded-lg px-3 py-1.5 text-xs shrink-0">✕ 返回行動</button>
+      </div>
+      <div class="w-72 sm:w-80 shrink-0">
+        ${faction ? renderOfficialFactionCardHtml(faction) : `
+          <div class="w-full aspect-[3/4] rounded-2xl overflow-hidden border-2 shadow-2xl bg-slate-950 relative" style="border-color:${accent || '#f5c563'}">
+            <img src="${src}" alt="${esc(title)}" class="w-full h-full object-cover object-top" />
+          </div>
+        `}
+      </div>
+      ${detailRows && detailRows.length ? `
+        <div class="w-full space-y-2 text-left">
+          ${detailRows.map(r => `
+            <div class="rounded-xl bg-slate-950/90 border border-slate-700/80 px-3 py-2">
+              <div class="text-[11px] font-extrabold text-amber-300 mb-0.5">${esc(r.label)}</div>
+              <div class="text-xs sm:text-sm text-slate-100 leading-relaxed">${r.html || annotateIconsHtml(r.text)}</div>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
+      <p class="text-[11px] text-slate-400 m-0 pb-2">點擊背景或按 Escape 返回行動確認視窗</p>
+    </div>
+  `;
+  const closeZoom = () => ov.classList.add('hidden');
+  ov.querySelector('#btn-close-art-zoom')?.addEventListener('click', closeZoom);
+  ov.addEventListener('click', e => {
+    if (e.target === ov) closeZoom();
+  }, { once: true });
+}
+
+export function renderHistoryModal(modalEl, historyList, onClose, onClear) {
+  modalEl.classList.remove('hidden');
+  const total = historyList.length;
+  const humanWins = historyList.filter(h => !h.winnerIsAI).length;
+  const bestScore = total ? Math.max(...historyList.map(h => h.winnerScore || 0)) : 0;
+
+  modalEl.innerHTML = `
+    <div class="modal-card selectable-text max-w-xl" role="dialog" aria-modal="true" aria-label="玩家對戰紀錄">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <h3 class="text-lg font-black text-amber-300 m-0">🏆 玩家對戰紀錄</h3>
+        <button id="btn-close-history" type="button" class="btn-secondary rounded-lg px-3 py-1.5 text-xs">✕ 關閉</button>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2 mb-3 text-center">
+        <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-2.5">
+          <div class="text-[11px] text-slate-400">完成場次</div>
+          <div class="text-xl font-black text-white tabular-nums">${total}</div>
+        </div>
+        <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-2.5">
+          <div class="text-[11px] text-slate-400">真人勝場</div>
+          <div class="text-xl font-black text-cyan-300 tabular-nums">${humanWins}</div>
+        </div>
+        <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-2.5">
+          <div class="text-[11px] text-slate-400">歷史最高分</div>
+          <div class="text-xl font-black text-amber-300 tabular-nums">${bestScore}</div>
+        </div>
+      </div>
+
+      ${total === 0 ? `
+        <div class="rounded-xl bg-slate-950/75 border border-slate-800 p-6 text-center text-xs text-slate-400">
+          尚未有已完賽的玩家紀錄。完成一場 4 紀元對局後，將自動保存名次、分數與對局模式。
+        </div>
+      ` : `
+        <div class="space-y-2 max-h-80 overflow-y-auto pr-1">
+          ${historyList.map(h => `
+            <div class="rounded-xl bg-slate-950/85 border border-slate-800 p-2.5 text-xs">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="font-black text-amber-300">🏆 ${esc(h.winnerName)}（${h.winnerScore} 分）</span>
+                <span class="text-[10px] text-slate-400">${esc(h.modeLabel)} · ${esc(h.finishedAt)}</span>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${h.standings.map(s => `
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-900 border border-slate-700/80 text-[11px]">
+                    <span class="text-amber-300 font-bold">#${s.rank}</span>
+                    <span class="seat-dot" style="width:0.45rem;height:0.45rem;background:${s.colorHex};color:${s.colorHex}"></span>
+                    <span class="text-slate-100">${esc(s.name)}</span>
+                    <strong class="text-cyan-200">${s.total}分</strong>
+                  </span>
+                `).join('')}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `}
+
+      <div class="flex items-center justify-between gap-2 mt-4 pt-3 border-t border-slate-800">
+        ${total > 0 ? '<button id="btn-clear-history" type="button" class="btn-secondary rounded-lg px-3 py-1.5 text-xs text-rose-300">清除紀錄</button>' : '<span></span>'}
+        <button id="btn-ok-history" type="button" class="btn-primary rounded-lg px-4 py-1.5 text-xs">返回</button>
+      </div>
+    </div>
+  `;
+
+  modalEl.querySelector('#btn-close-history')?.addEventListener('click', onClose);
+  modalEl.querySelector('#btn-ok-history')?.addEventListener('click', onClose);
+  modalEl.querySelector('#btn-clear-history')?.addEventListener('click', onClear);
+  modalEl.addEventListener('click', e => {
+    if (e.target === modalEl) onClose();
+  }, { once: true });
+}
