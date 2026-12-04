@@ -2549,6 +2549,75 @@
       }
     }
 
+    function aiResourcePressure(pIdx) {
+      const rival = 1 - pIdx;
+      const budget = state.players[rival].coins;
+      const slots = state.pyramid.filter(slot => !slot.taken);
+      const visible = slots.filter(slot => slot.faceUp);
+      const producers = visible.filter(({ card }) => card.prod || card.wild?.length || card.discount?.length);
+      if (!producers.length || slots.length <= 1) return new Map();
+
+      const targets = visible.map(slot => ({ item:slot.card, uid:slot.uid, isWonder:false, near:isSlotAvailable(slot) }));
+      if (canBuildAnotherWonder(rival)) {
+        for (const wonder of state.players[rival].wonders) {
+          if (!wonder.built) targets.push({ item:wonder, isWonder:true, near:true });
+        }
+      }
+      const costOf = ({ item, isWonder }) => computeBuildCost(rival, item, isWonder);
+      const needs = targets.map(target => ({ ...target, cost:costOf(target) }))
+        .filter(({ cost }) => cost.tradeCost > 0 && cost.total <= budget + (state.age === 3 ? 5 : 8));
+      if (!needs.length) return new Map();
+
+      const withProducer = (owner, card, evaluate) => {
+        const city = state.players[owner].cards;
+        city.push(card);
+        try { return evaluate(); }
+        finally { city.pop(); }
+      };
+      const opportunities = producers.map(slot => {
+        const available = isSlotAvailable(slot);
+        const price = computeBuildCost(rival, slot.card).total;
+        const readiness = price <= budget ? 1 : price <= budget + discardCoinGain(rival) ? 0.45 : 0;
+        const savings = withProducer(rival, slot.card, () => needs.map(target => {
+          if (target.uid === slot.uid) return 0;
+          const cheaper = costOf(target).total;
+          const saved = target.cost.total - cheaper;
+          if (saved <= 0) return 0;
+          const afterPurchase = budget - price;
+          const enables = cheaper <= afterPurchase && target.cost.total > budget;
+          return (saved + (enables ? 2 : 0)) * (target.near ? 1 : 0.65);
+        }));
+        return { slot, available, readiness, savings };
+      });
+
+      // A second accessible producer can cover the same need. Covered alternatives are less reliable.
+      const sumStrongest = values => values.sort((a, b) => b - a).slice(0, 3)
+        .reduce((sum, value, index) => sum + value / (index + 1), 0);
+      const runway = state.age === 3 ? Math.min(1, (slots.length - 2) / 5) : 1;
+      const pressure = new Map();
+      for (const option of opportunities) {
+        if (!option.available) continue;
+        const { slot, readiness, savings } = option;
+        const denial = sumStrongest(savings.map((saved, index) => {
+          if (!saved) return 0;
+          const replacement = Math.max(0, ...opportunities.filter(other => other !== option)
+            .map(other => other.savings[index] * other.readiness * (other.available ? 1 : 0.35)));
+          return saved - Math.min(saved, replacement) * 0.78;
+        })) * readiness * runway;
+        const tariff = slot.card.prod && ['brown','grey'].includes(slot.card.color)
+          ? withProducer(pIdx, slot.card, () => sumStrongest(needs.map(target => {
+            if (target.uid === slot.uid) return 0;
+            const newPrice = costOf(target).total;
+            const raised = newPrice - target.cost.total;
+            if (raised <= 0) return 0;
+            const blocks = target.cost.total <= budget && newPrice > budget;
+            return (raised + (blocks ? 2 : 0)) * (target.near ? 1 : 0.45);
+          }))) : 0;
+        pressure.set(slot.uid, { denial:Math.min(12, denial), tariff:Math.min(8, tariff) });
+      }
+      return pressure;
+    }
+
     function pickAIMove(pIdx, difficulty = state.difficulty || 'normal') {
       const rank = player => aiLegalMoves(player).map(move => ({ move, score:aiMoveValue(player, move) }))
         .sort((a, b) => b.score - a.score);
@@ -2561,6 +2630,7 @@
 
       const rival = 1 - pIdx;
       const hard = difficulty === 'hard';
+      const resources = aiResourcePressure(pIdx);
       const replyPenalty = () => {
         if (!state.pyramid.some(slot => !slot.taken)) return 0;
         const best = rank(rival)[0]?.score || 0;
@@ -2568,6 +2638,11 @@
       };
       for (const entry of scores) {
         const { move } = entry;
+        const resource = resources.get(move.uid);
+        if (resource) {
+          entry.score += resource.denial * (hard ? 1.35 : 0.95);
+          if (move.type === 'build') entry.score += resource.tariff * (hard ? 0.85 : 0.55);
+        }
         entry.score += withAIMoveProjection(pIdx, move, () => {
           if (!state.pyramid.some(slot => !slot.taken) && state.age === 3) {
             const ownScore = computeScoreBreakdown(pIdx);
