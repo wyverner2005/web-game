@@ -12,6 +12,8 @@ import {
   factionArtHtml,
   renderOfficialFactionCardHtml,
   iconImgHtml,
+  ideologyImgHtml,
+  annotateIconsHtml,
 } from './data.js';
 import {
   defaultSetupConfig,
@@ -194,11 +196,14 @@ function updateHeaderStatus() {
 }
 
 function closeModals() {
+  const resumeAI = aiPausedByReveal;
+  aiPausedByReveal = false;
   const _dm = document.getElementById('detail-modal'); if (_dm) { _dm.classList.add('hidden'); _dm.innerHTML = ''; }
   document.getElementById('rules-modal')?.classList.add('hidden');
   document.getElementById('confirm-modal')?.classList.add('hidden');
   document.getElementById('card-zoom-overlay')?.classList.add('hidden');
   document.getElementById('history-modal')?.classList.add('hidden');
+  if (resumeAI) scheduleAIIfNeeded();
 }
 
 // --- Action Execution & AI Scheduling ---
@@ -253,6 +258,7 @@ function executeAndRefresh(action) {
   const actorP = state.players[action.playerIdx];
   const hasHuman = state.players.some(pl => !pl.isAI);
   if (hasHuman && actorP && actorP.isAI && (action.type === 'recruit_faction' || action.type === 'draft_pick')) {
+    clearAITimer();
     aiPausedByReveal = true;
     openEnemyRecruitSpotlight(action.playerIdx, action.factionId, action.type === 'draft_pick');
     return true;
@@ -264,7 +270,6 @@ function executeAndRefresh(action) {
 
 function scheduleAIIfNeeded() {
   clearAITimer();
-  aiPausedByReveal = false;
   if (!state || state.phase === 'finished' || state.pendingHandoffPlayerIdx !== null || aiPausedByReveal) return;
   const activeP = state.players[state.activePlayerIdx];
   if (!activeP || !activeP.isAI) return;
@@ -1064,7 +1069,6 @@ function openEnemyRecruitSpotlight(seatIdx, factionId, isChief) {
   playTone('recruit');
 
   const modalEl = document.getElementById('detail-modal');
-  modalEl.classList.remove('hidden');
   modalEl.innerHTML = `
     <div class="modal-card enemy-recruit-card selectable-text max-w-[440px] w-[92vw] p-5 space-y-3.5" role="dialog" aria-modal="true" aria-label="敵方陣營登場">
       <div class="enemy-recruit-ring"></div>
@@ -1095,11 +1099,8 @@ function openEnemyRecruitSpotlight(seatIdx, factionId, isChief) {
     </div>
   `;
 
-  modalEl.querySelector('#btn-dismiss-enemy-recruit')?.addEventListener('click', () => {
-    aiPausedByReveal = false;
-    closeModals();
-    scheduleAIIfNeeded();
-  });
+  modalEl.classList.remove('hidden');
+  modalEl.querySelector('#btn-dismiss-enemy-recruit')?.addEventListener('click', closeModals);
 }
 
 function openFactionGalleryModal(scope, seatIdx) {
