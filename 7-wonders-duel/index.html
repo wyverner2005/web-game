@@ -201,6 +201,18 @@
     }
     .p-card.covered { filter: brightness(0.62) saturate(0.82); cursor: default; }
     .p-card.face-down { filter: brightness(0.86); }
+    .p-card.reveal-ready { filter: none; }
+    .reveal-card-label { position: absolute; bottom: 4px; left: 0; right: 0; width: max-content; max-width: 100%; margin-inline: auto; border-radius: .25rem; padding: 2px 3px; background: #23170a; color: #ffe3a3; font-size: clamp(9px, 2.4vw, 12px); font-weight: 800; }
+    #mobile-expansion-overlay:not(.hidden) { display:grid; position:fixed; inset:0; z-index:45; place-items:center; background:#000c; padding:.65rem; }
+    .mobile-expansion-dialog { width:min(100%,32rem); max-height:88dvh; overflow-y:auto; overscroll-behavior:contain; padding:.55rem; border-radius:1rem; }
+    #mobile-expansion-close { display:block; margin:0 0 .45rem auto; }
+    #mobile-expansion-host .pantheon-row { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    #mobile-expansion-host .pantheon-slot { margin-top:0; }
+    body.mobile-expansion-open { overflow:hidden; }
+    #center-stage { isolation:isolate; }
+    .wide-tabletop #board-center { position:relative; }
+    .wide-tabletop #duel-board-controls:not(.hidden) { position:absolute; top:0; right:.55rem; z-index:2; }
+    .wide-tabletop #duel-discard-button { padding-block:.2rem; }
     .p-card-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; z-index: 0; }
     .card-nameplate {
       background: linear-gradient(180deg, rgba(246, 234, 208, 0.95) 0%, rgba(226, 206, 168, 0.96) 100%);
@@ -239,7 +251,7 @@
     #pantheon-home, #senate-home { display: contents; }
     .wide-tabletop #resource-comparison { display: none; }
     .wide-tabletop #progress-token-area { border: 0; padding-top: 0; }
-    .wide-tabletop #progress-tokens-strip { width: min(100%, 330px); margin-inline: auto; }
+    .wide-tabletop #progress-tokens-strip { width: min(60%, 330px); margin-inline: auto; }
     .wide-tabletop #progress-tokens-strip .progress-token-button { width: min(100%, 38px); }
     .wide-tabletop #conflict-and-progress { gap: 4px; padding-block: 5px; }
     .wide-tabletop #military-marker-note { font-size: .57rem; margin-top: 1px; }
@@ -369,6 +381,9 @@
 
         <!-- Conflict Track + Progress Tokens -->
         <div id="conflict-and-progress" class="panel rounded-xl px-2.5 py-2 flex flex-col gap-2">
+          <div id="progress-token-area" class="pb-1.5 border-b border-amber-500/20">
+            <div id="progress-tokens-strip" class="progress-token-grid" role="group" aria-label="發展標記"></div>
+          </div>
           <div id="war-area">
             <div class="flex items-center justify-between text-[12px] mb-1">
               <span class="font-bold text-rose-400">⚔️ 對手攻勢</span>
@@ -379,9 +394,6 @@
             <p id="military-marker-note" class="text-[11px] mt-1" style="color:var(--text-muted)"></p>
           </div>
 
-          <div id="progress-token-area" class="pt-1.5 border-t border-amber-500/20">
-            <div id="progress-tokens-strip" class="progress-token-grid" role="group" aria-label="發展標記"></div>
-          </div>
         </div>
 
         <!-- Expansion Strip: Pantheon Board (Visible when Pantheon enabled) -->
@@ -389,6 +401,12 @@
 
         <!-- Expansion Strip: Agora Senate Board (Visible when Agora enabled) -->
         <div id="senate-home"><div id="agora-senate-panel" class="hidden panel rounded-xl px-2.5 py-2"></div></div>
+
+        <div id="duel-board-controls" class="hidden flex flex-wrap items-center gap-1.5">
+          <button id="mobile-pantheon-toggle" type="button" class="hidden elevated rounded-lg px-2 py-1.5 text-xs font-bold" aria-haspopup="dialog" aria-expanded="false">萬神殿</button>
+          <button id="mobile-agora-toggle" type="button" class="hidden elevated rounded-lg px-2 py-1.5 text-xs font-bold" aria-haspopup="dialog" aria-expanded="false">市政廣場</button>
+          <button id="duel-discard-button" type="button" class="elevated rounded-lg px-2 py-1.5 text-xs font-bold" aria-haspopup="dialog">棄牌堆</button>
+        </div>
 
         <section id="duel-activity" class="hidden panel rounded-xl px-2.5 py-2" aria-label="對局紀錄">
           <div id="duel-last-action" aria-live="polite"></div>
@@ -494,6 +512,13 @@
     </dialog>
 
     <!-- Generic Modal -->
+    <div id="mobile-expansion-overlay" class="hidden" role="dialog" aria-modal="true" aria-label="擴充版圖">
+      <div class="panel mobile-expansion-dialog">
+        <button id="mobile-expansion-close" type="button" class="elevated rounded-lg px-3 py-1.5 text-xs font-bold">關閉</button>
+        <div id="mobile-expansion-host"></div>
+      </div>
+    </div>
+
     <div id="modal-overlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-3">
       <div id="modal-box" class="panel rounded-2xl w-full max-w-md max-h-[86dvh] overflow-y-auto p-4 shadow-2xl"></div>
     </div>
@@ -1129,6 +1154,7 @@
     }
     let state = null;
     let activeTab = 'board';
+    let openExpansion = '';
     let aiTimer = null;
     let displayedAction = null;
     let displayedActionArt = '';
@@ -1367,14 +1393,21 @@
       );
     }
 
-    function revealExposedSlots(pIdx, onDone) {
-      const exposed = state.pyramid.filter(slot => !slot.faceUp && isSlotAvailable(slot));
-      for (const slot of exposed) slot.faceUp = true;
+    function awardExposedTokens(pIdx, onDone) {
+      const exposed = state.pyramid.filter(slot => (slot.mythToken || slot.offeringToken) && isSlotAvailable(slot));
       const collect = index => {
         if (exposed[index]) handleSlotTokens(pIdx, exposed[index], () => collect(index + 1));
         else onDone();
       };
       collect(0);
+    }
+
+    function flipAvailableSlot(uid) {
+      if (state.phase !== 'playing') return false;
+      const slot = state.pyramid.find(card => card.uid === uid);
+      if (!slot || slot.faceUp || !isSlotAvailable(slot)) return false;
+      slot.faceUp = true;
+      return true;
     }
 
     // Helpers
@@ -1781,10 +1814,10 @@
         const idx = chamber.idx;
         if (types.includes('place') && getInfluenceTotal(pIdx) < 12 &&
             (section === undefined || Math.floor(idx / 2) === section)) {
-          options.push({ name:`放置一枚影響力至第 ${idx + 1} 議院`, apply:() => addSenateInfluence(pIdx, idx) });
+          options.push({ name:`放置一枚影響力至第 ${idx + 1} 議院`, changes:[[idx, 1]], apply:() => addSenateInfluence(pIdx, idx) });
         }
         if (types.includes('remove') && chamber[enemy] > 0) {
-          options.push({ name:`移除對手第 ${idx + 1} 議院的一枚影響力`, apply:() => {
+          options.push({ name:`移除對手第 ${idx + 1} 議院的一枚影響力`, changes:[[idx, 1]], apply:() => {
             chamber[enemy]--;
             return checkPoliticalSupremacy(pIdx);
           }});
@@ -1792,7 +1825,7 @@
         if (types.includes('move') && chamber[own] > 0) {
           for (const target of [idx - 1, idx + 1]) {
             if (!state.senateChambers[target]) continue;
-            options.push({ name:`將第 ${idx + 1} 議院的己方影響力移至第 ${target + 1} 議院`, apply:() => {
+            options.push({ name:`將第 ${idx + 1} 議院的己方影響力移至第 ${target + 1} 議院`, changes:[[idx, -1], [target, 1]], apply:() => {
               chamber[own]--;
               state.senateChambers[target][own]++;
               return checkPoliticalSupremacy(pIdx) || checkPoliticalSupremacy(1 - pIdx);
@@ -1803,11 +1836,26 @@
       return options;
     }
 
+    function senateChoiceValue(pIdx, option) {
+      if (!option?.changes) return option ? 2 : 0;
+      const current = state.senateChambers.map(chamber => chamber['p' + pIdx] - chamber['p' + (1 - pIdx)]);
+      const next = current.slice();
+      for (const [index, delta] of option.changes) next[index] += delta;
+      const controlled = next.filter(margin => margin > 0).length;
+      const rivalControlled = next.filter(margin => margin < 0).length;
+      if (controlled >= (hasLeaderPassive(pIdx, 'senateFive') ? 5 : 6)) return 1000;
+      if (rivalControlled >= (hasLeaderPassive(1 - pIdx, 'senateFive') ? 5 : 6)) return -1000;
+      const chamberValue = margin => margin > 0 ? 6 + Math.min(margin, 3) : margin === 0 ? 2 : 1 / Math.abs(margin);
+      return next.reduce((sum, margin, index) => sum + chamberValue(margin) - chamberValue(current[index]), 0);
+    }
+
     function chooseSenateAction(pIdx, title, choices, onDone, allowPass = false, aiTakesOptional = false) {
       const choose = option => { if (!option?.apply()) onDone(); };
       if (!choices.length) { onDone(); return; }
-      if (state.players[pIdx].isAI) choose(allowPass && !aiTakesOptional ? null : choices[0]);
-      else promptLeaderChoice(title, choices, choose, allowPass);
+      if (state.players[pIdx].isAI) {
+        if (state.difficulty === 'easy') choose(allowPass && !aiTakesOptional ? null : choices[0]);
+        else choose(bestAIChoice(allowPass ? [null, ...choices] : choices, option => senateChoiceValue(pIdx, option)));
+      } else promptLeaderChoice(title, choices, choose, allowPass);
     }
 
     function resolveMilitarySenateActions(pIdx, actions, index, onDone) {
@@ -1929,7 +1977,7 @@
       }
       if (god.effect === 'zeus') {
         if (state.phase === 'recruit_resolving') {
-          state.afterAgeSetup.push(done => applyZeus(pIdx, () => revealExposedSlots(pIdx, done)));
+          state.afterAgeSetup.push(done => applyZeus(pIdx, () => awardExposedTokens(pIdx, done)));
         } else {
           applyZeus(pIdx, onDone);
           return;
@@ -2014,11 +2062,9 @@
       return true;
     }
 
-    function applyCardEffects(pIdx, card, freeByChain, afterEffectsCallback) {
+    function grantBuildingCoins(pIdx, card, freeByChain) {
       const p = state.players[pIdx];
-      p.cards.push(card);
-
-      if (freeByChain && hasToken(pIdx, 'urbanism')) { p.coins += 4; showToast(`🏘️ 都市計畫：${p.name} +4 金`, 'amber'); }
+      if (freeByChain && hasToken(pIdx, 'urbanism')) p.coins += 4;
       if (card.coins) p.coins += card.coins;
       if (card.coinPerOwn) {
         const cnt = card.coinPerOwn.type === 'wonder' ? p.wonders.filter(w => w.built).length : countCardsByColor(pIdx, [card.coinPerOwn.color]);
@@ -2027,6 +2073,13 @@
       if (card.guild && card.guild.coinNow) {
         p.coins += Math.max(countCardsByColor(pIdx, card.guild.colors), countCardsByColor(1 - pIdx, card.guild.colors)) * card.guild.coinNow;
       }
+    }
+
+    function applyCardEffects(pIdx, card, freeByChain, afterEffectsCallback) {
+      const p = state.players[pIdx];
+      p.cards.push(card);
+      grantBuildingCoins(pIdx, card, freeByChain);
+      if (freeByChain && hasToken(pIdx, 'urbanism')) showToast(`🏘️ 都市計畫：${p.name} +4 金`, 'amber');
 
       if (card.senatorType) {
         resolveSenator(pIdx, card, afterEffectsCallback);
@@ -2137,10 +2190,16 @@
       else promptLeaderChoice(`萬神殿：選擇${MYTH_META[myth].name}神祇`, gods, chooseGod);
     }
 
+    function discardCoinGain(pIdx) {
+      return 2 + countCardsByColor(pIdx, ['yellow'])
+        + Number(hasLeaderPassive(pIdx, 'discardPlus1'))
+        + Number(controlsDecree(pIdx, 'decree_discard'));
+    }
+
     function executeAction(slotUid, actionType, wonderId = null) {
       if (state.phase !== 'playing') return;
       const slot = state.pyramid.find(s => s.uid === slotUid);
-      if (!slot || slot.taken || !isSlotAvailable(slot)) return;
+      if (!slot?.faceUp || !isSlotAvailable(slot)) return;
 
       const pIdx = state.turn;
       const p = state.players[pIdx];
@@ -2161,9 +2220,7 @@
       if (actionType === 'discard') {
         slot.taken = true;
         state.discardPile.push(slot.card);
-        const gain = 2 + countCardsByColor(pIdx, ['yellow'])
-          + (hasLeaderPassive(pIdx, 'discardPlus1') ? 1 : 0)
-          + (controlsDecree(pIdx, 'decree_discard') ? 1 : 0);
+        const gain = discardCoinGain(pIdx);
         p.coins += gain;
         recordVisibleAction(pIdx, '棄牌換金', slot.card, '', `＋${gain} 金`);
         Sound.coin();
@@ -2270,7 +2327,7 @@
 
     function finishTurn(extraTurn) {
       if (state.phase !== 'playing') return;
-      revealExposedSlots(state.turn, () => advanceTurn(extraTurn));
+      awardExposedTokens(state.turn, () => advanceTurn(extraTurn));
     }
 
     function advanceTurn(extraTurn) {
@@ -2332,8 +2389,7 @@
 
     function aiItemValue(pIdx, item, kind, cost, position, minerva, science) {
       if (kind === 'discard') {
-        const yellow = countCardsByColor(pIdx, ['yellow']) + (hasLeaderPassive(pIdx, 'discardPlus1') ? 1 : 0);
-        return (2 + yellow) * (state.players[pIdx].coins < 4 ? 1.2 : 0.62);
+        return discardCoinGain(pIdx) * (state.players[pIdx].coins < 4 ? 1.36 : 0.62);
       }
       const p = state.players[pIdx];
       const lead = position * (pIdx === 0 ? 1 : -1);
@@ -2372,7 +2428,17 @@
       if (item.wild?.length) value += state.age < 3 ? 5 : 2;
       if (item.discount?.length) value += state.age < 3 ? Math.min(4, item.discount.length * 1.65) : 0.8;
       if (item.chainOut && state.age < 3) value += 1.25;
-      if (item.senatorType) value += 5 + getControlledChambersCount(pIdx) * 0.8;
+      if (item.senatorType) value += 4 + getControlledChambersCount(pIdx) * 0.8
+        + (item.senatorType === 'politician' ? Math.min(2, Math.floor(countCardsByColor(pIdx, ['blue']) / 2)) : 0);
+      if (item.stealResource) value += state.players[1 - pIdx].cards.some(card => card.color === 'brown' || card.color === 'grey') ? 8 : 0;
+      if (item.minerva && lead < 0) value += 4 + Math.abs(lead);
+      if (item.buildDiscard && state.discardPile.length) {
+        value += Math.max(...state.discardPile.map(card => aiItemValue(pIdx, card, 'build', 0, military.position, military.minerva, science)));
+        if (value >= aiSupremacyScore) return aiSupremacyScore;
+      }
+      if (item.pickUnusedToken) value += 4;
+      if (item.senateInfluence) value += 2.5 * item.senateInfluence;
+      if (item.id === 'gate' || item.freeGod) value += 5;
       if (item.guild) {
         const guild = item.guild;
         if (guild.type === 'wonder') value += guild.vpEnd * Math.max(...state.players.map(player => player.wonders.filter(wonder => wonder.built).length));
@@ -2397,11 +2463,11 @@
       const wonders = canBuildAnotherWonder(pIdx) ? p.wonders.filter(wonder => !wonder.built)
         .map(item => ({ item, price:computeBuildCost(pIdx, item, true) })).filter(({ price }) => price.canAfford) : [];
       const moves = available.flatMap(slot => {
-        const cost = computeBuildCost(pIdx, slot.card, false);
+        const price = computeBuildCost(pIdx, slot.card, false);
         return [
-          ...(cost.canAfford ? [{ type:'build', uid:slot.uid, item:slot.card, cost:cost.total }] : []),
+          ...(price.canAfford ? [{ type:'build', uid:slot.uid, item:slot.card, cost:price.total, price }] : []),
           { type:'discard', uid:slot.uid, item:slot.card, cost:0 },
-          ...wonders.map(({ item, price }) => ({ type:'wonder', uid:slot.uid, item, cost:price.total }))
+          ...wonders.map(({ item, price }) => ({ type:'wonder', uid:slot.uid, item, cost:price.total, price }))
         ];
       });
       if (state.exp.pantheon && state.age >= 2) {
@@ -2414,53 +2480,112 @@
       return moves;
     }
 
+    function aiMoveValue(pIdx, move) {
+      return aiItemValue(pIdx, move.item, move.type, move.cost, state.military, state.minervaPosition, getScienceCounts(pIdx));
+    }
+
+    // Look ahead using public cards and disposable copies of the affected state.
+    function withAIMoveProjection(pIdx, move, evaluate) {
+      const actual = state;
+      state = {
+        ...actual,
+        players:actual.players.map(player => ({ ...player, cards:player.cards.slice() })),
+        pyramid:actual.pyramid.map(slot => slot.uid === move.uid ? { ...slot, taken:true } : slot),
+        pantheonSlots:actual.pantheonSlots.slice(),
+        loot:{ ...actual.loot }
+      };
+      try {
+        const player = state.players[pIdx];
+        const opponent = state.players[1 - pIdx];
+        const { item, type, cost, price } = move;
+        let shields = 0;
+        if (type === 'discard') {
+          player.coins += discardCoinGain(pIdx);
+          state.discardPile = [...state.discardPile, item];
+        } else {
+          player.coins -= cost;
+          if (price?.tradeCost > 0) {
+            if (hasToken(1 - pIdx, 'economy')) opponent.coins += price.tradeCost;
+            if (hasLeaderPassive(1 - pIdx, 'tradeTax1')) opponent.coins += price.normalTradeUnits;
+          }
+          shields = item.shields || 0;
+          if (type === 'build') {
+            player.cards.push(item);
+            grantBuildingCoins(pIdx, item, price.freeByChain);
+            if (item.color === 'red' && hasToken(pIdx, 'strategy')) shields++;
+          } else {
+            player.coins += item.coins || 0;
+            opponent.coins = Math.max(0, opponent.coins - (item.oppLoseCoins || 0));
+            if (type === 'wonder') {
+              player.wonders = player.wonders.map(wonder => wonder.id === item.id ? { ...wonder, built:true } : wonder);
+            } else {
+              player.divinities = [...player.divinities, item];
+              state.pantheonSlots[move.slotIdx] = null;
+              if (item.stealResource) {
+                const index = opponent.cards.findIndex(card => card.color === 'brown' || card.color === 'grey');
+                if (index !== -1) player.cards.push(...opponent.cards.splice(index, 1));
+              }
+            }
+          }
+        }
+        const from = state.military;
+        const advance = aiMilitaryProjection(pIdx, shields, from, state.minervaPosition);
+        state.military = advance.position;
+        state.minervaPosition = advance.minerva;
+        if (!state.exp.agora) {
+          const direction = pIdx === 0 ? 1 : -1;
+          for (const [distance, penalty] of [[3, 2], [6, 5]]) {
+            const marker = (pIdx === 0 ? 'you' : 'opp') + penalty;
+            if (!state.loot[marker] || from * direction >= distance || state.military * direction < distance) continue;
+            state.loot[marker] = false;
+            const lost = Math.min(opponent.coins, penalty);
+            opponent.coins -= lost;
+            if (hasLeaderPassive(pIdx, 'nero')) player.coins += lost;
+          }
+        }
+        return evaluate();
+      } finally {
+        state = actual;
+      }
+    }
+
     function pickAIMove(pIdx, difficulty = state.difficulty || 'normal') {
-      const p = state.players[pIdx];
-      const science = getScienceCounts(pIdx);
-      const scoreMove = (player, move, position, minerva, symbols) =>
-        aiItemValue(player, move.item, move.type, move.cost, position, minerva, symbols);
-      const moves = aiLegalMoves(pIdx);
-      const scores = moves.map(move => ({
-        move, score:scoreMove(pIdx, move, state.military, state.minervaPosition, science)
-      }));
-      const win = scores.find(entry => entry.score === aiSupremacyScore);
-      if (win) return win.move;
+      const rank = player => aiLegalMoves(player).map(move => ({ move, score:aiMoveValue(player, move) }))
+        .sort((a, b) => b.score - a.score);
+      const scores = rank(pIdx);
+      if (!scores.length || scores[0].score === aiSupremacyScore) return scores[0]?.move;
       if (difficulty === 'easy') {
-        const best = scores.sort((a, b) => b.score - a.score).slice(0, 4);
-        return best[Math.floor(Math.random() * best.length)]?.move;
+        const best = scores.slice(0, 4);
+        return best[Math.floor(Math.random() * best.length)].move;
       }
 
       const rival = 1 - pIdx;
-      const rivalScience = getScienceCounts(rival);
-      const replyMoves = new Map();
-      const replyScores = new Map();
       const hard = difficulty === 'hard';
+      const replyPenalty = () => {
+        if (!state.pyramid.some(slot => !slot.taken)) return 0;
+        const best = rank(rival)[0]?.score || 0;
+        return best === aiSupremacyScore ? 2000 : Math.max(0, best) * (hard ? 0.82 : 0.42);
+      };
       for (const entry of scores) {
         const { move } = entry;
-        const shields = move.type === 'discard' ? 0 : (move.item.shields || 0)
-          + (move.type === 'build' && move.item.color === 'red' && hasToken(pIdx, 'strategy') ? 1 : 0);
-        const { position, minerva } = aiMilitaryProjection(pIdx, shields, state.military, state.minervaPosition);
-        const extraTurn = move.type === 'wonder' && (move.item.extraTurn || hasToken(pIdx, 'theology'));
-        const removed = move.uid || null;
-        if (extraTurn || removed && !state.pyramid.some(slot => !slot.taken && slot.uid !== removed)) continue;
-        if (!replyMoves.has(removed)) replyMoves.set(removed, aiLegalMoves(rival, removed));
-        const key = [removed, position, minerva, move.slotIdx].join(':');
-        if (!replyScores.has(key)) {
-          let reply = 0;
-          for (const option of replyMoves.get(removed)) {
-            if (move.type === 'god' && option.slotIdx === move.slotIdx) continue;
-            reply = Math.max(reply, scoreMove(rival, option, position, minerva, rivalScience));
+        entry.score += withAIMoveProjection(pIdx, move, () => {
+          if (!state.pyramid.some(slot => !slot.taken) && state.age === 3) {
+            const ownScore = computeScoreBreakdown(pIdx);
+            const otherScore = computeScoreBreakdown(rival);
+            const difference = ownScore.total - otherScore.total || ownScore.blue - otherScore.blue;
+            return Math.sign(difference) * 80 + difference * 2;
           }
-          replyScores.set(key, reply);
-        }
-        const reply = replyScores.get(key);
-        if (reply === aiSupremacyScore) entry.score -= 120;
-        else if (hard) entry.score -= reply * 0.63;
-        if (move.type === 'discard' && p.conspiracies.some(card => !card.prepared && !card.triggered)) {
-          entry.score += p.coins > 4 ? 1 : -0.5;
-        }
+          if (move.type === 'wonder' && (move.item.extraTurn || hasToken(pIdx, 'theology'))) {
+            if (!state.pyramid.some(slot => !slot.taken)) return 0;
+            const continuations = rank(pIdx).slice(0, hard ? 4 : 2);
+            if (!continuations.length) return 0;
+            return Math.max(...continuations.map(({ move:next, score }) => score === aiSupremacyScore
+              ? 1500 : withAIMoveProjection(pIdx, next, () => score * 0.7 - replyPenalty())));
+          }
+          return -replyPenalty();
+        });
       }
-      return scores.sort((a, b) => b.score - a.score)[0]?.move;
+      return scores.sort((a, b) => b.score - a.score)[0].move;
     }
 
     function bestAIChoice(options, score) {
@@ -2502,6 +2627,13 @@
             const discard = bestAIChoice(ai.leaderPool, leader => -leaderValue(leader));
             resolveRecruitAction(pIdx, discard.id, true);
           } else advanceRecruitPhase();
+          return;
+        }
+        const faceDown = state.pyramid.filter(slot => !slot.faceUp && isSlotAvailable(slot));
+        if (faceDown.length) {
+          faceDown.forEach(slot => flipAvailableSlot(slot.uid));
+          renderCenterStage();
+          maybeRunAI();
           return;
         }
         if (state.exp.agora && triggerConspiracy(ai.conspiracies.findIndex(card => card.prepared && !card.triggered))) return;
@@ -2836,35 +2968,55 @@
       });
     }
 
+    function discardCardsHtml(cards) {
+      if (!cards.length) return '<p class="text-sm">棄牌堆目前沒有卡牌。</p>';
+      return `<div class="grid grid-cols-3 gap-2 mt-2">${cards.map((card, index) => `
+        <button data-discard-card="${index}" type="button" class="card-${card.color} border rounded-lg overflow-hidden text-white">
+          <img src="${cardArtUrl(card)}" alt="" class="w-full h-24 object-contain" />
+          <span class="card-nameplate block px-1 py-1.5 text-xs font-bold">${card.name}</span>
+        </button>
+      `).join('')}</div>`;
+    }
+
+    function bindDiscardPreviews(cards, getAction) {
+      document.getElementById('modal-box').querySelectorAll('[data-discard-card]').forEach(button => {
+        const card = cards[Number(button.dataset.discardCard)];
+        button.addEventListener('click', () => inspectDuelCard(card, '', { action:getAction?.(card) }));
+      });
+    }
+
+    function showDiscardPile() {
+      const cards = state.discardPile.slice().reverse();
+      showBoardInfo(`棄牌堆（${cards.length} 張）`, discardCardsHtml(cards));
+      bindDiscardPreviews(cards);
+    }
+
     function promptMausoleum(pIdx, onDone, allowPass = false) {
+      const cards = state.discardPile.slice().reverse();
+      if (!cards.length) { onDone(); return; }
+      const build = card => {
+        const index = state.discardPile.indexOf(card);
+        if (index < 0) return;
+        state.discardPile.splice(index, 1);
+        if (!state.players[pIdx].isAI) closeModal();
+        showToast(`🏛️ 免費復活建造【${card.name}】！`, 'amber');
+        applyCardEffects(pIdx, card, false, onDone);
+      };
       if (state.players[pIdx].isAI) {
-        const best = state.discardPile.slice().sort((a, b) => (b.vp || 0) - (a.vp || 0))[0];
-        state.discardPile = state.discardPile.filter(c => c !== best);
-        applyCardEffects(pIdx, best, false, onDone); return;
+        build(bestAIChoice(cards, card => aiMoveValue(pIdx, { item:card, type:'build', cost:0 })));
+        return;
       }
       openModal(`
-        <h3 class="text-base font-classical font-black text-amber-400 mb-1">🏛️ 免費復活棄牌堆建築</h3>
-        <div class="grid grid-cols-2 gap-2 max-h-72 overflow-y-auto mt-2">
-          ${state.discardPile.map((c, i) => `
-            <button data-maus-idx="${i}" type="button" class="card-${c.color} border rounded-xl overflow-hidden text-left text-white">
-              ${ArtPack.hasCustom(artIdForCard(c)) ? `<img src="${ArtPack.get(artIdForCard(c))}" alt="" class="w-full h-24 object-contain" />` : ''}
-              <div class="card-nameplate px-2 py-1.5 text-xs font-black">${c.name}</div>
-            </button>
-          `).join('')}
-        </div>
+        <h3 class="text-base font-classical font-black text-amber-400 mb-1">免費建造棄牌堆建築</h3>
+        <p class="text-xs">點擊卡牌查看能力，再確認建造。</p>
+        ${discardCardsHtml(cards)}
         ${allowPass ? '<button id="skip-mausoleum" type="button" class="elevated rounded-lg p-2 mt-2">略過</button>' : ''}
       `);
       document.getElementById('skip-mausoleum')?.addEventListener('click', () => {
         closeModal();
         onDone();
       }, { once:true });
-      document.querySelectorAll('[data-maus-idx]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const [card] = state.discardPile.splice(Number(btn.dataset.mausIdx), 1);
-          closeModal(); showToast(`🏛️ 免費復活建造【${card.name}】！`, 'amber');
-          applyCardEffects(pIdx, card, false, onDone);
-        });
-      });
+      bindDiscardPreviews(cards, card => ({ label:'免費建造', run:() => build(card) }));
     }
 
     function promptAgeStarter(chooserIdx, nextAge) {
@@ -2963,7 +3115,7 @@
 
     function openCardSheet(slotUid) {
       const slot = state.pyramid.find(s => s.uid === slotUid);
-      if (!slot || slot.taken || !isSlotAvailable(slot)) return;
+      if (!slot?.faceUp || !isSlotAvailable(slot)) return;
       if (state.players[state.turn].isAI) return;
       Sound.tap();
 
@@ -2971,9 +3123,7 @@
       const pIdx = state.turn;
       const p = state.players[pIdx];
       const costInfo = computeBuildCost(pIdx, card, false);
-      const discardGain = 2 + countCardsByColor(pIdx, ['yellow'])
-        + (hasLeaderPassive(pIdx, 'discardPlus1') ? 1 : 0)
-        + (controlsDecree(pIdx, 'decree_discard') ? 1 : 0);
+      const discardGain = discardCoinGain(pIdx);
       const artUrl = ArtPack.get(artIdForCard(card), card.color === 'senator' ? 'purple' : card.color);
       const wondersLeft = canBuildAnotherWonder(pIdx) ? p.wonders.filter(w => !w.built) : [];
 
@@ -3101,20 +3251,41 @@
     }
 
     function syncWideTabletop() {
-      const enabled = wideScreenEnabled() && activeTab === 'board' && state?.phase !== 'setup';
-      document.body.classList.toggle('wide-tabletop', enabled);
-      const war = document.getElementById('war-area');
-      const progress = document.getElementById('progress-token-area');
-      if (enabled && war.previousElementSibling !== progress) war.before(progress);
-      else if (!enabled && war.nextElementSibling !== progress) war.after(progress);
-      for (const [panelId, desktopId, mobileId] of [
-        ['pantheon-board-panel', 'wide-pantheon-dock', 'pantheon-home'],
-        ['agora-senate-panel', 'wide-senate-dock', 'senate-home']
+      const playing = Boolean(activeTab === 'board' && state && state.phase !== 'setup');
+      const wide = playing && wideScreenEnabled();
+      document.body.classList.toggle('wide-tabletop', wide);
+      if (!playing || wide || !state.exp[openExpansion]) openExpansion = '';
+
+      const activity = document.getElementById('duel-activity');
+      const hud = document.getElementById(wide ? 'hud-opponent' : 'hud-player');
+      if (wide && hud.previousElementSibling !== activity) hud.before(activity);
+      if (!wide && hud.nextElementSibling !== activity) hud.after(activity);
+
+      document.getElementById('duel-board-controls').classList.toggle('hidden', !playing);
+      const overlay = document.getElementById('mobile-expansion-overlay');
+      overlay.classList.toggle('hidden', !openExpansion);
+      document.body.classList.toggle('mobile-expansion-open', Boolean(openExpansion));
+      for (const [key, panelId, desktopId, homeId] of [
+        ['pantheon', 'pantheon-board-panel', 'wide-pantheon-dock', 'pantheon-home'],
+        ['agora', 'agora-senate-panel', 'wide-senate-dock', 'senate-home']
       ]) {
         const panel = document.getElementById(panelId);
-        const host = document.getElementById(enabled ? desktopId : mobileId);
+        const expanded = openExpansion === key;
+        panel.hidden = !wide && !expanded;
+        const targetId = wide ? desktopId : expanded ? 'mobile-expansion-host' : homeId;
+        const host = document.getElementById(targetId);
         if (panel.parentElement !== host) host.append(panel);
+        const button = document.getElementById(`mobile-${key}-toggle`);
+        button.classList.toggle('hidden', !playing || wide || !state.exp[key]);
+        button.setAttribute('aria-expanded', String(expanded));
       }
+    }
+
+    function closeMobileExpansion() {
+      const previous = openExpansion;
+      openExpansion = '';
+      syncWideTabletop();
+      if (previous) document.getElementById(`mobile-${previous}-toggle`).focus();
     }
 
     function laurelScore(pIdx, score) {
@@ -3285,8 +3456,8 @@
         button.addEventListener('click', () => {
           const token = button.dataset.pantheonHelp;
           const myth = MYTH_META[token];
-          const mythText = '在時代 I 翻開帶神話標記的牌時，讓它翻面的玩家取得標記。從同系牌堆抽兩張，選一位暗置到萬神殿。時代 III 持有同系標記可免費建大神廟。';
-          const offeringText = '在時代 II 翻開帶祭品標記的牌時，讓它翻面的玩家取得祭品。召喚時可選擇使用哪些祭品，按數字折抵費用。使用後就會移除。';
+          const mythText = '在時代 I 移走遮住牌的最後一張牌時，由移牌的玩家取得露出的神話標記。從同系牌堆抽兩張，選一位暗置到萬神殿。時代 III 持有同系標記可免費建大神廟。';
+          const offeringText = '在時代 II 移走遮住牌的最後一張牌時，由移牌的玩家取得露出的祭品標記。召喚時可選擇使用哪些祭品，按數字折抵費用。使用後就會移除。';
           if (myth || token === 'myth') {
             showBoardInfo(myth ? `${myth.icon} ${myth.name}神話標記` : '神話標記', `<p class="text-sm leading-relaxed">${mythText}</p>`);
           } else if (token === 'offering' || token.startsWith('offering-')) {
@@ -3314,6 +3485,10 @@
       const showSenate = state.exp.agora && state.phase !== 'setup';
       senate.classList.toggle('hidden', !showSenate);
       if (showSenate) renderSenateBoard(senate);
+
+      document.getElementById('mobile-pantheon-toggle').textContent = `萬神殿 · ${state.pantheonSlots.filter(Boolean).length}/6`;
+      document.getElementById('mobile-agora-toggle').textContent = `市政廣場 · 我 ${getControlledChambersCount(0)}｜敵 ${getControlledChambersCount(1)}`;
+      document.getElementById('duel-discard-button').textContent = `棄牌堆 · ${state.discardPile.length}`;
     }
 
     function renderPantheonBoard(panel) {
@@ -3680,8 +3855,11 @@
         if (!slot.faceUp) {
           const backArt = ArtPack.get(card.color === 'senator' ? 'senator_back' : `age${state.age}_back`);
           const roman = state.age === 1 ? 'I' : state.age === 2 ? 'II' : 'III';
+          const canFlip = avail && state.phase === 'playing' && !state.players[state.turn].isAI;
+          const tag = canFlip ? 'button' : 'div';
+          const flipAction = canFlip ? `type="button" data-flip-slot="${slot.uid}" aria-label="翻開可用牌"` : '';
           html += `
-            <div class="p-card card-back-${state.age} face-down covered" style="left:${left}px;top:${top}px;width:${cardW}px;height:${cardH}px;z-index:${z};">
+            <${tag} ${flipAction} class="p-card card-back-${state.age} face-down ${canFlip ? 'available reveal-ready' : 'covered'}" style="left:${left}px;top:${top}px;width:${cardW}px;height:${cardH}px;z-index:${z};">
               ${backArt ? `<img src="${backArt}" alt="牌背" class="p-card-art" />` : `
                 <div class="w-full h-full flex flex-col items-center justify-center p-1">
                   <div class="w-9 h-9 rounded-full border-2 border-amber-300/60 bg-black/35 flex items-center justify-center">
@@ -3689,9 +3867,10 @@
                   </div>
                 </div>
               `}
-              ${slot.mythToken ? `<button type="button" class="pyramid-marker" data-pantheon-help="${slot.mythToken}" aria-label="${MYTH_META[slot.mythToken].name}神話標記">${MYTH_META[slot.mythToken].icon}</button>` : ''}
-              ${slot.offeringToken ? `<button type="button" class="pyramid-marker" data-pantheon-help="offering-${slot.offeringToken}" aria-label="祭品標記，折抵 ${slot.offeringToken} 金">−${slot.offeringToken}</button>` : ''}
-            </div>
+              ${canFlip ? '<span class="reveal-card-label">點此翻牌</span>' : ''}
+              ${!canFlip && slot.mythToken ? `<button type="button" class="pyramid-marker" data-pantheon-help="${slot.mythToken}" aria-label="${MYTH_META[slot.mythToken].name}神話標記">${MYTH_META[slot.mythToken].icon}</button>` : ''}
+              ${!canFlip && slot.offeringToken ? `<button type="button" class="pyramid-marker" data-pantheon-help="offering-${slot.offeringToken}" aria-label="祭品標記，折抵 ${slot.offeringToken} 金">−${slot.offeringToken}</button>` : ''}
+            </${tag}>
           `;
         } else {
           const art = ArtPack.get(artIdForCard(card), card.color === 'senator' ? 'purple' : card.color);
@@ -3713,6 +3892,13 @@
 
       stage.innerHTML = html;
       bindPantheonHelp(stage);
+      stage.querySelectorAll('[data-flip-slot]').forEach(button => button.addEventListener('click', () => {
+        const uid = button.dataset.flipSlot;
+        if (state.players[state.turn].isAI || !flipAvailableSlot(uid)) return;
+        Sound.tap();
+        renderCenterStage();
+        stage.querySelector(`[data-slot-uid="${uid}"]`)?.focus({ preventScroll:true });
+      }));
       stage.querySelector('.mobile-resources').addEventListener('click', () => {
         openModal(`
           <div class="flex items-center justify-end mb-1">
@@ -4048,7 +4234,23 @@
       document.getElementById('card-zoom-overlay').addEventListener('click', e => {
         if (e.target === e.currentTarget) closeCardZoom();
       });
-      window.addEventListener('keydown', e => { if (e.key === 'Escape') closeCardZoom(); });
+      for (const key of ['pantheon', 'agora']) {
+        document.getElementById(`mobile-${key}-toggle`).addEventListener('click', () => {
+          openExpansion = key;
+          syncWideTabletop();
+          document.getElementById('mobile-expansion-close').focus();
+        });
+      }
+      document.getElementById('mobile-expansion-close').addEventListener('click', closeMobileExpansion);
+      document.getElementById('mobile-expansion-overlay').addEventListener('click', e => {
+        if (e.target === e.currentTarget) closeMobileExpansion();
+      });
+      document.getElementById('duel-discard-button').addEventListener('click', showDiscardPile);
+      window.addEventListener('keydown', e => {
+        if (e.key !== 'Escape') return;
+        if (!document.getElementById('card-zoom-overlay').classList.contains('hidden')) closeCardZoom();
+        else if (openExpansion && document.getElementById('modal-overlay').classList.contains('hidden')) closeMobileExpansion();
+      });
 
       document.getElementById('input-art-zips').addEventListener('change', async e => {
         const files = Array.from(e.target.files || []);
