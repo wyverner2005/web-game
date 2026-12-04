@@ -351,7 +351,7 @@ export const FACTIONS = [
     "en": "Cheiki",
     "ideology": "diplomacy",
     "planet": "verdant",
-    "promo": false,
+    "promo": true,
     "accent": "#e879f9",
     "art": "img/factions/cheiki.webp",
     "debut": {
@@ -416,7 +416,7 @@ export const FACTIONS = [
     "en": "Ikhno’pede",
     "ideology": "diplomacy",
     "planet": "desert",
-    "promo": true,
+    "promo": false,
     "accent": "#e879f9",
     "art": "img/factions/ikhnopede.webp",
     "debut": {
@@ -485,7 +485,7 @@ export const FACTIONS = [
     "accent": "#fb923c",
     "art": "img/factions/mazarfa.webp",
     "debut": {
-      "credits": 1
+      "credits": 2
     },
     "support": {
       "credits": 3
