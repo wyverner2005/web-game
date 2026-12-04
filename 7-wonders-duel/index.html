@@ -741,27 +741,46 @@
     const LEADERS = [
       { id:'alexander', name:'亞歷山大', en:'Alexander', cost:2, desc:'軍事掠奪標記計分 +2/+5 分', vpCond:'alexander' },
       { id:'amytis', name:'阿米蒂斯', en:'Amytis', cost:6, desc:'結束時每座已建奇蹟 +2 分', vpCond:'wonder2' },
+      { id:'archimedes', name:'阿基米德', en:'Archimedes', cost:2, chains:['harp','gear','book','lamp'], desc:'取得四種綠色連鎖，可免費建造使用對應連鎖的科技牌。' },
       { id:'aristotle', name:'亞里斯多德', en:'Aristotle', cost:2, desc:'結束時每枚發展標記 +3 分', vpCond:'token3' },
+      { id:'aspasia', name:'阿斯帕西婭', en:'Aspasia', cost:4, passive:'aspasia', desc:'自招募後，取消衝突棋的下一次移動，無論朝哪個方向。限一次。' },
       { id:'berenice', name:'貝勒尼基', en:'Berenice', cost:1, desc:'棄牌換錢時額外 +1 金幣', passive:'discardPlus1' },
+      { id:'bilkis', name:'比爾琪絲', en:'Bilkis', cost:1, passive:'bilkis', desc:'建造建築時，每次最多把一份高於 2 金的銀行購料降至 2 金。' },
       { id:'caesar', name:'凱撒', en:'Caesar', cost:5, desc:'招募時立即 +2 軍事盾牌', shields:2 },
+      { id:'caligula', name:'卡利古拉', en:'Caligula', cost:3, passive:'caligula', desc:'我方觸發軍事征服的扣金標記時，對手應扣的金幣加倍。' },
       { id:'cleopatra', name:'克麗奧佩脫拉', en:'Cleopatra', cost:4, desc:'直接提供 +5 分', vp:5 },
+      { id:'croesus', name:'克羅伊斯', en:'Croesus', cost:3, ageBonus:'croesus', desc:'牌陣備妥後，從當時代設置時移除的 3 張牌中選 1 張免費建造。限一次。' },
+      { id:'da_vinci', name:'達文西', en:'Da Vinci', cost:5, chains:['harp','gear','book','lamp','mask','senate_link','sun','drop','pillar','moon','target','helmet','horseshoe','sword','tower','vase','barrel'], desc:'取得本體全部 17 種連鎖。依作者建議，與四位各提供單色連鎖的領袖分開出場。' },
       { id:'darius', name:'大流士', en:'Darius', cost:0, desc:'免費招募；對手立即 -2 金幣', oppLoseCoins:2 },
       { id:'diocletian', name:'戴克里先', en:'Diocletian', cost:2, desc:'招募時對手立即 -4 金幣', oppLoseCoins:4 },
+      { id:'euclid', name:'歐幾里得', en:'Euclid', cost:4, passive:'euclid', desc:'湊成一對科技符號時，可將新加入城市的牌改為天平符號。限一次。' },
+      { id:'hammurabi', name:'漢摩拉比', en:'Hammurabi', cost:2, chains:['mask','senate_link','sun','drop','pillar','moon'], desc:'取得六種藍色連鎖，可免費建造使用對應連鎖的市政牌。' },
       { id:'hannibal', name:'漢尼拔', en:'Hannibal', cost:2, desc:'招募時立即 +1 軍事盾牌', shields:1 },
       { id:'hatshepsut', name:'哈特謝普蘇特', en:'Hatshepsut', cost:3, desc:'對手每向銀行購買一份非固定價資源，你從銀行取得 1 金', passive:'tradeTax1' },
       { id:'hiram', name:'希蘭', en:'Hiram', cost:2, desc:'終局每張公會牌 +2 分', vpCond:'guild2', requiresGuilds:true },
       { id:'hypatia', name:'海帕緹雅', en:'Hypatia', cost:3, desc:'結束時每張綠卡 +1 分', vpCond:'green1' },
       { id:'imhotep', name:'印和闐', en:'Imhotep', cost:2, desc:'突破全場 7 奇蹟上限，可建滿 4 座', passive:'imhotep' },
       { id:'justinian', name:'查士丁尼', en:'Justinian', cost:4, desc:'每湊齊一組「藍+綠+紅」+3 分', vpCond:'bgr3' },
+      { id:'leonidas', name:'列奧尼達', en:'Leonidas', cost:2, chains:['target','helmet','horseshoe','sword','tower'], desc:'取得五種紅色連鎖，可免費建造使用對應連鎖的軍事牌。' },
+      { id:'maecenas', name:'梅塞納斯', en:'Maecenas', cost:3, freeUnusedLeader:true, desc:'從未進入本局的領袖抽 2 張，可免費招募其中 1 張。未選的牌放回牌庫。' },
       { id:'midas', name:'米達斯', en:'Midas', cost:3, desc:'結束時每 3 金幣額外 +1 分', vpCond:'coins1' },
+      { id:'nebuchadnezzar', name:'尼布甲尼撒', en:'Nebuchadnezzar', cost:3, vpCond:'blue1', desc:'終局時，城市中每張藍色市政牌得 1 分。' },
       { id:'nefertiti', name:'娜芙蒂蒂', en:'Nefertiti', cost:3, desc:'直接提供 +4 分', vp:4 },
       { id:'nero', name:'尼祿', en:'Nero', cost:0, desc:'免費招募。基礎軍事征服時取得對手失去的金幣；市政廣場中，移除對手方塊後可放置己方方塊', passive:'nero' },
       { id:'pericles', name:'伯里克里斯', en:'Pericles', cost:3, desc:'結束時每張紅卡 +1 分', vpCond:'red1' },
       { id:'phidias', name:'菲迪亞斯', en:'Phidias', cost:3, desc:'結束時每張棕卡 +1 分', vpCond:'brown1' },
+      { id:'plato', name:'柏拉圖', en:'Plato', cost:6, vpCond:'allColors7', desc:'終局時，棕、灰、藍、黃、綠、紅、紫每湊齊一整組得 7 分。萬神殿以大神廟算紫牌。' },
       { id:'praxiteles', name:'普拉克西特列斯', en:'Praxiteles', cost:2, desc:'結束時每張灰卡 +2 分', vpCond:'grey2' },
+      { id:'ptolemy', name:'托勒密', en:'Ptolemy', cost:4, passive:'ptolemy', desc:'時代 II 或 III 建造綠牌時，可把新牌的科技符號改成已建綠牌上的符號。限一次。' },
+      { id:'pythagoras', name:'畢達哥拉斯', en:'Pythagoras', cost:4, passive:'pythagoras', desc:'把本回合選的牌放在這位領袖下方，立即再行動一回合。該牌沒有建造或棄牌收益。限一次。' },
+      { id:'ramses', name:'拉美西斯', en:'Ramses', cost:4, ageBonus:'ramses', requiresGuilds:true, desc:'時代 III 牌陣備妥後，從未放入牌陣的公會牌抽 2 張，可選 1 張免費建造。' },
       { id:'sappho', name:'莎芙', en:'Sappho', cost:1, desc:'直接提供 +2 分', vp:2 },
+      { id:'semiramis', name:'塞米拉米斯', en:'Semiramis', cost:2, passive:'semiramis', desc:'對手每觸發一枚軍事征服標記，該次移動完成後，我方反推 1 格。' },
       { id:'solomon', name:'所羅門', en:'Solomon', cost:3, desc:'招募時可從棄牌堆免費建 1 張卡', buildDiscard:true },
+      { id:'tomyris', name:'托米麗司', en:'Tomyris', cost:0, passive:'tomyris', desc:'每當對手的軍事征服使你失去金幣，對手也失去同等數目的金幣。' },
       { id:'varro', name:'瓦羅', en:'Varro', cost:3, desc:'結束時每張黃卡 +1 分', vpCond:'yellow1' },
+      { id:'vitruvius', name:'維特魯威', en:'Vitruvius', cost:3, vpCond:'chains2', desc:'終局時，每一對相符的連鎖來源與已建成的建築得 2 分，領袖提供的連鎖也計入。' },
+      { id:'xenophon', name:'色諾芬', en:'Xenophon', cost:0, chains:['vase','barrel'], desc:'取得兩種黃色連鎖，可免費建造使用對應連鎖的商業牌。' },
       { id:'zenobia', name:'芝諾比婭', en:'Zenobia', cost:2, desc:'直接提供 +3 分', vp:3 }
     ];
 
@@ -1178,6 +1197,23 @@
       return deck;
     }
 
+    function compatibleLeaders(leader, others) {
+      const specialists = ['archimedes', 'hammurabi', 'leonidas', 'xenophon'];
+      if (leader.id === 'da_vinci') return !others.some(card => specialists.includes(card.id));
+      return !specialists.includes(leader.id) || !others.some(card => card.id === 'da_vinci');
+    }
+
+    function drawUnusedLeaders(count) {
+      const active = state.leadersInMatch;
+      const drawn = [];
+      state.unusedLeaders = state.unusedLeaders.filter(leader => {
+        if (drawn.length >= count || !compatibleLeaders(leader, [...active, ...drawn])) return true;
+        drawn.push(leader);
+        return false;
+      });
+      return drawn;
+    }
+
     function getLeaderCost(leader) {
       return leader.cost === 'age' ? state.age : leader.cost;
     }
@@ -1191,7 +1227,7 @@
         name, isAI, coins: startCoins,
         cards: [], wonders: [], tokens: [],
         // Leaders
-        leaderPool: [], leaders: [], buriedLeaderVP: 0,
+        leaderPool: [], leaders: [], usedLeaderEffects: [], buriedLeaderVP: 0,
         // Pantheon
         mythTokens: [], offerings: [], offeringsCollected: 0, divinities: [],
         // Agora
@@ -1233,6 +1269,12 @@
       wonderPool = shuffle(wonderPool);
 
       const shuffledLeaders = shuffle(getLeaderDeck(exp));
+      const draftLeaders = [];
+      const unusedLeaders = shuffledLeaders.filter(leader => {
+        if (draftLeaders.length >= 8 || !compatibleLeaders(leader, draftLeaders)) return true;
+        draftLeaders.push(leader);
+        return false;
+      });
 
       state = {
         phase: 'playing',
@@ -1254,7 +1296,8 @@
         ],
         draft: null,
         leaderDraft: null,
-        unusedLeaders: shuffledLeaders.slice(8),
+        unusedLeaders,
+        leadersInMatch:draftLeaders.slice(),
         recruit: null,
         // Pantheon state: 6 slots (index 0..5)
         pantheonSlots: exp.pantheon ? [null, null, null, null, null, null] : [],
@@ -1278,8 +1321,8 @@
 
       if (quickDraft) {
         if (exp.leaders) {
-          state.players[0].leaderPool = shuffledLeaders.slice(0, 4);
-          state.players[1].leaderPool = shuffledLeaders.slice(4, 8);
+          state.players[0].leaderPool = draftLeaders.slice(0, 4);
+          state.players[1].leaderPool = draftLeaders.slice(4, 8);
         }
         state.players[0].wonders = wonderPool.slice(0, 4).map(w => ({ ...w, built: false }));
         state.players[1].wonders = wonderPool.slice(4, 8).map(w => ({ ...w, built: false }));
@@ -1289,8 +1332,8 @@
         state.phase = 'leader_draft';
         state.leaderDraft = {
           round: 1,
-          pool: shuffledLeaders.slice(0, 4),
-          nextPool: shuffledLeaders.slice(4, 8),
+          pool: draftLeaders.slice(0, 4),
+          nextPool: draftLeaders.slice(4, 8),
           order: [1, 0, 0, 1],
           step: 0,
           wonderPool
@@ -1341,6 +1384,10 @@
     function startAge(age, starter) {
       setupAge(age, starter);
       const effects = state.afterAgeSetup.splice(0);
+      for (const pIdx of [starter, 1 - starter]) {
+        effects.push(done => resolveLeaderAgeBonus(pIdx, 'croesus', done));
+        if (age === 3) effects.push(done => resolveLeaderAgeBonus(pIdx, 'ramses', done));
+      }
       const resolve = index => {
         if (state.phase === 'gameover') return;
         if (effects[index]) { effects[index](() => resolve(index + 1)); return; }
@@ -1369,9 +1416,14 @@
       state.turn = starter;
       state.conspiracyTriggered = false;
       const baseDeck = [AGE_I_CARDS, AGE_II_CARDS, AGE_III_CARDS][age - 1];
-      const deck = shuffle(baseDeck).slice(3);
+      const shuffledAge = shuffle(baseDeck);
+      const deck = shuffledAge.slice(3);
+      state.unusedAgeCards = shuffledAge.slice(0, 3);
+      state.unusedGuildCards = [];
       if (age === 3) {
-        deck.push(...shuffle(state.exp.pantheon ? GRAND_TEMPLES : GUILD_CARDS).slice(0, 3));
+        const guilds = shuffle(state.exp.pantheon ? GRAND_TEMPLES : GUILD_CARDS);
+        deck.push(...guilds.slice(0, 3));
+        state.unusedGuildCards = state.exp.pantheon ? [] : guilds.slice(3);
       }
       if (state.exp.agora) {
         const senators = state.senatorDeck.splice(0, age === 3 ? 3 : 5);
@@ -1459,6 +1511,7 @@
     function getOwnedChains(pIdx) {
       const set = new Set();
       state.players[pIdx].cards.forEach(c => { if (c.chainOut) set.add(c.chainOut); });
+      state.players[pIdx].leaders.forEach(leader => leader.chains?.forEach(chain => set.add(chain)));
       return set;
     }
 
@@ -1499,6 +1552,7 @@
       if (!isWonder && item.color === 'blue' && hasToken(pIdx, 'masonry')) rebate += 2;
       if (!isWonder && item.color === 'blue' && controlsDecree(pIdx, 'decree_blue')) rebate += 1;
 
+      const bilkis = !isWonder && hasLeaderPassive(pIdx, 'bilkis');
       let minTrade = Infinity;
       let normalTradeUnits = 0;
       const prices = {};
@@ -1507,7 +1561,8 @@
       function dfs(wIdx, rem) {
         if (wIdx === wilds.length) {
           const purchases = rem.map(r => prices[r]).sort((a, b) => b - a).slice(rebate);
-          const sum = purchases.reduce((total, price) => total + price, 0);
+          const savings = bilkis ? Math.max(0, (purchases[0] || 0) - 2) : 0;
+          const sum = purchases.reduce((total, price) => total + price, 0) - savings;
           const units = purchases.filter(price => price > 1).length;
           if (sum < minTrade || (sum === minTrade && units < normalTradeUnits)) {
             minTrade = sum;
@@ -1590,6 +1645,19 @@
         if (l.vpCond === 'divinity1') expVP += p.divinities.length;
         if (l.vpCond === 'pantheonToken1') expVP += p.mythTokens.length + p.offeringsCollected;
         if (l.vpCond === 'influence1') expVP += state.senateChambers.reduce((sum, ch) => sum + ch['p' + pIdx], 0);
+        if (l.vpCond === 'blue1') expVP += countCardsByColor(pIdx, ['blue']);
+        if (l.vpCond === 'allColors7') {
+          const counts = ['brown','grey','blue','yellow','green','red'].map(color => countCardsByColor(pIdx, [color]));
+          counts.push(state.exp.pantheon ? p.cards.filter(card => card.grandTemple).length : countCardsByColor(pIdx, ['purple']));
+          expVP += 7 * Math.min(...counts);
+        }
+        if (l.vpCond === 'chains2') {
+          for (const card of p.cards.filter(item => item.chainIn)) {
+            const buildings = p.cards.filter(item => item.chainOut === card.chainIn).length;
+            const leaders = p.leaders.filter(leader => leader.chains?.includes(card.chainIn)).length;
+            expVP += 2 * (buildings + leaders);
+          }
+        }
         if (l.vpCond === 'green1') expVP += countCardsByColor(pIdx, ['green']);
         if (l.vpCond === 'red1') expVP += countCardsByColor(pIdx, ['red']);
         if (l.vpCond === 'brown1') expVP += countCardsByColor(pIdx, ['brown']);
@@ -1739,15 +1807,47 @@
       resolve(0);
     }
 
+    function resolveLeaderAgeBonus(pIdx, id, onDone) {
+      const player = state.players[pIdx];
+      if (!player.leaders.some(leader => leader.ageBonus === id) || player.usedLeaderEffects.includes(id)) { onDone(); return; }
+      const cards = id === 'croesus' ? state.unusedAgeCards : state.unusedGuildCards?.slice(0, 2);
+      if (!cards?.length) { onDone(); return; }
+      const choose = card => {
+        player.usedLeaderEffects.push(id);
+        if (!card) { onDone(); return; }
+        showToast(`👑 ${id === 'croesus' ? '克羅伊斯' : '拉美西斯'}免費建造【${card.name}】`, 'amber');
+        applyCardEffects(pIdx, card, false, onDone);
+      };
+      if (player.isAI) choose(bestAIChoice(cards, card => aiMoveValue(pIdx, { item:card, type:'build', cost:0 })));
+      else promptLeaderChoice(id === 'croesus' ? '克羅伊斯 · 免費建造時代備用牌' : '拉美西斯 · 免費建造公會', cards, choose, id === 'ramses');
+    }
+
     function recruitLeader(pIdx, leader, cost, onDone) {
       const player = state.players[pIdx];
       const opponent = state.players[1 - pIdx];
       player.leaders.push({ ...leader, cost });
+      if (!state.leadersInMatch.some(card => card.id === leader.id)) state.leadersInMatch.push(leader);
       recordVisibleAction(pIdx, '招募領袖', leader, 'leader');
       Sound.build();
       showToast(`👑 ${player.name} 招募【${leader.name}】`, 'amber');
       if (leader.oppLoseCoins) opponent.coins = Math.max(0, opponent.coins - leader.oppLoseCoins);
       if (leader.shields && applyMilitary(pIdx, leader.shields, onDone)) return;
+      if (leader.ageBonus === 'croesus' && state.phase === 'playing') {
+        resolveLeaderAgeBonus(pIdx, 'croesus', onDone);
+        return;
+      }
+      if (leader.freeUnusedLeader) {
+        const choices = drawUnusedLeaders(2);
+        if (!choices.length) { onDone(); return; }
+        const choose = picked => {
+          state.unusedLeaders.push(...choices.filter(card => card !== picked));
+          if (picked) recruitLeader(pIdx, picked, 0, onDone);
+          else onDone();
+        };
+        if (player.isAI) choose(bestAIChoice(choices.filter(canRecruitLeader), aiLeaderValue));
+        else promptLeaderChoice('梅塞納斯 · 選擇免費招募的領袖', choices.filter(canRecruitLeader), choose, true);
+        return;
+      }
       if (leader.passive === 'senateFive' && checkPoliticalSupremacy(pIdx)) return;
       if (leader.buildDiscard && state.discardPile.length) {
         promptMausoleum(pIdx, onDone, true);
@@ -1764,11 +1864,22 @@
       onDone();
     }
 
+    function leaderAbilityAvailable(pIdx, id) {
+      return hasLeaderPassive(pIdx, id) && !state.players[pIdx].usedLeaderEffects.includes(id);
+    }
+
     function applyMilitary(pIdx, shields, onDone) {
       if (!shields) return false;
+      const aspasia = state.players.findIndex((_, index) => leaderAbilityAvailable(index, 'aspasia'));
+      if (aspasia !== -1) {
+        state.players[aspasia].usedLeaderEffects.push('aspasia');
+        showToast('阿斯帕西婭取消了這次衝突棋移動', 'amber');
+        return false;
+      }
       Sound.military();
       const direction = pIdx === 0 ? 1 : -1;
       const senateActions = [];
+      let counterShields = 0;
       for (let i = 0; i < shields; i++) {
         const destination = state.military + direction;
         if (destination === state.minervaPosition) {
@@ -1787,19 +1898,32 @@
         const marker = (pIdx === 0 ? 'you' : 'opp') + value;
         if (!state.loot[marker]) continue;
         state.loot[marker] = false;
+        if (hasLeaderPassive(1 - pIdx, 'semiramis')) counterShields++;
         if (state.exp.agora) {
           senateActions.push(...(value === 2 ? ['place'] : ['remove', 'move']));
         } else {
           const loser = state.players[1 - pIdx];
-          const lost = Math.min(loser.coins, value);
-          loser.coins -= lost;
-          if (hasLeaderPassive(pIdx, 'nero')) state.players[pIdx].coins += lost;
+          const lost = collectConquestCoins(pIdx, value);
           showToast(`⚔️ ${loser.name} 失去 ${lost} 金`, 'rose');
         }
       }
-      if (!senateActions.length) return false;
-      resolveMilitarySenateActions(pIdx, senateActions, 0, onDone);
+      if (!senateActions.length && !counterShields) return false;
+      const counter = () => {
+        if (!applyMilitary(1 - pIdx, counterShields, onDone)) onDone();
+      };
+      if (senateActions.length) resolveMilitarySenateActions(pIdx, senateActions, 0, counter);
+      else counter();
       return true;
+    }
+
+    function collectConquestCoins(pIdx, penalty) {
+      const winner = state.players[pIdx];
+      const loser = state.players[1 - pIdx];
+      const lost = Math.min(loser.coins, penalty * (hasLeaderPassive(pIdx, 'caligula') ? 2 : 1));
+      loser.coins -= lost;
+      if (hasLeaderPassive(pIdx, 'nero')) winner.coins += lost;
+      if (hasLeaderPassive(1 - pIdx, 'tomyris')) winner.coins = Math.max(0, winner.coins - lost);
+      return lost;
     }
 
     function getInfluenceTotal(pIdx) {
@@ -2086,6 +2210,44 @@
     }
 
     function applyCardEffects(pIdx, card, freeByChain, afterEffectsCallback) {
+      const player = state.players[pIdx];
+      const build = finalCard => finishBuilding(pIdx, finalCard, freeByChain, afterEffectsCallback);
+      if (!card.science) { build(card); return; }
+
+      const symbols = getScienceCounts(pIdx);
+      const chooseScience = (current, id, title, options, next) => {
+        if (!options.length) { next(current); return; }
+        const choose = option => {
+          if (option) player.usedLeaderEffects.push(id);
+          next(option ? { ...current, originalScience:current.originalScience || current.science, science:option.symbol } : current);
+        };
+        if (player.isAI) {
+          const value = symbol => {
+            const count = symbols[symbol] || 0;
+            if (!count && Object.keys(symbols).length === 5) return 100;
+            if (count === 1 && state.boardTokens.length) return 5;
+            return count ? 0 : 3;
+          };
+          const preferred = bestAIChoice(options, option => value(option.symbol));
+          choose(preferred && value(preferred.symbol) > value(current.science) ? preferred : null);
+        } else promptLeaderChoice(title, options, choose, true);
+      };
+
+      const offerEuclid = current => {
+        if (!leaderAbilityAvailable(pIdx, 'euclid') || current.science === 'scales' || symbols[current.science] !== 1) {
+          build(current);
+          return;
+        }
+        chooseScience(current, 'euclid', '歐幾里得 · 可將配對的科技改為天平', [{ name:'天平', symbol:'scales' }], build);
+      };
+      if (state.age >= 2 && card.color === 'green' && leaderAbilityAvailable(pIdx, 'ptolemy')) {
+        const options = [...new Set(player.cards.filter(item => item.color === 'green' && item.science).map(item => item.science))]
+          .filter(symbol => symbol !== card.science).map(symbol => ({ name:SCI_META[symbol].name, symbol }));
+        chooseScience(card, 'ptolemy', '托勒密 · 可複製一種已建綠牌的科技符號', options, offerEuclid);
+      } else offerEuclid(card);
+    }
+
+    function finishBuilding(pIdx, card, freeByChain, afterEffectsCallback) {
       const p = state.players[pIdx];
       p.cards.push(card);
       grantBuildingCoins(pIdx, card, freeByChain);
@@ -2216,6 +2378,15 @@
       const opp = state.players[1 - pIdx];
       closeCardSheet();
 
+      if (actionType === 'pythagoras') {
+        if (!leaderAbilityAvailable(pIdx, 'pythagoras')) return;
+        p.usedLeaderEffects.push('pythagoras');
+        slot.taken = true;
+        recordVisibleAction(pIdx, '使用畢達哥拉斯 · 再行動一回合', slot.card);
+        finishTurn(true);
+        return;
+      }
+
       if (actionType === 'prepare') {
         const conspiracy = p.conspiracies[Number(wonderId)];
         if (!state.exp.agora || !conspiracy || conspiracy.prepared || conspiracy.triggered) return;
@@ -2303,7 +2474,9 @@
           }
 
           if (wonder.recruitBonusLeader) {
-            p.leaderPool.push(...state.unusedLeaders.splice(0, 2));
+            const additions = drawUnusedLeaders(2);
+            p.leaderPool.push(...additions);
+            state.leadersInMatch.push(...additions);
             const choices = p.leaderPool.filter(canRecruitLeader);
             const done = () => finishTurn(extraTurn);
             const hire = leader => {
@@ -2389,6 +2562,7 @@
 
     function aiMilitaryProjection(pIdx, shields, position, minerva) {
       const direction = pIdx === 0 ? 1 : -1;
+      if (shields && state.players.some((_, index) => leaderAbilityAvailable(index, 'aspasia'))) return { position, minerva };
       for (let i = 0; i < shields && Math.abs(position) < 9; i++) {
         if (position + direction === minerva) {
           minerva = null;
@@ -2400,6 +2574,7 @@
     }
 
     function aiItemValue(pIdx, item, kind, cost, position, minerva, science) {
+      if (kind === 'pythagoras') return 1.5;
       if (kind === 'discard') {
         return discardCoinGain(pIdx) * (state.players[pIdx].coins < 4 ? 1.36 : 0.62);
       }
@@ -2407,7 +2582,7 @@
       const lead = position * (pIdx === 0 ? 1 : -1);
       const shields = (item.shields || 0) + (kind === 'build' && item.color === 'red' && hasToken(pIdx, 'strategy') ? 1 : 0);
       const military = aiMilitaryProjection(pIdx, shields, position, minerva);
-      if (shields && Math.abs(military.position) === 9) return aiSupremacyScore;
+      if (shields && Math.abs(military.position) === 9 && military.position !== position) return aiSupremacyScore;
       let value = (item.vp || 0) * (state.age === 3 ? 1.65 : 1.25);
       value -= cost * (p.coins - cost < 3 && state.age !== 3 ? 1.0 : 0.72);
       let coinsGained = item.coins || 0;
@@ -2479,6 +2654,7 @@
         return [
           ...(price.canAfford ? [{ type:'build', uid:slot.uid, item:slot.card, cost:price.total, price }] : []),
           { type:'discard', uid:slot.uid, item:slot.card, cost:0 },
+          ...(leaderAbilityAvailable(pIdx, 'pythagoras') ? [{ type:'pythagoras', uid:slot.uid, item:slot.card, cost:0 }] : []),
           ...wonders.map(({ item, price }) => ({ type:'wonder', uid:slot.uid, item, cost:price.total, price }))
         ];
       });
@@ -2516,6 +2692,10 @@
         const { item, type, cost, price } = move;
         let shields = 0;
         if (type === 'flip') return evaluate();
+        if (type === 'pythagoras') {
+          player.usedLeaderEffects = [...player.usedLeaderEffects, 'pythagoras'];
+          return evaluate();
+        }
         if (type === 'discard') {
           player.coins += discardCoinGain(pIdx);
           state.discardPile = [...state.discardPile, item];
@@ -2549,15 +2729,20 @@
         const advance = aiMilitaryProjection(pIdx, shields, from, state.minervaPosition);
         state.military = advance.position;
         state.minervaPosition = advance.minerva;
+        if (shields) {
+          const aspasia = state.players.findIndex((_, index) => leaderAbilityAvailable(index, 'aspasia'));
+          if (aspasia !== -1) {
+            const owner = state.players[aspasia];
+            owner.usedLeaderEffects = [...owner.usedLeaderEffects, 'aspasia'];
+          }
+        }
         if (!state.exp.agora) {
           const direction = pIdx === 0 ? 1 : -1;
           for (const [distance, penalty] of [[3, 2], [6, 5]]) {
             const marker = (pIdx === 0 ? 'you' : 'opp') + penalty;
             if (!state.loot[marker] || from * direction >= distance || state.military * direction < distance) continue;
             state.loot[marker] = false;
-            const lost = Math.min(opponent.coins, penalty);
-            opponent.coins -= lost;
-            if (hasLeaderPassive(pIdx, 'nero')) player.coins += lost;
+            collectConquestCoins(pIdx, penalty);
           }
         }
         return evaluate();
@@ -2678,7 +2863,7 @@
             const difference = ownScore.total - otherScore.total || ownScore.blue - otherScore.blue;
             return Math.sign(difference) * 80 + difference * 2;
           }
-          if (move.type === 'wonder' && (move.item.extraTurn || hasToken(pIdx, 'theology'))) {
+          if (move.type === 'pythagoras' || (move.type === 'wonder' && (move.item.extraTurn || hasToken(pIdx, 'theology')))) {
             if (!state.pyramid.some(slot => !slot.taken)) return 0;
             const continuations = rank(pIdx).slice(0, hard ? 4 : 2);
             if (!continuations.length) return 0;
@@ -2689,6 +2874,12 @@
         });
       }
       return scores.sort((a, b) => b.score - a.score)[0].move;
+    }
+
+    function aiLeaderValue(leader) {
+      return (leader.vp || 0) * 1.45 + (leader.shields || 0) * 3.5 + (leader.oppLoseCoins || 0) * 0.8
+        + (leader.passive ? 3.5 : 0) + (leader.vpCond ? 4 : 0) + Math.min(7, (leader.chains?.length || 0) * 1.25)
+        + (leader.ageBonus || leader.freeUnusedLeader ? 5 : 0) + (leader.freeDivinityMyth || leader.buildDiscard ? 3 : 0);
     }
 
     function bestAIChoice(options, score) {
@@ -2704,10 +2895,7 @@
       aiTimer = setTimeout(() => {
         const pIdx = state.turn;
         const ai = state.players[pIdx];
-        const leaderValue = leader => (leader.vp || 0) * 1.45 + (leader.shields || 0) * 3.5
-          + (leader.oppLoseCoins || 0) * 0.8 + (leader.passive ? 3 : 0)
-          + (leader.vpCond ? 4 : 0) + (leader.freeDivinityMyth || leader.buildDiscard ? 3 : 0)
-          - getLeaderCost(leader) * (ai.coins < 6 ? 1.1 : 0.67);
+        const leaderValue = leader => aiLeaderValue(leader) - getLeaderCost(leader) * (ai.coins < 6 ? 1.1 : 0.67);
 
         if (state.phase === 'leader_draft') {
           const best = bestAIChoice(state.leaderDraft.pool, leaderValue);
@@ -2829,6 +3017,7 @@
       if (card.discount) lines.push(`向銀行購買${card.discount.map(id => RES_META[id].name).join('、')}時，每份固定 1 金。`);
       if (card.shields) lines.push(`盾牌使衝突棋朝對手首都前進 ${card.shields} 格。`);
       if (card.science) lines.push(`提供「${SCI_META[card.science].name}」科技符號。同一符號湊成一對，可選一枚發展標記。`);
+      if (card.originalScience) lines.push(`此牌原有的「${SCI_META[card.originalScience].name}」已被領袖改寫。`);
       if (card.coins) lines.push(`建成時從銀行獲得 ${card.coins} 金。`);
       if (card.vp) lines.push(`花環數字代表終局獲得 ${card.vp} 勝利分。`);
       if (card.coinPerOwn) {
@@ -2893,8 +3082,8 @@
     }
 
     function cardArtUrl(card, kind = '') {
-      if (kind === 'conspiracy' || card.id === 'gate') return ArtPack.get(card.id);
-      const style = kind === 'god' ? 'blue' : ['wonder', 'leader'].includes(kind) ? 'wonder'
+      if (kind === 'conspiracy' || kind === 'leader' || card.id === 'gate') return ArtPack.get(card.id);
+      const style = kind === 'god' ? 'blue' : kind === 'wonder' ? 'wonder'
         : card.color === 'senator' ? 'purple' : card.color;
       return ArtPack.get(artIdForCard(card), style);
     }
@@ -3267,6 +3456,9 @@
             <span class="font-classical font-bold text-amber-300">✨ 或以此卡建造奇蹟</span>
             <span style="color:var(--text-muted)">全場已建 ${totalWondersBuilt()}/7 座</span>
           </div>
+          ${leaderAbilityAvailable(pIdx, 'pythagoras') ? `
+            <button id="act-pythagoras" type="button" class="w-full elevated rounded-lg p-2 mt-2 text-xs font-bold">用此牌發動畢達哥拉斯 · 再一回合</button>
+          ` : ''}
           ${wondersLeft.length === 0 ? `<div class="text-xs py-2 text-center" style="color:var(--text-muted)">沒有可建造的奇蹟</div>` : `
             <div class="flex flex-col gap-1.5">
               ${wondersLeft.map(w => {
@@ -3296,6 +3488,7 @@
       }));
       document.getElementById('act-build').addEventListener('click', () => executeAction(slotUid, 'build'));
       document.getElementById('act-discard').addEventListener('click', () => executeAction(slotUid, 'discard'));
+      document.getElementById('act-pythagoras')?.addEventListener('click', () => executeAction(slotUid, 'pythagoras'));
       document.querySelectorAll('[data-zoom-wonder]').forEach(img => {
         img.addEventListener('click', ev => {
           ev.stopPropagation();
@@ -3750,7 +3943,7 @@
             </div>
 
             ${selectedExp.leaders ? `<p class="text-xs" style="color:var(--text-muted)">
-              網頁版可玩的領袖共 ${getLeaderDeck(selectedExp).length} 張，開局從中抽 8 張。一般領袖牌池收錄作者原版 43 張中的 24 張。
+              網頁版可玩的領袖共 ${getLeaderDeck(selectedExp).length} 張，開局從中抽 8 張。一般領袖牌庫完整收錄 Michael Gallo v1.2 的 ${LEADERS.length} 名角色。
               ${selectedExp.pantheon ? '萬神殿模式移除只對公會生效的領袖。' : ''}
               ${selectedExp.agora ? (selectedExp.pantheon ? '含跨擴充領袖阿奎莉雅。' : '阿奎莉雅需要同時啟用萬神殿。') : ''}
             </p>` : ''}
@@ -3812,11 +4005,11 @@
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
               ${d.pool.map(l => {
-                const art = ArtPack.get(l.id, 'wonder');
+                const art = cardArtUrl(l, 'leader');
                 return `
                   <button data-draft-leader="${l.id}" type="button" class="card-leader border-2 rounded-xl overflow-hidden text-left text-white relative active:scale-95 transition flex flex-col justify-between shadow-lg">
                     <div class="w-full aspect-[2/3] relative overflow-hidden bg-stone-950 flex items-center justify-center">
-                      ${art ? `<img src="${art}" alt="${l.name}" class="w-full h-full object-contain" />` : ''}
+                      ${art ? `<img src="${art}" alt="${l.name}" class="w-full h-full object-contain" />` : `<span class="px-2 pt-5 text-xs text-amber-100">${l.desc}</span>`}
                       <span class="absolute top-1 left-1 text-[11px] font-black px-1.5 py-0.5 rounded bg-stone-950/85 border border-amber-400/60 text-amber-300"> ${COIN_ICON}${l.cost === 'age' ? '＝時代' : l.cost}</span>
                     </div>
                     <div class="card-nameplate px-1.5 py-1.5">
@@ -3854,10 +4047,10 @@
                 const canAfford = eligible && p.coins >= cost;
                 return `
                   <div class="card-leader border-2 rounded-xl overflow-hidden flex flex-col justify-between shadow-lg">
-                    <div class="w-full aspect-[2/3] relative bg-stone-950 flex items-center justify-center">
-                      ${art ? `<img src="${art}" alt="${l.name}" class="w-full h-full object-contain" />` : ''}
+                    <button data-rec-preview="${l.id}" type="button" aria-label="查看${l.name}能力" class="w-full aspect-[2/3] relative bg-stone-950 flex items-center justify-center">
+                      ${ArtPack.hasCustom(l.id) ? `<img src="${art}" alt="" class="w-full h-full object-contain" />` : `<span class="p-2 text-xs text-amber-100">${l.desc}</span>`}
                       <span class="absolute top-1 left-1 text-[11px] font-black px-1.5 py-0.5 rounded bg-stone-950/85 border border-amber-400/60 text-amber-300">${COIN_ICON}${cost}</span>
-                    </div>
+                    </button>
                     <div class="card-nameplate px-1.5 py-1">
                       <div class="font-classical font-black text-xs truncate">${l.name}</div>
                       ${eligible ? '' : '<div class="text-[11px] text-amber-200">時代 II 起可招募</div>'}
@@ -3872,6 +4065,10 @@
             </div>
           </div>
         `;
+        stage.querySelectorAll('[data-rec-preview]').forEach(button => button.addEventListener('click', () => {
+          const leader = p.leaderPool.find(card => card.id === button.dataset.recPreview);
+          if (leader) inspectDuelCard(leader, 'leader', { badge:`待招募 · ${COIN_ICON}${getLeaderCost(leader)}` });
+        }));
         stage.querySelectorAll('[data-rec-hire]').forEach(btn => btn.addEventListener('click', () => resolveRecruitAction(pIdx, btn.dataset.recHire, false)));
         stage.querySelectorAll('[data-rec-disc]').forEach(btn => btn.addEventListener('click', () => resolveRecruitAction(pIdx, btn.dataset.recDisc, true)));
         return;
@@ -4089,23 +4286,23 @@
         </div>
       `;
 
+      const leaderGroup = (title, cards, status, emptyText) => `
+        <section class="mt-2">
+          <h4 class="font-bold text-xs mb-1">${title}（${cards.length}）</h4>
+          ${cards.length ? `<div class="grid ${isSidebar ? 'grid-cols-3' : 'grid-cols-4'} gap-1.5">
+            ${cards.map(leader => `<button data-city-zoom-leader="${leader.id}" data-leader-status="${status}"
+              type="button" class="inspect-card" aria-label="${title}：${leader.name}，查看能力">
+              ${ArtPack.hasCustom(leader.id) ? `<img src="${cardArtUrl(leader, 'leader')}" alt="" loading="lazy">` : ''}
+              <span>${leader.name}${status === 'pool' ? ` · ${getLeaderCost(leader)} 金` : ''}</span>
+            </button>`).join('')}
+          </div>` : `<p class="text-xs" style="color:var(--text-muted)">${emptyText}</p>`}
+        </section>`;
       const leadersBlock = state.exp.leaders ? `
         <div class="panel rounded-xl p-2.5">
-          <h3 class="text-xs font-classical font-bold mb-2">👑 領袖（已招募 ${p.leaders.length}／待招 ${p.leaderPool.length}）</h3>
-          <div class="grid grid-cols-2 gap-2">
-            ${p.leaders.length === 0 ? `<div class="col-span-2 text-xs" style="color:var(--text-muted)">尚未招募領袖</div>` : p.leaders.map(l => `
-              <button data-city-zoom-leader="${l.id}" type="button" class="card-leader border rounded-xl overflow-hidden flex flex-col text-white text-left active:scale-95 transition">
-                <div class="w-full aspect-[2/3] bg-stone-950 flex items-center justify-center overflow-hidden">
-                  <img src="${ArtPack.get(l.id, 'wonder')}" alt="${l.name}" class="w-full h-full object-contain" />
-                </div>
-                <div class="card-nameplate px-1.5 py-1">
-                  <div class="font-bold text-[11px] truncate">${l.name}</div>
-                </div>
-              </button>
-            `).join('')}
-          </div>
-        </div>
-      ` : '';
+          <h3 class="text-xs font-classical font-bold">👑 領袖</h3>
+          ${leaderGroup('已招募', p.leaders, 'hired', '尚未招募領袖')}
+          ${leaderGroup('待招募', p.leaderPool, 'pool', '目前沒有待招募的領袖')}
+        </div>` : '';
 
       el.innerHTML = `
         ${isSidebar ? wondersBlock : overviewBlock + wondersBlock}
@@ -4158,8 +4355,13 @@
       }));
       el.querySelectorAll('[data-city-zoom-leader]').forEach(btn => {
         btn.addEventListener('click', () => {
-          const l = p.leaders.find(x => x.id === btn.dataset.cityZoomLeader);
-          if (l) openCardZoom({ card: l, title: l.name, subtitle: l.en, artUrl: ArtPack.get(l.id, 'wonder'), badge: `領袖 · ${COIN_ICON}${l.cost}` });
+          const pending = btn.dataset.leaderStatus === 'pool';
+          const leader = (pending ? p.leaderPool : p.leaders).find(card => card.id === btn.dataset.cityZoomLeader);
+          if (leader) inspectDuelCard(leader, 'leader', {
+            badge:pending
+              ? `待招募 · ${COIN_ICON}${getLeaderCost(leader)}${canRecruitLeader(leader) ? '' : ' · 時代 II 起'}`
+              : `已招募 · ${COIN_ICON}${leader.cost}`
+          });
         });
       });
       el.querySelectorAll('[data-city-zoom-wonder]').forEach(btn => {
