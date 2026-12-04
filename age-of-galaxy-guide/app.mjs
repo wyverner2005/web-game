@@ -58,7 +58,6 @@ function factionCard(f, ideology) {
       <dt><strong>${name}</strong><span class="ability-timing${timing.startsWith('專屬科技') ? ' tech-timing' : ''}">${timing}</span></dt>
       <dd>${effect}</dd>
     </div>`).join('')}</dl>
-    <a class="faction-audit-link" href="audit.html#${f.id}">查看官方來源與遊戲差異</a>
   </article>`;
 }
 

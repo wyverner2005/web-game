@@ -171,7 +171,7 @@ export function renderSetupScreen(container, setupConfig, savedMatch, handlers) 
           ※ 至少保留 1 位真人玩家。多位真人同機時，換手將自動顯示交接畫面以隱藏手牌；多位 AI 將依順位逐一根據最新盤面決策。
         </p>
 
-        <p class="text-sm text-amber-200 leading-relaxed mb-3">正式規則修正版：殖民費用、45 位派系能力與 16 項專屬科技已更新。舊版對局保留於原存檔，新規則請開新局。<a class="underline" href="../age-of-galaxy-guide/audit.html" target="_blank" rel="noopener">查看 45 位角色查核結果</a> · <a class="underline" href="../age-of-galaxy-guide/#factions" target="_blank" rel="noopener">官方設定圖鑑</a> · <a class="underline" href="https://journeys-on-earth.wyverner.chatgpt.site/#creativeShelf">返回故事星球</a></p>
+        <p class="text-sm text-cyan-200 leading-relaxed mb-3"><a class="underline" href="../age-of-galaxy-guide/#factions" target="_blank" rel="noopener">角色圖鑑與規則</a> · <a class="underline" href="https://journeys-on-earth.wyverner.chatgpt.site/#creativeShelf">返回故事星球</a></p>
         <div class="flex flex-col sm:flex-row gap-2.5">
           <button id="btn-start-match" type="button" class="btn-primary rounded-xl py-3 px-5 text-base flex-1">開始銀河開拓史</button>
           <button id="btn-open-rules-setup" type="button" class="btn-secondary rounded-xl py-3 px-4 text-sm">📖 教學圖鑑</button>
@@ -1617,7 +1617,7 @@ export function renderRulesCodexModal(modalEl, onClose, initialTab = 'rules') {
           <button type="button" data-rtab="techs" class="flex-1 py-2 rounded-lg text-xs font-extrabold ${tab === 'techs' ? 'btn-primary' : 'btn-secondary'}">科技圖鑑（9＋16）</button>
         </div>
 
-        <p class="text-sm text-amber-200 mb-3">此處為正式規則修正版。<a class="underline" href="../age-of-galaxy-guide/" target="_blank" rel="noopener">完整官方規則與圖鑑</a> · <a class="underline" href="../age-of-galaxy-guide/audit.html" target="_blank" rel="noopener">角色差異查核</a></p>
+        <p class="text-sm text-cyan-200 mb-3"><a class="underline" href="../age-of-galaxy-guide/" target="_blank" rel="noopener">完整規則與角色圖鑑</a></p>
         ${tab === 'rules' ? `
           <div class="space-y-3 text-sm text-slate-200 leading-relaxed">
           <p>開局抽 7 張、可重抽最多 3 張，再選首席派系。初始金錢、軍力、發現、影響力與戰艦為 0；生產力為 3，再領首席登場與入盟獎勵。</p>

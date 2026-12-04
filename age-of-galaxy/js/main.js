@@ -63,7 +63,7 @@ import {
   renderLogList,
   renderResourcePills,
   renderLiveStandingsTable,
-} from './ui.js?v=official-engine-3';
+} from './ui.js?v=remove-audit-1';
 
 let setupConfig = defaultSetupConfig();
 let state = null;
