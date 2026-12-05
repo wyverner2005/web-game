@@ -1834,3 +1834,5 @@ body:not(.layout-wide) #phase-stepper { scroll-margin-top: var(--compass-height,
 .planet-protection.is-exposed { color:#fda4af; }
 .planet-status-empty { color:#94a3b8; }
 @media(max-width:640px){ .galaxy-zoom-navigation { font-size:.72rem; }.galaxy-zoom-system .system-card{height:320px;}#section-galaxy-map>div:first-child{flex-wrap:wrap;} }
+
+.galaxy-zoom-strip::after { content:''; flex:0 0 max(0px,calc(100% - 476px)); }

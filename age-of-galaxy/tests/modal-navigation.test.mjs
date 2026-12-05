@@ -228,7 +228,7 @@ assert(galaxyHtml.includes('已發展星港')&&galaxyHtml.includes('戰艦佔領
 assert(!galaxyHtml.includes('HIDDEN_SECRET'),'unrevealed systems reveal no planet contents');
 run('openGalaxyZoomModal(0)');assert(modal.innerHTML.includes('星系航路放大圖'));
 modal.querySelector('#galaxy-zoom-next').click();assert.equal(modal.querySelector('#galaxy-zoom-position').textContent,'2 / 3');
-modal.querySelectorAll('[data-zoom-planet]')[0].click();assert(modal.innerHTML.includes('保護狀態'));
+modal.querySelectorAll('[data-zoom-planet]')[2].click();assert(modal.innerHTML.includes('保護狀態'));
 modal.querySelector('#btn-back-detail-modal').click();assert.equal(modal.querySelector('#galaxy-zoom-position').textContent,'2 / 3');
 run('returnToTop()');assert(document.getElementById('section-galaxy-map').lastScroll);
 console.log('PASS: galaxy ownership, starports, protection, hidden systems, paging, detail return and map anchor');

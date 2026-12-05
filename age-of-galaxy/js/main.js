@@ -501,9 +501,9 @@ function openGalaxyZoomModal(startIndex = state?.fleetPos || 0) {
   const move=direction=>{index=Math.max(0,Math.min(cards.length-1,index+direction));cards[index]?.scrollIntoView({behavior:'smooth',block:'nearest',inline:'start'});update();};
   previous.addEventListener('click',()=>move(-1));next.addEventListener('click',()=>move(1));
   strip.addEventListener('scroll',()=>{const left=strip.getBoundingClientRect().left;index=cards.reduce((best,c,i)=>Math.abs(c.getBoundingClientRect().left-left)<Math.abs(cards[best].getBoundingClientRect().left-left)?i:best,0);update();},{passive:true});
-  cards[index]?.scrollIntoView({block:'nearest',inline:'start'});update();
+  cards[index]?.scrollIntoView({behavior:'instant',block:'nearest',inline:'start'});update();
   modal.querySelector('#close-galaxy-zoom').addEventListener('click',closeModals);
-  [...modal.querySelectorAll('[data-zoom-planet]'),...modal.querySelectorAll('[data-inspect-planet]')].forEach(btn=>btn.addEventListener('click',()=>{const [si,pi]=(btn.dataset.zoomPlanet||btn.dataset.inspectPlanet).split(':').map(Number);openPlanetModal(si,pi,{onBack:()=>openGalaxyZoomModal(index),backLabel:'返回星系放大圖'});}));
+  [...modal.querySelectorAll('[data-zoom-planet]'),...modal.querySelectorAll('[data-inspect-planet]')].forEach(btn=>btn.addEventListener('click',()=>{const [si,pi]=(btn.dataset.zoomPlanet||btn.dataset.inspectPlanet).split(':').map(Number);openPlanetModal(si,pi,{onBack:()=>openGalaxyZoomModal(si),backLabel:'返回星系放大圖'});}));
 }
 
 function openPlanetModal(sysIdx, planetIdx, navigation = {}) {
