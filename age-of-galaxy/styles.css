@@ -1217,8 +1217,8 @@ body:not(.layout-wide) .left-col-wrap {
 #return-actions-pill {
   position: fixed;
   right: 0.85rem;
-  bottom: 4.2rem;
-  z-index: 55;
+  bottom: max(0.85rem, env(safe-area-inset-bottom));
+  z-index: 100;
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
@@ -1804,8 +1804,7 @@ body:not(.layout-wide) .hud-dock-btn { min-height: 40px; }
 
 /* The compass remains in the pinned HUD, directly below the quick links. */
 .action-compass-entry { scroll-margin-top: 0; }
-.action-compass-entry button { min-height: 42px; font-weight: 900; }
-.compass-return-btn { flex-shrink: 0; min-height: 40px; }
+.action-compass-entry .compass-small-btn { width: var(--prestige-width, 55%); height: var(--prestige-height, 34px); min-height: 30px; font-size: 0.78rem; padding: 0.22rem 0.55rem; font-weight: 900; }
 body:not(.layout-wide) #nine-action-board,
 body:not(.layout-wide) #section-galaxy-map,
 body:not(.layout-wide) #section-trade-board,

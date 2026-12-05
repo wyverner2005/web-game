@@ -536,7 +536,6 @@ function renderNineActionBoard(state, viewerIdx, isActiveHuman) {
 
   return `
     <section class="panel rounded-xl p-2.5" id="nine-action-board">
-          <button type="button" data-dock-open="compass" class="compact-only btn-secondary compass-return-btn rounded-lg px-3 py-2 mb-2 w-full">↩ 返回行動羅盤</button>
       <div class="flex items-center justify-between gap-2 mb-2">
         <h3 class="text-xs font-black text-amber-300 m-0">九大行動選擇（每回合選 1 項，消耗 1 AP）</h3>
         <span class="text-[11px] font-bold text-emerald-300">${canAct ? `可用 AP：${state.players[viewerIdx].ap}` : '待機中'}</span>
@@ -572,7 +571,6 @@ function renderGalacticCongressBoard(state, viewerIdx, isActiveHuman, defaultOpe
         </div>
         <span class="text-xs text-slate-300">已佔 ${occupiedCount}/${slots.filter(s => pCount >= s.minPlayers).length} 席 · 展開／收合 ▾</span>
       </summary>
-      <button type="button" data-dock-open="compass" class="compact-only btn-secondary compass-return-btn rounded-lg px-3 py-2 mb-2 w-full">↩ 返回行動羅盤</button>
       <div class="mt-2.5">
       <div class="grid grid-cols-5 gap-1.5">
         ${slots.map(s => {
@@ -1043,7 +1041,7 @@ export function renderGameBoard(container, state, uiState, handlers) {
             <button type="button" data-dock-open="log" class="hud-dock-btn">📜 遊玩紀錄</button>
           </div>
           <div id="action-compass" class="action-compass-entry mt-2" aria-label="行動羅盤固定入口">
-            <button id="official-choices-button" type="button" data-dock-open="free" class="btn-primary rounded-xl px-4 py-2.5 w-full">🧭 ${state.pendingChoice?.type === 'afterAction' ? '自由行動／結束回合' : state.pendingChoice ? '行動羅盤／選擇角色效果' : '行動羅盤／開啟自由行動'}</button>
+            <button id="official-choices-button" type="button" data-dock-open="free" class="vp-total-badge compass-small-btn justify-center" title="開啟行動九宮格、自由行動與結束回合">🧭 行動羅盤${state.pendingChoice ? ' · 待處理' : ''}</button>
           </div>
         </section>
 
@@ -1143,7 +1141,6 @@ export function renderGameBoard(container, state, uiState, handlers) {
         })() : ''}
 
         <section id="section-galaxy-map" class="panel rounded-xl p-2.5">
-          <button type="button" data-dock-open="compass" class="compact-only btn-secondary compass-return-btn rounded-lg px-3 py-2 mb-2 w-full">↩ 返回行動羅盤</button>
           <div class="flex items-center justify-between gap-2 mb-2">
             <h2 class="text-sm font-black text-white m-0">星系航路圖（5 星系）</h2>
             <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-indigo-950 border border-indigo-400/40 text-cyan-200">
@@ -1159,7 +1156,6 @@ export function renderGameBoard(container, state, uiState, handlers) {
 
         <div class="wide-bottom-split flex flex-col gap-2">
           <section id="section-trade-board" class="panel rounded-xl p-2.5">
-          <button type="button" data-dock-open="compass" class="compact-only btn-secondary compass-return-btn rounded-lg px-3 py-2 mb-2 w-full">↩ 返回行動羅盤</button>
             <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
               <h3 class="text-xs font-extrabold text-amber-300 m-0">星際貿易合約（點卡放大看黃金時代）</h3>
               <button type="button" id="btn-inspect-supply"
@@ -1550,7 +1546,6 @@ export function renderDetailModal(modalEl, content) {
             ${act.html || esc(act.label)}
           </button>
         `).join('')}
-        ${content.onReturnCompass ? '<button type="button" id="btn-return-compass" class="btn-secondary compass-return-btn rounded-xl py-2 px-4 text-xs w-full">↩ 返回行動羅盤</button>' : ''}
         <button id="btn-cancel-detail-modal" type="button" class="btn-secondary rounded-xl py-2 px-4 text-xs w-full">
           ${content.onBack ? '↩ ' + esc(content.backLabel || '返回上一層') : content.actions && content.actions.length ? '取消（不扣資源）' : '返回盤面'}
         </button>
@@ -1563,7 +1558,6 @@ export function renderDetailModal(modalEl, content) {
   modalEl.querySelector('#btn-close-detail-modal')?.addEventListener('click', content.onClose);
   modalEl.querySelector('#btn-cancel-detail-modal')?.addEventListener('click', content.onBack || content.onClose);
   modalEl.querySelector('#btn-back-detail-modal')?.addEventListener('click', content.onBack);
-  modalEl.querySelector('#btn-return-compass')?.addEventListener('click', content.onReturnCompass);
   if (content.zoomArt) {
     modalEl.querySelector('#btn-zoom-modal-art')?.addEventListener('click', () => openArtZoomModal(content.zoomArt));
     const card=modalEl.querySelector('#btn-zoom-inline-card');

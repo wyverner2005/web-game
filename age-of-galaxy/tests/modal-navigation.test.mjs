@@ -49,7 +49,7 @@ for (const [,names,file] of source.matchAll(/import\s*\{([\s\S]*?)\}\s*from\s*'\
     bindings[name]=module[name];
   }
 }
-const scope = vm.createContext({...bindings,document,window:{addEventListener(){}},setTimeout(){},clearTimeout(){},console,playTone(){}});
+const scope = vm.createContext({...bindings,document,window:{addEventListener(){},scrollTo(options){this.lastScroll=options;}},setTimeout(){},clearTimeout(){},console,playTone(){}});
 vm.runInContext(source.replace(/import\s*\{[\s\S]*?\}\s*from\s*'[^']+';/g,''),scope);
 vm.runInContext('var executeForCompass = executeAndRefresh;',scope);
 // UI rendering is tested directly below; board refreshes need no browser in this regression.
@@ -153,17 +153,17 @@ setMatch(); scope.match.phase='action'; scope.match.pendingHandoffPlayerIdx=null
 scope.match.players[0].ap=3;scope.match.players[0].fleet=0;scope.match.players[0].credits=12;
 scope.match.players[0].draftDone=true;
 run("handleDockOpen('free')");assert(modal.innerHTML.includes('行動羅盤'));
-modal.querySelector('#btn-return-compass').click();
+run('returnToTop()');
 assert(modal.classList.contains('hidden'));
-assert(document.getElementById('player-hud-card').lastScroll);
-run("handleDockOpen('tech')");assert(modal.querySelector('[data-return-compass]'));
-modal.querySelector('[data-return-compass]').click();assert(modal.classList.contains('hidden'));
-run("handleDockOpen('congress')");assert(modal.querySelector('[data-return-compass]'));
-modal.querySelector('[data-return-compass]').click();assert(modal.classList.contains('hidden'));
+assert.equal(run('window.lastScroll.top'),0);
+run("handleDockOpen('tech')");assert.equal(modal.querySelector('[data-return-compass]'),null);
+run('returnToTop()');assert(modal.classList.contains('hidden'));
+run("handleDockOpen('congress')");assert.equal(modal.querySelector('[data-return-compass]'),null);
+run('returnToTop()');assert(modal.classList.contains('hidden'));
 scope.match.pendingChoice={type:'afterAction',playerIdx:0,resume:'turn'};
 const pending=scope.match.pendingChoice;
 run("handleDockOpen('free')");assert(modal.innerHTML.includes('前往行動九宮格'));
-modal.querySelector('#btn-return-compass').click();
+run('returnToTop()');
 assert.equal(scope.match.pendingChoice,pending,'return must preserve unfinished action');
 scope.match.pendingChoice=null;
 scope.saveState=()=>{};scope.triggerActionFx=()=>{};
@@ -173,4 +173,6 @@ assert(document.getElementById('player-hud-card').lastScroll,'completed human ac
 const uiSource=fs.readFileSync(new URL('../js/ui.js',import.meta.url),'utf8');
 assert(uiSource.indexOf('id="action-compass"')>uiSource.indexOf('data-dock-open="log"'));
 assert(!source.includes('official-choice-panel'),'remove separate ability panel');
+assert(!uiSource.includes('返回行動羅盤'),'no repeated inline return controls');
+assert(uiSource.includes('compass-small-btn'),'use compact prestige-sized compass');
 console.log('PASS: 7-card preview, 3-card limit, redraw/keep-all, chief selection, nested back routes, scroll restoration, previous/next, touch swipes, enemy portrait zoom and opponent privacy');
