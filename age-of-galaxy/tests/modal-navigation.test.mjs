@@ -29,6 +29,7 @@ class Element {
   }
   querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
   addEventListener(type, fn) { (this.events[type] ||= []).push(fn); }
+  scrollIntoView(options) { this.lastScroll = options; }
   click() { for (const fn of this.events.click || []) fn({target:this,preventDefault(){},stopPropagation(){}}); }
 }
 const elements = new Map();
@@ -50,6 +51,7 @@ for (const [,names,file] of source.matchAll(/import\s*\{([\s\S]*?)\}\s*from\s*'\
 }
 const scope = vm.createContext({...bindings,document,window:{addEventListener(){}},setTimeout(){},clearTimeout(){},console,playTone(){}});
 vm.runInContext(source.replace(/import\s*\{[\s\S]*?\}\s*from\s*'[^']+';/g,''),scope);
+vm.runInContext('var executeForCompass = executeAndRefresh;',scope);
 // UI rendering is tested directly below; board refreshes need no browser in this regression.
 vm.runInContext('renderApp = () => {}; scheduleAIIfNeeded = () => {}; showToast = () => {};',scope);
 scope.applyAction = applyAction;
@@ -146,4 +148,29 @@ assert(modal.querySelector('#btn-dismiss-enemy-recruit'));
 // Draft preview must refuse opponent turns and hotseat privacy handoffs.
 setMatch();scope.match.pendingHandoffPlayerIdx=0;modal.innerHTML='unchanged';run('openDraftPreviewModal()');assert.equal(modal.innerHTML,'unchanged');
 scope.match.pendingHandoffPlayerIdx=null;scope.match.activePlayerIdx=1;run('openDraftPreviewModal()');assert.equal(modal.innerHTML,'unchanged');
+// Every functional modal can return to the pinned compass; browsing never clears a choice.
+setMatch(); scope.match.phase='action'; scope.match.pendingHandoffPlayerIdx=null; scope.match.activePlayerIdx=0;
+scope.match.players[0].ap=3;scope.match.players[0].fleet=0;scope.match.players[0].credits=12;
+scope.match.players[0].draftDone=true;
+run("handleDockOpen('free')");assert(modal.innerHTML.includes('行動羅盤'));
+modal.querySelector('#btn-return-compass').click();
+assert(modal.classList.contains('hidden'));
+assert(document.getElementById('player-hud-card').lastScroll);
+run("handleDockOpen('tech')");assert(modal.querySelector('[data-return-compass]'));
+modal.querySelector('[data-return-compass]').click();assert(modal.classList.contains('hidden'));
+run("handleDockOpen('congress')");assert(modal.querySelector('[data-return-compass]'));
+modal.querySelector('[data-return-compass]').click();assert(modal.classList.contains('hidden'));
+scope.match.pendingChoice={type:'afterAction',playerIdx:0,resume:'turn'};
+const pending=scope.match.pendingChoice;
+run("handleDockOpen('free')");assert(modal.innerHTML.includes('前往行動九宮格'));
+modal.querySelector('#btn-return-compass').click();
+assert.equal(scope.match.pendingChoice,pending,'return must preserve unfinished action');
+scope.match.pendingChoice=null;
+scope.saveState=()=>{};scope.triggerActionFx=()=>{};
+document.getElementById('player-hud-card').lastScroll=null;
+run("executeForCompass({type:'manufacture',playerIdx:0,qty:1})");
+assert(document.getElementById('player-hud-card').lastScroll,'completed human action returns to compass');
+const uiSource=fs.readFileSync(new URL('../js/ui.js',import.meta.url),'utf8');
+assert(uiSource.indexOf('id="action-compass"')>uiSource.indexOf('data-dock-open="log"'));
+assert(!source.includes('official-choice-panel'),'remove separate ability panel');
 console.log('PASS: 7-card preview, 3-card limit, redraw/keep-all, chief selection, nested back routes, scroll restoration, previous/next, touch swipes, enemy portrait zoom and opponent privacy');

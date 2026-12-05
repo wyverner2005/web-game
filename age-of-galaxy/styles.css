@@ -1782,7 +1782,7 @@ body:not(.layout-wide) .hud-dock-btn { min-height: 40px; }
   .draft-preview-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
-.official-choice-panel{position:sticky;top:68px;z-index:35;display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin:.75rem 0;padding:.8rem;background:#132b40;border:1px solid #65dbed;border-radius:14px;color:#effcff}.aog-fcard-top{min-height:10rem}.aog-fcard{aspect-ratio:auto;min-height:29rem}.aog-steel-row{align-items:flex-start;line-height:1.65}.aog-steel-row>span:last-child{min-width:0;overflow-wrap:anywhere}.aog-steel-tag{flex-shrink:0;max-width:40%}@media(max-width:600px){.official-choice-panel{top:72px;flex-wrap:wrap}.official-choice-panel button{width:100%}.aog-steel-row{flex-direction:column}.aog-steel-tag{max-width:100%}}
+.aog-fcard-top{min-height:10rem}.aog-fcard{aspect-ratio:auto;min-height:29rem}.aog-steel-row{align-items:flex-start;line-height:1.65}.aog-steel-row>span:last-child{min-width:0;overflow-wrap:anywhere}.aog-steel-tag{flex-shrink:0;max-width:40%}@media(max-width:600px){.aog-steel-row{flex-direction:column}.aog-steel-tag{max-width:100%}}
 
 /* Native horizontal card paging on phones; detail paging also has accessible buttons. */
 .draft-carousel-nav{display:none}.faction-carousel-nav{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.65rem;font-size:.75rem;color:#a5e4ef}.faction-carousel-nav button:disabled,.draft-carousel-nav button:disabled{opacity:.35}.full-card-preview{touch-action:pan-y pinch-zoom}
@@ -1801,3 +1801,12 @@ body:not(.layout-wide) .hud-dock-btn { min-height: 40px; }
 }
 
 @media(max-width:640px){.draft-selection-grid{display:flex;overflow-x:auto;gap:.6rem;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;padding-bottom:.5rem}.draft-selection-grid>.game-card{flex:0 0 86%;max-width:310px;min-width:0;scroll-snap-align:start}.draft-selection-grid .faction-card-thumb{width:44px!important;height:55px!important}.draft-selection-grid .adapt-planet-pill{font-size:11px}}
+
+/* The compass remains in the pinned HUD, directly below the quick links. */
+.action-compass-entry { scroll-margin-top: 0; }
+.action-compass-entry button { min-height: 42px; font-weight: 900; }
+.compass-return-btn { flex-shrink: 0; min-height: 40px; }
+body:not(.layout-wide) #nine-action-board,
+body:not(.layout-wide) #section-galaxy-map,
+body:not(.layout-wide) #section-trade-board,
+body:not(.layout-wide) #section-congress-board { scroll-margin-top: var(--compass-height, 350px); }

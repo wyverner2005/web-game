@@ -64,7 +64,7 @@ import {
   renderLogList,
   renderResourcePills,
   renderLiveStandingsTable,
-} from './ui.js?v=ideology-score-1';
+} from './ui.js?v=action-compass-1';
 
 let setupConfig = defaultSetupConfig();
 let state = null;
@@ -127,12 +127,27 @@ function showReturnPill(show) {
 function jumpToSectionWithFx(sectionId, tipMsg) {
   const el = document.getElementById(sectionId);
   if (!el) return;
-  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   el.classList.remove('fx-spotlight');
   void el.offsetWidth;
   el.classList.add('fx-spotlight');
   showReturnPill(true);
   if (tipMsg) showToast(tipMsg);
+}
+
+// All navigation returns to the same pinned compass without consuming a choice.
+function returnToActionCompass() {
+  closeModals();
+  showReturnPill(false);
+  const compass = document.getElementById('player-hud-card');
+  compass?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function compassReturnHtml() {
+  return '<button type="button" data-return-compass class="btn-secondary compass-return-btn rounded-xl px-3 py-2 w-full">↩ 返回行動羅盤</button>';
+}
+function bindCompassReturn(modalEl) {
+  modalEl.querySelectorAll('[data-return-compass]').forEach(button => button.addEventListener('click', returnToActionCompass));
 }
 
 function showToast(msg) {
@@ -237,7 +252,7 @@ function clearAITimer() {
 function executeAndRefresh(action, confirmed=false) {
   if(!confirmed && !state.players[action.playerIdx]?.isAI && ['colonize','upgrade','research','trade','retrieve','nominate'].includes(action.type)){
     const variants=getActionVariants(state,action);
-    if(variants.length>1){renderDetailModal(document.getElementById('detail-modal'),{title:'選擇付款與派系能力',subtitle:'只支付你選擇的成本；未選的能力不會自動觸發',rows:[],actions:variants.map((a,i)=>({label:a.label,primary:i===0,run:()=>executeAndRefresh(a,true)})),onClose:closeModals});return true;}
+    if(variants.length>1){renderDetailModal(document.getElementById('detail-modal'),{title:'選擇付款與派系能力',subtitle:'只支付你選擇的成本；未選的能力不會自動觸發',rows:[],actions:variants.map((a,i)=>({label:a.label,primary:i===0,run:()=>executeAndRefresh(a,true)})),onReturnCompass:returnToActionCompass,onClose:closeModals});return true;}
     if(variants.length===1)action=variants[0];
   }
   const res = applyAction(state, action);
@@ -277,6 +292,7 @@ function executeAndRefresh(action, confirmed=false) {
   closeModals();
   if (res.toast) showToast(res.toast);
   renderApp();
+  if (!state.players[action.playerIdx]?.isAI && !['draft','finished'].includes(state.phase)) returnToActionCompass();
 
   // Enemy Recruit Spotlight: pause & show dramatic character reveal modal when AI recruits a faction!
   const actorP = state.players[action.playerIdx];
@@ -377,7 +393,7 @@ function openResourceDetailModal(resKey) {
         { label: '主要用途', text: '每執行 1 次九大主要行動消耗 1 行動點；打出 1 張手牌陣營（入盟／支援／指定意識形態）為免費行動，不消耗 AP。' },
       ],
       actions: [],
-      onClose: closeModals,
+      onReturnCompass: returnToActionCompass, onClose: closeModals,
     });
     return;
   }
@@ -410,7 +426,7 @@ function openResourceDetailModal(resKey) {
     visualHtml: iconImgHtml(resKey, 52, m.label),
     rows,
     actions: [],
-    onClose: closeModals,
+    onReturnCompass: returnToActionCompass, onClose: closeModals,
   });
 }
 
@@ -459,7 +475,7 @@ function openWarPreviewModal() {
       { label: '3. 戰後留艦上限', text: '戰爭階段結束時，每位玩家最多只能保留等於「軍力」數量的艦隊（軍力 0 時全部退役；能量護盾可額外保留 2 艘），超出的艦隊將自動退役。' },
     ],
     actions: [],
-    onClose: closeModals,
+    onReturnCompass: returnToActionCompass, onClose: closeModals,
   });
 }
 
@@ -548,7 +564,7 @@ function openPlanetModal(sysIdx, planetIdx) {
     rows,
     unavailableReason,
     actions,
-    onClose: closeModals,
+    onReturnCompass: returnToActionCompass, onClose: closeModals,
   });
 }
 
@@ -594,7 +610,7 @@ function openAnomalyModal(sysIdx, anomIdx) {
     rows,
     unavailableReason,
     actions,
-    onClose: closeModals,
+    onReturnCompass: returnToActionCompass, onClose: closeModals,
   });
 }
 
@@ -612,7 +628,7 @@ function openSystemBackModal(sysIdx) {
     ],
     unavailableReason: '此星系尚未翻開，暫時無法進入。',
     actions: [],
-    onClose: closeModals,
+    onReturnCompass: returnToActionCompass, onClose: closeModals,
   });
 }
 
@@ -825,7 +841,7 @@ function openFactionModal(context, ownerSeat, factionId, navigation = {}) {
     actions,
     onBack: navigation.onBack || (state.phase === 'draft' ? () => { closeModals(); renderApp(); } : () => handleDockOpen(owner.isAI||ownerSeat!==state.lastHumanViewerIdx?'opponents':'mycards')),
     backLabel: navigation.backLabel || (state.phase === 'draft' ? '返回開局選牌' : owner.isAI||ownerSeat!==state.lastHumanViewerIdx?'返回敵方人物':'返回角色選單'),
-    onClose: closeModals,
+    onReturnCompass: returnToActionCompass, onClose: closeModals,
   });
 }
 
@@ -879,7 +895,7 @@ function openTechModal(techId) {
     rows,
     unavailableReason,
     actions,
-    onClose: closeModals,
+    onReturnCompass: returnToActionCompass, onClose: closeModals,
   });
 }
 
@@ -928,7 +944,7 @@ function openTradeModal(contractId) {
     rows,
     unavailableReason,
     actions,
-    onClose: closeModals,
+    onReturnCompass: returnToActionCompass, onClose: closeModals,
   });
 }
 
@@ -1035,11 +1051,13 @@ function openCongressPickerModal(preselectedSlot = null) {
             class="btn-primary rounded-xl py-2.5 px-4 text-sm w-full">
             ${chosenSlot ? `確認提名席位 #${chosenSlot.index + 1}（付 ${formatBundle(chk.cost)}，得 +${chosenSlot.reward} 聲望）` : '目前無空置席位'}
           </button>
+          ${compassReturnHtml()}
           <button id="btn-cancel-detail-modal" type="button" class="btn-secondary rounded-xl py-2 px-4 text-xs w-full">取消（不扣資源）</button>
         </div>
       </div>
     `;
 
+    bindCompassReturn(modalEl);
     modalEl.querySelector('#btn-close-detail-modal')?.addEventListener('click', closeModals);
     modalEl.querySelector('#btn-cancel-detail-modal')?.addEventListener('click', closeModals);
     modalEl.addEventListener('click', e => {
@@ -1084,7 +1102,7 @@ function openCongressModal(slotIdx) {
       primary: true,
       run: () => executeAndRefresh({ type: 'nominate', playerIdx: activeP.seat, slotIndex: slotIdx }),
     }] : [],
-    onClose: closeModals,
+    onReturnCompass: returnToActionCompass, onClose: closeModals,
   });
 }
 
@@ -1109,7 +1127,7 @@ function openSupplyModal() {
       primary: true,
       run: () => executeAndRefresh({ type: 'supply', playerIdx: activeP.seat }),
     }] : [],
-    onClose: closeModals,
+    onReturnCompass: returnToActionCompass, onClose: closeModals,
   });
 }
 
@@ -1174,6 +1192,7 @@ function openTechTreeModal(seatIdx) {
         </div>
         <button id="btn-close-tech-modal" type="button" class="btn-secondary rounded-lg px-3 py-1.5 text-xs">✕ 關閉</button>
       </div>
+      <div class="pt-2">${compassReturnHtml()}</div>
       <div class="aog-modal-scroll tech-modal-scroll pt-3 space-y-2">
         <div class="grid grid-cols-3 gap-2 text-center text-xs font-bold text-cyan-300">
           ${cols.map(c => `<div class="rounded-lg bg-slate-900 border border-slate-700/70 py-1">${c.short}</div>`).join('')}
@@ -1188,6 +1207,7 @@ function openTechTreeModal(seatIdx) {
     </div>
   `;
 
+  bindCompassReturn(modalEl);
   modalEl.querySelector('#btn-close-tech-modal')?.addEventListener('click', closeModals);
   modalEl.addEventListener('click', e => { if (e.target === modalEl) closeModals(); }, { once: true });
   modalEl.querySelectorAll('[data-tech-res]').forEach(btn => {
@@ -1336,7 +1356,7 @@ function openFactionGalleryModal(scope, seatIdx, navigation = {}) {
           `;
         }).join('') : '<div class="text-sm text-slate-400 py-6 text-center col-span-full">目前無角色卡。</div>'}
       </div>
-      <div class="draft-preview-footer"><button id="btn-back-gallery-footer" type="button" class="btn-secondary rounded-xl px-3 py-2 text-sm w-full">↩ ${escapeGalleryHtml(backLabel)}</button></div>
+      <div class="draft-preview-footer">${compassReturnHtml()}<button id="btn-back-gallery-footer" type="button" class="btn-secondary rounded-xl px-3 py-2 text-sm w-full">↩ ${escapeGalleryHtml(backLabel)}</button></div>
     </div>
   `;
 
@@ -1346,6 +1366,7 @@ function openFactionGalleryModal(scope, seatIdx, navigation = {}) {
     const backToGallery = captureModalReturn(() => openFactionGalleryModal(scope, seatIdx, navigation));
     openFactionModal(scope === 'hand' ? 'hand' : 'alliance', seatIdx, btn.dataset.galleryFaction, { onBack: backToGallery, backLabel: '返回全部能力' });
   }));
+  bindCompassReturn(modalEl);
   modalEl.querySelector('#btn-close-gallery')?.addEventListener('click', closeModals);
   modalEl.addEventListener('click', e => { if (e.target === modalEl) closeModals(); }, { once: true });
   modalEl.querySelectorAll('[data-gal-act]').forEach(btn => {
@@ -1377,6 +1398,7 @@ function handleDockOpen(kind) {
   const viewerP = state.players[viewerIdx];
   const showPrivate = !isHandoffLocked && !viewerP.isAI && (state.players.filter(p => !p.isAI).length === 1 || activeP.seat === viewerIdx);
 
+  if (kind === 'free') { openOfficialChoices(); return; }
   if (kind === 'tech') {
     openTechTreeModal(viewerIdx);
     return;
@@ -1392,7 +1414,7 @@ function handleDockOpen(kind) {
       subtitle: '與大螢幕相同的公開盤面估分',
       rows: [{ label: '所有玩家', html: renderLiveStandingsTable(state) }],
       actions: [],
-      onClose: closeModals,
+      onReturnCompass: returnToActionCompass, onClose: closeModals,
     });
     return;
   }
@@ -1402,7 +1424,7 @@ function handleDockOpen(kind) {
       subtitle: `已入盟 ${viewerP.alliance.length}/3 · 手牌 ${viewerP.hand.length} 張（點任一角色卡可預覽並打出）`,
       rows: [{ label: '聯盟與手牌', html: renderPlayerFactionsBlock(state, viewerP, showPrivate, isActiveHuman) }],
       actions: [],
-      onClose: closeModals,
+      onReturnCompass: returnToActionCompass, onClose: closeModals,
     });
     // The dock is rendered outside the board, so bind its gallery controls here.
     document.querySelectorAll('#detail-modal [data-open-faction-gallery]').forEach(btn => {
@@ -1442,7 +1464,7 @@ function handleDockOpen(kind) {
       subtitle: `其他 ${others.length} 位玩家之資源、聯盟與科技`,
       rows: [{ label: '對手已公開的角色與資源', html }],
       actions: [],
-      onClose: closeModals,
+      onReturnCompass: returnToActionCompass, onClose: closeModals,
     });
     document.querySelectorAll('#detail-modal [data-inspect-faction]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -1465,7 +1487,7 @@ function handleDockOpen(kind) {
       subtitle: '最新行動顯示於最上方',
       rows: [{ label: '完整行動紀錄', html: renderLogList(state) }],
       actions: [],
-      onClose: closeModals,
+      onReturnCompass: returnToActionCompass, onClose: closeModals,
     });
   }
 }
@@ -1517,7 +1539,7 @@ function handleNineAction(actionId) {
       ],
       unavailableReason: isHumanTurn && !chk1.ok ? chk1.reason : (!isHumanTurn ? '目前不在你的行動回合。' : ''),
       actions,
-      onClose: closeModals,
+      onReturnCompass: returnToActionCompass, onClose: closeModals,
     });
     return;
   }
@@ -1533,7 +1555,7 @@ function handleNineAction(actionId) {
       ],
       unavailableReason: isHumanTurn && !chk.ok ? chk.reason : (!isHumanTurn ? '目前不在你的行動回合。' : ''),
       actions: isHumanTurn ? Array.from({length:chk.maxQty||0},(_,i)=>i+1).map(q=>({label:`考古 ${q} 件文物（同一次行動）`,primary:q===1,run:()=>executeAndRefresh({type:'retrieve',playerIdx:activeP.seat,qty:q})})) : [],
-      onClose: closeModals,
+      onReturnCompass: returnToActionCompass, onClose: closeModals,
     });
     return;
   }
@@ -1670,7 +1692,7 @@ function handleNineAction(actionId) {
     rows: [{ label: '行動說明', text: info }],
     unavailableReason: !isHumanTurn ? '目前不在你的行動回合。' : (actions.length === 0 ? emptyReason : ''),
     actions: actions.slice(0, 5),
-    onClose: closeModals,
+    onReturnCompass: returnToActionCompass, onClose: closeModals,
   });
 }
 
@@ -1700,10 +1722,38 @@ function openReturnSetupConfirm() {
 
 // --- Master Render ---
 
-function openOfficialChoices(){
- const p=state.players[state.activePlayerIdx];
- const choices=state.pendingChoice?getPendingFactionActions(state,p.seat):getFreeFactionActions(state,p.seat);
- renderDetailModal(document.getElementById('detail-modal'),{title:state.pendingChoice?.type==='afterAction'?'回合結束前的自由行動':'派系能力與自由行動',subtitle:'自由行動不消耗 AP；可依資源重複執行。',rows:[],actions:choices.map(a=>({label:a.label||a.type,primary:a.type==='skip_faction_choice',run:()=>executeAndRefresh(a)})),onClose:closeModals});
+function openOfficialChoices() {
+  if (!state) return;
+  const p = state.players[state.activePlayerIdx];
+  const canAct = !p.isAI && state.pendingHandoffPlayerIdx === null;
+  const choices = canAct ? (state.pendingChoice ? getPendingFactionActions(state,p.seat) : getFreeFactionActions(state,p.seat)) : [];
+  const status = !canAct ? '目前為其他玩家的回合，可查看行動九宮格。'
+    : state.pendingChoice?.type === 'afterAction' ? '主要行動已完成，可使用自由行動，或結束此回合。'
+    : state.pendingChoice ? '請先完成角色觸發效果；查看九宮格不會略過待選效果。'
+    : state.phase === 'action' ? '自由行動不消耗 AP。也可前往九宮格選擇主要行動。'
+    : '目前階段尚未開放主要行動，可隨時查看九宮格。';
+  renderDetailModal(document.getElementById('detail-modal'), {
+    title: '🧭 行動羅盤', subtitle: status, rows: [],
+    actions: [
+      { label: '🎯 前往行動九宮格', primary: true, run: () => handleDockOpen('actions') },
+      ...choices.map(a => ({ label: a.label || a.type, primary: a.type === 'skip_faction_choice', run: () => executeAndRefresh(a) }))
+    ],
+    onReturnCompass: returnToActionCompass, onClose: closeModals
+  });
+}
+
+
+let compassSizeObserver = null;
+function syncCompassHeight() {
+  compassSizeObserver?.disconnect();
+  const hud = document.getElementById('player-hud-card');
+  if (!hud) return;
+  const update = () => document.documentElement.style.setProperty('--compass-height', `${Math.ceil(hud.getBoundingClientRect().height) + 12}px`);
+  update();
+  if (typeof ResizeObserver === 'function') {
+    compassSizeObserver = new ResizeObserver(update);
+    compassSizeObserver.observe(hud);
+  }
 }
 
 function renderApp() {
@@ -1843,13 +1893,8 @@ function renderApp() {
     },
   });
 
-  const active=state.players[state.activePlayerIdx];
-  if(!active.isAI&&state.pendingHandoffPlayerIdx===null&&(state.pendingChoice||state.phase==='action')){
-    const panel=document.createElement('section');panel.className='official-choice-panel';
-    panel.innerHTML=`<strong>${state.pendingChoice?.type==='afterAction'?'主要行動已完成':state.pendingChoice?'請完成派系觸發效果':'派系能力與自由行動'}</strong><button id="official-choices-button" type="button" class="btn-primary rounded-xl px-4 py-2">${state.pendingChoice?.type==='afterAction'?'自由行動／結束回合':state.pendingChoice?'選擇角色效果':'開啟自由行動'}</button>`;
-    root.prepend(panel);panel.querySelector('#official-choices-button').addEventListener('click',openOfficialChoices);
-  }
 
+  syncCompassHeight();
   renderHandoffOverlay(handoffEl, state, () => {
     if (!state) return;
     state.lastHumanViewerIdx = state.pendingHandoffPlayerIdx;
@@ -1899,16 +1944,7 @@ function init() {
     }
   });
 
-  document.getElementById('return-actions-pill')?.addEventListener('click', () => {
-    showReturnPill(false);
-    const el = document.getElementById('nine-action-board');
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      el.classList.remove('fx-spotlight');
-      void el.offsetWidth;
-      el.classList.add('fx-spotlight');
-    }
-  });
+  document.getElementById('return-actions-pill')?.addEventListener('click', returnToActionCompass);
 
   document.getElementById('btn-sound')?.addEventListener('click', () => {
     prefs.sound = prefs.sound === false;
