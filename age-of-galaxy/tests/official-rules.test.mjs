@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {FACTIONS,TECHS,TRADE_CONTRACTS,renderOfficialFactionCardHtml} from '../js/data.js';
 import {createMatchState,defaultSetupConfig} from '../js/state.js';
 import {applyAction,checkColonize,checkUpgrade,checkResearch,checkRetrieve,checkManufacture,checkNominate,getReachableMaxIndex,getFreeFactionActions,getLegalActions,syncFactionStrength,gainResources,getMajorIdeology,computeScoring,isProtected} from '../js/rules.js';
+import {renderPlayerFactionsBlock} from '../js/ui.js';
+import {total as guideScore} from '../../age-of-galaxy-guide/scoring.mjs';
 import {chooseAIAction} from '../js/ai.js';
 const covered=new Set();let assertions=0;
 function eq(actual,expected,msg){assert.deepEqual(actual,expected,msg);assertions++;}
@@ -85,6 +87,22 @@ eq(FACTIONS.find(f=>f.id==='ophrellic').debut,{});
 eq([...covered].sort(),FACTIONS.map(f=>f.id).sort(),'all 45 factions exercised');
 for(const f of FACTIONS){const html=renderOfficialFactionCardHtml(f);assert(html.includes(f.abilities[0][0])&&html.includes(f.abilities[1][0]),f.id+' card both abilities');}
 s=make(['human','legarchaea','cheiki'],[[0],[1,2]]);eq(getMajorIdeology(s.players[0]),'science');s.players[0].techs=['warp_drive','aegis_citadel'];s.players[0].relics=3;s.players[0].prestige=4;const score=computeScoring(s).find(r=>r.seat===0);eq([score.outpostPts,score.starportPts,score.relicPts,score.techPts,score.ideologyPts,score.total],[1,2,3,0,1,11]);
+// Rulebook p.34: ideology bonuses, no military-strength bonus, and public labels.
+for (const [id,points] of [['science',1],['diplomacy',2],['industry',1],['military',1],['explore',2]]) {
+ const x=make([],[[0],[1,2]]),p=x.players[0];
+ Object.assign(p,{customIdeology:id,prestige:9,relics:5,power:12,techs:['warp_drive','aegis_citadel']});
+ x.systems[0].planets[2].conqueredBy=0;
+ const result=computeScoring(x).find(r=>r.seat===0);
+ eq(result.ideologyPts,points,id+' official score');
+ const block=renderPlayerFactionsBlock(x,p,false,false);
+ assert(block.includes(`data-player-ideology="${id}"`) && block.includes('指定意識形態'));
+ assertions++;
+}
+s=make(['human','cheiki']);eq(getMajorIdeology(s.players[0]),null);
+assert(renderPlayerFactionsBlock(s,s.players[0],false,false).includes('無主流意識形態'));assertions++;
+s.players[0].alliance.push('legarchaea');eq(getMajorIdeology(s.players[0]),'science');
+s.players[0].customIdeology='military';eq(getMajorIdeology(s.players[0]),'military');
+eq(guideScore({prestige:0,colonized:0,developed:0,relics:0,tech:0,conquered:2,strength:12,bonus:0,ideology:'mil'}).points,2);
 s=make();eq(applyAction(s,{type:'research',playerIdx:0,techId:'warp_drive',mastermind:true}).ok,false,'reject unowned options');
 // FAQ and lifecycle boundaries: no new-colony recycling, no extra AP, private tokens and loss timing.
 s=make(['sojourner'],[[1],[2,2]]);act(s,{type:'colonize',sysIdx:0,planetIdx:0});

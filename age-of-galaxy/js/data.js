@@ -1,4 +1,4 @@
-import { OFFICIAL_FACTIONS, UNIQUE_TECHS } from './official.js?v=official-engine-3';
+import { OFFICIAL_FACTIONS, UNIQUE_TECHS } from './official.js?v=ideology-score-1';
 // Original game data and procedural SVG artwork for 《星環開拓紀》 (Astral Frontier)
 
 export const SEAT_COLORS = [
@@ -1175,7 +1175,7 @@ TECHS.push(...UNIQUE_TECHS);
 Object.assign(IDEOLOGIES.science,{scoringText:'每項已研發高階科技 +1 分'});
 Object.assign(IDEOLOGIES.industry,{scoringText:'每顆已發展星球 +1 分'});
 Object.assign(IDEOLOGIES.explore,{scoringText:'每 2 件文物 +1 分'});
-Object.assign(IDEOLOGIES.military,{scoringText:'每顆已佔領星球 +1 分，每 2 軍力 +1 分'});
+Object.assign(IDEOLOGIES.military,{scoringText:'每顆已佔領星球 +1 分'});
 Object.assign(IDEOLOGIES.diplomacy,{scoringText:'每 4 聲望 +1 分'});
 RESOURCE_META.credits.desc='殖民、發展、研發等使用的金錢，上限 12。';
 RESOURCE_META.fleet.desc='手邊最多 5 艘；用於探索與戰爭，已佔領星球上的戰艦不占手邊上限。';

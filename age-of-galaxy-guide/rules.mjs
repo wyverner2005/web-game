@@ -133,7 +133,7 @@ export const rules = `
   <p class="overline">06 / ENDGAME & VARIANTS</p><h2>終局、計分與變體</h2>
   <p>第 5 輪戰爭結束就計分。聲望、文物各 1 分，僅殖民的星球每顆 1 分，已發展每顆 2 分。已佔領星球只在聯盟計分理念為軍事時加分。再加聯盟計分理念及派系的額外終局分。</p>
   <div class="table-wrap"><table><thead><tr><th>聯盟計分理念</th><th>終局加分</th></tr></thead><tbody>
-    <tr><td>科學</td><td>每項已完成的高階科技 +1</td></tr><tr><td>外交</td><td>每 4 聲望 +1，無條件捨去</td></tr><tr><td>工業</td><td>每顆已發展星球 +1</td></tr><tr><td>軍事</td><td>每顆已佔領星球 +1，每 2 軍力再 +1，無條件捨去</td></tr><tr><td>文化</td><td>每 2 文物 +1，無條件捨去</td></tr>
+    <tr><td>科學</td><td>每項已完成的高階科技 +1</td></tr><tr><td>外交</td><td>每 4 聲望 +1，無條件捨去</td></tr><tr><td>工業</td><td>每顆已發展星球 +1</td></tr><tr><td>軍事</td><td>每顆已佔領星球 +1</td></tr><tr><td>文化</td><td>每 2 文物 +1，無條件捨去</td></tr>
   </tbody></table></div>
   <p class="callout">例如你有 14 聲望、僅殖民 2 顆、已發展 3 顆、文物 5 件，文化理念再加 2 分。若另有派系額外 1 分，總分為 30。同分先比聲望，再比較聲望軌的疊放位置。</p>
   <figure class="diagram"><div class="phase-grid planet-grid">

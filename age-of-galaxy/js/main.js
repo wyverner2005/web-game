@@ -15,7 +15,7 @@ import {
   iconImgHtml,
   ideologyImgHtml,
   annotateIconsHtml,
-} from './data.js?v=official-engine-3';
+} from './data.js?v=ideology-score-1';
 import {
   defaultSetupConfig,
   createMatchState,
@@ -27,7 +27,7 @@ import {
   loadMatchHistory,
   recordMatchHistory,
   clearMatchHistory,
-} from './state.js?v=official-engine-3';
+} from './state.js?v=ideology-score-1';
 import {
   getFactionById,
   getActionVariants,
@@ -49,8 +49,8 @@ import {
   checkNominate,
   getWarRanking,
   getConquerableTargets,
-} from './rules.js?v=official-engine-3';
-import { chooseAIAction } from './ai.js?v=official-engine-3';
+} from './rules.js?v=ideology-score-1';
+import { chooseAIAction } from './ai.js?v=ideology-score-1';
 import { playTone, setSoundEnabled, toggleMusic, isMusicEnabled, onMusicStateChange } from './audio.js?v=epic-music-1';
 import {
   renderSetupScreen,
@@ -64,7 +64,7 @@ import {
   renderLogList,
   renderResourcePills,
   renderLiveStandingsTable,
-} from './ui.js?v=mobile-carousel-1';
+} from './ui.js?v=ideology-score-1';
 
 let setupConfig = defaultSetupConfig();
 let state = null;
@@ -394,7 +394,12 @@ function openResourceDetailModal(resKey) {
     rows.push({ label: '整備階段運作', text: '每紀元開始時，依目前「產能」數值領取等量「金幣」（每輪領完後產能下降 1 格，最低 0）。' });
   } else if (resKey === 'prestige') {
     rows.unshift({ label: '官方 0–19 聲望軌（對照實體公共圖板）', html: prestigeBoardHtml });
-    rows.push({ label: '聲望與終局總分關係', text: '聲望（紫色地球）是對局中累積的即時分數（1 聲望 = 1 分），並決定每輪順位與平手勝負；終局結算時會再加計星球據點、星港、文物、科技與意識形態分。' });
+    rows.push(
+      { label: '勝利點數：基本計分', text: '每 1 聲望＝1 勝利點數；每個殖民據點＝1 分；每個已發展星港＝2 分；每件文物＝1 分。已佔領標記本身不計基本星球分，高階科技也不直接計基本分。' },
+      { label: '主流意識形態：額外計分', html: `<div class="space-y-2">${Object.values(IDEOLOGIES).map(ideo => `<div class="flex items-start gap-2">${ideologyImgHtml(ideo.id, 22)}<span><strong>${ideo.name}</strong>：${ideo.scoringText}${['diplomacy','explore'].includes(ideo.id) ? '（向下取整）' : ''}</span></div>`).join('')}</div>` },
+      { label: '沒有主流意識形態', text: '不獲得主流意識形態的額外勝利點數。角色特殊能力與科技的額外加分另依各自效果計算。' },
+      { label: '勝負與平手', text: '遊戲結束時，總勝利點數最高者獲勝。同分時比較聲望；仍相同時，由聲望方塊位於疊放最上方的玩家獲勝。聲望也用於遊戲中的順位判定。' }
+    );
   } else if (resKey === 'fleet' || resKey === 'power') {
     rows.push({ label: '戰爭階段關聯', text: '第 2–5 紀元結束進入戰爭階段：先比艦隊數、平手比軍力領聲望；唯一霸主可派 1 艘戰艦佔領敵方星球；戰後最多保留等於軍力數的戰艦。' });
   }

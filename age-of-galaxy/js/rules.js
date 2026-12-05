@@ -6,7 +6,7 @@ import {
   IDEOLOGIES,
   formatBundle,
   ANOMALY_POOL,
-} from './data.js?v=official-engine-3';
+} from './data.js?v=ideology-score-1';
 
 export function getFactionById(id) {
   return FACTIONS.find(f => f.id === id) || null;
@@ -1165,7 +1165,7 @@ export function computeScoring(state) {
       if (activeIdeo === 'science') ideologyPts = p.techs.filter(id=>getTechById(id)?.advanced).length;
       else if (activeIdeo === 'industry') ideologyPts = counts.starports;
       else if (activeIdeo === 'explore') ideologyPts = Math.floor(p.relics/2);
-      else if (activeIdeo === 'military') ideologyPts = state.systems.flatMap(s=>s.planets).filter(pl=>pl.conqueredBy===p.seat).length+Math.floor(p.power/2);
+      else if (activeIdeo === 'military') ideologyPts = state.systems.flatMap(s=>s.planets).filter(pl=>pl.conqueredBy===p.seat).length;
       else if (activeIdeo === 'diplomacy') ideologyPts = Math.floor(p.prestige/4);
     }
 

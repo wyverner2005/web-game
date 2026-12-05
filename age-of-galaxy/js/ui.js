@@ -21,7 +21,7 @@ import {
   renderOfficialFactionCardHtml,
   COVER_HERO_PATH,
   ideologyImgHtml,
-} from './data.js?v=official-engine-3';
+} from './data.js?v=ideology-score-1';
 import {
   getFactionById,
   getTechById,
@@ -40,9 +40,10 @@ import {
   checkPlayFaction,
   hasTech,
   computeScoring,
+  getMajorIdeology,
   getWarRanking,
   getConquerableTargets,
-} from './rules.js?v=official-engine-3';
+} from './rules.js?v=ideology-score-1';
 
 function esc(str) {
   return String(str ?? '')
@@ -355,6 +356,13 @@ function renderSystemCard(state, sys, viewerIdx, isActiveHuman) {
 // --- Faction & Tech & Trade Sub-views ---
 
 export function renderPlayerFactionsBlock(state, player, isPrivateVisible, isActiveHuman) {
+  const major = getMajorIdeology(player);
+  const ideology = IDEOLOGIES[major];
+  const ideologyHtml = `<div class="rounded-xl border border-purple-400/50 bg-purple-950/30 p-2.5 mb-3" data-player-ideology="${esc(major || 'none')}">
+    <div class="text-xs font-bold text-purple-200">目前主流意識形態</div>
+    <div class="flex flex-wrap items-center gap-2 mt-1 font-black text-white">${ideology ? `${ideologyImgHtml(major, 24)} ${esc(ideology.name)}<span class="text-xs text-cyan-200">${player.customIdeology ? '指定意識形態' : '聯盟陣營決定'}</span>` : '無主流意識形態'}</div>
+    <div class="text-xs text-slate-200 mt-1">${ideology ? `終局加分：${esc(ideology.scoringText)}${['diplomacy','explore'].includes(major) ? '（向下取整）' : ''}` : '尚無聯盟，或最多陣營數量平手；不獲得主流意識形態額外分。'}</div>
+  </div>`;
   const allianceHtml = player.alliance.length
     ? player.alliance.map((fid, idx) => {
         const f = getFactionById(fid);
@@ -421,6 +429,7 @@ export function renderPlayerFactionsBlock(state, player, isPrivateVisible, isAct
 
   return `
     <div>
+      ${ideologyHtml}
       <details open>
         <summary class="cursor-pointer list-none flex items-center justify-between gap-1.5 mb-1.5">
           <span class="text-xs font-extrabold text-amber-300">▾ 已入盟陣營（${player.alliance.length}/3）</span>

@@ -2,14 +2,14 @@ export const ideologies = {
   sci: {name:'科學', en:'Scientific', emblem:'⬡', rule:'每項已研發的高階科技 +1'},
   dip: {name:'外交', en:'Diplomatic', emblem:'✣', rule:'每 4 聲望 +1'},
   ind: {name:'工業', en:'Industrial', emblem:'▦', rule:'每顆已發展星球 +1'},
-  mil: {name:'軍事', en:'Militaristic', emblem:'⌖', rule:'每顆已佔領星球 +1，每 2 軍力再 +1'},
+  mil: {name:'軍事', en:'Militaristic', emblem:'⌖', rule:'每顆已佔領星球 +1'},
   cul: {name:'文化', en:'Cultural', emblem:'❋', rule:'每 2 文物 +1'}
 };
 const formulas = {
   sci: p => p.tech,
   dip: p => Math.floor(p.prestige / 4),
   ind: p => p.developed,
-  mil: p => p.conquered + Math.floor(p.strength / 2),
+  mil: p => p.conquered,
   cul: p => Math.floor(p.relics / 2)
 };
 export const scoreFields = {
@@ -19,7 +19,6 @@ export const scoreFields = {
   relics: {name:'文物', max:999},
   tech: {name:'高階科技', max:16, ideology:'sci'},
   conquered: {name:'已佔領星球', max:9, ideology:'mil'},
-  strength: {name:'軍力', max:12, ideology:'mil'},
   bonus: {name:'派系額外分', max:999}
 };
 

@@ -1,6 +1,6 @@
-import {rules} from './rules.mjs';
+import {rules} from './rules.mjs?v=ideology-score-1';
 import {factions} from './factions.mjs';
-import {ideologies, scoreFields, total, rank, validMatch} from './scoring.mjs';
+import {ideologies, scoreFields, total, rank, validMatch} from './scoring.mjs?v=ideology-score-1';
 
 const $ = selector => document.querySelector(selector);
 const escape = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
