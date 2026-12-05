@@ -343,6 +343,9 @@
     .pantheon-row { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:0.22rem; align-items:start; }
     .pantheon-slot { min-width:0; margin-top:calc(var(--rim) * 0.33rem); display:grid; gap:0.22rem; }
     .pantheon-socket { min-height:2.6rem; aspect-ratio:2/3; border:1px dashed #b9d5ce; background:#102c34a6; color:#fff6de; border-radius:0.35rem; display:grid; place-items:center; font-size:0.7rem; text-align:center; }
+    .pantheon-myth-back { border-color:var(--myth-color); }
+    .pantheon-myth-back strong { display:block; color:var(--myth-color); }
+    #card-zoom-box[data-gallery-swipe] { touch-action:pan-y pinch-zoom; }
     .pantheon-fee { display:flex; align-items:center; justify-content:center; gap:0.13rem; padding:0.1rem; color:#f7e8ca; font-size:0.62rem; font-weight:800; border-radius:0.32rem; background:#142a34; white-space:nowrap; }
     .pantheon-fee.active { outline:1px solid currentColor; }
     .exp-mine { color:#9af4cd; }
@@ -4018,9 +4021,13 @@
       return lines.length ? [{ label:'圖示怎麼看', lines }] : [];
     }
 
-    function openCardZoom({ card, title, subtitle = '', artUrl = '', badge = '', costHtml = '', action }) {
+    let cardGallery = null;
+
+    function openCardZoom({ card, title, subtitle = '', artUrl = '', badge = '', costHtml = '', action, gallery = false }) {
       const ov = document.getElementById('card-zoom-overlay');
       const box = document.getElementById('card-zoom-box');
+      if (!gallery) cardGallery = null;
+      box.toggleAttribute('data-gallery-swipe', gallery);
       const explanation = cardExplanation(card);
       const actionButton = action ? `<button type="button" id="zoom-card-action" class="rounded-lg bg-amber-300 text-stone-950 font-bold p-2 text-sm" ${action.run ? '' : 'disabled'}>${action.label}</button>` : '';
       box.innerHTML = `
@@ -4031,9 +4038,14 @@
           </div>
           <button id="btn-close-zoom" type="button" class="px-3 py-1.5 rounded-xl bg-white/15 text-white font-bold text-xs shrink-0 hover:bg-white/25 active:scale-95">✕ 關閉</button>
         </div>
+        ${gallery ? `<nav aria-label="圖卡切換" class="w-full grid grid-cols-3 gap-2">
+          <button id="gallery-prev" type="button" class="elevated rounded-lg py-2 text-xs font-bold disabled:opacity-40" ${cardGallery.index === 0 ? 'disabled' : ''}>‹ 上一張</button>
+          <button id="gallery-overview" type="button" class="elevated rounded-lg py-2 text-xs font-bold">全覽 ${cardGallery.index + 1} / ${cardGallery.entries.length}</button>
+          <button id="gallery-next" type="button" class="elevated rounded-lg py-2 text-xs font-bold disabled:opacity-40" ${cardGallery.index === cardGallery.entries.length - 1 ? 'disabled' : ''}>下一張 ›</button>
+        </nav>` : ''}
         ${artUrl ? `
           <div class="w-full flex items-center justify-center">
-            <img src="${artUrl}" alt="${title}" class="max-h-[48dvh] max-w-full w-auto object-contain rounded-2xl border-2 border-amber-400/75 shadow-2xl bg-stone-950" />
+            <img src="${artUrl}" alt="${title}" draggable="false" class="max-h-[48dvh] max-w-full w-auto object-contain rounded-2xl border-2 border-amber-400/75 shadow-2xl bg-stone-950" />
           </div>
         ` : ''}
         <div class="w-full panel rounded-2xl p-3 text-left flex flex-col gap-1.5">
@@ -4056,6 +4068,11 @@
       ov.classList.add('flex');
       ov.scrollTop = 0;
       document.getElementById('btn-close-zoom').addEventListener('click', closeCardZoom);
+      if (gallery) {
+        document.getElementById('gallery-prev').addEventListener('click', () => stepCardGallery(-1, 'gallery-prev'));
+        document.getElementById('gallery-next').addEventListener('click', () => stepCardGallery(1, 'gallery-next'));
+        document.getElementById('gallery-overview').addEventListener('click', showCardGalleryOverview);
+      }
       if (action?.run) {
         document.getElementById('zoom-card-action').addEventListener('click', () => {
           closeCardZoom();
@@ -4087,32 +4104,86 @@
       });
     }
 
+    function openCardGallery(title, entries, start = -1) {
+      if (!entries.length) return;
+      cardGallery = { title, entries, index:-1, opener:document.activeElement };
+      if (start >= 0) showCardGalleryCard(start);
+      else showCardGalleryOverview();
+    }
+
+    function showCardGalleryOverview() {
+      const { title, entries, index } = cardGallery;
+      cardGallery.index = -1;
+      const overlay = document.getElementById('card-zoom-overlay');
+      const box = document.getElementById('card-zoom-box');
+      box.removeAttribute('data-gallery-swipe');
+      box.innerHTML = `
+        <div class="flex w-full items-center justify-between gap-2 text-amber-200">
+          <h2 class="min-w-0 break-words font-bold">${title}</h2>
+          <button type="button" id="btn-close-zoom" class="shrink-0 rounded-lg bg-white/15 px-3 py-2 text-xs font-bold text-white">✕ 關閉</button>
+        </div>
+        <div class="grid w-full grid-cols-2 gap-2 sm:grid-cols-3">
+          ${entries.map(({card, kind, status, options}, n) => {
+            const art = options?.artUrl ?? cardArtUrl(card, kind);
+            return `<button type="button" data-gallery-card="${n}" class="elevated min-w-0 rounded-xl p-2 text-sm font-bold">
+              ${art ? `<img src="${art}" alt="" class="mx-auto h-28 w-full rounded object-contain sm:h-36">` : ''}
+              <span class="mt-1 block break-words">${options?.title || (kind === 'god' ? godDisplayName(card) : card.name)}</span>
+              ${status ? `<small class="block font-normal opacity-80">${status}</small>` : ''}
+            </button>`;
+          }).join('')}
+        </div>`;
+      overlay.classList.remove('hidden');
+      overlay.classList.add('flex');
+      overlay.scrollTop = 0;
+      const close = document.getElementById('btn-close-zoom');
+      close.addEventListener('click', closeCardZoom);
+      box.querySelectorAll('[data-gallery-card]').forEach(button => {
+        button.addEventListener('click', () => showCardGalleryCard(Number(button.dataset.galleryCard)));
+      });
+      (box.querySelector(`[data-gallery-card="${index}"]`) || close).focus({ preventScroll:true });
+    }
+
+    function showCardGalleryCard(index, focusId = 'gallery-overview') {
+      const entry = cardGallery.entries[index];
+      if (!entry) return;
+      cardGallery.index = index;
+      inspectDuelCard(entry.card, entry.kind, { ...entry.options, gallery:true });
+      const button = document.getElementById(focusId);
+      (button.disabled ? document.getElementById('gallery-overview') : button).focus({ preventScroll:true });
+    }
+
+    function stepCardGallery(direction, focusId) {
+      if (cardGallery?.index >= 0) showCardGalleryCard(cardGallery.index + direction, focusId);
+    }
+
     function previewDraftCard(kind, id) {
       const isLeader = kind === 'leader';
       const phase = isLeader ? 'leader_draft' : 'draft';
       const draft = isLeader ? state.leaderDraft : state.draft;
-      const card = draft?.pool.find(entry => entry.id === id);
-      if (state.phase !== phase || !card) return;
+      if (state.phase !== phase || !draft) return;
 
       const turn = state.turn;
       const step = draft.step;
       const round = draft.round;
       const label = isLeader ? '領袖' : '奇蹟';
-      const badge = isLeader ? `領袖選秀 · 招募費 ${card.cost === 'age' ? '等於招募時代' : `${card.cost} 金`}` : '奇蹟選秀';
-      inspectDuelCard(card, kind, {
-        badge,
-        action:state.players[turn].isAI ? null : {
-          label:`選擇這${isLeader ? '名' : '座'}${label}`,
-          afterDetails:true,
-          run:() => {
-            const currentDraft = isLeader ? state.leaderDraft : state.draft;
-            if (state.phase !== phase || currentDraft !== draft || state.turn !== turn ||
-                draft.step !== step || draft.round !== round || state.players[turn].isAI) return;
-            if (isLeader) pickDraftLeader(id);
-            else pickDraftWonder(id);
+      const entries = draft.pool.map(card => ({
+        card, kind,
+        options:{
+          badge:isLeader ? `領袖選秀 · 招募費 ${card.cost === 'age' ? '等於招募時代' : `${card.cost} 金`}` : '奇蹟選秀',
+          action:state.players[turn].isAI ? null : {
+            label:`選擇這${isLeader ? '名' : '座'}${label}`,
+            afterDetails:true,
+            run:() => {
+              const currentDraft = isLeader ? state.leaderDraft : state.draft;
+              if (state.phase !== phase || currentDraft !== draft || state.turn !== turn ||
+                  draft.step !== step || draft.round !== round || state.players[turn].isAI) return;
+              if (isLeader) pickDraftLeader(card.id);
+              else pickDraftWonder(card.id);
+            }
           }
         }
-      });
+      }));
+      openCardGallery(`${label}選秀`, entries, entries.findIndex(entry => entry.card.id === id));
     }
 
     function recordVisibleAction(pIdx, verb, card, kind = '', detail = '') {
@@ -4168,12 +4239,15 @@
     let returnToArtSettings = false;
     function closeCardZoom() {
       const ov = document.getElementById('card-zoom-overlay');
+      const opener = cardGallery?.opener;
+      cardGallery = null;
       ov.classList.add('hidden');
       ov.classList.remove('flex');
       if (returnToArtSettings) {
         returnToArtSettings = false;
         document.getElementById('art-settings').showModal();
       }
+      opener?.focus({ preventScroll:true });
     }
 
     function promptLeaderChoice(title, choices, onPick, allowPass = false) {
@@ -4824,6 +4898,7 @@
 
     function renderPantheonBoard(panel) {
       const canInvoke = state.phase === 'playing' && !state.committedSlotUid && state.age >= 2 && !state.players[state.turn].isAI;
+      const canPreview = state.age >= 2 && state.pantheonSlots.some(Boolean);
       const tokenRow = pIdx => {
         const player = state.players[pIdx];
         const mythBadges = player.mythTokens.map(id => {
@@ -4848,7 +4923,10 @@
       panel.innerHTML = `<div class="expansion-board pantheon-surface">
         <div class="flex items-center justify-between gap-2 mb-2">
           <h2 class="font-bold text-sm">⚡ 萬神殿</h2>
-          <button type="button" class="pantheon-fee" data-pantheon-help="all">指示物與規則</button>
+          <div class="flex flex-wrap justify-end gap-1">
+            ${canPreview ? '<button type="button" class="pantheon-fee" data-pantheon-gallery>全圖預覽</button>' : ''}
+            <button type="button" class="pantheon-fee" data-pantheon-help="all">指示物與規則</button>
+          </div>
         </div>
         <p class="text-[11px] mb-2">${state.age === 1 ? '時代 I · 神祇面朝下安奉，時代 II 翻開' : '點卡查看能力，再決定是否召喚'}</p>
         <div class="pantheon-row">
@@ -4861,7 +4939,9 @@
               <div class="pantheon-fee exp-enemy ${state.turn === 1 ? 'active' : ''}" title="${escapeHtml(state.players[1].name)}牌位費用">敵 ${(8 - idx) * times} 金</div>
               ${god && !back
                 ? `<button type="button" data-inspect-divinity="${idx}" class="inspect-card" aria-label="查看${godDisplayName(god)}能力">${art ? `<img src="${art}" alt="">` : ''}<span>${god.name}${myth ? `<br><small class="god-myth-pill" style="color:${myth.color}">${myth.icon}${myth.name}</small>` : ''}</span></button>`
-                : `<span class="pantheon-socket" aria-label="第 ${idx + 1} 格 ${back ? '已安奉神祇' : '空牌位'}">${back ? '◆ 蓋牌' : `第 ${idx + 1} 格`}</span>`}
+                : back && myth
+                  ? `<span class="pantheon-socket pantheon-myth-back" style="--myth-color:${myth.color}" role="img" aria-label="第 ${idx + 1} 格，${myth.name}神話，已安奉"><span aria-hidden="true"><strong>${myth.icon} ${myth.name}</strong>蓋牌</span></span>`
+                  : `<span class="pantheon-socket">${back ? '◆ 蓋牌' : `第 ${idx + 1} 格`}</span>`}
               <div class="pantheon-fee exp-mine ${state.turn === 0 ? 'active' : ''}" title="${escapeHtml(state.players[0].name)}牌位費用">我 ${(3 + idx) * times} 金</div>
             </div>`;
           }).join('')}
@@ -4870,21 +4950,31 @@
         ${tokenRow(0)}
       </div>`;
       bindPantheonHelp(panel);
-      panel.querySelectorAll('[data-inspect-divinity]').forEach(button => {
-        button.addEventListener('click', () => {
-          const idx = Number(button.dataset.inspectDivinity);
-          const god = state.pantheonSlots[idx];
-          if (!god || state.age < 2) return;
-          const cost = getPantheonSlotCost(state.turn, idx);
-          const affordable = getSpendableCoins(state.turn) >= cost;
-          inspectDuelCard(god, 'god', {
-            badge:`萬神殿 · ${escapeHtml(state.players[state.turn].name)}最低 ${cost} 金`,
-            action: canInvoke ? {
-              label: affordable ? `召喚${godDisplayName(god)}（最低 ${cost} 金）` : '金幣不足',
-              run: affordable ? () => invokeDivinity(idx) : null
-            } : null
-          });
+      const preview = (slot = -1) => {
+        if (state.age < 2) return;
+        const turn = state.turn;
+        const entries = state.pantheonSlots.flatMap((god, idx) => {
+          if (!god) return [];
+          const cost = getPantheonSlotCost(turn, idx);
+          const affordable = getSpendableCoins(turn) >= cost;
+          return [{
+            card:god, kind:'god', idx, status:`第 ${idx + 1} 格 · 最低 ${cost} 金`,
+            options:{
+              badge:`萬神殿 · ${escapeHtml(state.players[turn].name)}最低 ${cost} 金`,
+              action:canInvoke ? {
+                label:affordable ? `召喚${godDisplayName(god)}（最低 ${cost} 金）` : '金幣不足',
+                run:affordable ? () => {
+                  if (state.turn === turn && state.pantheonSlots[idx] === god) invokeDivinity(idx);
+                } : null
+              } : null
+            }
+          }];
         });
+        openCardGallery('萬神殿全覽', entries, entries.findIndex(entry => entry.idx === slot));
+      };
+      panel.querySelector('[data-pantheon-gallery]')?.addEventListener('click', () => preview());
+      panel.querySelectorAll('[data-inspect-divinity]').forEach(button => {
+        button.addEventListener('click', () => preview(Number(button.dataset.inspectDivinity)));
       });
     }
 
@@ -4899,7 +4989,10 @@
       panel.innerHTML = `<div class="expansion-board senate-surface">
         <div class="flex items-center justify-between gap-2 mb-2">
           <h2 class="font-bold text-sm">🏛️ 市政廣場 · 元老院</h2>
-          <button type="button" id="senate-board-info" class="pantheon-fee">議院規則</button>
+          <div class="flex flex-wrap justify-end gap-1">
+            <button type="button" id="senate-gallery" class="pantheon-fee">議院全覽</button>
+            <button type="button" id="senate-board-info" class="pantheon-fee">議院規則</button>
+          </div>
         </div>
         <div class="flex flex-wrap justify-between gap-x-2 text-[11px] font-bold mb-2">${sideSummary(0)}${sideSummary(1)}</div>
         <div class="senate-sections">
@@ -4926,12 +5019,20 @@
         <p>在一座議院的方塊數多於對手，就控制該院並取得政令效果。控制全部六院即勝，已招募提比略時只需五院。</p>
         <p>陰謀要先用牌陣上的一張牌準備。每回合開始時至多可額外發動一張已準備的陰謀。</p>
       </div>`));
+      const preview = (start = -1) => {
+        const entries = state.senateChambers.map(ch => {
+          const who = ch.p0 === ch.p1 ? '無人控制' : `${escapeHtml(state.players[ch.p0 > ch.p1 ? 0 : 1].name)}控制`;
+          const status = `我 ${ch.p0} · 敵 ${ch.p1} · ${who}`;
+          return { card:ch.decree, status, options:{
+            title:`第 ${ch.idx + 1} 議院 · ${ch.decree.name}`,
+            artUrl:'', badge:`${status} · 終局控制得 ${ch.decree.vp} 分`
+          } };
+        });
+        openCardGallery('市政廣場 · 議院全覽', entries, start);
+      };
+      panel.querySelector('#senate-gallery').addEventListener('click', () => preview());
       panel.querySelectorAll('[data-chamber-info]').forEach(button => button.addEventListener('click', () => {
-        const ch = state.senateChambers[Number(button.dataset.chamberInfo)];
-        const who = ch.p0 === ch.p1 ? '目前無人控制' : `${state.players[ch.p0 > ch.p1 ? 0 : 1].name}控制`;
-        showBoardInfo(`第 ${ch.idx + 1} 議院 · ${ch.decree.name}`, `<div class="text-sm leading-relaxed">
-          <p>${escapeHtml(who)} · 終局控制得 ${ch.decree.vp} 分</p><p>${ch.decree.desc}</p>
-        </div>`);
+        preview(Number(button.dataset.chamberInfo));
       }));
       panel.querySelectorAll('[data-trigger-consp]').forEach(button => button.addEventListener('click', () => {
         triggerConspiracy(Number(button.dataset.triggerConsp));
@@ -5130,8 +5231,11 @@
           </div>
         `;
         stage.querySelectorAll('[data-rec-preview]').forEach(button => button.addEventListener('click', () => {
-          const leader = p.leaderPool.find(card => card.id === button.dataset.recPreview);
-          if (leader) inspectDuelCard(leader, 'leader', { badge:`待招募 · ${COIN_ICON}${getLeaderCost(leader)}` });
+          const entries = p.leaderPool.map(card => ({
+            card, kind:'leader', status:`招募費 ${getLeaderCost(card)} 金`,
+            options:{ badge:`待招募 · ${COIN_ICON}${getLeaderCost(card)}${canRecruitLeader(card) ? '' : ' · 時代 II 起'}` }
+          }));
+          openCardGallery('待招募領袖', entries, entries.findIndex(entry => entry.card.id === button.dataset.recPreview));
         }));
         stage.querySelectorAll('[data-rec-hire]').forEach(btn => btn.addEventListener('click', () => resolveRecruitAction(pIdx, btn.dataset.recHire, false)));
         stage.querySelectorAll('[data-rec-disc]').forEach(btn => btn.addEventListener('click', () => resolveRecruitAction(pIdx, btn.dataset.recDisc, true)));
@@ -5324,7 +5428,7 @@
         <div class="panel rounded-xl p-2.5">
           <div class="flex items-center justify-between mb-2">
             <h3 class="text-xs font-classical font-black text-amber-300">✨ ${escapeHtml(p.name)}的奇蹟（${p.wonders.filter(w => w.built).length}/${p.wonders.length}）</h3>
-
+            ${p.wonders.length ? '<button type="button" data-city-wonder-gallery class="elevated ml-1 shrink-0 rounded-lg px-2 py-1 text-xs font-bold">全圖預覽</button>' : ''}
           </div>
           <div class="grid grid-cols-2 gap-2">
             ${p.wonders.length === 0 ? `<div class="col-span-full text-xs" style="color:var(--text-muted)">開局選秀後將顯示 4 座奇蹟卡</div>` : p.wonders.map(w => `
@@ -5454,19 +5558,26 @@
       el.querySelectorAll('[data-city-zoom-leader]').forEach(btn => {
         btn.addEventListener('click', () => {
           const pending = btn.dataset.leaderStatus === 'pool';
-          const leader = (pending ? p.leaderPool : p.leaders).find(card => card.id === btn.dataset.cityZoomLeader);
-          if (leader) inspectDuelCard(leader, 'leader', {
-            badge:pending
-              ? `待招募 · ${COIN_ICON}${getLeaderCost(leader)}${canRecruitLeader(leader) ? '' : ' · 時代 II 起'}`
-              : `已招募 · ${COIN_ICON}${leader.cost}`
-          });
+          const entries = (pending ? p.leaderPool : p.leaders).map(card => ({
+            card, kind:'leader', options:{
+              badge:pending
+                ? `待招募 · ${COIN_ICON}${getLeaderCost(card)}${canRecruitLeader(card) ? '' : ' · 時代 II 起'}`
+                : `已招募 · ${COIN_ICON}${card.cost}`
+            }
+          }));
+          openCardGallery(pending ? '待招募領袖' : '已招募領袖', entries, entries.findIndex(entry => entry.card.id === btn.dataset.cityZoomLeader));
         });
       });
-      el.querySelectorAll('[data-city-zoom-wonder]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const w = ALL_WONDERS.find(x => x.id === btn.dataset.cityZoomWonder);
-          if (w) openCardZoom({ card: w, title: w.name, subtitle: w.en, artUrl: ArtPack.get(w.id, 'wonder'), badge: '奇蹟 Wonder', costHtml: formatCostHtml(w.cost) });
+      const previewWonders = (id = '') => {
+        const entries = p.wonders.map(card => {
+          const status = card.built ? '已建成' : canBuildAnotherWonder(pIdx) ? '未建' : '已達上限';
+          return { card, kind:'wonder', status, options:{ badge:`奇蹟 · ${status}` } };
         });
+        openCardGallery(`${escapeHtml(p.name)}的奇蹟全覽`, entries, entries.findIndex(entry => entry.card.id === id));
+      };
+      el.querySelector('[data-city-wonder-gallery]')?.addEventListener('click', () => previewWonders());
+      el.querySelectorAll('[data-city-zoom-wonder]').forEach(btn => {
+        btn.addEventListener('click', () => previewWonders(btn.dataset.cityZoomWonder));
       });
     }
 
@@ -5674,6 +5785,20 @@
       document.getElementById('card-zoom-overlay').addEventListener('click', e => {
         if (e.target === e.currentTarget) closeCardZoom();
       });
+      const zoomBox = document.getElementById('card-zoom-box');
+      let swipeStart = null;
+      zoomBox.addEventListener('touchstart', e => {
+        swipeStart = cardGallery?.index >= 0 && e.touches.length === 1 && !e.target.closest('button, a')
+          ? {x:e.touches[0].clientX, y:e.touches[0].clientY} : null;
+      }, { passive:true });
+      zoomBox.addEventListener('touchcancel', () => { swipeStart = null; });
+      zoomBox.addEventListener('touchend', e => {
+        if (!swipeStart) return;
+        const dx = e.changedTouches[0].clientX - swipeStart.x;
+        const dy = e.changedTouches[0].clientY - swipeStart.y;
+        swipeStart = null;
+        if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.3) stepCardGallery(dx < 0 ? 1 : -1);
+      }, { passive:true });
       for (const key of ['pantheon', 'agora']) {
         document.getElementById(`mobile-${key}-toggle`).addEventListener('click', () => {
           openExpansion = key;
@@ -5687,6 +5812,11 @@
       });
       document.getElementById('duel-discard-button').addEventListener('click', showDiscardPile);
       window.addEventListener('keydown', e => {
+        if (cardGallery?.index >= 0 && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+          e.preventDefault();
+          stepCardGallery(e.key === 'ArrowLeft' ? -1 : 1);
+          return;
+        }
         if (e.key !== 'Escape') return;
         if (!document.getElementById('card-zoom-overlay').classList.contains('hidden')) closeCardZoom();
         else if (openExpansion && document.getElementById('modal-overlay').classList.contains('hidden')) closeMobileExpansion();
