@@ -63,10 +63,12 @@ import {
   renderPlayerFactionsBlock,
   getPhaseLabel,
   renderPhaseReportHtml,
+  renderGalaxyZoomHtml,
+  renderPlanetStatusHtml,
   renderLogList,
   renderResourcePills,
   renderLiveStandingsTable,
-} from './ui.js?v=phase-hub-1';
+} from './ui.js?v=galaxy-zoom-1';
 
 let setupConfig = defaultSetupConfig();
 let state = null;
@@ -146,7 +148,7 @@ function returnToActionCompass() {
 
 function returnToTop() {
   closeModals();
-  const phases = document.getElementById('action-compass');
+  const phases = document.getElementById('section-galaxy-map');
   (phases || document.getElementById('player-hud-card'))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
@@ -479,17 +481,43 @@ function openWarPreviewModal() {
   });
 }
 
-function openPlanetModal(sysIdx, planetIdx) {
+function openGalaxyZoomModal(startIndex = state?.fleetPos || 0) {
+  if (!state) return;
+  const active = state.players[state.activePlayerIdx];
+  const viewerIdx = !active.isAI && state.pendingHandoffPlayerIdx === null ? active.seat : Math.max(0,state.lastHumanViewerIdx);
+  const modal = document.getElementById('detail-modal');
+  modal.classList.remove('hidden');
+  modal.innerHTML = `<div class="modal-card aog-large-modal galaxy-zoom-modal" role="dialog" aria-modal="true" aria-label="星系航路放大圖">
+    <div class="aog-modal-header"><h3 class="text-base font-black">🔍 星系航路放大圖</h3><button id="close-galaxy-zoom" type="button" class="btn-secondary rounded-lg px-3 py-2">✕ 關閉</button></div>
+    <p class="text-xs text-slate-300">左右滑動切換星系；點星球查看詳情。方塊＝據點，建築＝星港，戰艦＝佔領。玩家顏色標示控制者；能否佔領仍須符合戰爭與航程條件。</p>
+    <nav class="galaxy-zoom-navigation" aria-label="切換星系"><button id="galaxy-zoom-prev" type="button" class="btn-secondary rounded-lg px-3 py-2">← 前一星系</button><span id="galaxy-zoom-position" aria-live="polite"></span><button id="galaxy-zoom-next" type="button" class="btn-secondary rounded-lg px-3 py-2">下一星系 →</button></nav>
+    <div class="galaxy-zoom-strip aog-modal-scroll" id="galaxy-zoom-strip">${renderGalaxyZoomHtml(state,viewerIdx)}</div>
+  </div>`;
+  let index = Math.max(0,Math.min(state.systems.length-1,Number(startIndex)||0));
+  const strip=modal.querySelector('#galaxy-zoom-strip');
+  const cards=[...modal.querySelectorAll('[data-zoom-system]')];
+  const previous=modal.querySelector('#galaxy-zoom-prev'), next=modal.querySelector('#galaxy-zoom-next');
+  const update=()=>{modal.querySelector('#galaxy-zoom-position').textContent=`${index+1} / ${cards.length}`;previous.disabled=index===0;next.disabled=index===cards.length-1;};
+  const move=direction=>{index=Math.max(0,Math.min(cards.length-1,index+direction));cards[index]?.scrollIntoView({behavior:'smooth',block:'nearest',inline:'start'});update();};
+  previous.addEventListener('click',()=>move(-1));next.addEventListener('click',()=>move(1));
+  strip.addEventListener('scroll',()=>{const left=strip.getBoundingClientRect().left;index=cards.reduce((best,c,i)=>Math.abs(c.getBoundingClientRect().left-left)<Math.abs(cards[best].getBoundingClientRect().left-left)?i:best,0);update();},{passive:true});
+  cards[index]?.scrollIntoView({block:'nearest',inline:'start'});update();
+  modal.querySelector('#close-galaxy-zoom').addEventListener('click',closeModals);
+  [...modal.querySelectorAll('[data-zoom-planet]'),...modal.querySelectorAll('[data-inspect-planet]')].forEach(btn=>btn.addEventListener('click',()=>{const [si,pi]=(btn.dataset.zoomPlanet||btn.dataset.inspectPlanet).split(':').map(Number);openPlanetModal(si,pi,{onBack:()=>openGalaxyZoomModal(index),backLabel:'返回星系放大圖'});}));
+}
+
+function openPlanetModal(sysIdx, planetIdx, navigation = {}) {
   if (!state) return;
   playTone('click');
   const sys = state.systems[sysIdx];
   const pl = sys.planets[planetIdx];
   const pt = PLANET_TYPES[pl.type];
   const activeP = state.players[state.activePlayerIdx];
-  const isHumanTurn = !activeP.isAI && state.pendingHandoffPlayerIdx === null && state.phase === 'action';
+  const isHumanTurn = !activeP.isAI && state.pendingHandoffPlayerIdx === null && state.phase === 'action' && state.pendingHandoffPlayerIdx === null && !state.pendingChoice;
 
   const owner = pl.owner !== null ? state.players[pl.owner] : null;
   const rows = [
+    { label: '據點、星港與保護狀態', html:renderPlanetStatusHtml(state,pl,state.lastHumanViewerIdx>=0?state.lastHumanViewerIdx:activeP.seat) },
     { label: '星系位置', text: `${sys.code} ${sys.name} · ${pt.name}` },
     { label: '建立據點即時獎勵', text: `${pl.label}（終局僅殖民 1 分，已發展 2 分）` },
     {
@@ -564,6 +592,8 @@ function openPlanetModal(sysIdx, planetIdx) {
     rows,
     unavailableReason,
     actions,
+    onBack: navigation.onBack,
+    backLabel: navigation.backLabel,
     onClose: closeModals,
   });
 }
@@ -1885,6 +1915,7 @@ function renderApp() {
     onMobilePanelToggle: open => { uiState.mobilePanelOpen = open; },
     onMobileLogToggle: open => { uiState.mobileLogOpen = open; },
     onDockOpen: handleDockOpen,
+    onGalaxyZoom: () => openGalaxyZoomModal(),
     onMobileTab: tab => { uiState.mobileTab = tab; renderApp(); },
     onInspectSeat: seat => { uiState.inspectedSeat = seat; renderApp(); },
     onInspectPlanet: openPlanetModal,

@@ -156,7 +156,7 @@ run("handleDockOpen('free')");assert(modal.innerHTML.includes('行動階段'));
 assert(modal.innerHTML.includes('前往行動九宮格'),'show primary actions before completion');
 run('returnToTop()');
 assert(modal.classList.contains('hidden'));
-assert(document.getElementById('action-compass').lastScroll);
+assert(document.getElementById('section-galaxy-map').lastScroll);
 run("handleDockOpen('tech')");assert.equal(modal.querySelector('[data-return-compass]'),null);
 run('returnToTop()');assert(modal.classList.contains('hidden'));
 run("handleDockOpen('congress')");assert.equal(modal.querySelector('[data-return-compass]'),null);
@@ -211,3 +211,24 @@ console.log('PASS: 7-card preview, 3-card limit, redraw/keep-all, chief selectio
 
 const indexHtml=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
 assert(indexHtml.indexOf('id="return-actions-pill"')>indexHtml.indexOf('id="detail-modal"'),'floating return must share the body stacking context with overlays');
+
+// Galaxy zoom shows public ownership and protection, keeps hidden systems private, and returns to the same system.
+setMatch();scope.match.phase='action';scope.match.activePlayerIdx=0;scope.match.pendingHandoffPlayerIdx=null;
+scope.match.players[0].alliance=[];scope.match.players[0].fleet=0;scope.match.players[1].alliance=[];scope.match.players[1].fleet=0;
+scope.match.players[0].techs=[];scope.match.players[1].techs=['aegis_citadel'];
+scope.match.systems=[
+ {index:0,id:'test',code:'Z1',name:'測試星系',revealed:true,nebula:'#111',planets:[{type:'verdant',owner:0,level:1,label:'我方測試'},{type:'oceanic',owner:1,level:2,label:'敵方星港測試'}],anomalies:[]},
+ {index:1,id:'test',code:'Z2',name:'佔領星系',revealed:true,nebula:'#222',planets:[{type:'desert',owner:null,conqueredBy:1,level:0,label:'佔領測試'}],anomalies:[]},
+ {index:2,id:'test',code:'Z3',name:'隱藏星系',revealed:false,planets:[{type:'arctic',owner:1,level:2,label:'HIDDEN_SECRET'}],anomalies:[]}
+];scope.match.fleetPos=0;
+const galaxyHtml=run('renderGalaxyZoomHtml(state,0)');
+assert(galaxyHtml.includes('我方 ·')&&galaxyHtml.includes('敵方 ·'));
+assert(galaxyHtml.includes('未受保護')&&galaxyHtml.includes('行星護盾'));
+assert(galaxyHtml.includes('已發展星港')&&galaxyHtml.includes('戰艦佔領'));
+assert(!galaxyHtml.includes('HIDDEN_SECRET'),'unrevealed systems reveal no planet contents');
+run('openGalaxyZoomModal(0)');assert(modal.innerHTML.includes('星系航路放大圖'));
+modal.querySelector('#galaxy-zoom-next').click();assert.equal(modal.querySelector('#galaxy-zoom-position').textContent,'2 / 3');
+modal.querySelectorAll('[data-zoom-planet]')[0].click();assert(modal.innerHTML.includes('保護狀態'));
+modal.querySelector('#btn-back-detail-modal').click();assert.equal(modal.querySelector('#galaxy-zoom-position').textContent,'2 / 3');
+run('returnToTop()');assert(document.getElementById('section-galaxy-map').lastScroll);
+console.log('PASS: galaxy ownership, starports, protection, hidden systems, paging, detail return and map anchor');

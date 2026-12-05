@@ -43,6 +43,7 @@ import {
   getMajorIdeology,
   getWarRanking,
   getConquerableTargets,
+  isProtected,
 } from './rules.js?v=ideology-score-1';
 
 function esc(str) {
@@ -207,6 +208,36 @@ export function renderSetupScreen(container, setupConfig, savedMatch, handlers) 
   container.querySelector('#btn-start-match')?.addEventListener('click', handlers.onStart);
   container.querySelector('#btn-open-rules-setup')?.addEventListener('click', handlers.onOpenRules);
   container.querySelector('#btn-open-history-setup')?.addEventListener('click', handlers.onOpenHistory);
+}
+
+export function renderPlanetStatusHtml(state, pl, viewerIdx) {
+  const owner = pl.conqueredBy != null ? state.players[pl.conqueredBy] : pl.owner != null ? state.players[pl.owner] : null;
+  if (!owner) return '<span class="planet-status-empty">○ 空置星球</span>';
+  const side = owner.seat === viewerIdx ? '我方' : '敵方';
+  const color = esc(owner.colorHex);
+  const piece = pl.conqueredBy != null ? iconImgHtml('fleet',22,'佔領戰艦') : `<svg width="22" height="22" viewBox="0 0 24 24" role="img" aria-label="${pl.level===2?'已發展星港':'殖民據點'}"><path d="${pl.level===2?'M3 21V9H8V3H16V9H21V21Z':'M5 5H19V19H5Z'}" fill="${color}" stroke="#f8fafc" stroke-width="1.5"/></svg>`;
+  let protection = '未受保護';
+  if (pl.conqueredBy != null) protection = '已有佔領戰艦，不可再次佔領';
+  else if (isProtected(state,pl)) {
+    const reasons=[];
+    if(owner.fleet>=getPlayerOutpostCounts(state,owner.seat).total) reasons.push('艦隊保護');
+    if(pl.level===2&&hasTech(owner,'aegis_citadel')) reasons.push('行星護盾');
+    if(hasTech(owner,'water_dome')&&['oceanic','arctic'].includes(pl.type)) reasons.push('水之穹頂');
+    if(owner.alliance.includes('yojima')&&['verdant','desert'].includes(pl.type)) reasons.push('角色能力');
+    protection='受到保護：'+reasons.join('、');
+  }
+  const type = pl.conqueredBy != null ? '戰艦佔領' : pl.level===2 ? '已發展星港' : '殖民據點';
+  return `<span class="planet-owner-line">${piece}<span class="seat-dot" style="background:${color};color:${color}"></span><strong>${side} · ${esc(owner.name)}</strong> · ${type}</span><span class="planet-protection ${isProtected(state,pl)?'is-protected':'is-exposed'}">${isProtected(state,pl)?'🛡':'⚠'} ${esc(protection)}</span>`;
+}
+
+export function renderGalaxyZoomHtml(state, viewerIdx) {
+  return state.systems.map((sys,i)=>`<article class="galaxy-zoom-system" data-zoom-system="${i}" aria-label="${esc(sys.code)} ${sys.revealed?'星系詳情':'尚未揭露'}">
+    ${renderSystemCard(state,sys,viewerIdx,false)}
+    ${sys.revealed ? `<div class="galaxy-planet-list">${sys.planets.map((pl,pi)=>`<button type="button" class="galaxy-planet-detail" data-zoom-planet="${i}:${pi}">
+      <span class="galaxy-planet-title">${planetSvg(pl.type,34)}<strong>${esc(PLANET_TYPES[pl.type].name)} · 星球 ${pi+1}</strong><span class="text-slate-300">${esc(pl.label||'')}</span></span>
+      ${renderPlanetStatusHtml(state,pl,viewerIdx)}
+    </button>`).join('')}</div>` : '<p class="text-slate-400 p-3">尚未揭露，僅顯示星系背面。</p>'}
+  </article>`).join('');
 }
 
 // --- Star System Card ---
@@ -931,7 +962,7 @@ export function renderGameBoard(container, state, uiState, handlers) {
 
         <section id="section-galaxy-map" class="panel rounded-xl p-2.5">
           <div class="flex items-center justify-between gap-2 mb-2">
-            <h2 class="text-sm font-black text-white m-0">星系航路圖（5 星系）</h2>
+            <h2 class="text-sm font-black text-white m-0">星系航路圖（5 星系）</h2><button type="button" data-open-galaxy-zoom class="btn-secondary rounded-lg px-3 py-2 text-xs">🔍 放大星系圖</button>
             <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-indigo-950 border border-indigo-400/40 text-cyan-200">
               航程：${getReachableMaxIndex(state, viewerIdx) === 0 ? '第 1 星系' : `第 1–${getReachableMaxIndex(state, viewerIdx) + 1} 星系`}${hasTech(viewerP, 'warp_drive') ? '（含曲速）' : ''}
             </span>
@@ -1083,6 +1114,7 @@ export function renderGameBoard(container, state, uiState, handlers) {
   `;
 
   // Bind board events
+  container.querySelectorAll('[data-open-galaxy-zoom]').forEach(btn=>btn.addEventListener('click',handlers.onGalaxyZoom));
   container.querySelector('#mobile-others-details')?.addEventListener('toggle', e => {
     handlers.onMobileOthersToggle(e.target.open);
   });
