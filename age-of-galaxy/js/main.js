@@ -61,10 +61,12 @@ import {
   renderRulesCodexModal,
   renderHistoryModal,
   renderPlayerFactionsBlock,
+  getPhaseLabel,
+  renderPhaseReportHtml,
   renderLogList,
   renderResourcePills,
   renderLiveStandingsTable,
-} from './ui.js?v=legal-compass-1';
+} from './ui.js?v=phase-hub-1';
 
 let setupConfig = defaultSetupConfig();
 let state = null;
@@ -144,7 +146,7 @@ function returnToActionCompass() {
 
 function returnToTop() {
   closeModals();
-  const phases = document.getElementById('phase-stepper');
+  const phases = document.getElementById('action-compass');
   (phases || document.getElementById('player-hud-card'))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
@@ -838,7 +840,7 @@ function openFactionModal(context, ownerSeat, factionId, navigation = {}) {
     unavailableReason,
     actions,
     onBack: navigation.onBack || (state.phase === 'draft' ? () => { closeModals(); renderApp(); } : () => handleDockOpen(owner.isAI||ownerSeat!==state.lastHumanViewerIdx?'opponents':'mycards')),
-    backLabel: navigation.backLabel || (state.phase === 'draft' ? '返回開局選牌' : owner.isAI||ownerSeat!==state.lastHumanViewerIdx?'返回敵方人物':'返回角色選單'),
+    backLabel: navigation.backLabel || (state.phase === 'draft' ? '返回開局選牌' : owner.isAI||ownerSeat!==state.lastHumanViewerIdx?'返回敵方動態':'返回角色選單'),
     onClose: closeModals,
   });
 }
@@ -1271,7 +1273,7 @@ function openFactionGalleryModal(scope, seatIdx, navigation = {}) {
   const isHumanTurn = !activeP.isAI && state.pendingHandoffPlayerIdx === null && activeP.seat === seatIdx && (state.phase === 'action' || state.phase === 'production') && (!state.pendingChoice || state.pendingChoice.type === 'afterAction');
   const ownCards = !p.isAI;
   const onBack = navigation.onBack || (() => handleDockOpen(ownCards ? 'mycards' : 'opponents'));
-  const backLabel = navigation.backLabel || (ownCards ? '返回角色選單' : '返回敵方人物');
+  const backLabel = navigation.backLabel || (ownCards ? '返回角色選單' : '返回敵方動態');
   if (scope === 'all' && (p.isAI || seatIdx !== state.activePlayerIdx || state.pendingHandoffPlayerIdx !== null)) return;
   const ids = scope === 'all' ? [...p.alliance,...p.hand] : scope === 'hand' ? p.hand : p.alliance;
   const abilityActions = scope === 'all' && isHumanTurn ? getFreeFactionActions(state,p.seat) : [];
@@ -1403,6 +1405,7 @@ function handleDockOpen(kind) {
     openTechTreeModal(viewerIdx);
     return;
   }
+  if (kind === 'actions' && (state.phase !== 'action' || state.pendingChoice || !isActiveHuman || activeP.ap < 1)) { openOfficialChoices(); return; }
   if (kind === 'actions' || kind === 'trade') {
     closeModals();
     jumpToSectionWithFx(kind === 'actions' ? 'nine-action-board' : 'section-trade-board');
@@ -1460,23 +1463,27 @@ function handleDockOpen(kind) {
       </div>
     `).join('');
     renderDetailModal(document.getElementById('detail-modal'), {
-      title: '👥 敵方人物與公開資訊',
+      title: '👥 敵方動態',
       subtitle: `其他 ${others.length} 位玩家之資源、聯盟與科技`,
-      rows: [{ label: '對手已公開的角色與資源', html }],
-      actions: [],
+      rows: [
+        { label:'本紀元敵方動態', html:state.log.filter(l=>l.round===state.round&&others.some(p=>p.name===l.actor)).slice(0,12).map(l=>`<p><strong>${escapeGalleryHtml(l.actor)}</strong>：${annotateIconsHtml(l.text)}</p>`).join('')||'本紀元尚無敵方行動。' },
+        { label:'戰力預覽', html:getWarRanking(state).map((r,i)=>`<p>#${i+1} ${escapeGalleryHtml(r.name)} · ${iconImgHtml('fleet',15,'艦隊')} ${r.fleet} · ${iconImgHtml('power',15,'軍力')} ${r.power}</p>`).join('') },
+        { label:'對手已公開的角色與資源',html }
+      ],
+      actions: [{label:'⚔️ 戰爭規則與戰力詳解',run:openWarPreviewModal}],
       onClose: closeModals,
     });
     document.querySelectorAll('#detail-modal [data-inspect-faction]').forEach(btn => {
       btn.addEventListener('click', () => {
         const [ctx, seatStr, fid] = btn.dataset.inspectFaction.split(':');
-        openFactionModal(ctx, Number(seatStr), fid, { onBack: captureModalReturn(() => handleDockOpen('opponents')), backLabel: '返回敵方人物' });
+        openFactionModal(ctx, Number(seatStr), fid, { onBack: captureModalReturn(() => handleDockOpen('opponents')), backLabel: '返回敵方動態' });
       });
     });
     document.querySelectorAll('#detail-modal [data-open-faction-gallery]').forEach(btn => {
       btn.addEventListener('click', e => {
         e.preventDefault(); e.stopPropagation();
         const [scope, seatStr] = btn.dataset.openFactionGallery.split(':');
-        openFactionGalleryModal(scope, Number(seatStr), { onBack: captureModalReturn(() => handleDockOpen('opponents')), backLabel: '返回敵方人物' });
+        openFactionGalleryModal(scope, Number(seatStr), { onBack: captureModalReturn(() => handleDockOpen('opponents')), backLabel: '返回敵方動態' });
       });
     });
     return;
@@ -1738,9 +1745,14 @@ function openOfficialChoices() {
       galactic_summary: ['確認星際結算', 'confirm_galactic']
     };
     const next = confirmations[state.phase];
+    if (state.phase==='production' && p.hand.length) actions.push({label:'🃏 招募角色預覽',run:()=>openFactionGalleryModal('all',p.seat,{onBack:openOfficialChoices,backLabel:'返回生產階段'})});
+    if (state.phase==='war_conquer') {
+      for (const t of getConquerableTargets(state,p.seat)) actions.push({label:`佔領 ${t.sysCode} ${PLANET_TYPES[t.planetType].name}（付 1 戰艦）`,run:()=>executeAndRefresh({type:'war_conquer',playerIdx:p.seat,sysIdx:t.sysIdx,planetIdx:t.planetIdx})});
+      actions.push({label:'放棄佔領，確認戰爭結果',primary:true,run:()=>executeAndRefresh({type:'war_skip',playerIdx:p.seat})});
+    }
     if (next) actions.push({label:next[0],primary:true,run:()=>executeAndRefresh({type:next[1],playerIdx:p.seat})});
   }
-  if (canAct && state.phase === 'action' && (!pending || pending.type === 'afterAction') && (p.hand.length || p.alliance.length)) {
+  if (canAct && state.phase === 'action' && (!pending || pending.type === 'afterAction') && !p.freeCardUsedThisTurn && (p.hand.length || p.alliance.length)) {
     actions.push({label:'🃏 使用角色能力',run:()=>openFactionGalleryModal('all',p.seat,{onBack:openOfficialChoices,backLabel:'返回行動羅盤'})});
   }
   actions.push(...choices.map(a=>({label:a.label||a.type,primary:a.type==='skip_faction_choice',run:()=>executeAndRefresh(a)})));
@@ -1748,7 +1760,7 @@ function openOfficialChoices() {
     : pending ? '請完成目前角色觸發效果。'
     : actions.length ? '依目前階段、行動點與資源顯示可執行的選項。' : '目前沒有可執行的行動。';
   renderDetailModal(document.getElementById('detail-modal'), {
-    title:'🧭 行動羅盤', subtitle:status, rows:[], actions, onClose:closeModals
+    title:`🧭 ${getPhaseLabel(state)} · R${state.phaseReport?.type==='galactic'?state.phaseReport.completedRound:state.round}`, subtitle:status, rows:[{label:'本階段摘要',html:renderPhaseReportHtml(state)}], actions, onClose:closeModals
   });
 }
 

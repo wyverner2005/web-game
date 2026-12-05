@@ -500,8 +500,41 @@ function renderTechTreeBlock(state, player, isInteractive) {
   `;
 }
 
+export function getPhaseLabel(state) {
+  return ({production:'生產階段',action:'行動階段',war_conquer:'戰爭階段',war_summary:'戰爭階段',galactic_summary:'星際階段',draft:'開局選牌',finished:'終局結算'})[state.phase] || '行動階段';
+}
+
+export function renderPhaseReportHtml(state) {
+  const report = state.phaseReport;
+  const row = (label,body) => `<div class="rounded-lg bg-slate-950/70 border border-slate-700 p-2 mb-2"><strong>${esc(label)}</strong><div class="mt-1 flex flex-wrap items-center gap-1.5">${body}</div></div>`;
+  if (report?.type === 'production') {
+    const gains = report.items.map(it=>row(it.name,`${iconImgHtml('ap',16,'行動點')} +${it.ap}${it.bonusAp ? `（黃金時代 +${it.bonusAp}）` : ''} · ${iconImgHtml('credits',16,'金幣')} 生產 +${it.creditGain}（持有上限 12） · ${iconImgHtml('industry',16,'生產力')} ${it.industryDecayed ? '−1' : '0，不再下降'}${esc(it.extraNote||'')}`)).join('');
+    const effects = state.log.filter(l=>l.round===state.round&&l.text.includes('生產結束派系能力')).map(l=>row(l.actor,annotateIconsHtml(l.text))).join('');
+    return gains+effects+'<p>生產已結算。可先預覽招募角色；確認進入行動階段後，在自己的回合招募。</p>';
+  }
+  if (report?.type === 'war') {
+    return report.ranked.map((r,i)=>row(`#${i+1} ${r.name}`,`${iconImgHtml('fleet',16,'艦隊')} ${r.fleet} · ${iconImgHtml('power',16,'軍力')} ${r.power} · ${iconImgHtml('prestige',16,'聲望')} +${r.reward||0}`)).join('')+
+      row('佔領結果',esc(report.conquerNote || (state.phase==='war_conquer' ? `${report.winnerName} 為唯一霸主，請選擇佔領目標或放棄佔領。` : '本輪沒有佔領星球。')))+
+      state.log.filter(l=>l.round===state.round&&l.actor==='戰爭階段').map(l=>row('戰爭獎勵',annotateIconsHtml(l.text))).join('');
+  }
+  if (report?.type === 'galactic') {
+    const golden = report.goldenAges?.length ? report.goldenAges.map(g=>row(`🌟 黃金時代：${g.contractName}`,`合約已翻面為無限格。${(g.returns||[]).map(p=>`${esc(p.name)} ${iconImgHtml('ap',16,'行動點')} +${p.ap} ${esc(p.detail||'')}`).join('；')}`)).join('') : row('黃金時代','本紀元沒有觸發新的黃金時代。');
+    return (report.completedRound===1?row('戰爭','第 1 紀元跳過戰爭階段。'):'')+golden+
+      row('貿易方塊轉移',(report.transferred||[]).map(t=>`${esc(t.from)} → ${esc(t.to)} +${t.count}`).join('；')||'沒有方塊轉移。')+
+      row('戰艦留存',(report.retired||[]).map(r=>`${esc(r.name)} 退役 ${r.lost} 艘，留存上限 ${r.keepLimit}`).join('；')||'沒有戰艦退役。')+
+      row('星域推進',report.revealedSystem?`🚀 推進至第 ${report.revealedSystem.fleetPos} 星系，揭露 ${esc(report.revealedSystem.code)} ${esc(report.revealedSystem.name)}`:'沒有揭露新星系。')+
+      row('下紀元順位',(report.nextTurnOrder||[]).map((p,i)=>`${i+1}. ${esc(p.name)} ${iconImgHtml('prestige',14,'聲望')} ${p.prestige}`).join(' → '));
+  }
+  if (state.phase==='action') {
+    const p=state.players[state.activePlayerIdx];
+    return row(p.name,`${iconImgHtml('ap',16,'行動點')} 剩餘 ${p.ap} · ${p.freeCardUsedThisTurn?'本回合已使用人物卡':'本回合尚未使用人物卡'} · ${state.pendingChoice?.type==='afterAction'?'主要行動已完成':'尚待主要行動'}`)+
+      state.log.filter(l=>l.round===state.round&&l.actor===p.name).slice(0,3).map(l=>row('近期行動',annotateIconsHtml(l.text))).join('');
+  }
+  return '<p>依目前階段選擇可執行的操作。</p>';
+}
+
 function renderNineActionBoard(state, viewerIdx, isActiveHuman) {
-  const canAct = isActiveHuman && state.phase === 'action' && state.players[viewerIdx].ap > 0;
+  const canAct = isActiveHuman && state.phase === 'action' && state.players[viewerIdx].ap > 0 && !state.pendingChoice;
   let colCount = 0, upgCount = 0, expCount = 0, techCount = 0, tradeCount = 0;
   if (canAct) {
     for (let s = 0; s < state.systems.length; s++) {
@@ -535,14 +568,14 @@ function renderNineActionBoard(state, viewerIdx, isActiveHuman) {
   ];
 
   return `
-    <section class="panel rounded-xl p-2.5" id="nine-action-board">
-      <div class="flex items-center justify-between gap-2 mb-2">
+    <details class="panel rounded-xl p-2.5 ${canAct ? '' : 'actions-locked'}" id="nine-action-board" ${canAct ? 'open' : ''}>
+      <summary class="flex items-center justify-between gap-2 mb-2 cursor-pointer">
         <h3 class="text-xs font-black text-amber-300 m-0">九大行動選擇（每回合選 1 項，消耗 1 AP）</h3>
         <span class="text-[11px] font-bold text-emerald-300">${canAct ? `可用 AP：${state.players[viewerIdx].ap}` : '待機中'}</span>
-      </div>
+      </summary>
       <div class="aog-nine-grid">
         ${items.map(it => `
-          <button type="button" class="aog-nine-btn ${it.ready ? 'is-ready' : 'is-dim'}" data-nine-action="${it.id}">
+          <button type="button" class="aog-nine-btn ${it.ready ? 'is-ready' : 'is-dim'}" data-nine-action="${it.id}" ${canAct ? '' : 'disabled'}>
             <div class="flex items-center justify-between gap-1 w-full">
               <span class="aog-action-pill" style="--pill-stripe:${it.stripe};font-size:0.95rem;padding:0.16rem 0.52rem;letter-spacing:0.04em">${it.name}</span>
               <span class="text-xs font-black px-1.5 py-0.5 rounded ${it.ready ? 'bg-emerald-700 text-white' : 'bg-stone-700/70 text-stone-200'}">${it.badge}</span>
@@ -551,7 +584,7 @@ function renderNineActionBoard(state, viewerIdx, isActiveHuman) {
           </button>
         `).join('')}
       </div>
-    </section>
+    </details>
   `;
 }
 
@@ -805,175 +838,8 @@ export function renderGameBoard(container, state, uiState, handlers) {
     </div>
   ` : '';
 
-  // Mobile expandable other players bar
-  const mobileOtherPlayers = `
-    <details class="compact-only panel rounded-xl p-2.5" ${uiState.mobileOthersOpen ? 'open' : ''} id="mobile-others-details">
-      <summary class="cursor-pointer list-none flex items-center justify-between gap-2">
-        <span class="text-xs font-extrabold text-sky-300">其他玩家公開資訊（${otherPlayers.length} 位）</span>
-        <span class="text-[11px] text-slate-300">點此展開／收合 ▾</span>
-      </summary>
-      <div class="mt-2.5 space-y-2">
-        ${otherPlayers.map(op => {
-          const cnt = getPlayerOutpostCounts(state, op.seat);
-          return `
-            <div class="rounded-lg bg-slate-950/75 border border-slate-700/70 p-2">
-              <div class="flex items-center justify-between gap-2 mb-1.5">
-                <div class="flex items-center gap-1.5 min-w-0">
-                  <span class="seat-dot" style="background:${op.colorHex};color:${op.colorHex}"></span>
-                  <span class="text-xs font-black text-white truncate">${esc(op.name)}</span>
-                  ${op.isAI ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-amber-400/20 text-amber-200 font-bold">AI·${AI_DIFFICULTIES[op.difficulty].name}</span>` : ''}
-                  ${op.seat === state.activePlayerIdx ? '<span class="text-[10px] px-1.5 rounded bg-cyan-400/25 text-cyan-200 font-bold">行動中</span>' : ''}
-                </div>
-                <span class="text-[11px] font-bold text-amber-300 shrink-0">★${op.prestige} · 據點${cnt.outposts} 星港${cnt.starports} · AP ${op.ap}</span>
-              </div>
-              ${renderResourcePills(op, true)}
-              <div class="mt-1.5 flex flex-wrap items-center gap-1">
-                ${op.alliance.map(fid => {
-                  const f = getFactionById(fid);
-                  return `<button type="button" data-inspect-faction="alliance:${op.seat}:${fid}" class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-950 border border-indigo-400/40 text-indigo-200 font-bold">${esc(f.name)}</button>`;
-                }).join('') || '<span class="text-[10px] text-slate-500">尚未入盟</span>'}
-                ${op.alliance.length ? `<button type="button" data-open-faction-gallery="alliance:${op.seat}" class="text-[10px] px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-400/60 text-amber-200 font-black">🔍 全部聯盟</button>` : ''}
-              </div>
-              <button type="button" data-open-tech-modal="${op.seat}" class="mt-1.5 w-full rounded-lg bg-slate-900/80 border border-emerald-500/45 px-2 py-1.5 flex items-center justify-between text-[11px] font-bold text-emerald-300 cursor-pointer">
-                <span>⬡ 已研發科技（${op.techs.length}/9）</span>
-                <span class="text-sky-300">🔍 放大九宮格</span>
-              </button>
-            </div>
-          `;
-        }).join('')}
-      </div>
-    </details>
-  `;
-
   // Mobile expandable tabs (Factions / Tech / Standings)
   const mTab = uiState.mobileTab || 'factions';
-
-  // Build 4-Phase Stepper + Explicit Phase Pause Confirmation Panels
-  const phaseStepIdx = state.phase === 'production' ? 0
-    : state.phase === 'action' ? 1
-    : (state.phase === 'war_conquer' || state.phase === 'war_summary') ? 2
-    : state.phase === 'galactic_summary' ? 3 : -1;
-
-  const phaseStepperHtml = state.phase !== 'draft' ? `
-    <div id="phase-stepper" class="phase-stepper" aria-label="紀元四大階段">
-      <div class="phase-step ${phaseStepIdx === 0 ? 'is-active' : ''}">① 生產階段</div>
-      <div class="phase-step ${phaseStepIdx === 1 ? 'is-active' : ''}">② 行動階段</div>
-      <div class="phase-step is-war ${phaseStepIdx === 2 ? 'is-active' : ''}">③ 戰爭階段</div>
-      <div class="phase-step ${phaseStepIdx === 3 ? 'is-active' : ''}">④ 星際階段</div>
-    </div>
-  ` : '';
-
-  // Opponent latest action broadcast bar (so player never misses what opponent just did)
-  const latestOppLog = state.log.find(l => l.actor !== '系統' && l.actor !== viewerP.name && l.round === state.round);
-  const oppBroadcastHtml = (state.phase === 'action' && latestOppLog) ? `
-    <div class="rounded-lg px-3 py-1.5 bg-indigo-950/85 border border-indigo-400/55 flex items-center justify-between gap-2 text-xs">
-      <div class="min-w-0 flex items-center gap-1.5">
-        <span class="px-1.5 py-0.5 rounded bg-indigo-500/30 text-indigo-200 font-black text-[10px] shrink-0">對手動態</span>
-        <span class="font-extrabold shrink-0" style="color:${latestOppLog.colorHex}">${esc(latestOppLog.actor)}</span>
-        <span class="text-slate-100 truncate">${esc(latestOppLog.text)}</span>
-      </div>
-    </div>
-  ` : '';
-
-  // Phase Pause Panels (Production / War Summary / Galactic + Golden Age Summary)
-  let phasePausePanel = '';
-  const rep = state.phaseReport;
-  if (state.phase === 'production' && rep && rep.type === 'production') {
-    phasePausePanel = `
-      <section class="panel-elevated rounded-xl p-3.5 border-amber-400/80 bg-amber-950/35 space-y-2.5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div class="text-xs font-black text-amber-300">① 第 ${rep.round} 紀元 · 生產階段（時間已暫停）</div>
-            <div class="text-sm font-black text-white mt-0.5">領取本紀元行動點與金錢，生產力減 1 後結算派系生產能力。</div>
-          </div>
-          <button id="btn-confirm-production" type="button" class="btn-primary rounded-xl px-4 py-2 text-xs font-black shrink-0">
-            ✅ 確定生產完成，進入行動階段 ▶
-          </button>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-          ${rep.items.map(it => `
-            <div class="rounded-lg bg-slate-950/80 border border-slate-700/70 px-2.5 py-1.5 text-xs flex items-center justify-between gap-2">
-              <span class="font-black" style="color:${it.colorHex}">${esc(it.name)}</span>
-              <span class="text-slate-200 font-bold">
-                +${it.ap} AP${it.bonusAp > 0 ? ` <span class="text-amber-300">(🌟黃金+${it.bonusAp})</span>` : ''} · +${it.creditGain} 金幣${it.industryDecayed ? ' · 產能-1' : ''}${esc(it.extraNote)}
-              </span>
-            </div>
-          `).join('')}
-        </div>
-        <div class="flex flex-wrap items-center gap-2 pt-0.5">
-          <button type="button" data-open-faction-gallery="hand:${viewerP.seat}" class="btn-secondary rounded-xl px-3.5 py-2 text-xs border-cyan-400/65 text-cyan-200 hover:bg-cyan-500/20">
-            🃏 招募角色（檢視私人手牌）
-          </button>
-        </div>
-      </section>
-    `;
-  } else if (state.phase === 'war_summary' && rep && rep.type === 'war') {
-    phasePausePanel = `
-      <section class="panel-elevated rounded-xl p-3.5 border-rose-400/85 bg-rose-950/55 space-y-2.5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div class="text-xs font-black text-rose-300">③ 第 ${rep.round} 紀元 · 戰爭階段結算（時間已暫停）</div>
-            <div class="text-sm font-black text-white mt-0.5">比較艦隊數（平手比軍力）並結算戰爭聲望與霸主佔領</div>
-          </div>
-          <button id="btn-confirm-war" type="button" class="btn-primary rounded-xl px-4 py-2 text-xs font-black shrink-0">
-            確定，進入星際階段 ▶
-          </button>
-        </div>
-        <div class="space-y-1">
-          ${rep.ranked.map((r, i) => `
-            <div class="rounded-lg bg-slate-950/85 border border-slate-700/70 px-3 py-1.5 text-xs flex items-center justify-between gap-2">
-              <span class="font-black" style="color:${r.colorHex}">#${i + 1} ${esc(r.name)}</span>
-              <span class="inline-flex items-center gap-2 text-slate-200 font-bold">
-                <span>${iconImgHtml('fleet', 13, '艦隊')} ${r.fleet}</span>
-                <span>${iconImgHtml('power', 13, '軍力')} ${r.power}</span>
-                ${r.reward > 0 ? `<span class="px-1.5 py-0.5 rounded bg-purple-500/30 text-purple-200">+${r.reward} 聲望</span>` : '<span class="text-slate-400">+0</span>'}
-              </span>
-            </div>
-          `).join('')}
-        </div>
-        ${rep.conquerNote ? `<div class="rounded-lg bg-rose-900/60 border border-rose-400/60 px-3 py-2 text-xs font-bold text-rose-100">${esc(rep.conquerNote)}</div>` : '<div class="text-xs text-slate-300">本輪無可佔領之敵方星球或平手未產生唯一霸主。</div>'}
-      </section>
-    `;
-  } else if (state.phase === 'galactic_summary' && rep && rep.type === 'galactic') {
-    phasePausePanel = `
-      <section class="panel-elevated rounded-xl p-3.5 border-cyan-400/80 bg-indigo-950/60 space-y-2.5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div class="text-xs font-black text-cyan-300">④ 第 ${rep.completedRound} 紀元 · 星際階段結算（時間已暫停）</div>
-            <div class="text-sm font-black text-white mt-0.5">戰艦留存、貿易格轉移、黃金時代與星域推進</div>
-          </div>
-          <button id="btn-confirm-galactic" type="button" class="btn-primary rounded-xl px-4 py-2 text-xs font-black shrink-0">
-            確定，進入第 ${rep.nextRound} 紀元（生產階段）▶
-          </button>
-        </div>
-        ${rep.goldenAges.length ? `
-          <div class="rounded-xl p-3 bg-gradient-to-r from-amber-500/30 to-yellow-500/20 border-2 border-amber-300 shadow-lg space-y-1">
-            <div class="text-sm font-black text-amber-200">🌟 黃金時代正式啟動！</div>
-            ${rep.goldenAges.map(g => `
-              <div class="text-xs text-white font-bold">
-                「${esc(g.contractName)}」格數填滿翻面為 ∞ 無限格！下紀元退還行動點：
-                ${g.returns.map(rt => `<span style="color:${rt.colorHex}">${esc(rt.name)} +${rt.ap} AP${rt.detail ? `（${esc(rt.detail)}）` : ''}</span>`).join('、') || '無'}
-              </div>
-            `).join('')}
-          </div>
-        ` : `<div class="text-xs text-slate-300">本紀元尚無貿易卡填滿黃金時代格數${rep.transferred.length ? `（已轉移方塊：${rep.transferred.map(t => `${t.from}→${t.to} +${t.count}`).join('、')}）` : ''}。</div>`}
-        ${rep.retired.length ? `
-          <div class="rounded-lg bg-slate-950/80 border border-slate-700/70 px-3 py-2 text-xs text-slate-200">
-            <strong class="text-rose-300">戰艦留存上限：</strong>
-            ${rep.retired.map(rt => `${esc(rt.name)} 退役 ${rt.lost} 艘（留存上限 ${rt.keepLimit}）`).join('；')}
-          </div>
-        ` : ''}
-        ${rep.revealedSystem ? `
-          <div class="rounded-lg bg-teal-950/70 border border-teal-400/55 px-3 py-2 text-xs font-bold text-teal-200">
-            🚀 星際艦隊推進至第 ${rep.revealedSystem.fleetPos} 星系，新星系「${esc(rep.revealedSystem.code)} ${esc(rep.revealedSystem.name)}」已翻開揭露！
-          </div>
-        ` : ''}
-        <div class="text-xs text-slate-300">
-          下紀元行動順位（依聲望高至低）：${rep.nextTurnOrder.map((p, i) => `<strong style="color:${p.colorHex}">${i + 1}. ${esc(p.name)}(${p.prestige})</strong>`).join(' → ')}
-        </div>
-      </section>
-    `;
-  }
 
   const vCounts = getPlayerOutpostCounts(state, viewerP.seat);
   const desktopTopHudHtml = `
@@ -1025,27 +891,25 @@ export function renderGameBoard(container, state, uiState, handlers) {
             <button type="button" data-inspect-resource="ap" class="px-2.5 py-1 rounded-lg bg-amber-400/20 border border-amber-400/60 text-xs font-black text-amber-200 shrink-0 cursor-pointer hover:border-amber-300">
               ${iconImgHtml("ap", 13, "AP")} AP ${viewerP.ap}${viewerP.ap > 3 ? " 🌟" : ""}
             </button>
-            <button type="button" data-open-war-modal="1" class="px-2.5 py-1 rounded-lg bg-rose-500/25 border border-rose-400/65 text-xs font-black text-rose-200 shrink-0 cursor-pointer hover:bg-rose-500/40" title="查看目前戰爭階段戰力排行與佔領規則">
-              ⚔️ 戰爭
-            </button>
+
           </div>
           ${renderResourcePills(viewerP, true, true, ['prestige'])}
           <div class="compact-only hud-quick-dock" aria-label="快捷功能列">
             <button type="button" data-dock-open="actions" class="hud-dock-btn">🎯 九大行動</button>
             <button type="button" data-dock-open="mycards" class="hud-dock-btn">🃏 我方角色</button>
             <button type="button" data-dock-open="tech" class="hud-dock-btn">⬡ 科技九宮</button>
-            <button type="button" data-dock-open="opponents" class="hud-dock-btn">👥 敵方人物</button>
+            <button type="button" data-dock-open="opponents" class="hud-dock-btn">👥 敵方動態</button>
             <button type="button" data-dock-open="trade" class="hud-dock-btn">🤝 貿易合約</button>
             <button type="button" data-dock-open="congress" class="hud-dock-btn">🏛️ 議會提名</button>
             <button type="button" data-dock-open="scores" class="hud-dock-btn">📊 即時戰績</button>
             <button type="button" data-dock-open="log" class="hud-dock-btn">📜 遊玩紀錄</button>
           </div>
-          <div id="action-compass" class="action-compass-entry mt-2" aria-label="行動羅盤固定入口">
-            <button id="official-choices-button" type="button" data-dock-open="free" class="vp-total-badge compass-small-btn justify-center" title="開啟行動九宮格、自由行動與結束回合">🧭 行動羅盤${state.pendingChoice ? ' · 待處理' : ''}</button>
+          <div id="action-compass" class="action-compass-entry mt-2" aria-label="${getPhaseLabel(state)}固定入口">
+            <button id="official-choices-button" type="button" data-dock-open="free" class="vp-total-badge compass-small-btn justify-center" title="查看目前階段摘要與可執行操作">🧭 ${getPhaseLabel(state)}${state.pendingChoice ? ' · 待處理' : ''}</button>
+            <div class="compass-rounds" aria-label="紀元進度">${[1,2,3,4,5].map(r=>`<span class="${r===(state.phaseReport?.type==='galactic'?state.phaseReport.completedRound:state.round)?'is-current':''}">R${r}</span>`).join('')}</div>
           </div>
         </section>
 
-        ${mobileOtherPlayers}
 
         <!-- Desktop-only Left Column Factions & Tech -->
         <section class="wide-only panel rounded-xl p-3">
@@ -1062,83 +926,8 @@ export function renderGameBoard(container, state, uiState, handlers) {
 
       <!-- CENTER COLUMN (Phase Stepper, Pause Panels, Galaxy Map, Trade Contracts) -->
       <main class="min-w-0 flex flex-col gap-2.5">
-        ${phaseStepperHtml}
-        ${phasePausePanel}
         ${aiStatusBar}
-        ${oppBroadcastHtml}
         ${draftBanner}
-
-        <!-- Public Prestige Track & War Phase Preview Box -->
-        <section class="compact-only panel rounded-xl px-3 py-2 flex flex-col gap-2">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <button type="button" data-inspect-resource="prestige" class="inline-flex items-center gap-1.5 flex-wrap bg-transparent border-0 p-0 cursor-pointer text-left" title="點此放大檢視官方 0–19 聲望軌">
-              <span class="inline-flex items-center gap-1 text-xs font-extrabold text-purple-300 mr-0.5">${iconImgHtml('prestige', 15, '聲望')} 聲望軌</span>
-              ${[...state.players].sort((a,b) => b.prestige - a.prestige || a.seat - b.seat).map(p => `
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-950/85 border" style="border-color:${p.colorBorder};color:${p.colorHex}">
-                  <span class="seat-dot" style="width:0.5rem;height:0.5rem;background:${p.colorHex};color:${p.colorHex}"></span>
-                  <span>${esc(p.name.slice(0, 5))}</span>
-                  <strong class="text-white tabular-nums">${p.prestige}</strong>
-                </span>
-              `).join('')}
-            </button>
-            <div class="flex items-center gap-1 text-[11px] font-bold">
-              <span class="text-slate-400 mr-0.5">紀元：</span>
-              ${[1,2,3,4,5].map(r => `
-                <span class="px-1.5 py-0.5 rounded ${state.round === r ? 'bg-amber-400 text-slate-950 font-black' : state.round > r ? 'bg-slate-800 text-slate-400' : 'bg-slate-900 text-slate-300 border border-slate-700'}">
-                  R${r}${r >= 2 ? '⚔' : ''}
-                </span>
-              `).join('')}
-            </div>
-          </div>
-
-          ${(() => {
-            const warRank = getWarRanking(state);
-            const leader = warRank[0];
-            return `
-              <button type="button" id="btn-war-preview" class="w-full rounded-lg bg-rose-950/55 hover:bg-rose-950/80 border border-rose-500/45 px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-left cursor-pointer transition">
-                <div class="flex items-center gap-2 flex-wrap text-xs">
-                  <span class="font-black text-rose-300">⚔️ 戰爭階段戰力預覽</span>
-                  <span class="text-slate-200 text-[11px]">
-                    ${state.round === 1 ? '首輪跳過戰爭（R2–R5 結算）' : `目前領先：<strong style="color:${leader.colorHex}">${esc(leader.name)}</strong>（${iconImgHtml('fleet', 12, '艦隊')}${leader.fleet} · ${iconImgHtml('power', 12, '軍力')}${leader.power}）`}
-                  </span>
-                </div>
-                <span class="text-[11px] font-bold text-amber-300 shrink-0">點此看全體戰力與戰爭規則 ▸</span>
-              </button>
-            `;
-          })()}
-        </section>
-
-        ${state.phase === 'war_conquer' && isActiveHuman ? (() => {
-          const targets = getConquerableTargets(state, activeP.seat);
-          return `
-            <section class="panel-elevated rounded-xl p-3 border-rose-400/80 bg-rose-950/60">
-              <div class="text-xs font-black text-rose-300">③ 第 ${state.round} 紀元戰爭階段 · 唯一霸主佔領決策（時間已暫停）</div>
-              ${state.phaseReport && state.phaseReport.type === 'war' ? `
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-1 my-2">
-                  ${state.phaseReport.ranked.map((r, i) => `
-                    <div class="rounded bg-slate-950/80 border border-slate-700/70 px-2.5 py-1 text-xs flex items-center justify-between">
-                      <span class="font-black" style="color:${r.colorHex}">#${i + 1} ${esc(r.name)}</span>
-                      <span class="text-slate-200 font-bold">${iconImgHtml('fleet', 12, '艦隊')}${r.fleet} · ${iconImgHtml('power', 12, '軍力')}${r.power}${r.reward > 0 ? ` <span class="text-purple-300">+${r.reward}聲望</span>` : ''}</span>
-                    </div>
-                  `).join('')}
-                </div>
-              ` : ''}
-              <p class="text-xs text-slate-100 mt-1 mb-2.5">你是本輪唯一戰爭霸主「<strong>${esc(activeP.name)}</strong>」！可選擇消耗 1 艘戰艦佔領下方 1 顆可達敵方星球（原持有者失去該星分數），或跳過保留戰艦。</p>
-              <div class="flex flex-wrap gap-2">
-                ${targets.map(t => {
-                  const pt = PLANET_TYPES[t.planetType];
-                  const victim = state.players[t.ownerSeat];
-                  return `
-                    <button type="button" data-war-conquer="${t.sysIdx}:${t.planetIdx}" class="btn-primary rounded-lg px-3 py-2 text-xs">
-                      ⚔ 佔領 ${t.sysCode} ${pt.name}（${esc(victim?.name||'空置星球')}之${t.level === 2 ? '星港' : '據點'}）
-                    </button>
-                  `;
-                }).join('')}
-                <button type="button" id="btn-war-skip" class="btn-secondary rounded-lg px-3 py-2 text-xs">跳過佔領（保留戰艦）</button>
-              </div>
-            </section>
-          `;
-        })() : ''}
 
         <section id="section-galaxy-map" class="panel rounded-xl p-2.5">
           <div class="flex items-center justify-between gap-2 mb-2">
@@ -1226,12 +1015,7 @@ export function renderGameBoard(container, state, uiState, handlers) {
             const warRank = getWarRanking(state);
             const leader = warRank[0];
             return `
-              <button type="button" id="btn-war-preview-right" data-open-war-modal="1" class="w-full rounded-lg bg-rose-950/55 hover:bg-rose-950/85 border border-rose-500/45 px-2.5 py-1.5 flex items-center justify-between gap-1 text-left cursor-pointer transition">
-                <span class="text-[11px] font-black text-rose-300 truncate">
-                  ⚔️ ${state.round === 1 ? '首輪免戰（R2–R5）' : `領先：<span style="color:${leader.colorHex}">${esc(leader.name.slice(0,5))}</span> ${iconImgHtml('fleet',11,'艦隊')}${leader.fleet} ${iconImgHtml('power',11,'軍力')}${leader.power}`}
-                </span>
-                <span class="text-[10px] font-bold text-amber-300 shrink-0">戰力/規則 ▸</span>
-              </button>
+
             `;
           })()}
         </section>

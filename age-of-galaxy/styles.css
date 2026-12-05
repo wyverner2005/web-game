@@ -1811,3 +1811,10 @@ body:not(.layout-wide) #section-trade-board,
 body:not(.layout-wide) #section-congress-board { scroll-margin-top: var(--compass-height, 350px); }
 
 body:not(.layout-wide) #phase-stepper { scroll-margin-top: var(--compass-height, 300px); }
+
+.action-compass-entry { display:flex; align-items:center; flex-wrap:wrap; gap:.4rem; scroll-margin-top:var(--compass-height,300px); }
+.compass-rounds { display:flex; flex-wrap:wrap; gap:.2rem; font-size:.65rem; }
+.compass-rounds span { padding:.15rem .25rem; border:1px solid #334155; border-radius:5px; color:#94a3b8; }
+.compass-rounds .is-current { background:#fbbf24; color:#111827; border-color:#fbbf24; font-weight:900; }
+#nine-action-board.actions-locked { opacity:.45; filter:grayscale(.7); }
+#nine-action-board button:disabled { cursor:default; pointer-events:none; }
