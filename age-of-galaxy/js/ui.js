@@ -536,6 +536,7 @@ function renderNineActionBoard(state, viewerIdx, isActiveHuman) {
 
   return `
     <section class="panel rounded-xl p-2.5" id="nine-action-board">
+          <button type="button" data-dock-open="compass" class="compact-only btn-secondary compass-return-btn rounded-lg px-3 py-2 mb-2 w-full">↩ 返回行動羅盤</button>
       <div class="flex items-center justify-between gap-2 mb-2">
         <h3 class="text-xs font-black text-amber-300 m-0">九大行動選擇（每回合選 1 項，消耗 1 AP）</h3>
         <span class="text-[11px] font-bold text-emerald-300">${canAct ? `可用 AP：${state.players[viewerIdx].ap}` : '待機中'}</span>
@@ -561,6 +562,7 @@ function renderGalacticCongressBoard(state, viewerIdx, isActiveHuman, defaultOpe
   const occupiedCount = slots.filter(s => s.owner !== null).length;
   return `
     <details id="section-congress-board" class="panel rounded-xl p-2.5" ${defaultOpen ? 'open' : ''}>
+          
       <summary class="cursor-pointer list-none flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
           <span class="aog-action-pill" style="--pill-stripe:#a855f7">銀河議會 · 提名</span>
@@ -570,6 +572,7 @@ function renderGalacticCongressBoard(state, viewerIdx, isActiveHuman, defaultOpe
         </div>
         <span class="text-xs text-slate-300">已佔 ${occupiedCount}/${slots.filter(s => pCount >= s.minPlayers).length} 席 · 展開／收合 ▾</span>
       </summary>
+      <button type="button" data-dock-open="compass" class="compact-only btn-secondary compass-return-btn rounded-lg px-3 py-2 mb-2 w-full">↩ 返回行動羅盤</button>
       <div class="mt-2.5">
       <div class="grid grid-cols-5 gap-1.5">
         ${slots.map(s => {
@@ -1140,6 +1143,7 @@ export function renderGameBoard(container, state, uiState, handlers) {
         })() : ''}
 
         <section id="section-galaxy-map" class="panel rounded-xl p-2.5">
+          <button type="button" data-dock-open="compass" class="compact-only btn-secondary compass-return-btn rounded-lg px-3 py-2 mb-2 w-full">↩ 返回行動羅盤</button>
           <div class="flex items-center justify-between gap-2 mb-2">
             <h2 class="text-sm font-black text-white m-0">星系航路圖（5 星系）</h2>
             <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-indigo-950 border border-indigo-400/40 text-cyan-200">
@@ -1155,6 +1159,7 @@ export function renderGameBoard(container, state, uiState, handlers) {
 
         <div class="wide-bottom-split flex flex-col gap-2">
           <section id="section-trade-board" class="panel rounded-xl p-2.5">
+          <button type="button" data-dock-open="compass" class="compact-only btn-secondary compass-return-btn rounded-lg px-3 py-2 mb-2 w-full">↩ 返回行動羅盤</button>
             <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
               <h3 class="text-xs font-extrabold text-amber-300 m-0">星際貿易合約（點卡放大看黃金時代）</h3>
               <button type="button" id="btn-inspect-supply"

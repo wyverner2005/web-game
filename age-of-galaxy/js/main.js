@@ -64,7 +64,7 @@ import {
   renderLogList,
   renderResourcePills,
   renderLiveStandingsTable,
-} from './ui.js?v=action-compass-1';
+} from './ui.js?v=action-compass-2';
 
 let setupConfig = defaultSetupConfig();
 let state = null;
@@ -1398,6 +1398,7 @@ function handleDockOpen(kind) {
   const viewerP = state.players[viewerIdx];
   const showPrivate = !isHandoffLocked && !viewerP.isAI && (state.players.filter(p => !p.isAI).length === 1 || activeP.seat === viewerIdx);
 
+  if (kind === 'compass') { returnToActionCompass(); return; }
   if (kind === 'free') { openOfficialChoices(); return; }
   if (kind === 'tech') {
     openTechTreeModal(viewerIdx);
