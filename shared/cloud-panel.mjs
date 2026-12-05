@@ -55,7 +55,7 @@ export function createCloudPanel(options){
     await session.logOut();
    }else if(id==='retry')session.retry();
    else if(id==='remote'&&confirm('使用雲端進度，放棄此裝置尚未同步的變更？'))session.useCloud();
-   else if(id==='device'&&confirm('確定以此裝置保存的進度取代另一台裝置的新進度？'))session.keepDevice(session.raw);
+   else if(id==='device'&&confirm('確定以此裝置保存的進度取代另一台裝置的新進度？')){if(session.keepDevice(session.raw))announce('adopt');}
    else if(id==='import'){
     const p=data(),guest=localStorage.getItem(saveKey);let history=[];try{history=JSON.parse(localStorage.getItem(historyKey)||'[]');}catch{}
     if(guest&&validateCheckpoint(guest)&&(!p.checkpoint||confirm('雲端已有未完成對局，要改用這台裝置的本機對局嗎？')))p.checkpoint=guest;
