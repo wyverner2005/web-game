@@ -51,7 +51,7 @@ import {
   getConquerableTargets,
 } from './rules.js?v=official-engine-3';
 import { chooseAIAction } from './ai.js?v=official-engine-3';
-import { playTone, setSoundEnabled, toggleMusic, isMusicEnabled } from './audio.js?v=official-engine-3';
+import { playTone, setSoundEnabled, toggleMusic, isMusicEnabled, onMusicStateChange } from './audio.js?v=epic-music-1';
 import {
   renderSetupScreen,
   renderGameBoard,
@@ -178,7 +178,12 @@ function applyPrefs() {
   const btnSound = document.getElementById('btn-sound');
   if (btnSound) btnSound.textContent = prefs.sound !== false ? '🔊' : '🔇';
   const btnMusic = document.getElementById('btn-music');
-  if (btnMusic) btnMusic.textContent = isMusicEnabled() ? '🎵開' : '🎵';
+  if (btnMusic) {
+    const playing = isMusicEnabled();
+    btnMusic.textContent = playing ? '🎵 開' : '🎵 關';
+    btnMusic.setAttribute('aria-pressed', String(playing));
+    btnMusic.title = playing ? '關閉史詩背景音樂' : '播放史詩背景音樂';
+  }
   const btnSpeed = document.getElementById('btn-ai-speed');
   if (btnSpeed) btnSpeed.textContent = prefs.fastAI ? '⚡AI快' : '🤖AI常';
 }
@@ -1873,10 +1878,20 @@ function init() {
     applyPrefs();
   });
 
-  document.getElementById('btn-music')?.addEventListener('click', () => {
-    const on = toggleMusic();
-    applyPrefs();
-    showToast(on ? '🎵 宇宙背景音樂已開啟' : '🎵 背景音樂已關閉');
+  onMusicStateChange(() => applyPrefs());
+  document.getElementById('btn-music')?.addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    button.textContent = '🎵 載入';
+    try {
+      const on = await toggleMusic();
+      showToast(on ? '🎵 史詩配樂 Legionnaire 已開啟' : '🎵 背景音樂已關閉');
+    } catch (error) {
+      showToast(error.message);
+    } finally {
+      button.disabled = false;
+      applyPrefs();
+    }
   });
 
   document.getElementById('return-actions-pill')?.addEventListener('click', () => {

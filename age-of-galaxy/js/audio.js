@@ -1,15 +1,9 @@
-/**
- * Synthesized Web Audio sound effects & Epic Space Warfare BGM for Age of Galaxy.
- * Pure procedural synthesis (0 external audio files), muted gracefully if AudioContext is locked.
- * NOTE: UI navigation buttons are intentionally silent; only game actions & BGM produce sound.
- */
-
+/** Local orchestral background music and Web Audio game effects. */
 let ctx = null;
 let sfxEnabled = true;
-let bgmEnabled = false;
-let bgmTimer = null;
-let bgmMaster = null;
-let bgmStep = 0;
+let music = null;
+let musicRequest = 0;
+let musicListener = () => {};
 
 function ensureCtx() {
   if (!ctx) {
@@ -27,168 +21,47 @@ export function setSoundEnabled(enabled) {
   sfxEnabled = Boolean(enabled);
 }
 
+// Keep music on the HTML media pipeline: iPhone playback does not depend on
+// a resumed Web Audio context. No automatic playback before a user gesture.
+function ensureMusic() {
+  if (music) return music;
+  music = document.getElementById('galaxy-bgm');
+  if (!music) throw new Error('找不到背景音樂播放器，請重新整理頁面');
+  music.volume = 0.65;
+  for (const event of ['playing', 'pause', 'ended', 'error']) {
+    music.addEventListener(event, () => musicListener(isBgmPlaying()));
+  }
+  return music;
+}
+
+export function onMusicStateChange(listener) {
+  musicListener = listener;
+}
+
 export function isBgmPlaying() {
-  return bgmEnabled;
+  return Boolean(music && !music.paused && !music.ended && !music.error);
 }
 
-export function toggleBgm(forceState) {
-  const next = typeof forceState === 'boolean' ? forceState : !bgmEnabled;
-  if (next === bgmEnabled) return bgmEnabled;
-  bgmEnabled = next;
-  if (bgmEnabled) {
-    startBgm();
-  } else {
-    stopBgm();
+export async function toggleBgm(forceState) {
+  const player = ensureMusic();
+  const next = typeof forceState === 'boolean' ? forceState : !isBgmPlaying();
+  const request = ++musicRequest;
+  if (!next) {
+    player.pause();
+    return false;
   }
-  return bgmEnabled;
-}
-
-function stopBgm() {
-  if (bgmTimer) {
-    clearInterval(bgmTimer);
-    bgmTimer = null;
+  try {
+    // Call play synchronously within the click gesture, then confirm success.
+    await player.play();
+    return request === musicRequest && isBgmPlaying();
+  } catch (error) {
+    if (request !== musicRequest) return isBgmPlaying();
+    player.pause();
+    if (error.name === 'NotAllowedError') {
+      throw new Error('瀏覽器尚未允許播放，請再點一次音樂按鈕');
+    }
+    throw new Error('音樂載入失敗，請確認網路後再點一次音樂按鈕');
   }
-  if (bgmMaster && ctx) {
-    try {
-      bgmMaster.gain.cancelScheduledValues(ctx.currentTime);
-      bgmMaster.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + 0.35);
-    } catch (_) {}
-  }
-}
-
-/**
- * Epic Space Warfare / Galactic Conquest procedural march (D minor, 112 BPM eighth-note grid).
- * Combines deep war timpani/drums, brass-like sawtooth war-horn fifths, and heroic pulsing bass.
- */
-function startBgm() {
-  const c = ensureCtx();
-  if (!c) return;
-  stopBgm();
-  bgmStep = 0;
-
-  bgmMaster = c.createGain();
-  bgmMaster.gain.setValueAtTime(0.001, c.currentTime);
-  bgmMaster.gain.linearRampToValueAtTime(0.11, c.currentTime + 0.8);
-  bgmMaster.connect(c.destination);
-
-  // D minor epic progression: Dm -> Bb -> Gm -> A (each 16 eighth-notes = 2 bars)
-  const bassProg = [
-    73.42, // D2
-    58.27, // Bb1
-    49.00, // G1
-    55.00, // A1
-  ];
-  const hornChords = [
-    [146.83, 220.00, 293.66], // Dm (D3-A3-D4)
-    [116.54, 174.61, 233.08], // Bb (Bb2-F3-Bb3)
-    [98.00,  146.83, 196.00], // Gm (G2-D3-G3)
-    [110.00, 164.81, 220.00], // A  (A2-E3-A3)
-  ];
-  const leadNotes = [
-    293.66, 0, 349.23, 329.63, 293.66, 0, 220.00, 261.63,
-    293.66, 0, 349.23, 440.00, 392.00, 0, 349.23, 329.63,
-    233.08, 0, 293.66, 349.23, 329.63, 0, 293.66, 261.63,
-    220.00, 0, 261.63, 329.63, 293.66, 0, 220.00, 0,
-  ];
-
-  const stepMs = 265; // ~113 BPM 8th-note march
-
-  const tick = () => {
-    if (!bgmEnabled || !ctx || !bgmMaster) return;
-    const now = ctx.currentTime;
-    const step = bgmStep % 64;
-    const barIdx = Math.floor(step / 16) % 4;
-    const inBar = step % 16;
-    const bassFreq = bassProg[barIdx];
-
-    // 1. Driving War Drum / Timpani (ostinato: 0, 3, 6, 8, 10, 12, 14)
-    if (inBar === 0 || inBar === 8 || inBar === 12 || inBar === 14 || inBar === 6) {
-      const accent = (inBar === 0 || inBar === 8) ? 1.0 : 0.6;
-      const drumOsc = ctx.createOscillator();
-      const drumGain = ctx.createGain();
-      drumOsc.type = 'sine';
-      drumOsc.frequency.setValueAtTime(inBar === 0 ? 115 : 92, now);
-      drumOsc.frequency.exponentialRampToValueAtTime(36, now + 0.16);
-      drumGain.gain.setValueAtTime(0.001, now);
-      drumGain.gain.linearRampToValueAtTime(0.45 * accent, now + 0.012);
-      drumGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.22);
-      drumOsc.connect(drumGain);
-      drumGain.connect(bgmMaster);
-      drumOsc.start(now);
-      drumOsc.stop(now + 0.24);
-    }
-
-    // 2. Pulsing Star-Cruiser Sub-Bass (every 2 steps)
-    if (inBar % 2 === 0) {
-      const bOsc = ctx.createOscillator();
-      const bFilter = ctx.createBiquadFilter();
-      const bGain = ctx.createGain();
-      bOsc.type = 'sawtooth';
-      bOsc.frequency.setValueAtTime(bassFreq, now);
-      bFilter.type = 'lowpass';
-      bFilter.frequency.setValueAtTime(240, now);
-      bFilter.frequency.exponentialRampToValueAtTime(110, now + 0.22);
-      bGain.gain.setValueAtTime(0.001, now);
-      bGain.gain.linearRampToValueAtTime(0.22, now + 0.02);
-      bGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-      bOsc.connect(bFilter);
-      bFilter.connect(bGain);
-      bGain.connect(bgmMaster);
-      bOsc.start(now);
-      bOsc.stop(now + 0.26);
-    }
-
-    // 3. Imperial Brass War-Horn Chord on bar downbeat
-    if (inBar === 0) {
-      const chord = hornChords[barIdx];
-      chord.forEach((freq, i) => {
-        const hOsc = ctx.createOscillator();
-        const hFilter = ctx.createBiquadFilter();
-        const hGain = ctx.createGain();
-        hOsc.type = 'sawtooth';
-        hOsc.frequency.setValueAtTime(freq, now);
-        hFilter.type = 'lowpass';
-        hFilter.frequency.setValueAtTime(320, now);
-        hFilter.frequency.linearRampToValueAtTime(920, now + 0.6);
-        hFilter.frequency.exponentialRampToValueAtTime(380, now + 2.8);
-        hGain.gain.setValueAtTime(0.001, now);
-        hGain.gain.linearRampToValueAtTime(i === 0 ? 0.14 : 0.09, now + 0.35);
-        hGain.gain.exponentialRampToValueAtTime(0.001, now + 3.6);
-        hOsc.connect(hFilter);
-        hFilter.connect(hGain);
-        hGain.connect(bgmMaster);
-        hOsc.start(now);
-        hOsc.stop(now + 3.7);
-      });
-    }
-
-    // 4. Heroic Galactic Warfare Lead Motif (every 2 steps)
-    if (step % 2 === 0) {
-      const note = leadNotes[(step / 2) % leadNotes.length];
-      if (note > 0) {
-        const lOsc = ctx.createOscillator();
-        const lFilter = ctx.createBiquadFilter();
-        const lGain = ctx.createGain();
-        lOsc.type = 'triangle';
-        lOsc.frequency.setValueAtTime(note, now);
-        lFilter.type = 'lowpass';
-        lFilter.frequency.setValueAtTime(1400, now);
-        lGain.gain.setValueAtTime(0.001, now);
-        lGain.gain.linearRampToValueAtTime(0.16, now + 0.04);
-        lGain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
-        lOsc.connect(lFilter);
-        lFilter.connect(lGain);
-        lGain.connect(bgmMaster);
-        lOsc.start(now);
-        lOsc.stop(now + 0.48);
-      }
-    }
-
-    bgmStep++;
-  };
-
-  tick();
-  bgmTimer = setInterval(tick, stepMs);
 }
 
 function playNotes(notes) {
