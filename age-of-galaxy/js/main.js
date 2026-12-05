@@ -15,7 +15,7 @@ import {
   iconImgHtml,
   ideologyImgHtml,
   annotateIconsHtml,
-} from './data.js?v=ideology-score-1';
+} from './data.js?v=art-loading-1';
 import {
   setCloudStorage,
   defaultSetupConfig,
@@ -28,7 +28,7 @@ import {
   loadMatchHistory,
   recordMatchHistory,
   clearMatchHistory,
-} from './state.js?v=cloud-sync-1';
+} from './state.js?v=art-loading-1';
 import {
   getFactionById,
   getActionVariants,
@@ -50,8 +50,8 @@ import {
   checkNominate,
   getWarRanking,
   getConquerableTargets,
-} from './rules.js?v=ideology-score-1';
-import { chooseAIAction } from './ai.js?v=ideology-score-1';
+} from './rules.js?v=art-loading-1';
+import { chooseAIAction } from './ai.js?v=art-loading-1';
 import { playTone, setSoundEnabled, toggleMusic, isMusicEnabled, onMusicStateChange } from './audio.js?v=epic-music-1';
 import {
   renderSetupScreen,
@@ -71,7 +71,7 @@ import {
   renderLogList,
   renderResourcePills,
   renderLiveStandingsTable,
-} from './ui.js?v=desktop-activity-1';
+} from './ui.js?v=art-loading-1';
 
 let setupConfig = defaultSetupConfig();
 let state = null;

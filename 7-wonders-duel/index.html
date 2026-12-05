@@ -4,6 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>七大奇蹟：對決 7 Wonders Duel — 手機網頁版</title>
+  <link rel="modulepreload" href="duel-cloud.mjs">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js">
+  <link rel="preload" as="image" href="art/sprites.png">
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -48,7 +53,7 @@
     .resource-icon {
       --resource-size: 1.2em; display: inline-block; flex: none; vertical-align: -0.2em;
       width: var(--resource-size); height: var(--resource-size);
-      background: url('https://raw.githubusercontent.com/koenheltzel/bga-sevenwondersduel/f023693fa764eedbfea5f858749a09253e6064f3/img/sprites%402X.png') no-repeat;
+      background: url('art/sprites.png') no-repeat;
       background-size: 581.818% 581.818%;
     }
     .resource-wood { background-position: 85.8491% 21.6981%; }
@@ -84,7 +89,6 @@
     .resource-comparison .opponent td.resource-value.has-output { color:#fda4af; text-shadow:0 0 8px rgba(244,63,94,.22); }
     body.theme-parchment .resource-comparison .own td.resource-value.has-output { color:#065f46; }
     body.theme-parchment .resource-comparison .opponent td.resource-value.has-output { color:#9f1239; }
-    .resource-comparison td.treasury { font-size:1.42rem; font-weight:950; text-shadow:0 0 9px rgba(251,191,36,.35); }
     body.theme-parchment .resource-comparison .treasury { color: #804000; }
     @media (max-width: 370px) {
       .resource-comparison thead th:first-child { width: 2.65rem; }
@@ -113,7 +117,6 @@
     }
     .duel-mobile-hud { display:none; }
     .duel-hud-metric { display:inline-flex; align-items:center; gap:.14em; white-space:nowrap; }
-    .money-metric { padding:.06em .28em; border:1px solid rgba(251,191,36,.58); border-radius:.42em; background:linear-gradient(135deg,rgba(251,191,36,.22),rgba(120,53,15,.18)); color:#ffe08a; font-size:1.08em; line-height:1.18; font-variant-numeric:tabular-nums; text-shadow:0 1px 2px #000b; box-shadow:inset 0 1px #fff2; }
     .duel-intelligence { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.45rem; }
     .duel-intelligence-icon { font-size:1.2rem; }
     .duel-intelligence .exp-mine { color:#6ee7b7; }
@@ -124,7 +127,6 @@
     #resource-modal-comparison caption { margin-bottom:.1rem; }
     #resource-modal-comparison tbody th, #resource-modal-comparison td { padding:.06rem; font-size:.82rem; }
     #resource-modal-comparison td.resource-value { font-size:1rem; font-weight:950; }
-    #resource-modal-comparison td.treasury { font-size:1.12rem; }
     #resource-modal-comparison thead .resource-icon { --resource-size:1.1rem; }
     .mobile-resources { display: none; }
     @media (max-width: 767px) {
@@ -167,9 +169,9 @@
       }
       .mobile-resource-head { font-size: 10px; }
       .mobile-resource-rail .mobile-treasury { font-size: 10px; border-top: 1px solid var(--border-gold); }
-      .mobile-resource-strip .mobile-treasury { border-left: 1px solid var(--border-gold); background: rgba(251,191,36,.08); }
+      .mobile-resource-strip .mobile-treasury { border-left: 1px solid var(--border-gold); }
       .mobile-resource-rail .resource-amount { font-size:.74rem; }
-      .mobile-resource-strip .mobile-treasury .resource-amount { font-size:1rem; }
+      .mobile-treasury .resource-amount { font-size:12px; font-weight:800; text-shadow:none; }
     }
     .progress-icon { display: inline-flex; align-items: center; justify-content: center; flex: none;
       width: 1.65rem; height: 1.65rem; border-radius: 50%; object-fit: cover; vertical-align: middle; }
@@ -354,8 +356,8 @@
       font-size:.68rem; line-height:1.15; font-weight:950; font-variant-numeric:tabular-nums; text-shadow:0 1px 2px #0009;
     }
     body.theme-parchment .wide-tabletop .wide-summary-resources small { color:#713f12; background:rgba(217,160,59,.2); }
-    .wide-tabletop .wide-summary-treasury .resource-icon { --resource-size:17px; }
-    .wide-tabletop .wide-resource-cell, .wide-tabletop .wide-summary-treasury {
+    .wide-tabletop .wide-summary-treasury strong { display:block; font-size:.75rem; }
+    .wide-tabletop .wide-resource-cell {
       display:flex; min-width:0; flex-direction:column; align-items:center; justify-content:center;
       padding:2px 1px; border-radius:.38rem; background:rgba(255,255,255,.045);
     }
@@ -365,9 +367,6 @@
     body.theme-parchment .wide-tabletop .wide-resource-amount.has-output.own { color:#065f46; }
     body.theme-parchment .wide-tabletop .wide-resource-amount.has-output.opponent { color:#9f1239; }
     .wide-tabletop .wide-resource-amount.zero { color:var(--text-main); opacity:.82; }
-    .wide-tabletop .wide-summary-treasury { background:linear-gradient(180deg,rgba(251,191,36,.2),rgba(120,53,15,.2)); border:1px solid rgba(251,191,36,.35); }
-    .wide-tabletop .wide-summary-treasury strong { color:#ffdc8d; font-size:1rem; line-height:1.1; font-weight:950; text-shadow:0 0 8px rgba(251,191,36,.3); }
-    body.theme-parchment .wide-tabletop .wide-summary-treasury strong { color:#7c4a03; }
     .wide-tabletop .wide-summary-extras { display:grid; gap:3px; margin-top:5px; padding-top:4px; border-top:1px solid var(--border-gold); font-size:.62rem; line-height:1.3; }
     .wide-tabletop .wide-summary-token-list { display:flex; align-items:center; gap:4px; flex-wrap:wrap; margin-top:2px; }
     .wide-tabletop .wide-summary-token-list .progress-token-button { width:28px; }
@@ -376,6 +375,8 @@
     .wide-tabletop .wide-wonder-art { max-height: clamp(36px, 7.25dvh, 78px); }
 
     /* The setup dashboard is compact on desktop; mobile keeps its stacked layout. */
+    body.duel-setup #resource-comparison, body.duel-setup #conflict-and-progress,
+    body.duel-setup #hud-opponent, body.duel-setup #hud-player { display:none !important; }
     .setup-home-grid { display:flex; flex-direction:column; gap:.65rem; width:100%; }
     .setup-home-grid > * { min-width:0; }
     .setup-home-cloud, .setup-home-save, .setup-home-history, .setup-home-preferences,
@@ -384,9 +385,9 @@
     .setup-home-history ol { max-height:10rem; }
     @media (min-width:768px) {
       body.duel-setup #resource-comparison { display:none; }
-      .setup-home-grid {
-        display:grid; grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);
-        grid-template-areas:"hero preferences" "cloud expansions" "save actions" "history actions";
+      body.duel-setup .setup-home-grid {
+        display:grid; max-width:1100px; margin-inline:auto; grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);
+        grid-template-areas:"hero hero" "preferences expansions" "cloud actions" "save history";
         align-items:start; gap:.55rem .8rem;
       }
       .setup-home-hero { grid-area:hero; }
@@ -396,7 +397,9 @@
       .setup-home-expansions { grid-area:expansions; }
       .setup-home-actions { grid-area:actions; }
       .setup-home-history { grid-area:history; }
-      .setup-home-hero img { height:5.5rem !important; }
+      .setup-home-hero img { height:3.6rem !important; }
+      body.duel-setup #center-stage { padding:.55rem; }
+      body.duel-setup #duel-utility { margin-bottom:0; }
       .setup-home-action-buttons { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.45rem; }
       .setup-home-action-buttons #btn-start-ai { grid-column:1/-1; padding-block:.65rem; }
       .setup-home-action-buttons #btn-art-settings { justify-self:start; }
@@ -738,7 +741,7 @@
     </div>
   </div>
 
-  <script src="card-art.js?v=conspiracy-fallback"></script>
+  <script src="card-art.js?v=static-cards-1"></script>
   <script>
     // =========================================================================
     // 0. BUILT-IN ARTWORK (fallback illustrations and the Leaders v1.2 card sheet)
@@ -4875,7 +4878,7 @@
             ${isTurn ? '<span class="shrink-0 rounded bg-amber-500 px-1 text-[10px] font-black text-stone-950">行動中</span>' : ''}
           </span>
           <span class="flex shrink-0 items-center gap-1.5 text-xs font-bold">
-            <span class="duel-hud-metric money-metric text-amber-400">${COIN_ICON}${getSpendableCoins(pIdx)}</span>
+            <span class="duel-hud-metric text-amber-400">${COIN_ICON}${getSpendableCoins(pIdx)}</span>
             <span class="duel-hud-metric text-emerald-400">${duelHudIcon('compass','科技')}${scienceTotal}/6</span>
             <span class="duel-hud-metric text-sky-300">${duelHudIcon('wonder','奇蹟')}${builtW}/${p.wonders.length}</span>
             <span class="laurel-score" aria-label="${score.total} 分"><span class="resource-icon resource-laurel" aria-hidden="true"></span><span class="laurel-value">${score.total}</span></span>
@@ -4889,7 +4892,7 @@
             ${isTurn ? `<span class="text-[12px] px-1.5 py-0.2 rounded bg-amber-500 text-stone-950 font-black">行動中</span>` : ''}
           </div>
           <div class="flex items-center gap-2 text-xs font-bold shrink-0">
-            <span class="duel-hud-metric money-metric text-amber-400" title="${p.astarteCoins ? `國庫 ${p.coins} 金 + 阿斯塔蒂保護金 ${p.astarteCoins} 金` : `目前金幣 ${p.coins}`}">${COIN_ICON}${p.coins}${p.astarteCoins ? `<small class="text-purple-300 ml-0.5">(+${p.astarteCoins}🛡️)</small>` : ''}</span>
+            <span class="duel-hud-metric text-amber-400" title="${p.astarteCoins ? `國庫 ${p.coins} 金 + 阿斯塔蒂保護金 ${p.astarteCoins} 金` : `目前金幣 ${p.coins}`}">${COIN_ICON}${p.coins}${p.astarteCoins ? `<small class="text-purple-300 ml-0.5">(+${p.astarteCoins}🛡️)</small>` : ''}</span>
             <span class="duel-hud-metric text-emerald-400">${duelHudIcon('compass','科技')}${scienceTotal}/6</span>
             <span class="duel-hud-metric text-sky-300">${duelHudIcon('wonder','奇蹟')}${builtW}/${p.wonders.length}</span>
             ${wideScreenEnabled() && badges.length ? `<span class="hud-expansion-note">${badges.join(' · ')}</span>` : ''}
@@ -5255,7 +5258,7 @@
 
       if (state.phase === 'setup') {
         stage.innerHTML = `
-          <div class="flex flex-col items-center gap-3 pb-1 setup-home-grid">
+          <div class="setup-home-grid">
             <div class="w-full relative rounded-xl overflow-hidden border border-amber-400/50 shadow-xl setup-home-hero">
               <img src="${BUILTIN_ART.wonder}" alt="七大奇蹟對決古典全景" class="w-full h-36 object-cover" />
               <div class="absolute inset-0 bg-gradient-to-t from-stone-950 via-stone-950/35 to-transparent flex flex-col justify-end p-3 text-center">
@@ -5954,7 +5957,9 @@
         try { localStorage.setItem('7wd_font', fontLevels[fontIdx]); } catch (_) {}
         showToast(`字體已切換為：${fontLabels[fontLevels[fontIdx]]}`, 'slate');
       });
-      await ArtPack.initDB();
+      // Built-in URLs are available immediately; imported art restores in the background.
+      loadDuelCardArt(ArtPack.defaults);
+      void ArtPack.initDB().then(() => { if (state) renderAll(); });
 
       document.querySelectorAll('.nav-btn').forEach(btn => btn.addEventListener('click', () => { setTab(btn.dataset.tab); }));
       const effectsButton = document.getElementById('btn-sound');
@@ -6093,9 +6098,7 @@
       loadMatchSettings();
       initHomeState();
       void initCloudDuel();
-      if (typeof loadDuelCardArt === 'function') {
-        loadDuelCardArt(ArtPack.defaults, () => { if (state) renderAll(); });
-      }
+
     });
   </script>
   <div id="fx-layer" class="fixed inset-0 pointer-events-none z-[60] overflow-hidden" aria-hidden="true"></div>

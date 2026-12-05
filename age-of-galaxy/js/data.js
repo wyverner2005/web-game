@@ -1554,7 +1554,7 @@ export function factionArtHtml(faction, sizePx = 54) {
   if (faction && faction.art) {
     const h = Math.round(sizePx * 1.25);
     return `<div class="faction-card-thumb" style="width:${sizePx}px;height:${h}px;border-color:${faction.accent || '#d49a55'}">
-      <img src="${faction.art}" alt="${faction.name}" loading="lazy" />
+      <img src="${faction.art}" alt="${faction.name}" loading="eager" decoding="async" />
       ${faction.promo ? '<span class="faction-promo-pip">KS</span>' : ''}
     </div>`;
   }
