@@ -321,6 +321,18 @@
     }
     .war-label { align-self:start; justify-self:center; color:#fff0c8; font-size:0.62rem; font-weight:900; letter-spacing:-0.03em; white-space:nowrap; }
     .war-label.spent { color:var(--text-muted); text-decoration:line-through; }
+    .minerva-picker-track { display:grid; grid-template-columns:repeat(19, minmax(0, 1fr)); gap:2px; align-items:stretch; }
+    .minerva-picker-cell { min-height:46px; border-radius:6px; border:1px solid rgba(255,255,255,0.14); background:rgba(255,255,255,0.05); display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:10px; font-weight:700; cursor:pointer; transition:transform .12s, border-color .12s, background .12s; padding:2px 1px; color:var(--text-main); }
+    .minerva-picker-cell.enemy { background:rgba(244,63,94,0.14); border-color:rgba(244,63,94,0.32); }
+    .minerva-picker-cell.mine { background:rgba(16,185,129,0.14); border-color:rgba(16,185,129,0.32); }
+    .minerva-picker-cell.center { background:rgba(251,191,36,0.14); border-color:rgba(251,191,36,0.45); }
+    .minerva-picker-cell.pawn { background:rgba(245,158,11,0.34); border-color:#fbbf24; cursor:not-allowed; opacity:0.95; }
+    .minerva-picker-cell.adjacent:not(.pawn) { box-shadow:0 0 0 1.5px rgba(56,189,248,0.85); }
+    .minerva-picker-cell:not(.pawn):hover { transform:translateY(-2px); border-color:#38bdf8; background:rgba(56,189,248,0.28); }
+    .pantheon-token-chip { display:inline-flex; align-items:center; gap:3px; padding:2px 7px; border-radius:999px; font-size:11px; font-weight:700; border:1px solid rgba(251,191,36,0.38); background:rgba(251,191,36,0.12); color:#fde68a; white-space:nowrap; }
+    .pantheon-token-chip.offering { border-color:rgba(52,211,153,0.48); background:rgba(16,185,129,0.16); color:#a7f3d0; }
+    .pantheon-token-chip.astarte { border-color:rgba(192,132,252,0.52); background:rgba(168,85,247,0.18); color:#e9d5ff; }
+    .god-myth-pill { display:inline-flex; align-items:center; gap:2px; font-size:10px; font-weight:800; padding:1px 5px; border-radius:999px; border:1px solid currentColor; line-height:1.25; }
     .pyramid-marker { position:absolute; top:0.12rem; right:0.12rem; z-index:2; border:1px solid #f7d287; padding:0.06rem 0.2rem; border-radius:0.35rem; background:#21170e; color:#ffdc8f; font-size:0.68rem; font-weight:800; }
     .inspect-card { display:flex; flex-direction:column; width:100%; min-width:0; border:1px solid var(--border-gold); background:var(--bg-elevated); border-radius:0.5rem; text-align:left; overflow:hidden; }
     .inspect-card:focus-visible, .expansion-board button:focus-visible, .pyramid-marker:focus-visible { outline:2px solid #ffdf93; outline-offset:2px; }
@@ -917,22 +929,29 @@
     };
 
     const DIVINITIES = [
-      { id:'zeus', name:'宙斯', en:'Zeus', myth:'greek', desc:'棄掉牌陣任一張牌並取得其上的標記', effect:'zeus' },
-      { id:'aphrodite', name:'阿芙蘿黛蒂', en:'Aphrodite', myth:'greek', desc:'直接獲得 9 勝利分', vp:9 },
-      { id:'hades', name:'黑帝斯', en:'Hades', myth:'greek', desc:'從棄牌堆選擇一張建築免費建造', buildDiscard:true },
-      { id:'ra', name:'拉', en:'Ra', myth:'egyptian', desc:'立即獲得 4 勝利分 + 4 金幣', vp:4, coins:4 },
-      { id:'isis', name:'伊西斯', en:'Isis', myth:'egyptian', desc:'從棄牌堆免費建造 1 張建築', buildDiscard:true },
-      { id:'anubis', name:'阿努比斯', en:'Anubis', myth:'egyptian', desc:'對手損失 4 金幣，你獲 3 分', oppLoseCoins:4, vp:3 },
-      { id:'astarte', name:'阿斯塔蒂', en:'Astarte', myth:'phoenician', desc:'獲得 7 金幣', coins:7 },
-      { id:'baal', name:'巴力', en:'Baal', myth:'phoenician', desc:'拿走對手一張棕卡或灰卡，加入自己的城市', stealResource:true },
-      { id:'tanit', name:'塔尼特', en:'Tanit', myth:'phoenician', desc:'立即獲得 12 金幣', coins:12 },
-      { id:'enki', name:'恩基', en:'Enki', myth:'mesopotamian', desc:'從盒中隨機抽 2 枚發展標記，選 1 枚取得', pickUnusedToken:true },
-      { id:'ishtar', name:'伊什塔爾', en:'Ishtar', myth:'mesopotamian', desc:'取得天平科技符號', science:'scales' },
-      { id:'nisaba', name:'尼薩巴', en:'Nisaba', myth:'mesopotamian', desc:'獲得 3 金，終局另計 3 分', vp:3, coins:3 },
-      { id:'mars', name:'瑪爾斯', en:'Mars', myth:'roman', desc:'立即推進 2 格軍事盾牌', shields:2 },
-      { id:'minerva', name:'密涅瓦', en:'Minerva', myth:'roman', desc:'在軍事軌放置密涅瓦棋，阻擋下一次嘗試進入該格的移動', minerva:true },
-      { id:'neptune', name:'涅普頓', en:'Neptune', myth:'roman', desc:'對手 -3 金，推進 1 盾 + 2 分', oppLoseCoins:3, shields:1, vp:2 }
+      { id:'zeus', name:'宙斯', en:'Zeus', myth:'greek', desc:'棄置牌陣任一張正面或背面朝上的卡，並取得卡上的標記', effect:'zeus' },
+      { id:'aphrodite', name:'阿芙蘿黛蒂', en:'Aphrodite', myth:'greek', desc:'終局獲得 9 勝利分', vp:9 },
+      { id:'hades', name:'黑帝斯', en:'Hades', myth:'greek', desc:'從棄牌堆選擇一張建築免費加入自己的城市', buildDiscard:true },
+      { id:'ra', name:'拉', en:'Ra', myth:'egyptian', desc:'把對手一座尚未建造的奇蹟移到自己這邊', effect:'ra' },
+      { id:'isis', name:'伊西斯', en:'Isis', myth:'egyptian', desc:'從棄牌堆選一張牌，免費用來建造自己的一座奇蹟', effect:'isis' },
+      { id:'anubis', name:'阿努比斯', en:'Anubis', myth:'egyptian', desc:'棄掉任一方用來建造奇蹟的那張牌。該奇蹟可重建，先前的即時效果仍保留', effect:'anubis' },
+      { id:'astarte', name:'阿斯塔蒂', en:'Astarte', myth:'phoenician', desc:'在牌上放 7 金，可正常花用，且不受金幣損失影響。終局每剩 1 金得 1 分', effect:'astarte' },
+      { id:'baal', name:'巴力', en:'Baal', myth:'phoenician', desc:'從對手城市拿走一張棕卡或灰卡，放進自己的城市', stealResource:true },
+      { id:'tanit', name:'塔尼特', en:'Tanit', myth:'phoenician', desc:'立刻從銀行拿取 12 金', coins:12 },
+      { id:'enki', name:'恩基', en:'Enki', myth:'mesopotamian', desc:'從牌上兩枚發展標記中選一枚取得，另一枚歸回盒中', pickUnusedToken:true },
+      { id:'ishtar', name:'伊什塔爾', en:'Ishtar', myth:'mesopotamian', desc:'提供天平科技符號，和「法律」發展標記的符號相同', science:'scales' },
+      { id:'nisaba', name:'尼薩巴', en:'Nisaba', myth:'mesopotamian', desc:'把蛇標記放在對手的一張綠卡上，取得該卡的科技符號', effect:'nisaba' },
+      { id:'mars', name:'瑪爾斯', en:'Mars', myth:'roman', desc:'衝突棋朝對手首都前進 2 格', shields:2 },
+      { id:'minerva', name:'密涅瓦', en:'Minerva', myth:'roman', desc:'把密涅瓦棋放在軍事軌任一格。衝突棋下一次要進入該格時，停在前一格並移除密涅瓦棋', minerva:true },
+      { id:'neptune', name:'涅普頓', en:'Neptune', myth:'roman', desc:'移除一枚軍事標記而不發動其效果，再發動並移除另一枚軍事標記', effect:'neptune' }
     ];
+
+    function godDisplayName(god, withIcon = false) {
+      if (!god) return '';
+      const myth = god.myth && MYTH_META[god.myth];
+      if (!myth) return god.name;
+      return withIcon ? `${god.name}（${myth.icon}${myth.name}）` : `${god.name}（${myth.name}）`;
+    }
 
     const GRAND_TEMPLES = [
       { id:'grand_temple_greek', name:'希臘大神廟', en:'Grand Temple', age:3, color:'purple', myth:'greek', cost:{stone:2, wood:1, glass:1}, grandTemple:true },
@@ -1745,6 +1764,7 @@
         leaderPool: [], leaders: [], usedLeaderEffects: [], buriedLeaderVP: 0,
         // Pantheon
         mythTokens: [], offerings: [], offeringsCollected: 0, divinities: [],
+        astarteCoins: 0, nisabaScience: null, nisabaTargetCardId: null,
         // Agora
         conspiracies: [], conspiracyVP: 0
       };
@@ -1891,6 +1911,13 @@
       if (state.exp.pantheon && age === 2) {
         const gateSlot = state.pantheonSlots.indexOf(null);
         if (gateSlot !== -1) state.pantheonSlots[gateSlot] = { id:'gate', name:'門', en:'The Gate' };
+        state.pantheonSlots.forEach(god => {
+          if (god?.id === 'enki' && !god.enkiTokens?.length && state.unusedTokens.length > 0) {
+            const drawn = shuffle(state.unusedTokens).slice(0, 2);
+            god.enkiTokens = drawn;
+            state.unusedTokens = state.unusedTokens.filter(t => !drawn.some(d => d.id === t.id));
+          }
+        });
       }
       if (state.exp.leaders && (state.players[0].leaderPool.length > 0 || state.players[1].leaderPool.length > 0)) {
         state.phase = 'recruit';
@@ -2009,6 +2036,20 @@
     }
 
     // Helpers
+    function getSpendableCoins(pIdx) {
+      const p = state.players[pIdx];
+      return (p?.coins || 0) + (p?.astarteCoins || 0);
+    }
+    function spendCoins(pIdx, amount) {
+      if (!amount || amount <= 0) return;
+      const p = state.players[pIdx];
+      const fromTreasury = Math.min(p.coins, amount);
+      p.coins -= fromTreasury;
+      const rem = amount - fromTreasury;
+      if (rem > 0 && p.astarteCoins > 0) {
+        p.astarteCoins = Math.max(0, p.astarteCoins - rem);
+      }
+    }
     function hasToken(pIdx, id) { return state.players[pIdx].tokens.some(t => t.id === id); }
     function hasLeaderPassive(pIdx, passive) { return state.players[pIdx].leaders.some(l => l.passive === passive); }
     function controlsDecree(pIdx, decreeId) {
@@ -2122,13 +2163,15 @@
 
       dfs(0, missing, []);
       const total = coinCost + minTrade;
-      return { total, tradeCost: minTrade, normalTradeUnits, coinCost, wildUsed, freeByChain: false, canAfford: state.players[pIdx].coins >= total };
+      return { total, tradeCost: minTrade, normalTradeUnits, coinCost, wildUsed, freeByChain: false, canAfford: getSpendableCoins(pIdx) >= total };
     }
 
     function getScienceCounts(pIdx) {
       const map = {};
-      state.players[pIdx].cards.forEach(c => { if (c.science) map[c.science] = (map[c.science] || 0) + 1; });
-      state.players[pIdx].divinities.forEach(d => { if (d.science) map[d.science] = (map[d.science] || 0) + 1; });
+      const p = state.players[pIdx];
+      p.cards.forEach(c => { if (c.science) map[c.science] = (map[c.science] || 0) + 1; });
+      p.divinities.forEach(d => { if (d.science) map[d.science] = (map[d.science] || 0) + 1; });
+      if (p.nisabaScience) map[p.nisabaScience] = (map[p.nisabaScience] || 0) + 1;
       if (hasToken(pIdx, 'law')) map.scales = (map.scales || 0) + 1;
       return map;
     }
@@ -2209,8 +2252,9 @@
         }
       });
 
-      // Pantheon Divinities VP
+      // Pantheon Divinities VP (including Astarte protected coins: 1 VP each)
       p.divinities.forEach(d => { expVP += (d.vp || 0); });
+      expVP += (p.astarteCoins || 0);
 
       // Agora Senate Chambers & Conspiracies VP
       expVP += p.conspiracyVP || 0;
@@ -2298,7 +2342,7 @@
       const leader = player.leaderPool.find(card => card.id === leaderId);
       if (!leader) return;
       const cost = getLeaderCost(leader);
-      if (!isDiscard && (!canRecruitLeader(leader) || player.coins < cost)) return;
+      if (!isDiscard && (!canRecruitLeader(leader) || getSpendableCoins(pIdx) < cost)) return;
       state.recruit.choices[pIdx] = { leader, cost, isDiscard };
       advanceRecruitPhase();
     }
@@ -2574,16 +2618,16 @@
         const tokens = player.offerings.filter((_, index) => mask & (1 << index));
         const savings = tokens.reduce((sum, value) => sum + value, 0);
         const cost = getPantheonSlotCost(pIdx, slotIdx, savings);
-        if (cost > player.coins) continue;
+        if (cost > getSpendableCoins(pIdx)) continue;
         choices.push({ mask, cost, savings, name:tokens.length ? `使用祭品 ${tokens.join('＋')}` : '保留所有祭品', desc:`支付 ${cost} 金` });
       }
-      if (!choices.length) { showToast(`金幣不足，無法啟動【${god.name}】`, 'rose'); return; }
+      if (!choices.length) { showToast(`金幣不足，無法啟動【${godDisplayName(god)}】`, 'rose'); return; }
       const activate = payment => {
         if (!payment) return;
-        player.coins -= payment.cost;
+        spendCoins(pIdx, payment.cost);
         player.offerings = player.offerings.filter((_, index) => !(payment.mask & (1 << index)));
         state.pantheonSlots[slotIdx] = null;
-        const done = () => finishTurn(false);
+        const done = (extraTurn = false) => finishTurn(Boolean(extraTurn));
         if (god.id === 'gate') {
           const options = Object.values(state.divinityDecks).filter(deck => deck.length);
           player.divinities.push(god);
@@ -2594,14 +2638,137 @@
             activateDivinity(pIdx, card, done);
           };
           if (player.isAI) choose(options[0][0]);
-          else promptLeaderChoice('門：選擇免費啟動的神祇', options.map(deck => deck[0]), choose);
+          else promptLeaderChoice('門：選擇免費啟動的神祇', options.map(deck => ({ ...deck[0], name: godDisplayName(deck[0], true), _origGod: deck[0] })), c => choose(c._origGod));
           return;
         }
         activateDivinity(pIdx, god, done);
       };
       if (player.isAI) activate(choices.sort((a,b) => a.cost - b.cost || a.savings - b.savings)[0]);
       else if (!player.offerings.length) activate(choices[0]);
-      else promptLeaderChoice(`啟動${god.name}：選擇付費方式`, choices, activate, true);
+      else promptLeaderChoice(`啟動${godDisplayName(god)}：選擇付費方式`, choices, activate, true);
+    }
+
+    function promptMinervaPosition(pIdx, onPick) {
+      const thresholds = { '-6':5, '-3':2, '3':2, '6':5 };
+      const statusText = state.military === 0
+        ? '目前衝突棋位置：中央（0）'
+        : state.military > 0
+          ? `目前衝突棋位置：偏向${escapeHtml(state.players[1].name)}（我方領先 +${state.military} 格）`
+          : `目前衝突棋位置：偏向${escapeHtml(state.players[0].name)}（對手領先 ${Math.abs(state.military)} 格）`;
+      const cells = [];
+      for (let pos = -9; pos <= 9; pos++) {
+        const isPawn = state.military === pos;
+        const threshold = thresholds[pos];
+        const side = pos < 0 ? 'opp' : 'you';
+        const hasMarker = threshold && state.loot[side + threshold];
+        const isAdj = Math.abs(pos - state.military) === 1;
+        const posLabel = pos === 0 ? '0' : pos > 0 ? `+${pos}` : String(pos);
+        const sub = isPawn ? '⚔' : threshold && hasMarker ? (state.exp.agora ? (threshold === 2 ? '放' : '移') : `-${threshold}`) : Math.abs(pos) === 9 ? '勝' : '';
+        const cls = [
+          'minerva-picker-cell',
+          pos < 0 ? 'enemy' : pos > 0 ? 'mine' : 'center',
+          isPawn ? 'pawn' : '',
+          isAdj ? 'adjacent' : ''
+        ].filter(Boolean).join(' ');
+        const tip = isPawn ? '衝突棋目前位置（不可放置）' : `放置密涅瓦棋於 ${pos === 0 ? '中央' : pos < 0 ? `靠近${state.players[0].name} ${Math.abs(pos)} 格` : `靠近${state.players[1].name} ${pos} 格`}`;
+        cells.push(`<button type="button" class="${cls}" data-minerva-pos="${pos}" ${isPawn ? 'disabled' : ''} title="${tip}">
+          <span>${posLabel}</span>
+          <span class="text-[9px] leading-tight opacity-90">${sub || '·'}</span>
+        </button>`);
+      }
+      openModal(`
+        <div class="space-y-3">
+          <div>
+            <h3 class="text-base font-classical font-black text-sky-300">🦅 密涅瓦（羅馬）：點擊軍事軌放置阻擋棋 ◆</h3>
+            <p class="text-xs mt-1 text-amber-200 font-semibold">${statusText}</p>
+            <p class="text-[11px] mt-0.5" style="color:var(--text-muted)">衝突棋（⚔）下一次嘗試進入密涅瓦棋所在格時，會停在前一格並移除密涅瓦棋，剩餘移動取消。藍框為相鄰格。</p>
+          </div>
+          <div class="flex items-center justify-between text-[11px] font-bold px-0.5">
+            <span class="text-rose-300">← 靠近 ${escapeHtml(state.players[0].name)}（對手攻勢）</span>
+            <span class="text-amber-300">中央 0</span>
+            <span class="text-emerald-300">靠近 ${escapeHtml(state.players[1].name)}（我方攻勢）→</span>
+          </div>
+          <div class="overflow-x-auto pb-1">
+            <div class="minerva-picker-track min-w-[540px]">${cells.join('')}</div>
+          </div>
+        </div>
+      `, 'max-w-2xl p-4 sm:p-5', 'items-end pb-6 sm:items-end sm:pb-10 bg-black/45');
+      document.querySelectorAll('[data-minerva-pos]:not([disabled])').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const pos = Number(btn.dataset.minervaPos);
+          closeModal();
+          onPick({ position: pos });
+        }, { once: true });
+      });
+    }
+
+    function applyNeptune(pIdx, onDone) {
+      const p = state.players[pIdx];
+      const opp = state.players[1 - pIdx];
+      const markerMeta = [
+        { key:'opp5', value:5, sideLabel:`${state.players[0].name}側（-6 格）` },
+        { key:'opp2', value:2, sideLabel:`${state.players[0].name}側（-3 格）` },
+        { key:'you2', value:2, sideLabel:`${state.players[1].name}側（+3 格）` },
+        { key:'you5', value:5, sideLabel:`${state.players[1].name}側（+6 格）` }
+      ];
+      const getRemaining = () => markerMeta.filter(m => state.loot[m.key]).map(m => ({
+        ...m,
+        name: `${m.sideLabel}｜${state.exp.agora ? (m.value === 2 ? '放 1 影響力' : '移除對手並移動影響力') : `扣 ${m.value} 金幣`}`,
+        desc: state.exp.agora ? '軍事標記' : `原版軍事掠奪標記（−${m.value} 金）`
+      }));
+
+      const firstChoices = getRemaining();
+      if (!firstChoices.length) {
+        showToast('涅普頓（羅馬）：盤面上已無軍事標記可移除', 'sky');
+        onDone();
+        return;
+      }
+
+      const pickSecond = () => {
+        const secondChoices = getRemaining();
+        if (!secondChoices.length) { onDone(); return; }
+        const applySecond = marker => {
+          state.loot[marker.key] = false;
+          if (state.exp.agora) {
+            const actions = marker.value === 2 ? ['place'] : ['remove', 'move'];
+            showToast(`🔱 涅普頓（羅馬）：發動並移除【${marker.sideLabel}】軍事標記！`, 'sky');
+            resolveMilitarySenateActions(pIdx, actions, 0, onDone, '涅普頓：發動軍事標記');
+          } else {
+            const lost = collectConquestCoins(pIdx, marker.value);
+            Sound.conquest(marker.value, 0);
+            FX.shake();
+            FX.flash('rgba(56,189,248,0.28)');
+            FX.floatText(`🔱 涅普頓 -${lost} 金`, 'sky');
+            showToast(`🔱 涅普頓（羅馬）：發動軍事標記，${opp.name} 失去 ${lost} 金！`, 'sky');
+            onDone();
+          }
+        };
+        if (p.isAI) {
+          const sorted = secondChoices.slice().sort((a, b) => b.value - a.value);
+          applySecond(sorted[0]);
+        } else {
+          promptLeaderChoice('涅普頓（羅馬）步驟 2/2：選擇一枚軍事標記「發動效果並移除」', secondChoices, applySecond);
+        }
+      };
+
+      const discardFirst = marker => {
+        state.loot[marker.key] = false;
+        showToast(`🔱 涅普頓（羅馬）：直接移除【${marker.sideLabel}】軍事標記（不發動效果）`, 'sky');
+        pickSecond();
+      };
+
+      if (p.isAI) {
+        // AI prefers discarding threat on its own side (you5 / you2) first, then highest value
+        const ownPrefix = pIdx === 1 ? 'you' : 'opp';
+        const sorted = firstChoices.slice().sort((a, b) => {
+          const aOwn = a.key.startsWith(ownPrefix) ? 1 : 0;
+          const bOwn = b.key.startsWith(ownPrefix) ? 1 : 0;
+          return (bOwn - aOwn) || (b.value - a.value);
+        });
+        discardFirst(sorted[0]);
+      } else {
+        promptLeaderChoice('涅普頓（羅馬）步驟 1/2：選擇一枚軍事標記「直接移除（不發動效果）」', firstChoices, discardFirst);
+      }
     }
 
     function activateDivinity(pIdx, god, onDone) {
@@ -2612,9 +2779,9 @@
       Sound.summon();
       const mythColor = MYTH_META[god.myth]?.color || '#fbbf24';
       FX.flash(`${mythColor}48`);
-      FX.banner('⚡ 神祇降臨', god.name, mythColor);
+      FX.banner('⚡ 神祇降臨', godDisplayName(god), mythColor);
       FX.burst({ colors:[mythColor, '#fff3ce'], count:40, style:'spark' });
-      showToast(`⚡ ${p.name} 召喚神祇【${god.name}】！`, 'amber');
+      showToast(`⚡ ${p.name} 召喚神祇【${godDisplayName(god)}】！`, 'amber');
 
       if (god.coins) p.coins += god.coins;
       if (god.oppLoseCoins) opp.coins = Math.max(0, opp.coins - god.oppLoseCoins);
@@ -2630,15 +2797,167 @@
           return;
         }
       }
+      // Astarte (Phoenician): 7 protected coins on card, spendable normally, 1 VP each at end of game
+      if (god.effect === 'astarte') {
+        p.astarteCoins = (p.astarteCoins || 0) + 7;
+        Sound.coin();
+        showToast(`🌊 阿斯塔蒂（腓尼基）：牌上放置 7 枚保護金幣（不受損失影響，終局每剩 1 金得 1 分）`, 'amber');
+        onDone();
+        return;
+      }
+      // Ra (Egyptian): Steal an opponent's unbuilt Wonder
+      if (god.effect === 'ra') {
+        const unbuilt = opp.wonders.filter(w => !w.built);
+        if (!unbuilt.length) {
+          showToast('☀️ 拉（埃及）：對手已無尚未建造的奇蹟可奪取', 'amber');
+          onDone();
+          return;
+        }
+        const steal = wonder => {
+          opp.wonders = opp.wonders.filter(w => w !== wonder);
+          p.wonders.push(wonder);
+          showToast(`☀️ 拉（埃及）：${p.name} 奪取了對手的未建奇蹟【${wonder.name}】！`, 'amber');
+          onDone();
+        };
+        if (p.isAI) {
+          steal(bestAIChoice(unbuilt, w => (w.vp || 0) * 1.5 + (w.extraTurn ? 6 : 0) + (w.shields || 0) * 2));
+        } else {
+          promptLeaderChoice('☀️ 拉（埃及）：選擇奪取對手的一座未建奇蹟', unbuilt.map(w => ({
+            name: w.name, desc: w.desc || `${w.vp ? `${w.vp} 分` : ''}`, wonder: w
+          })), choice => steal(choice.wonder));
+        }
+        return;
+      }
+      // Anubis (Egyptian): Discard the card under ANY built wonder (either player); wonder becomes unbuilt & rebuildable
+      if (god.effect === 'anubis') {
+        const targets = [
+          ...opp.wonders.filter(w => w.built).map(w => ({ ownerIdx: 1 - pIdx, wonder: w, name: `對手：${w.name}`, desc: `移除建成狀態（可重建，原即時效果保留）` })),
+          ...p.wonders.filter(w => w.built).map(w => ({ ownerIdx: pIdx, wonder: w, name: `我方：${w.name}`, desc: `移除建成狀態（可重建以再次觸發效果）` }))
+        ];
+        if (!targets.length) {
+          showToast('☀️ 阿努比斯（埃及）：目前場上尚無已建造的奇蹟', 'amber');
+          onDone();
+          return;
+        }
+        const destroyWonder = choice => {
+          const { ownerIdx, wonder } = choice;
+          wonder.built = false;
+          if (wonder.builtCard) {
+            state.discardPile.push(wonder.builtCard);
+            wonder.builtCard = null;
+          }
+          showToast(`☀️ 阿努比斯（埃及）：棄掉了【${state.players[ownerIdx].name}・${wonder.name}】的建造牌，該奇蹟已可重建！`, 'amber');
+          onDone();
+        };
+        if (p.isAI) {
+          const oppBuilt = targets.filter(t => t.ownerIdx === 1 - pIdx);
+          const pick = oppBuilt.length
+            ? bestAIChoice(oppBuilt, t => (t.wonder.vp || 0) * 2 + (t.wonder.offeringBonus ? 5 : 0))
+            : targets[0];
+          destroyWonder(pick);
+        } else {
+          promptLeaderChoice('☀️ 阿努比斯（埃及）：選擇要棄掉建造牌的已建奇蹟', targets, destroyWonder);
+        }
+        return;
+      }
+      // Isis (Egyptian): Pick a card from discard pile and construct one of your unbuilt Wonders for FREE
+      if (god.effect === 'isis') {
+        const unbuilt = canBuildAnotherWonder(pIdx) ? p.wonders.filter(w => !w.built) : [];
+        if (!unbuilt.length || !state.discardPile.length) {
+          showToast('☀️ 伊西斯（埃及）：無可建造的未建奇蹟或棄牌堆為空', 'amber');
+          onDone();
+          return;
+        }
+        const pickDiscardForWonder = wonder => {
+          const cards = state.discardPile.slice().reverse();
+          const useCard = card => {
+            const idx = state.discardPile.indexOf(card);
+            if (idx >= 0) state.discardPile.splice(idx, 1);
+            if (!p.isAI) closeModal();
+            showToast(`☀️ 伊西斯（埃及）：使用棄牌堆的【${card.name}】免費建成【${wonder.name}】！`, 'amber');
+            completeWonderConstruction(pIdx, wonder, card, 0, extraTurn => onDone(extraTurn));
+          };
+          if (p.isAI) {
+            useCard(cards[0]);
+          } else {
+            openModal(`
+              <h3 class="text-base font-classical font-black text-amber-400 mb-1">☀️ 伊西斯（埃及）：選擇一張棄牌墊底建成【${escapeHtml(wonder.name)}】</h3>
+              <p class="text-xs mb-2" style="color:var(--text-muted)">該牌將作為奇蹟建造牌移出棄牌堆，奇蹟本身完全免費建造。</p>
+              ${discardCardsHtml(cards)}
+            `);
+            bindDiscardPreviews(cards, card => ({ label: `用來免費建造【${wonder.name}】`, run: () => useCard(card) }));
+          }
+        };
+        if (p.isAI) {
+          const bestW = bestAIChoice(unbuilt, w => aiItemValue(pIdx, w, 'wonder', 0, state.military, state.minervaPosition, getScienceCounts(pIdx)));
+          pickDiscardForWonder(bestW);
+        } else if (unbuilt.length === 1) {
+          pickDiscardForWonder(unbuilt[0]);
+        } else {
+          promptLeaderChoice('☀️ 伊西斯（埃及）：選擇要免費建造的己方奇蹟', unbuilt.map(w => ({
+            name: w.name, desc: w.desc || `${w.vp ? `${w.vp} 分` : ''}`, wonder: w
+          })), choice => pickDiscardForWonder(choice.wonder));
+        }
+        return;
+      }
+      // Nisaba (Mesopotamian): Place Snake token on an opponent's green card to copy its science symbol
+      if (god.effect === 'nisaba') {
+        const oppGreens = opp.cards.filter(c => c.color === 'green' && c.science);
+        if (!oppGreens.length) {
+          showToast('🏺 尼薩巴（兩河）：對手城市目前沒有科技綠卡可複製符號', 'amber');
+          onDone();
+          return;
+        }
+        const copyCard = card => {
+          p.nisabaScience = card.science;
+          p.nisabaTargetCardId = card.id;
+          const symName = SCI_META[card.science]?.name || card.science;
+          showToast(`🐍 尼薩巴（兩河）：蛇標記置於對手【${card.name}】，獲得「${symName}」科技符號！`, 'emerald');
+          const counts = getScienceCounts(pIdx);
+          if (Object.keys(counts).length >= 6) {
+            endGame(pIdx, '科技壓制勝利 (Scientific Supremacy)');
+            return;
+          }
+          if (counts[card.science] === 2 && state.boardTokens.length) {
+            promptProgressToken(pIdx, state.boardTokens, false, onDone);
+            return;
+          }
+          onDone();
+        };
+        if (p.isAI) {
+          const curSci = getScienceCounts(pIdx);
+          const pick = bestAIChoice(oppGreens, c => {
+            const cnt = curSci[c.science] || 0;
+            if (!cnt && Object.keys(curSci).length >= 5) return 1000;
+            if (cnt === 1 && state.boardTokens.length) return 50;
+            return cnt === 0 ? 20 : 5;
+          });
+          copyCard(pick);
+        } else {
+          promptLeaderChoice('🏺 尼薩巴（兩河）：選擇對手的一張綠卡放置蛇標記 🐍', oppGreens.map(c => ({
+            name: `${c.name}（${SCI_META[c.science]?.icon || ''}${SCI_META[c.science]?.name || c.science}）`,
+            desc: '複製此科技符號（計入科技勝利與成對發展標記）',
+            card: c
+          })), choice => copyCard(choice.card));
+        }
+        return;
+      }
+      // Neptune (Roman): Discard 1 military token without effect, then apply & discard another military token
+      if (god.effect === 'neptune') {
+        applyNeptune(pIdx, onDone);
+        return;
+      }
       if (god.minerva) {
         const slots = Array.from({ length:19 }, (_, index) => index - 9)
           .filter(position => position !== state.military)
-          .map(position => ({ position, name:position === 0 ? '中央' : position < 0
-            ? `靠近${state.players[0].name} ${Math.abs(position)} 格`
-            : `靠近${state.players[1].name} ${position} 格` }));
-        const place = choice => { state.minervaPosition = choice.position; onDone(); };
+          .map(position => ({ position }));
+        const place = choice => {
+          state.minervaPosition = choice.position;
+          showToast(`🦅 密涅瓦（羅馬）：已於位置 ${choice.position > 0 ? '+' + choice.position : choice.position} 放置阻擋棋 ◆`, 'sky');
+          onDone();
+        };
         if (p.isAI) place(slots.find(choice => choice.position === state.military + 1) || slots.at(-1));
-        else promptLeaderChoice('密涅瓦：選擇阻擋位置', slots, place);
+        else promptMinervaPosition(pIdx, place);
         return;
       }
       if (god.stealResource) {
@@ -2650,12 +2969,29 @@
           onDone();
         };
         if (p.isAI) take(resources[0]);
-        else promptLeaderChoice('巴力：選擇拿取的資源卡', resources, take);
+        else promptLeaderChoice('🌊 巴力（腓尼基）：選擇拿取的資源卡', resources, take);
         return;
       }
-      if (god.pickUnusedToken && state.unusedTokens.length > 0) {
-        promptProgressToken(pIdx, shuffle(state.unusedTokens).slice(0, 2), true, onDone);
-        return;
+      if (god.pickUnusedToken) {
+        let enkiPool = god.enkiTokens?.length ? god.enkiTokens.slice() : [];
+        if (enkiPool.length) {
+          god.enkiTokens = [];
+        } else if (state.unusedTokens.length > 0) {
+          enkiPool = shuffle(state.unusedTokens).slice(0, 2);
+          state.unusedTokens = state.unusedTokens.filter(t => !enkiPool.some(d => d.id === t.id));
+        }
+        if (enkiPool.length > 0) {
+          promptProgressToken(pIdx, enkiPool, false, () => {
+            // Return the unchosen token(s) back to unusedTokens box
+            enkiPool.forEach(tok => {
+              if (!p.tokens.some(t => t.id === tok.id) && !state.unusedTokens.some(t => t.id === tok.id)) {
+                state.unusedTokens.push(tok);
+              }
+            });
+            onDone();
+          });
+          return;
+        }
       }
       if (god.buildDiscard && state.discardPile.length > 0) {
         promptMausoleum(pIdx, onDone);
@@ -2673,18 +3009,24 @@
     }
 
     function applyZeus(pIdx, onDone) {
-      const options = state.pyramid.filter(slot => !slot.taken).map(slot => ({
-        slot, name:slot.faceUp ? slot.card.name : `面朝下牌｜第 ${slot.r + 1} 排`,
-        desc:`位置 ${Math.floor(slot.x / 2) + 1}`
-      }));
+      const options = state.pyramid.filter(slot => !slot.taken).map(slot => {
+        const tokenHints = [];
+        if (slot.mythToken) tokenHints.push(`${MYTH_META[slot.mythToken].icon}${MYTH_META[slot.mythToken].name}神話標記`);
+        if (slot.offeringToken) tokenHints.push(`祭品 −${slot.offeringToken} 金`);
+        return {
+          slot,
+          name: slot.faceUp ? slot.card.name : `面朝下牌｜第 ${slot.r + 1} 排`,
+          desc: [`位置 ${Math.floor(slot.x / 2) + 1}`, ...tokenHints].join(' · ')
+        };
+      });
       if (!options.length) { onDone(); return; }
       const discard = ({ slot }) => {
         slot.taken = true;
         state.discardPile.push(slot.card);
         handleSlotTokens(pIdx, slot, onDone);
       };
-      if (state.players[pIdx].isAI) discard(options.find(option => isSlotAvailable(option.slot)) || options[0]);
-      else promptLeaderChoice('宙斯：選擇一張要棄置的牌', options, discard);
+      if (state.players[pIdx].isAI) discard(options.find(option => option.slot.mythToken || option.slot.offeringToken) || options.find(option => isSlotAvailable(option.slot)) || options[0]);
+      else promptLeaderChoice('⚡ 宙斯（希臘）：選擇一張要棄置的牌', options, discard);
     }
 
     function activateDivineTheater(pIdx, onDone) {
@@ -2917,7 +3259,7 @@
         else promptLeaderChoice('萬神殿：選擇安奉位置', empty, place);
       };
       if (player.isAI || gods.length === 1) chooseGod(gods[0]);
-      else promptLeaderChoice(`萬神殿：選擇${MYTH_META[myth].name}神祇`, gods, chooseGod);
+      else promptLeaderChoice(`萬神殿：選擇${MYTH_META[myth].icon}${MYTH_META[myth].name}神祇`, gods.map(g => ({ ...g, name: godDisplayName(g, true), _origGod: g })), c => chooseGod(c._origGod));
     }
 
     function discardCoinGain(pIdx) {
@@ -2972,7 +3314,7 @@
       if (actionType === 'build') {
         const c = computeBuildCost(pIdx, slot.card, false);
         if (!c.canAfford) { showToast('金幣不足，無法建造此建築！', 'rose'); return; }
-        p.coins -= c.total;
+        spendCoins(pIdx, c.total);
         if (c.tradeCost > 0) {
           if (hasToken(1 - pIdx, 'economy')) { opp.coins += c.tradeCost; showToast(`💰 經濟學：${opp.name} +${c.tradeCost} 金`, 'amber'); }
           if (hasLeaderPassive(1 - pIdx, 'tradeTax1')) opp.coins += c.normalTradeUnits;
@@ -2992,82 +3334,88 @@
         if (!wonder) return;
         const c = computeBuildCost(pIdx, wonder, true);
         if (!c.canAfford) { showToast('金幣不足，無法建造此奇蹟！', 'rose'); return; }
-        p.coins -= c.total;
+        spendCoins(pIdx, c.total);
         if (c.tradeCost > 0) {
           if (hasToken(1 - pIdx, 'economy')) opp.coins += c.tradeCost;
           if (hasLeaderPassive(1 - pIdx, 'tradeTax1')) opp.coins += c.normalTradeUnits;
         }
         slot.taken = true;
-        wonder.built = true;
-        const extraTurn = Boolean(wonder.extraTurn || hasToken(pIdx, 'theology'));
-        const opposingLoss = Math.min(opp.coins, wonder.oppLoseCoins || 0);
-        const detail = [`使用「${slot.card.name}」`, c.total ? `支付 ${c.total} 金` : '免費',
-          wonder.coins && `獲得 ${wonder.coins} 金`, opposingLoss && `對手 −${opposingLoss} 金`, extraTurn && '再一回合'].filter(Boolean).join(' · ');
-        recordVisibleAction(pIdx, '建成奇蹟', wonder, 'wonder', detail);
-        Sound.wonder();
-        FX.banner('🏛️ 奇蹟落成', wonder.name, '#f59e0b');
-        FX.burst({ colors:['#fbbf24','#fde68a','#f59e0b'], count:45, style:'spark' });
-        showToast(`🏛️ ${p.name} 建成奇蹟【${wonder.name}】！${extraTurn ? '獲得額外回合！' : ''}`, 'amber');
-
-        if (wonder.coins) p.coins += wonder.coins;
-        if (wonder.oppLoseCoins) opp.coins = Math.max(0, opp.coins - wonder.oppLoseCoins);
-        const resolveWonder = () => {
-          if (wonder.senateInfluence) {
-            resolveMilitarySenateActions(pIdx, Array(wonder.senateInfluence).fill('place'), 0,
-              () => finishTurn(extraTurn), `${wonder.name}：放置影響力`);
-            return;
-          }
-          if (wonder.buryLeader && p.leaders.length > 0) {
-            const bury = leader => {
-              p.leaders = p.leaders.filter(card => card !== leader);
-              p.buriedLeaderVP += leader.cost * 2;
-              showToast(`👑 阿布辛貝：埋葬【${leader.name}】獲得 +${leader.cost * 2} 分！`, 'amber');
-              finishTurn(extraTurn);
-            };
-            if (p.isAI) bury(p.leaders.reduce((best, card) => card.cost > best.cost ? card : best));
-            else promptLeaderChoice('阿布辛貝：選擇一名已招募領袖', p.leaders.map(leader => ({
-              name:leader.name, desc:`埋葬得 ${leader.cost * 2} 分`, leader
-            })), choice => bury(choice.leader));
-            return;
-          }
-          if (wonder.freeGod) {
-            activateDivineTheater(pIdx, () => finishTurn(extraTurn));
-            return;
-          }
-
-          if (wonder.recruitBonusLeader) {
-            const additions = drawUnusedLeaders(2);
-            p.leaderPool.push(...additions);
-            state.leadersInMatch.push(...additions);
-            const choices = p.leaderPool.filter(canRecruitLeader);
-            const done = () => finishTurn(extraTurn);
-            const hire = leader => {
-              if (!leader) { done(); return; }
-              const cost = leader.cost === 'age' ? 0 : leader.cost;
-              p.leaderPool = p.leaderPool.filter(card => card !== leader);
-              recruitLeader(pIdx, leader, cost, done);
-            };
-            if (!choices.length) done();
-            else if (p.isAI) hire(choices[0]);
-            else promptLeaderChoice('羅馬：可免費招募一名領袖', choices, hire, true);
-            return;
-          }
-          if (wonder.destroyColor) {
-            const targets = opp.cards.filter(cd => cd.color === wonder.destroyColor);
-            if (targets.length > 0) { promptDestroyCard(pIdx, targets, () => finishTurn(extraTurn)); return; }
-          }
-          if (wonder.pickUnusedToken && state.unusedTokens.length > 0) {
-            promptProgressToken(pIdx, shuffle(state.unusedTokens).slice(0, 3), true, () => finishTurn(extraTurn));
-            return;
-          }
-          if (wonder.buildDiscard && state.discardPile.length > 0) {
-            promptMausoleum(pIdx, () => finishTurn(extraTurn));
-            return;
-          }
-          finishTurn(extraTurn);
-        };
-        if (!wonder.shields || !applyMilitary(pIdx, wonder.shields, resolveWonder)) resolveWonder();
+        completeWonderConstruction(pIdx, wonder, slot.card, c.total, extraTurn => finishTurn(extraTurn));
       }
+    }
+
+    function completeWonderConstruction(pIdx, wonder, usedCard, paidCoins, onComplete) {
+      const p = state.players[pIdx];
+      const opp = state.players[1 - pIdx];
+      wonder.built = true;
+      wonder.builtCard = usedCard || null;
+      const extraTurn = Boolean(wonder.extraTurn || hasToken(pIdx, 'theology'));
+      const opposingLoss = Math.min(opp.coins, wonder.oppLoseCoins || 0);
+      const detail = [usedCard && `使用「${usedCard.name}」`, paidCoins ? `支付 ${paidCoins} 金` : '免費',
+        wonder.coins && `獲得 ${wonder.coins} 金`, opposingLoss && `對手 −${opposingLoss} 金`, extraTurn && '再一回合'].filter(Boolean).join(' · ');
+      recordVisibleAction(pIdx, '建成奇蹟', wonder, 'wonder', detail);
+      Sound.wonder();
+      FX.banner('🏛️ 奇蹟落成', wonder.name, '#f59e0b');
+      FX.burst({ colors:['#fbbf24','#fde68a','#f59e0b'], count:45, style:'spark' });
+      showToast(`🏛️ ${p.name} 建成奇蹟【${wonder.name}】！${extraTurn ? '獲得額外回合！' : ''}`, 'amber');
+
+      if (wonder.coins) p.coins += wonder.coins;
+      if (wonder.oppLoseCoins) opp.coins = Math.max(0, opp.coins - wonder.oppLoseCoins);
+      const finish = () => onComplete(extraTurn);
+      const resolveWonder = () => {
+        if (wonder.senateInfluence) {
+          resolveMilitarySenateActions(pIdx, Array(wonder.senateInfluence).fill('place'), 0,
+            finish, `${wonder.name}：放置影響力`);
+          return;
+        }
+        if (wonder.buryLeader && p.leaders.length > 0) {
+          const bury = leader => {
+            p.leaders = p.leaders.filter(card => card !== leader);
+            p.buriedLeaderVP += leader.cost * 2;
+            showToast(`👑 阿布辛貝：埋葬【${leader.name}】獲得 +${leader.cost * 2} 分！`, 'amber');
+            finish();
+          };
+          if (p.isAI) bury(p.leaders.reduce((best, card) => card.cost > best.cost ? card : best));
+          else promptLeaderChoice('阿布辛貝：選擇一名已招募領袖', p.leaders.map(leader => ({
+            name:leader.name, desc:`埋葬得 ${leader.cost * 2} 分`, leader
+          })), choice => bury(choice.leader));
+          return;
+        }
+        if (wonder.freeGod) {
+          activateDivineTheater(pIdx, finish);
+          return;
+        }
+        if (wonder.recruitBonusLeader) {
+          const additions = drawUnusedLeaders(2);
+          p.leaderPool.push(...additions);
+          state.leadersInMatch.push(...additions);
+          const choices = p.leaderPool.filter(canRecruitLeader);
+          const hire = leader => {
+            if (!leader) { finish(); return; }
+            const cost = leader.cost === 'age' ? 0 : leader.cost;
+            p.leaderPool = p.leaderPool.filter(card => card !== leader);
+            recruitLeader(pIdx, leader, cost, finish);
+          };
+          if (!choices.length) finish();
+          else if (p.isAI) hire(choices[0]);
+          else promptLeaderChoice('羅馬：可免費招募一名領袖', choices, hire, true);
+          return;
+        }
+        if (wonder.destroyColor) {
+          const targets = opp.cards.filter(cd => cd.color === wonder.destroyColor);
+          if (targets.length > 0) { promptDestroyCard(pIdx, targets, finish); return; }
+        }
+        if (wonder.pickUnusedToken && state.unusedTokens.length > 0) {
+          promptProgressToken(pIdx, shuffle(state.unusedTokens).slice(0, 3), true, finish);
+          return;
+        }
+        if (wonder.buildDiscard && state.discardPile.length > 0) {
+          promptMausoleum(pIdx, finish);
+          return;
+        }
+        finish();
+      };
+      if (!wonder.shields || !applyMilitary(pIdx, wonder.shields, resolveWonder)) resolveWonder();
     }
 
     function finishTurn(extraTurn) {
@@ -3195,6 +3543,22 @@
         if (value >= aiSupremacyScore) return aiSupremacyScore;
       }
       if (item.pickUnusedToken) value += 4;
+      if (item.effect === 'astarte') value += 7 * (state.age === 3 ? 1.15 : 1.0);
+      if (item.effect === 'ra') value += state.players[1 - pIdx].wonders.some(w => !w.built) ? 7.5 : 0;
+      if (item.effect === 'anubis') value += state.players[1 - pIdx].wonders.some(w => w.built) ? 8 : 0;
+      if (item.effect === 'isis') value += (canBuildAnotherWonder(pIdx) && p.wonders.some(w => !w.built) && state.discardPile.length) ? 9 : 0;
+      if (item.effect === 'nisaba') {
+        const oppGreens = state.players[1 - pIdx].cards.filter(c => c.color === 'green' && c.science);
+        if (oppGreens.length) {
+          const distinct = Object.keys(science).length;
+          if (oppGreens.some(c => !science[c.science]) && distinct >= 5) return aiSupremacyScore;
+          value += oppGreens.some(c => science[c.science] === 1 && state.boardTokens.length) ? 7 : 4.5;
+        }
+      }
+      if (item.effect === 'neptune') {
+        const activeMarkers = Object.values(state.loot).filter(Boolean).length;
+        value += activeMarkers >= 2 ? 5.5 : activeMarkers === 1 ? 2.5 : 0;
+      }
       if (item.senateInfluence) value += 2.5 * item.senateInfluence;
       if (item.id === 'gate' || item.freeGod) value += 5;
       if (item.guild) {
@@ -3233,7 +3597,7 @@
         state.pantheonSlots.forEach((item, slotIdx) => {
           if (!item) return;
           const cost = getPantheonSlotCost(pIdx, slotIdx);
-          if (cost <= p.coins) moves.push({ type:'god', item, slotIdx, cost });
+          if (cost <= getSpendableCoins(pIdx)) moves.push({ type:'god', item, slotIdx, cost });
         });
       }
       return moves;
@@ -3271,7 +3635,7 @@
           player.coins += discardCoinGain(pIdx);
           state.discardPile = [...state.discardPile, item];
         } else {
-          player.coins -= cost;
+          spendCoins(pIdx, cost);
           if (price?.tradeCost > 0) {
             if (hasToken(1 - pIdx, 'economy')) opponent.coins += price.tradeCost;
             if (hasLeaderPassive(1 - pIdx, 'tradeTax1')) opponent.coins += price.normalTradeUnits;
@@ -3517,7 +3881,7 @@
           return;
         }
         if (state.phase === 'recruit') {
-          const affordable = ai.leaderPool.filter(leader => canRecruitLeader(leader) && getLeaderCost(leader) <= ai.coins);
+          const affordable = ai.leaderPool.filter(leader => canRecruitLeader(leader) && getLeaderCost(leader) <= getSpendableCoins(pIdx));
           const best = bestAIChoice(affordable, leaderValue);
           if (best && (state.difficulty === 'easy' || leaderValue(best) >= 0 || getLeaderCost(best) === 0)) {
             resolveRecruitAction(pIdx, best.id, false);
@@ -3547,14 +3911,24 @@
     // =========================================================================
     // 7. MODALS & PROMPTS
     // =========================================================================
-    function openModal(html) {
+    const DEFAULT_MODAL_OVERLAY_CLASS = 'fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-3';
+    const DEFAULT_MODAL_BOX_CLASS = 'panel rounded-2xl w-full max-w-md max-h-[86dvh] overflow-y-auto p-4 shadow-2xl';
+    function openModal(html, boxClass = '', overlayClass = '') {
       const ov = document.getElementById('modal-overlay');
-      document.getElementById('modal-box').innerHTML = html;
-      ov.classList.remove('hidden'); ov.classList.add('flex');
+      const box = document.getElementById('modal-box');
+      ov.className = overlayClass
+        ? `fixed inset-0 z-50 flex justify-center p-3 ${overlayClass}`
+        : DEFAULT_MODAL_OVERLAY_CLASS.replace('hidden', 'flex');
+      box.className = boxClass
+        ? `panel rounded-2xl w-full max-h-[88dvh] overflow-y-auto shadow-2xl ${boxClass}`
+        : DEFAULT_MODAL_BOX_CLASS;
+      box.innerHTML = html;
     }
     function closeModal() {
       const ov = document.getElementById('modal-overlay');
-      ov.classList.add('hidden'); ov.classList.remove('flex');
+      const box = document.getElementById('modal-box');
+      ov.className = DEFAULT_MODAL_OVERLAY_CLASS;
+      box.className = DEFAULT_MODAL_BOX_CLASS;
     }
 
     const agoraRules = 'https://cdn.svc.asmodee.net/production-rprod/storage/downloads/games/7wonders-duel-agora/en/7dag-rules-en-1624535505VDrdL.pdf';
@@ -3588,8 +3962,12 @@
       const official = ORIGINAL_CARD_EFFECTS[card.id];
       if (official) {
         const [detail, page, rules = pantheonRules] = official;
-        const sections = [{ label:'原版牌面', lines:[detail], source:`${rules}#page=${page}` }];
-        if (!['gate','tanit','aphrodite','mars','zeus','hades','baal','minerva','ishtar','enki','the_sanctuary','the_divine_theater'].includes(card.id)) {
+        const lines = [detail];
+        if (card.id === 'enki' && card.enkiTokens?.length) {
+          lines.push(`目前牌上的兩枚發展標記：${card.enkiTokens.map(t => `${t.icon} ${t.name}`).join('、')}`);
+        }
+        const sections = [{ label:'原版牌面（已依原版規則實作）', lines, source:`${rules}#page=${page}` }];
+        if (!['gate','tanit','aphrodite','mars','zeus','hades','baal','minerva','ishtar','enki','ra','isis','anubis','astarte','nisaba','neptune','the_sanctuary','the_divine_theater'].includes(card.id)) {
           sections.push({ label:'這個網頁版', lines:[card.desc] });
         }
         return sections;
@@ -3697,9 +4075,13 @@
     }
 
     function inspectDuelCard(card, kind = '', options = {}) {
-      const label = { god:'神祇', wonder:'奇蹟', leader:'領袖', conspiracy:'陰謀' }[kind] || COLOR_LABEL[card.color] || '卡牌';
+      const myth = card?.myth && MYTH_META[card.myth];
+      const label = kind === 'god' && myth ? `${myth.icon} ${myth.name}神祇`
+        : ({ god:'神祇', wonder:'奇蹟', leader:'領袖', conspiracy:'陰謀' }[kind] || COLOR_LABEL[card.color] || '卡牌');
+      const displayTitle = kind === 'god' && myth ? godDisplayName(card) : card.name;
+      const displaySubtitle = kind === 'god' && myth ? `${card.en || ''} · ${myth.name}神系` : card.en;
       openCardZoom({
-        card, title:card.name, subtitle:card.en, artUrl:cardArtUrl(card, kind),
+        card, title:displayTitle, subtitle:displaySubtitle, artUrl:cardArtUrl(card, kind),
         badge:label, costHtml:card.cost && typeof card.cost === 'object' && !card.senatorType
           ? formatCostHtml(card.cost, card.chainIn) : '', ...options
       });
@@ -3986,25 +4368,25 @@
       const opponentRows = scoreCategories(s1);
       const rows = scoreCategories(s0).map(([label, points], i) => [label, points, opponentRows[i][1]]);
       openModal(`
-        <div class="text-center mb-3">
-          <div class="text-3xl mb-1">🏆</div>
-          <h3 class="text-lg font-classical font-black text-amber-400">${state.winner === null ? '雙方平手' : escapeHtml(state.players[state.winner].name) + ' 獲勝！'}</h3>
-          <p class="text-xs mt-0.5" style="color:var(--text-muted)">${state.winReason}</p>
+        <div class="text-center mb-5">
+          <div class="text-5xl sm:text-6xl mb-2">🏆</div>
+          <h3 class="text-2xl sm:text-3xl font-classical font-black text-amber-400 tracking-wide">${state.winner === null ? '雙方平手' : escapeHtml(state.players[state.winner].name) + ' 獲勝！'}</h3>
+          <p class="text-base sm:text-lg font-semibold mt-1.5" style="color:var(--text-muted)">${state.winReason}</p>
         </div>
-        <div class="elevated rounded-xl overflow-hidden text-xs mb-4">
-          <div class="grid grid-cols-3 font-bold px-3 py-2 border-b border-amber-500/20 bg-black/25">
+        <div class="elevated rounded-2xl overflow-hidden text-sm sm:text-base mb-5">
+          <div class="grid grid-cols-3 font-bold px-4 py-3 border-b border-amber-500/25 bg-black/30 text-amber-200">
             <span>計分項目</span><span class="text-right">${escapeHtml(state.players[0].name)}</span><span class="text-right">${escapeHtml(state.players[1].name)}</span>
           </div>
-          ${rows.map(r => `<div class="grid grid-cols-3 px-3 py-1.5 border-b border-white/5"><span>${r[0]}</span><span class="text-right font-semibold">${r[1]}</span><span class="text-right font-semibold">${r[2]}</span></div>`).join('')}
-          <div class="grid grid-cols-3 px-3 py-2 font-black text-sm text-amber-400 bg-black/25">
-            <span>總分</span><span class="text-right">${s0.total}</span><span class="text-right">${s1.total}</span>
+          ${rows.map(r => `<div class="grid grid-cols-3 px-4 py-2.5 border-b border-white/10"><span>${r[0]}</span><span class="text-right font-bold tabular-nums">${r[1]}</span><span class="text-right font-bold tabular-nums">${r[2]}</span></div>`).join('')}
+          <div class="grid grid-cols-3 px-4 py-3.5 font-black text-lg sm:text-xl text-amber-400 bg-black/30">
+            <span>總分</span><span class="text-right tabular-nums">${s0.total}</span><span class="text-right tabular-nums">${s1.total}</span>
           </div>
         </div>
-        <div class="grid grid-cols-2 gap-2">
-          <button id="btn-go-rematch" type="button" class="py-2.5 rounded-xl bg-gradient-to-b from-amber-400 to-amber-600 text-stone-950 font-black text-xs">回首頁看戰績</button>
-          <button id="btn-go-close" type="button" class="py-2.5 rounded-xl elevated font-bold text-xs">檢視盤面</button>
+        <div class="grid grid-cols-2 gap-3">
+          <button id="btn-go-rematch" type="button" class="py-3.5 rounded-xl bg-gradient-to-b from-amber-400 to-amber-600 text-stone-950 font-black text-base shadow-lg">回首頁看戰績</button>
+          <button id="btn-go-close" type="button" class="py-3.5 rounded-xl elevated font-bold text-base">檢視盤面</button>
         </div>
-      `);
+      `, 'max-w-xl sm:max-w-2xl p-5 sm:p-8');
       document.getElementById('btn-go-rematch').addEventListener('click', () => { closeModal(); initHomeState(); setTab('board'); });
       document.getElementById('btn-go-close').addEventListener('click', closeModal);
     }
@@ -4256,7 +4638,7 @@
         <dl class="grid grid-cols-[1fr_auto] gap-1 text-sm">
           ${rows.map(([name, points]) => `<dt>${name}</dt><dd>${points} 分</dd>`).join('')}
         </dl>
-        <p class="mt-2 text-xs" style="color:var(--text-muted)">目前持有 ${player.coins} 金。公會與金幣分數會隨盤面變動。${senate ? `元老院的 ${senate.vp} 分列入市政。` : ''}</p>
+        <p class="mt-2 text-xs" style="color:var(--text-muted)">目前持有國庫 ${player.coins} 金${player.astarteCoins ? `、阿斯塔蒂保護金 ${player.astarteCoins} 金（終局每剩 1 金得 1 分，計入擴充分）` : ''}。公會與金幣分數會隨盤面變動。${senate ? `元老院的 ${senate.vp} 分列入市政。` : ''}</p>
       `);
     }
 
@@ -4268,7 +4650,9 @@
       const builtW = p.wonders.filter(w => w.built).length;
       const badges = [];
       if (state.exp.leaders && p.leaders.length) badges.push(`👑${p.leaders.length}`);
-      if (state.exp.pantheon && p.offerings.length) badges.push(`✨祭品 ${p.offerings.join('／')}`);
+      if (state.exp.pantheon && p.mythTokens.length) badges.push(`神話:${p.mythTokens.map(id => `${MYTH_META[id].icon}${MYTH_META[id].name}`).join(' ')}`);
+      if (state.exp.pantheon && p.offerings.length) badges.push(`祭品:${p.offerings.map(v => `−${v}金`).join(' ')}`);
+      if (state.exp.pantheon && p.astarteCoins > 0) badges.push(`🛡️阿斯塔蒂${p.astarteCoins}金`);
       if (state.exp.agora) badges.push(`🏛️議院${getControlledChambersCount(pIdx)}/6`);
 
       document.getElementById(containerId).innerHTML = `
@@ -4279,7 +4663,7 @@
             ${isTurn ? `<span class="text-[12px] px-1.5 py-0.2 rounded bg-amber-500 text-stone-950 font-black">行動中</span>` : ''}
           </div>
           <div class="flex items-center gap-2 text-xs font-bold shrink-0">
-            <span class="text-amber-400">${COIN_ICON}${p.coins}</span>
+            <span class="text-amber-400" title="${p.astarteCoins ? `國庫 ${p.coins} 金 + 阿斯塔蒂保護金 ${p.astarteCoins} 金` : `目前金幣 ${p.coins}`}">${COIN_ICON}${p.coins}${p.astarteCoins ? `<small class="text-purple-300 ml-0.5">(+${p.astarteCoins}🛡️)</small>` : ''}</span>
             <span class="text-emerald-400">🔬${Object.keys(sci).length}/6</span>
             <span class="text-sky-300">🏛️${builtW}/${p.wonders.length}</span>
             ${wideScreenEnabled() && badges.length ? `<span class="hud-expansion-note">${badges.join(' · ')}</span>` : ''}
@@ -4442,11 +4826,23 @@
       const canInvoke = state.phase === 'playing' && !state.committedSlotUid && state.age >= 2 && !state.players[state.turn].isAI;
       const tokenRow = pIdx => {
         const player = state.players[pIdx];
-        return `<div class="flex items-center flex-wrap gap-1 mt-1 text-[11px]">
-          <strong class="${pIdx === 0 ? 'exp-mine' : 'exp-enemy'}">${escapeHtml(player.name)}</strong>
-          ${player.mythTokens.map(id => `<button type="button" data-pantheon-help="${id}" class="pantheon-fee" aria-label="${MYTH_META[id].name}神話標記">${MYTH_META[id].icon} ${MYTH_META[id].name}</button>`).join('')}
-          ${player.offerings.map(value => `<button type="button" data-pantheon-help="offering-${value}" class="pantheon-fee">祭品 −${value} 金</button>`).join('')}
-          ${player.mythTokens.length || player.offerings.length ? '' : '<span class="opacity-75">尚無指示物</span>'}
+        const mythBadges = player.mythTokens.map(id => {
+          const m = MYTH_META[id];
+          return `<button type="button" data-pantheon-help="${id}" class="pantheon-token-chip" style="border-color:${m.color}88;color:${m.color}" aria-label="${m.name}神話標記">${m.icon} ${m.name}神話</button>`;
+        }).join('');
+        const offeringBadges = player.offerings.map(value =>
+          `<button type="button" data-pantheon-help="offering-${value}" class="pantheon-token-chip offering">🎁 祭品 −${value} 金</button>`
+        ).join('');
+        const astarteBadge = player.astarteCoins > 0
+          ? `<span class="pantheon-token-chip astarte" title="阿斯塔蒂牌上保護金幣，不受損失影響，終局每剩 1 金得 1 分">🛡️ 阿斯塔蒂 ${player.astarteCoins} 金</span>`
+          : '';
+        return `<div class="mt-1.5 pt-1.5 border-t border-white/10">
+          <div class="flex items-center flex-wrap gap-1.5 text-[11px]">
+            <strong class="${pIdx === 0 ? 'exp-mine' : 'exp-enemy'} mr-0.5">${escapeHtml(player.name)}</strong>
+            ${mythBadges || offeringBadges || astarteBadge
+              ? `${mythBadges}${offeringBadges}${astarteBadge}`
+              : '<span class="opacity-65">尚未取得神話／祭品標記</span>'}
+          </div>
         </div>`;
       };
       panel.innerHTML = `<div class="expansion-board pantheon-surface">
@@ -4460,10 +4856,11 @@
             const back = god && state.age === 1;
             const times = god?.id === 'gate' ? 2 : 1;
             const art = god && !back ? cardArtUrl(god, 'god') : '';
+            const myth = god?.myth && MYTH_META[god.myth];
             return `<div class="pantheon-slot" style="--rim:${Math.floor(Math.abs(2.5 - idx))}">
               <div class="pantheon-fee exp-enemy ${state.turn === 1 ? 'active' : ''}" title="${escapeHtml(state.players[1].name)}牌位費用">敵 ${(8 - idx) * times} 金</div>
               ${god && !back
-                ? `<button type="button" data-inspect-divinity="${idx}" class="inspect-card" aria-label="查看${god.name}能力">${art ? `<img src="${art}" alt="">` : ''}<span>${god.name}</span></button>`
+                ? `<button type="button" data-inspect-divinity="${idx}" class="inspect-card" aria-label="查看${godDisplayName(god)}能力">${art ? `<img src="${art}" alt="">` : ''}<span>${god.name}${myth ? `<br><small class="god-myth-pill" style="color:${myth.color}">${myth.icon}${myth.name}</small>` : ''}</span></button>`
                 : `<span class="pantheon-socket" aria-label="第 ${idx + 1} 格 ${back ? '已安奉神祇' : '空牌位'}">${back ? '◆ 蓋牌' : `第 ${idx + 1} 格`}</span>`}
               <div class="pantheon-fee exp-mine ${state.turn === 0 ? 'active' : ''}" title="${escapeHtml(state.players[0].name)}牌位費用">我 ${(3 + idx) * times} 金</div>
             </div>`;
@@ -4479,11 +4876,11 @@
           const god = state.pantheonSlots[idx];
           if (!god || state.age < 2) return;
           const cost = getPantheonSlotCost(state.turn, idx);
-          const affordable = state.players[state.turn].coins >= cost;
+          const affordable = getSpendableCoins(state.turn) >= cost;
           inspectDuelCard(god, 'god', {
             badge:`萬神殿 · ${escapeHtml(state.players[state.turn].name)}最低 ${cost} 金`,
             action: canInvoke ? {
-              label: affordable ? `召喚${god.name}（最低 ${cost} 金）` : '金幣不足',
+              label: affordable ? `召喚${godDisplayName(god)}（最低 ${cost} 金）` : '金幣不足',
               run: affordable ? () => invokeDivinity(idx) : null
             } : null
           });
@@ -4711,7 +5108,7 @@
                 const art = ArtPack.get(l.id, 'wonder');
                 const eligible = canRecruitLeader(l);
                 const cost = getLeaderCost(l);
-                const canAfford = eligible && p.coins >= cost;
+                const canAfford = eligible && getSpendableCoins(pIdx) >= cost;
                 return `
                   <div class="card-leader border-2 rounded-xl overflow-hidden flex flex-col justify-between shadow-lg">
                     <button data-rec-preview="${l.id}" type="button" aria-label="查看${l.name}能力" class="w-full aspect-[2/3] relative bg-stone-950 flex items-center justify-center">
@@ -4854,6 +5251,7 @@
               ${art ? `<img src="${art}" alt="${card.name}" class="p-card-art" />` : ''}
               ${committed ? '<span class="reveal-card-label">已選定</span>' : ''}
               ${slot.mythToken ? `<span class="absolute bottom-0.5 right-0.5 z-10 text-[12px] bg-sky-950/90 rounded-full px-0.5" role="img" aria-label="${MYTH_META[slot.mythToken].name}神話標記">${MYTH_META[slot.mythToken].icon}</span>` : ''}
+              ${slot.offeringToken ? `<span class="absolute bottom-0.5 left-0.5 z-10 text-[10px] font-black bg-emerald-950/95 text-emerald-300 border border-emerald-400/50 rounded-full px-1" role="img" aria-label="祭品標記，折抵 ${slot.offeringToken} 金">−${slot.offeringToken}</span>` : ''}
             </button>
           `;
         }
@@ -4913,7 +5311,7 @@
           <h2 class="text-xs font-bold truncate mb-1">${escapeHtml(p.name)} · 資源與買價</h2>
           <div class="wide-summary-resources">
             ${items.map(([id, resource]) => `<div title="${resource.name}：產量 ${fixed[id]}，購買價 ${getTradePrice(pIdx, id)} 金">${resource.icon}<strong class="block text-xs">${fixed[id]}</strong><small>${getTradePrice(pIdx, id)}金</small></div>`).join('')}
-            <div title="目前金幣">${COIN_ICON}<strong class="block text-xs">${p.coins}</strong></div>
+            <div title="${p.astarteCoins ? `國庫 ${p.coins} 金 + 阿斯塔蒂保護金 ${p.astarteCoins} 金` : '目前金幣'}">${COIN_ICON}<strong class="block text-xs">${p.coins}${p.astarteCoins ? `+${p.astarteCoins}` : ''}</strong></div>
           </div>
           ${getWildProducers(pIdx).map(ids => `<p class="resource-wild mt-1 text-[11px]">建造時自動配 1 份 ${ids.map(id => RES_META[id].icon).join('／')}</p>`).join('')}
         </section>`;
@@ -4978,13 +5376,42 @@
         ${isSidebar ? wondersBlock : overviewBlock + wondersBlock}
         ${leadersBlock}
 
+        ${state.exp.pantheon ? `
+          <div class="panel rounded-xl p-3">
+            <h3 class="text-xs font-classical font-bold mb-2">🏺 萬神殿標記（神話／祭品）</h3>
+            <div class="space-y-1.5 text-xs">
+              <div class="flex items-center flex-wrap gap-1.5">
+                <span class="font-bold opacity-80">神話標記：</span>
+                ${p.mythTokens.length
+                  ? p.mythTokens.map(id => `<span class="pantheon-token-chip" style="border-color:${MYTH_META[id].color}88;color:${MYTH_META[id].color}">${MYTH_META[id].icon} ${MYTH_META[id].name}</span>`).join('')
+                  : '<span class="opacity-65">尚未取得</span>'}
+              </div>
+              <div class="flex items-center flex-wrap gap-1.5">
+                <span class="font-bold opacity-80">祭品標記：</span>
+                ${p.offerings.length
+                  ? p.offerings.map(v => `<span class="pantheon-token-chip offering">🎁 折抵 ${v} 金</span>`).join('')
+                  : '<span class="opacity-65">目前無可用祭品</span>'}
+              </div>
+              ${p.astarteCoins > 0 ? `<div class="flex items-center flex-wrap gap-1.5">
+                <span class="font-bold opacity-80">阿斯塔蒂保護金：</span>
+                <span class="pantheon-token-chip astarte">🛡️ 剩餘 ${p.astarteCoins} 金（終局 +${p.astarteCoins} 分）</span>
+              </div>` : ''}
+              ${p.nisabaScience ? `<div class="flex items-center flex-wrap gap-1.5">
+                <span class="font-bold opacity-80">尼薩巴蛇標記：</span>
+                <span class="pantheon-token-chip">🐍 複製「${SCI_META[p.nisabaScience]?.name || p.nisabaScience}」符號</span>
+              </div>` : ''}
+            </div>
+          </div>
+        ` : ''}
+
         ${state.exp.pantheon && p.divinities.length > 0 ? `
           <div class="panel rounded-xl p-3">
             <h3 class="text-xs font-classical font-bold mb-2">⚡ 已召喚神祇（${p.divinities.length}）</h3>
             <div class="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
               ${p.divinities.map((god, idx) => {
                 const art = cardArtUrl(god, 'god');
-                return `<button type="button" data-city-divinity="${idx}" class="inspect-card" aria-label="查看${god.name}能力">${art ? `<img src="${art}" alt="" loading="lazy">` : ''}<span>${god.name}</span></button>`;
+                const myth = god.myth && MYTH_META[god.myth];
+                return `<button type="button" data-city-divinity="${idx}" class="inspect-card" aria-label="查看${godDisplayName(god)}能力">${art ? `<img src="${art}" alt="" loading="lazy">` : ''}<span>${god.name}${myth ? `<br><small class="god-myth-pill" style="color:${myth.color}">${myth.icon}${myth.name}</small>` : ''}</span></button>`;
               }).join('')}
             </div>
           </div>
@@ -5006,7 +5433,8 @@
                   <div class="text-[13px] font-bold mb-1" style="color:var(--text-muted)">${COLOR_LABEL[col]}（${list.length}）</div>
                   <div class="grid ${isSidebar ? 'grid-cols-3' : 'grid-cols-4 sm:grid-cols-5'} gap-1.5">${list.map(({ card, index }) => {
                     const art = cardArtUrl(card);
-                    return `<button type="button" data-city-building="${index}" class="inspect-card" aria-label="查看${card.name}能力">${art ? `<img src="${art}" alt="" loading="lazy">` : ''}<span>${card.name}</span></button>`;
+                    const hasSnake = state.players[1 - pIdx].nisabaTargetCardId === card.id;
+                    return `<button type="button" data-city-building="${index}" class="inspect-card" aria-label="查看${card.name}能力">${art ? `<img src="${art}" alt="" loading="lazy">` : ''}<span>${hasSnake ? '🐍 ' : ''}${card.name}</span></button>`;
                   }).join('')}</div>
                 </div>`;
               }).join('')}
