@@ -232,3 +232,29 @@ modal.querySelectorAll('[data-zoom-planet]')[2].click();assert(modal.innerHTML.i
 modal.querySelector('#btn-back-detail-modal').click();assert.equal(modal.querySelector('#galaxy-zoom-position').textContent,'2 / 3');
 run('returnToTop()');assert(document.getElementById('section-galaxy-map').lastScroll);
 console.log('PASS: galaxy ownership, starports, protection, hidden systems, paging, detail return and map anchor');
+
+// Enemy activity uses the same public planet states, including our own holdings.
+run("handleDockOpen('opponents')");
+assert(modal.innerHTML.includes('敵我星球控制'));
+assert(modal.innerHTML.includes('我方 ·')&&modal.innerHTML.includes('敵方 ·'));
+assert(modal.innerHTML.includes('據點 1 · 星港 0 · 戰艦佔領 0'));
+assert(modal.innerHTML.includes('據點 0 · 星港 1 · 戰艦佔領 1'));
+assert(modal.innerHTML.includes('行星護盾')&&modal.innerHTML.includes('未受保護'));
+assert(!modal.innerHTML.includes('HIDDEN_SECRET'));
+assert.equal(modal.querySelectorAll('[data-control-planet]').length,3);
+modal.querySelectorAll('[data-control-planet]')[0].click();assert(modal.innerHTML.includes('據點、星港與保護狀態'));
+modal.querySelector('#btn-back-detail-modal').click();assert(modal.innerHTML.includes('敵我星球控制'));
+console.log('PASS: enemy activity planet counts, controller icons, protection, hidden information and nested return');
+
+// Phones/tablets tap planets to open the large system view; desktop planet inspection remains direct.
+const taps=[];scope.handlers=new Proxy({}, {get:(_,name)=>name==='onGalaxyZoom'?index=>taps.push(['zoom',index]):name==='onInspectPlanet'?(si,pi)=>taps.push(['planet',si,pi]):()=>{}});
+globalThis.window={innerWidth:768,matchMedia:()=>({matches:true})};
+run('renderGameBoard(board,state,uiState,handlers)');
+board.querySelectorAll('[data-inspect-planet]')[0].click();assert.deepEqual(taps.pop(),['zoom',0]);
+board.querySelectorAll('[data-inspect-system-back]')[0].click();assert.deepEqual(taps.pop(),['zoom',2]);
+const mapCard=board.querySelectorAll('[data-open-system-zoom]')[0];mapCard.click();assert.deepEqual(taps.pop(),['zoom',0]);
+mapCard.events.touchstart[0]({touches:[{clientX:240,clientY:50}]});mapCard.events.touchend[0]({changedTouches:[{clientX:80,clientY:50}]});mapCard.click();assert.equal(taps.length,0,'swiping must not also open zoom');
+globalThis.window={innerWidth:1366,matchMedia:()=>({matches:false})};
+board.querySelectorAll('[data-inspect-planet]')[0].click();assert.deepEqual(taps.pop(),['planet',0,0]);
+delete globalThis.window;
+console.log('PASS: phone/tablet direct map taps, unknown systems, swipe suppression and desktop planet details');

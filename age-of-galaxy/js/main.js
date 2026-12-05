@@ -65,10 +65,11 @@ import {
   renderPhaseReportHtml,
   renderGalaxyZoomHtml,
   renderPlanetStatusHtml,
+  renderPlanetControlOverviewHtml,
   renderLogList,
   renderResourcePills,
   renderLiveStandingsTable,
-} from './ui.js?v=galaxy-zoom-1';
+} from './ui.js?v=enemy-planets-1';
 
 let setupConfig = defaultSetupConfig();
 let state = null;
@@ -1497,12 +1498,17 @@ function handleDockOpen(kind) {
       subtitle: `其他 ${others.length} 位玩家之資源、聯盟與科技`,
       rows: [
         { label:'本紀元敵方動態', html:state.log.filter(l=>l.round===state.round&&others.some(p=>p.name===l.actor)).slice(0,12).map(l=>`<p><strong>${escapeGalleryHtml(l.actor)}</strong>：${annotateIconsHtml(l.text)}</p>`).join('')||'本紀元尚無敵方行動。' },
+        { label:'敵我星球控制', html:renderPlanetControlOverviewHtml(state,viewerIdx) },
         { label:'戰力預覽', html:getWarRanking(state).map((r,i)=>`<p>#${i+1} ${escapeGalleryHtml(r.name)} · ${iconImgHtml('fleet',15,'艦隊')} ${r.fleet} · ${iconImgHtml('power',15,'軍力')} ${r.power}</p>`).join('') },
         { label:'對手已公開的角色與資源',html }
       ],
       actions: [{label:'⚔️ 戰爭規則與戰力詳解',run:openWarPreviewModal}],
       onClose: closeModals,
     });
+    document.querySelectorAll('#detail-modal [data-control-planet]').forEach(btn=>btn.addEventListener('click',()=>{
+      const [si,pi]=btn.dataset.controlPlanet.split(':').map(Number);
+      openPlanetModal(si,pi,{onBack:captureModalReturn(()=>handleDockOpen('opponents')),backLabel:'返回敵方動態'});
+    }));
     document.querySelectorAll('#detail-modal [data-inspect-faction]').forEach(btn => {
       btn.addEventListener('click', () => {
         const [ctx, seatStr, fid] = btn.dataset.inspectFaction.split(':');
@@ -1915,7 +1921,7 @@ function renderApp() {
     onMobilePanelToggle: open => { uiState.mobilePanelOpen = open; },
     onMobileLogToggle: open => { uiState.mobileLogOpen = open; },
     onDockOpen: handleDockOpen,
-    onGalaxyZoom: () => openGalaxyZoomModal(),
+    onGalaxyZoom: index => openGalaxyZoomModal(index),
     onMobileTab: tab => { uiState.mobileTab = tab; renderApp(); },
     onInspectSeat: seat => { uiState.inspectedSeat = seat; renderApp(); },
     onInspectPlanet: openPlanetModal,

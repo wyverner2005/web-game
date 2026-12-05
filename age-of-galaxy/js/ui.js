@@ -54,6 +54,10 @@ function esc(str) {
     .replace(/"/g, '&quot;');
 }
 
+function prefersTouchGalaxyZoom() {
+  return typeof window !== 'undefined' && (window.innerWidth <= 1024 || window.matchMedia?.('(pointer: coarse)')?.matches);
+}
+
 export function renderResourcePills(player, compact = false, clickable = false, excludeKeys = []) {
   const keys = ['credits', 'industry', 'research', 'influence', 'fleet', 'power', 'prestige', 'relics']
     .filter(k => !excludeKeys.includes(k));
@@ -230,6 +234,20 @@ export function renderPlanetStatusHtml(state, pl, viewerIdx) {
   return `<span class="planet-owner-line">${piece}<span class="seat-dot" style="background:${color};color:${color}"></span><strong>${side} · ${esc(owner.name)}</strong> · ${type}</span><span class="planet-protection ${isProtected(state,pl)?'is-protected':'is-exposed'}">${isProtected(state,pl)?'🛡':'⚠'} ${esc(protection)}</span>`;
 }
 
+export function renderPlanetControlOverviewHtml(state, viewerIdx) {
+  return state.players.map(player=>{
+    const planets=state.systems.filter(sys=>sys.revealed).flatMap(sys=>sys.planets.map((pl,pi)=>({sys,pl,pi}))).filter(({pl})=>(pl.conqueredBy ?? pl.owner)===player.seat);
+    const outposts=planets.filter(({pl})=>pl.conqueredBy==null&&pl.level===1).length;
+    const ports=planets.filter(({pl})=>pl.conqueredBy==null&&pl.level===2).length;
+    const occupied=planets.filter(({pl})=>pl.conqueredBy!=null).length;
+    return `<section class="mb-3" data-planet-controller="${player.seat}">
+      <h4 class="font-black text-sm mb-1 flex items-center gap-2"><span class="seat-dot" style="background:${esc(player.colorHex)};color:${esc(player.colorHex)}"></span>${player.seat===viewerIdx?'我方':'敵方'} · ${esc(player.name)}</h4>
+      <p class="text-xs text-slate-300 mb-2">據點 ${outposts} · 星港 ${ports} · 戰艦佔領 ${occupied}</p>
+      <div class="grid gap-2">${planets.length?planets.map(({sys,pl,pi})=>`<button type="button" class="galaxy-planet-detail" data-control-planet="${sys.index}:${pi}"><span class="galaxy-planet-title">${planetSvg(pl.type,28)}<strong>${esc(sys.code)} · ${esc(PLANET_TYPES[pl.type].name)} · 星球 ${pi+1}</strong></span>${renderPlanetStatusHtml(state,pl,viewerIdx)}</button>`).join(''):'<p class="text-xs text-slate-400">尚未控制星球。</p>'}</div>
+    </section>`;
+  }).join('');
+}
+
 export function renderGalaxyZoomHtml(state, viewerIdx) {
   return state.systems.map((sys,i)=>`<article class="galaxy-zoom-system" data-zoom-system="${i}" aria-label="${esc(sys.code)} ${sys.revealed?'星系詳情':'尚未揭露'}">
     ${renderSystemCard(state,sys,viewerIdx,false)}
@@ -289,7 +307,7 @@ function renderSystemCard(state, sys, viewerIdx, isActiveHuman) {
   }
 
   return `
-    <div class="system-card ${isFleetHere ? 'is-fleet' : isReachable ? 'is-reachable' : ''} p-2">
+    <div data-open-system-zoom="${sys.index}" role="group" tabindex="0" aria-label="放大星系 ${esc(sys.code)}" title="點擊星系圖空白處放大；放大後可左右切換" class="system-card ${isFleetHere ? 'is-fleet' : isReachable ? 'is-reachable' : ''} p-2">
       <div class="system-nebula" style="background:${sys.nebula}"></div>
       <div class="relative z-10 flex flex-col h-full">
         <div class="flex items-center justify-between gap-1 mb-1">
@@ -1114,7 +1132,17 @@ export function renderGameBoard(container, state, uiState, handlers) {
   `;
 
   // Bind board events
-  container.querySelectorAll('[data-open-galaxy-zoom]').forEach(btn=>btn.addEventListener('click',handlers.onGalaxyZoom));
+  container.querySelectorAll('[data-open-galaxy-zoom]').forEach(btn=>btn.addEventListener('click',()=>handlers.onGalaxyZoom()));
+  container.querySelectorAll('[data-open-system-zoom]').forEach(card=>{
+    let start=null, swiped=false;
+    card.addEventListener('touchstart',e=>{const t=e.touches[0];start={x:t.clientX,y:t.clientY};swiped=false;},{passive:true});
+    card.addEventListener('touchend',e=>{const t=e.changedTouches[0];swiped=!!start&&(Math.abs(t.clientX-start.x)>20||Math.abs(t.clientY-start.y)>20);},{passive:true});
+    card.addEventListener('click',e=>{
+      if(swiped||e.target.closest?.('button,[role="button"]'))return;
+      handlers.onGalaxyZoom(Number(card.dataset.openSystemZoom));
+    });
+    card.addEventListener('keydown',e=>{if(e.target===card&&['Enter',' '].includes(e.key)){e.preventDefault();handlers.onGalaxyZoom(Number(card.dataset.openSystemZoom));}});
+  });
   container.querySelector('#mobile-others-details')?.addEventListener('toggle', e => {
     handlers.onMobileOthersToggle(e.target.open);
   });
@@ -1136,7 +1164,8 @@ export function renderGameBoard(container, state, uiState, handlers) {
   container.querySelectorAll('[data-inspect-planet]').forEach(btn => {
     btn.addEventListener('click', () => {
       const [s, p] = btn.dataset.inspectPlanet.split(':').map(Number);
-      handlers.onInspectPlanet(s, p);
+      if(prefersTouchGalaxyZoom())handlers.onGalaxyZoom(s);
+      else handlers.onInspectPlanet(s, p);
     });
   });
   container.querySelectorAll('[data-inspect-anomaly]').forEach(btn => {
@@ -1146,7 +1175,7 @@ export function renderGameBoard(container, state, uiState, handlers) {
     });
   });
   container.querySelectorAll('[data-inspect-system-back]').forEach(el => {
-    el.addEventListener('click', () => handlers.onInspectSystemBack(Number(el.dataset.inspectSystemBack)));
+    el.addEventListener('click', () => {const index=Number(el.dataset.inspectSystemBack);if(prefersTouchGalaxyZoom())handlers.onGalaxyZoom(index);else handlers.onInspectSystemBack(index);});
   });
   container.querySelectorAll('[data-inspect-faction]').forEach(btn => {
     btn.addEventListener('click', () => {
