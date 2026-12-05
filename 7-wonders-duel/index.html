@@ -98,6 +98,13 @@
     .city-resources .resource-quantity { display:inline-block; min-width:1.3em; margin-left:.1rem; font-size:1.05rem; line-height:1; font-weight:950; font-variant-numeric:tabular-nums; }
     .city-resources .resource-quantity.has-output { color:#6ee7b7; }
     .city-resources .resource-quantity.zero { opacity:.82; }
+    .city-resources .resource-buy-price {
+      display:inline-flex; align-items:center; justify-content:center; min-width:2.8rem; margin-top:.12rem;
+      padding:.08rem .25rem; border:1px solid rgba(251,191,36,.5); border-radius:.45rem;
+      background:rgba(251,191,36,.14); color:#ffe08a; font-size:.76rem; line-height:1.1; font-weight:950;
+      font-variant-numeric:tabular-nums; text-shadow:0 1px 2px #0009;
+    }
+    body.theme-parchment .city-resources .resource-buy-price { color:#713f12; background:rgba(217,160,59,.2); }
     body.theme-parchment .city-resources .resource-quantity.has-output { color:#065f46; }
     .leader-thumb { position:absolute; inset:0; background:url('leader-thumbnails.webp') var(--thumb-x) var(--thumb-y) / 800% 800% no-repeat; }
     .duel-hud-icon {
@@ -304,8 +311,8 @@
     #pantheon-home, #senate-home { display: contents; }
     .wide-tabletop #resource-comparison { display: none; }
     .wide-tabletop #progress-token-area { border: 0; padding-top: 0; }
-    .wide-tabletop #progress-tokens-strip { width: min(72%, 430px); margin-inline: auto; gap:8px; }
-    .wide-tabletop #progress-tokens-strip .progress-token-button { width: min(100%, 50px); }
+    .wide-tabletop #progress-tokens-strip { width: min(80%, 520px); margin-inline: auto; gap:10px; }
+    .wide-tabletop #progress-tokens-strip .progress-token-button { width: min(100%, 62px); }
     .wide-tabletop #conflict-and-progress { gap: 4px; padding-block: 5px; }
     .wide-tabletop .war-track { --war-cell-height: 1.1rem; --war-pawn-size: 2rem; }
     .wide-tabletop #hud-opponent, .wide-tabletop #hud-player { padding-block: 2px; }
@@ -341,7 +348,12 @@
     .wide-tabletop .senate-chamber > strong { font-size: .65rem; }
     .wide-tabletop .wide-summary-resources { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; text-align: center; }
     .wide-tabletop .wide-summary-resources .resource-icon { --resource-size: 19px; }
-    .wide-tabletop .wide-summary-resources small { display: block; font-size: .56rem; color: var(--text-muted); }
+    .wide-tabletop .wide-summary-resources small {
+      display:block; width:max-content; max-width:100%; margin:2px auto 0; padding:1px 4px; border-radius:999px;
+      border:1px solid rgba(251,191,36,.45); background:rgba(251,191,36,.16); color:#ffe08a;
+      font-size:.68rem; line-height:1.15; font-weight:950; font-variant-numeric:tabular-nums; text-shadow:0 1px 2px #0009;
+    }
+    body.theme-parchment .wide-tabletop .wide-summary-resources small { color:#713f12; background:rgba(217,160,59,.2); }
     .wide-tabletop .wide-summary-treasury .resource-icon { --resource-size:17px; }
     .wide-tabletop .wide-resource-cell, .wide-tabletop .wide-summary-treasury {
       display:flex; min-width:0; flex-direction:column; align-items:center; justify-content:center;
@@ -362,6 +374,34 @@
     .wide-tabletop .wide-summary-empty { color:var(--text-muted); }
     .wide-tabletop .wide-summary-expansion strong { margin-right:.25rem; }
     .wide-tabletop .wide-wonder-art { max-height: clamp(36px, 7.25dvh, 78px); }
+
+    /* The setup dashboard is compact on desktop; mobile keeps its stacked layout. */
+    .setup-home-grid { display:flex; flex-direction:column; gap:.65rem; width:100%; }
+    .setup-home-grid > * { min-width:0; }
+    .setup-home-cloud, .setup-home-save, .setup-home-history, .setup-home-preferences,
+    .setup-home-expansions, .setup-home-actions { width:100%; }
+    .setup-home-cloud:empty, .setup-home-save:empty { display:none; }
+    .setup-home-history ol { max-height:10rem; }
+    @media (min-width:768px) {
+      body.duel-setup #resource-comparison { display:none; }
+      .setup-home-grid {
+        display:grid; grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);
+        grid-template-areas:"hero preferences" "cloud expansions" "save actions" "history actions";
+        align-items:start; gap:.55rem .8rem;
+      }
+      .setup-home-hero { grid-area:hero; }
+      .setup-home-cloud { grid-area:cloud; }
+      .setup-home-save { grid-area:save; }
+      .setup-home-preferences { grid-area:preferences; }
+      .setup-home-expansions { grid-area:expansions; }
+      .setup-home-actions { grid-area:actions; }
+      .setup-home-history { grid-area:history; }
+      .setup-home-hero img { height:5.5rem !important; }
+      .setup-home-action-buttons { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.45rem; }
+      .setup-home-action-buttons #btn-start-ai { grid-column:1/-1; padding-block:.65rem; }
+      .setup-home-action-buttons #btn-art-settings { justify-self:start; }
+      .setup-home-history ol { max-height:8.5rem; }
+    }
 
     .laurel-score { position: relative; display: inline-grid; place-items: center; width: 2.1rem; height: 2.1rem; flex: none; color: var(--text-main); font-size: .72rem; font-weight: 900; cursor: pointer; }
     .laurel-score .resource-laurel { position: absolute; inset: 0; --resource-size: 100%; background-size: 556.522% 556.522%; background-position: 62.381% 78.571%; }
@@ -5215,8 +5255,8 @@
 
       if (state.phase === 'setup') {
         stage.innerHTML = `
-          <div class="flex flex-col items-center gap-3 pb-1">
-            <div class="w-full relative rounded-xl overflow-hidden border border-amber-400/50 shadow-xl">
+          <div class="flex flex-col items-center gap-3 pb-1 setup-home-grid">
+            <div class="w-full relative rounded-xl overflow-hidden border border-amber-400/50 shadow-xl setup-home-hero">
               <img src="${BUILTIN_ART.wonder}" alt="七大奇蹟對決古典全景" class="w-full h-36 object-cover" />
               <div class="absolute inset-0 bg-gradient-to-t from-stone-950 via-stone-950/35 to-transparent flex flex-col justify-end p-3 text-center">
                 <div class="text-[12px] font-classical tracking-[0.25em] text-amber-300 uppercase">7 WONDERS · DUEL</div>
@@ -5224,10 +5264,10 @@
               </div>
             </div>
 
-            <div id="duel-cloud-controls" class="contents">${renderCloudControls()}</div>
-            <div id="duel-save-home" class="contents">${renderDuelSave()}</div>
+            <div id="duel-cloud-controls" class="setup-home-cloud">${renderCloudControls()}</div>
+            <div id="duel-save-home" class="setup-home-save">${renderDuelSave()}</div>
 
-            <div id="match-preferences" class="w-full elevated rounded-xl p-2.5">
+            <div id="match-preferences" class="w-full elevated rounded-xl p-2.5 setup-home-preferences">
               <div class="grid grid-cols-2 gap-2">
                 <label class="min-w-0 text-xs font-bold">玩家 1 名稱
                   <input data-player-name="0" maxlength="20" autocomplete="off" type="text" placeholder="玩家 1" value="${escapeHtml(matchSettings.names[0])}" class="w-full mt-1 panel rounded-lg p-2 text-sm">
@@ -5244,7 +5284,7 @@
             </div>
 
             <!-- Optional Expansions Selector -->
-            <div class="w-full elevated rounded-xl p-2.5">
+            <div class="w-full elevated rounded-xl p-2.5 setup-home-expansions">
               <div class="text-[13px] font-classical font-bold text-amber-300 mb-2">✨ 選擇啟用擴充（可自由混搭）</div>
               <div class="grid grid-cols-3 gap-1.5">
                 <button data-exp-toggle="leaders" type="button" class="rounded-lg p-2 border text-center transition ${selectedExp.leaders ? 'bg-amber-500/25 border-amber-400 text-amber-200 font-black' : 'border-white/15 opacity-60'}">
@@ -5268,12 +5308,13 @@
               </div>
             </div>
 
-            ${selectedExp.leaders ? `<p class="text-xs" style="color:var(--text-muted)">
-              網頁版可玩的領袖共 ${getLeaderDeck(selectedExp).length} 張，開局從中抽 8 張。一般領袖牌庫完整收錄 Michael Gallo v1.2 的 ${LEADERS.length} 名角色。
-              ${selectedExp.pantheon ? '萬神殿模式移除只對公會生效的領袖。' : ''}
-              ${selectedExp.agora ? (selectedExp.pantheon ? '含跨擴充領袖阿奎莉雅。' : '阿奎莉雅需要同時啟用萬神殿。') : ''}
-            </p>` : ''}
-            <div class="w-full grid grid-cols-1 gap-2">
+            <div class="setup-home-actions">
+              ${selectedExp.leaders ? `<p class="text-xs mb-2" style="color:var(--text-muted)">
+                網頁版可玩的領袖共 ${getLeaderDeck(selectedExp).length} 張，開局從中抽 8 張。一般領袖牌庫完整收錄 Michael Gallo v1.2 的 ${LEADERS.length} 名角色。
+                ${selectedExp.pantheon ? '萬神殿模式移除只對公會生效的領袖。' : ''}
+                ${selectedExp.agora ? (selectedExp.pantheon ? '含跨擴充領袖阿奎莉雅。' : '阿奎莉雅需要同時啟用萬神殿。') : ''}
+              </p>` : ''}
+            <div class="w-full grid grid-cols-1 gap-2 setup-home-action-buttons">
               <button id="btn-start-ai" type="button" class="py-3 rounded-xl bg-gradient-to-b from-amber-400 to-amber-600 text-stone-950 font-black text-sm hover:brightness-110 active:scale-[0.98] transition shadow-lg border border-amber-200/50">
                 🤖 單人對戰 AI（正式選秀開局）
               </button>
@@ -5285,7 +5326,8 @@
               </button>
               <button id="btn-art-settings" type="button" class="justify-self-center px-3 py-2 rounded-lg text-xs font-bold hover:bg-amber-400/15">卡圖設定</button>
             </div>
-            <div id="duel-history-home" class="contents">${renderCompletedMatches()}</div>
+            </div>
+            <div id="duel-history-home" class="setup-home-history">${renderCompletedMatches()}</div>
           </div>
         `;
         stage.querySelector('#duel-cloud-controls').addEventListener('click', event => {
@@ -5624,7 +5666,7 @@
             ${wideScreenEnabled() ? laurelScore(pIdx, score) : `<span class="text-xs font-extrabold text-amber-400">預估 ${score.total} 分</span>`}
           </div>
           <div class="city-resources grid grid-cols-5 gap-1 text-center text-[12px]">
-            ${['wood','clay','stone','glass','papyrus'].map(r => `<div class="elevated rounded-lg py-1"><div>${RES_META[r].icon}<strong class="resource-quantity ${prod[r] ? 'has-output' : 'zero'}">${prod[r]}</strong></div><div class="text-[10px]" style="color:var(--text-muted)">${getTradePrice(pIdx, r)}金</div></div>`).join('')}
+            ${['wood','clay','stone','glass','papyrus'].map(r => `<div class="elevated rounded-lg py-1"><div>${RES_META[r].icon}<strong class="resource-quantity ${prod[r] ? 'has-output' : 'zero'}">${prod[r]}</strong></div><div class="resource-buy-price" aria-label="購買價格 ${getTradePrice(pIdx, r)} 金">${getTradePrice(pIdx, r)} 金</div></div>`).join('')}
           </div>
         </div>
       `;
