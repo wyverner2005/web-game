@@ -419,6 +419,8 @@
           <a class="btn-storybook btn-cream inline-flex items-center min-h-10 px-3 rounded-xl" href="https://santorini-aegean-tw.wyverner.chatgpt.site/">桌遊規則與神明圖鑑</a>
           <a class="btn-storybook btn-cream inline-flex items-center min-h-10 px-3 rounded-xl" href="https://journeys-on-earth.wyverner.chatgpt.site/#creativeShelf">返回故事星球創作網站</a>
         </nav>
+        <div data-cloud-host="santorini"></div>
+        <div id="savedGameControls" class="flex flex-wrap gap-2"></div>
         <!-- 1. Game Edition Split: Classic / Basic Gods / Pantheon Edition -->
         <div>
           <label class="block text-sm font-black text-[#163245] mb-2">1. 選擇遊戲版本</label>
@@ -1197,6 +1199,11 @@
   // =========================================================================
   const INITIAL_SUPPLY = { 1: 22, 2: 18, 3: 14, 4: 18 };
 
+  const SAVE_KEY='santorini_checkpoint_v1';
+  let cloudPanel=null,gameStarted=false,activeGameConfig=null;
+  const gameStorage=()=>cloudPanel?.active?cloudPanel:localStorage;
+  const cloudReady=()=>!cloudPanel||cloudPanel.canPlay();
+  const setupOpen=()=>!document.getElementById('setupModal').classList.contains('hidden');
   const STORAGE_KEY_HIST = 'santorini_match_history_v1';
   const STORAGE_KEY_NAMES = 'santorini_player_names_v1';
 
@@ -1218,7 +1225,7 @@
 
   function loadPersistedData() {
     try {
-      const rawH = localStorage.getItem(STORAGE_KEY_HIST);
+      const rawH = gameStorage().getItem(STORAGE_KEY_HIST);
       if (rawH) {
         const parsed = JSON.parse(rawH);
         if (Array.isArray(parsed)) matchHistory = parsed;
@@ -1234,7 +1241,28 @@
   }
 
   function saveHistoryStorage() {
-    try { localStorage.setItem(STORAGE_KEY_HIST, JSON.stringify(matchHistory)); } catch (_) {}
+    try { gameStorage().setItem(STORAGE_KEY_HIST, JSON.stringify(matchHistory)); } catch (_) {}
+  }
+
+
+  function validCheckpoint(raw){try{const p=JSON.parse(raw);return p.schema===1&&p.config&&['classic','gods','pantheon'].includes(p.config.edition)&&Object.hasOwn(MODE_NAMES,p.config.mode)&&GODS[String(p.config.p1God)]&&GODS[String(p.config.p2God)]&&p.state&&[1,2].includes(p.state.currentPlayer)&&Array.isArray(p.state.board)&&p.state.board.length===5&&p.state.board.every(row=>Array.isArray(row)&&row.length===5&&row.every(c=>Number.isInteger(c.level)&&c.level>=0&&c.level<=3&&typeof c.dome==='boolean'))&&Array.isArray(p.state.workers)&&p.state.supply&&Array.isArray(p.historyStack);}catch{return false;}}
+  function saveCheckpoint(){
+    if(!gameStarted||!state||!cloudReady())return;
+    try{if(state.phase==='GAMEOVER')gameStorage().removeItem(SAVE_KEY);else gameStorage().setItem(SAVE_KEY,JSON.stringify({schema:1,config,state,historyStack}));}catch(e){showToast('存檔尚未完成：'+e.message);}
+  }
+  function renderSaveControls(){
+    let saved=null;try{saved=gameStorage().getItem(SAVE_KEY);}catch{}
+    const host=document.getElementById('savedGameControls');
+    host.innerHTML=saved&&validCheckpoint(saved)?'<button id="resumeSavedGame" class="btn-storybook btn-gold px-4 py-2 rounded-xl">繼續未完成對局</button><button id="discardSavedGame" class="btn-storybook btn-cream px-4 py-2 rounded-xl">清除存檔</button>':'';
+    host.querySelector('#resumeSavedGame')?.addEventListener('click',resumeSavedGame);
+    host.querySelector('#discardSavedGame')?.addEventListener('click',()=>{if(!cloudReady()){cloudPanel?.warn();return;}if(confirm('清除這個未完成對局？')){gameStorage().removeItem(SAVE_KEY);gameStarted=false;renderSaveControls();}});
+    cloudPanel?.refresh();
+  }
+  function resumeSavedGame(){
+    if(!cloudReady()){cloudPanel?.warn();return;}
+    const raw=gameStorage().getItem(SAVE_KEY);if(!raw||!validCheckpoint(raw))return;
+    clearTimeout(aiTimer);const p=JSON.parse(raw);config={...p.config};activeGameConfig=cloneState(config);state=p.state;historyStack=p.historyStack;gameStarted=true;animations=[];particles=[];
+    document.getElementById('setupModal').classList.add('hidden');document.getElementById('victoryModal').classList.add('hidden');document.getElementById('btnCloseSetup').classList.remove('hidden');resizeCanvas();syncUI();scheduleAI();
   }
 
   function saveNamesStorage() {
@@ -2251,6 +2279,7 @@
   }
 
   function handleTileClick(r, c) {
+    if(!gameStarted||setupOpen()||!cloudReady()){if(!cloudReady())cloudPanel?.warn();return;}
     if (!state || state.phase === 'GAMEOVER') return;
     if (isAIPlayer(state.currentPlayer)) return;
     AudioSFX.init();
@@ -2395,9 +2424,10 @@
   // =========================================================================
   function scheduleAI() {
     clearTimeout(aiTimer);
-    if (!state || state.phase === 'GAMEOVER' || !isAIPlayer(state.currentPlayer)) return;
+    if(!gameStarted||setupOpen()||!cloudReady())return;
+    if (!gameStarted||setupOpen()||!cloudReady()||!state || state.phase === 'GAMEOVER' || !isAIPlayer(state.currentPlayer)) return;
     aiTimer = setTimeout(() => {
-      if (!state || state.phase === 'GAMEOVER' || !isAIPlayer(state.currentPlayer)) return;
+      if (!gameStarted||setupOpen()||!cloudReady()||!state || state.phase === 'GAMEOVER' || !isAIPlayer(state.currentPlayer)) return;
       if (state.phase === 'PLACE') runAIPlace();
       else if (state.phase === 'MOVE') runAIMove();
       else if (state.phase === 'MOVE_EXTRA') runAIExtraMove();
@@ -4228,6 +4258,7 @@
       pBanner.classList.remove('hidden');
     }
     renderFloatingActions();
+    saveCheckpoint();
   }
 
   function renderFloatingActions() {
@@ -4523,6 +4554,7 @@
   }
 
   function renderSetupUI() {
+    renderSaveControls();
     document.querySelectorAll('.mode-btn').forEach(button => {
       const active = button.dataset.mode === config.mode;
       button.classList.toggle('btn-cobalt', active);
@@ -4800,10 +4832,14 @@
   }
 
   function startNewGame() {
+    if(!cloudReady()){cloudPanel?.warn();return;}
+    if(gameStorage().getItem(SAVE_KEY)&&!confirm('開始新對局並取代目前存檔？'))return;
+    gameStarted=true;
     clearTimeout(aiTimer);
     config.p1Name = (document.getElementById('inputP1Name').value || '').trim() || '玩家 1';
     config.p2Name = (document.getElementById('inputP2Name').value || '').trim() || getDefaultP2Name(config.mode);
     saveNamesStorage();
+    activeGameConfig=cloneState(config);
     state = newGameState();
     historyStack = [];
     animations = [];
@@ -4818,6 +4854,7 @@
   }
 
   function bindEvents() {
+    document.addEventListener('click',e=>{if(!cloudReady()&&!setupOpen()&&e.target.closest('button')&&!e.target.closest('.game-cloud-overlay,.game-cloud-badge,[data-cloud-host]')&&!['btnNewGame','btnSound','btnRules','btnCloseRules'].includes(e.target.closest('button').id)){e.preventDefault();e.stopImmediatePropagation();cloudPanel?.warn();}},true);
     window.addEventListener('resize', resizeCanvas);
     document.addEventListener('click', event => {
       if (!event.target.closest('#btnSound') && !AudioSFX.unlocked) AudioSFX.init();
@@ -4951,10 +4988,11 @@
     document.getElementById('btnCloseRules').addEventListener('click', () => document.getElementById('rulesModal').classList.add('hidden'));
 
     document.getElementById('btnNewGame').addEventListener('click', () => {
+      clearTimeout(aiTimer);
       renderSetupUI();
       document.getElementById('setupModal').classList.remove('hidden');
     });
-    document.getElementById('btnCloseSetup').addEventListener('click', () => document.getElementById('setupModal').classList.add('hidden'));
+    document.getElementById('btnCloseSetup').addEventListener('click', () => {if(activeGameConfig)config=cloneState(activeGameConfig);document.getElementById('setupModal').classList.add('hidden');syncUI();scheduleAI();});
 
     // Mobile card tap to inspect large-font God Power
     document.getElementById('cardP1').addEventListener('click', () => {
@@ -5158,6 +5196,13 @@
     state = newGameState();
     syncUI();
     requestAnimationFrame(renderLoop);
+    void import('./shared/cloud-panel.mjs?v=1').then(({createCloudPanel})=>{
+      cloudPanel=createCloudPanel({game:'santorini',title:'Santorini',saveKey:SAVE_KEY,historyKey:STORAGE_KEY_HIST,validateCheckpoint:validCheckpoint,isHome:setupOpen,onBlocked:()=>clearTimeout(aiTimer),onChange:type=>{
+        clearTimeout(aiTimer);matchHistory=[];try{matchHistory=JSON.parse(gameStorage().getItem(STORAGE_KEY_HIST)||'[]');}catch{}
+        if(type==='adopt'&&!setupOpen()){gameStarted=false;resumeSavedGame();if(gameStarted)return;}
+        gameStarted=false;historyStack=[];state=newGameState();document.getElementById('setupModal').classList.remove('hidden');document.getElementById('victoryModal').classList.add('hidden');document.getElementById('btnCloseSetup').classList.add('hidden');renderSetupUI();syncUI();
+      }});cloudPanel.refresh();
+    }).catch(()=>{});
   };
 })();
 </script>

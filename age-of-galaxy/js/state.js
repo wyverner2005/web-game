@@ -1,3 +1,6 @@
+let cloudStorage=null;
+export function setCloudStorage(storage){cloudStorage=storage;}
+function gameStorage(){return cloudStorage?.active?cloudStorage:localStorage;}
 import {
   SEAT_COLORS,
   FACTIONS,
@@ -199,7 +202,7 @@ export function createMatchState(setupConfig) {
 
 export function saveState(state) {
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    gameStorage().setItem(SAVE_KEY, JSON.stringify(state));
   } catch (_) {
     // Ignore storage quota / sandbox restrictions
   }
@@ -207,7 +210,7 @@ export function saveState(state) {
 
 export function loadState() {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = gameStorage().getItem(SAVE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || parsed.version !== 1 || !Array.isArray(parsed.players) || !Array.isArray(parsed.systems)) {
@@ -225,7 +228,7 @@ export function loadState() {
 
 export function clearSavedState() {
   try {
-    localStorage.removeItem(SAVE_KEY);
+    gameStorage().removeItem(SAVE_KEY);
   } catch (_) {
     // Ignore
   }
@@ -253,7 +256,7 @@ export const HISTORY_KEY = 'astral_frontier_history_v1';
 
 export function loadMatchHistory() {
   try {
-    const raw = localStorage.getItem(HISTORY_KEY);
+    const raw = gameStorage().getItem(HISTORY_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
@@ -290,7 +293,7 @@ export function recordMatchHistory(state) {
     };
     list.unshift(entry);
     if (list.length > 30) list.length = 30;
-    localStorage.setItem(HISTORY_KEY, JSON.stringify(list));
+    gameStorage().setItem(HISTORY_KEY, JSON.stringify(list));
   } catch (_) {
     // Ignore storage errors
   }
@@ -298,6 +301,6 @@ export function recordMatchHistory(state) {
 
 export function clearMatchHistory() {
   try {
-    localStorage.removeItem(HISTORY_KEY);
+    gameStorage().removeItem(HISTORY_KEY);
   } catch (_) {}
 }

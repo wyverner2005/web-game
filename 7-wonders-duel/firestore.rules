@@ -36,5 +36,19 @@ service cloud.firestore {
       allow get, list: if ownsAccount(uid);
       allow create: if ownsAccount(uid) && validResult();
     }
+    match /gameAccounts/{uid}/games/{game} {
+      function validGame() { return game in ['santorini', 'age-of-galaxy']; }
+      function validSave() {
+        let save = request.resource.data;
+        return save.keys().hasAll(['revision', 'raw', 'updatedAt'])
+          && save.keys().hasOnly(['revision', 'raw', 'updatedAt'])
+          && save.revision is int && save.raw is string && save.raw.size() <= 800000
+          && save.updatedAt == request.time;
+      }
+      allow get: if ownsAccount(uid) && validGame();
+      allow create: if ownsAccount(uid) && validGame() && validSave() && request.resource.data.revision == 1;
+      allow update: if ownsAccount(uid) && validGame() && validSave()
+        && request.resource.data.revision == resource.data.revision + 1;
+    }
   }
 }

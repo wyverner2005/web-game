@@ -17,6 +17,7 @@ import {
   annotateIconsHtml,
 } from './data.js?v=ideology-score-1';
 import {
+  setCloudStorage,
   defaultSetupConfig,
   createMatchState,
   saveState,
@@ -27,7 +28,7 @@ import {
   loadMatchHistory,
   recordMatchHistory,
   clearMatchHistory,
-} from './state.js?v=ideology-score-1';
+} from './state.js?v=cloud-sync-1';
 import {
   getFactionById,
   getActionVariants,
@@ -74,6 +75,8 @@ import {
 
 let setupConfig = defaultSetupConfig();
 let state = null;
+let cloudPanel=null;
+function cloudReady(){if(cloudPanel&&!cloudPanel.canPlay()){cloudPanel.warn();return false;}return true;}
 let prefs = loadPrefs();
 let aiTimer = null;
 let aiPausedByReveal = false;
@@ -254,6 +257,7 @@ function clearAITimer() {
 }
 
 function executeAndRefresh(action, confirmed=false) {
+  if(!cloudReady())return false;
   if(!confirmed && !state.players[action.playerIdx]?.isAI && ['colonize','upgrade','research','trade','retrieve','nominate'].includes(action.type)){
     const variants=getActionVariants(state,action);
     if(variants.length>1){renderDetailModal(document.getElementById('detail-modal'),{title:'選擇付款與派系能力',subtitle:'只支付你選擇的成本；未選的能力不會自動觸發',rows:[],actions:variants.map((a,i)=>({label:a.label,primary:i===0,run:()=>executeAndRefresh(a,true)})),onClose:closeModals});return true;}
@@ -314,6 +318,7 @@ function executeAndRefresh(action, confirmed=false) {
 
 function scheduleAIIfNeeded() {
   clearAITimer();
+  if(cloudPanel&&!cloudPanel.canPlay())return;
   if (!state || state.phase === 'finished' || state.pendingHandoffPlayerIdx !== null || aiPausedByReveal) return;
   const activeP = state.players[state.activePlayerIdx];
   if (!activeP || !activeP.isAI) return;
@@ -321,7 +326,7 @@ function scheduleAIIfNeeded() {
   const delay = prefs.fastAI ? 240 : 850;
   aiTimer = setTimeout(() => {
     aiTimer = null;
-    if (!state || state.phase === 'finished') return;
+    if (!state || state.phase === 'finished'||cloudPanel&&!cloudPanel.canPlay()) return;
     const p = state.players[state.activePlayerIdx];
     if (!p || !p.isAI) return;
     const action = chooseAIAction(state, p.seat);
@@ -1826,6 +1831,7 @@ function renderApp() {
   const saved = loadState();
     renderSetupScreen(root, setupConfig, saved, {
       onResume: () => {
+        if(!cloudReady())return;
         const s = loadState();
         if (s) {
           state = s;
@@ -1835,6 +1841,7 @@ function renderApp() {
         }
       },
       onDiscardSave: () => {
+        if(!cloudReady())return;
         clearSavedState();
         showToast('已清除本機存檔');
         renderApp();
@@ -1888,6 +1895,7 @@ function renderApp() {
       },
       onSeatDiff: (idx, diff) => { setupConfig.seats[idx].difficulty = diff; },
       onStart: () => {
+        if(!cloudReady())return;
         uiState.mulliganSelection = [];
         state = createMatchState(setupConfig);
         uiState.inspectedSeat = state.players.length > 1 ? 1 : 0;
@@ -1901,6 +1909,7 @@ function renderApp() {
         renderRulesCodexModal(document.getElementById('rules-modal'), closeModals);
       },
     });
+    const cloudHost=document.createElement('div');cloudHost.dataset.cloudHost='age-of-galaxy';root.prepend(cloudHost);cloudPanel?.refresh();
     return;
   }
 
@@ -2052,6 +2061,17 @@ function init() {
 
   renderApp();
   scheduleAIIfNeeded();
+  void import('../../shared/cloud-panel.mjs?v=1').then(({createCloudPanel})=>{
+    cloudPanel=createCloudPanel({game:'age-of-galaxy',title:'銀河開拓史',saveKey:'age_of_galaxy_official_save_v2',historyKey:'astral_frontier_history_v1',historyLimit:30,
+      validateCheckpoint:raw=>{try{const p=JSON.parse(raw);return p.version===1&&Array.isArray(p.players)&&p.players.length>=2&&Array.isArray(p.systems)&&Array.isArray(p.activeContracts);}catch{return false;}},
+      isHome:()=>!state,onBlocked:clearAITimer,onChange:type=>{
+        clearAITimer();closeModals();
+        if(type==='account')state=null;
+        else if(type==='adopt'&&state)state=loadState();
+        renderApp();scheduleAIIfNeeded();
+      }});
+    setCloudStorage(cloudPanel);cloudPanel.refresh();
+  }).catch(()=>{});
 }
 
 window.addEventListener('DOMContentLoaded', init);
