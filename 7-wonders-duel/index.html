@@ -110,6 +110,7 @@
     @media (max-width: 767px) {
       #resource-comparison, body.duel-setup #conflict-and-progress, body.duel-setup #hud-opponent,
       body.duel-setup #hud-player, body:not(.duel-setup) #duel-utility > a { display:none; }
+      body:not(.duel-setup) #duel-utility > button { padding-inline:.55rem; }
       .duel-desktop-hud { display:none; }
       .duel-mobile-hud {
         display:flex; align-items:center; justify-content:space-between; gap:.25rem; width:100%;
@@ -236,8 +237,6 @@
     body.mobile-expansion-open { overflow:hidden; }
     #center-stage { isolation:isolate; }
     .wide-tabletop #board-center { position:relative; }
-    .wide-tabletop #duel-board-controls:not(.hidden) { position:absolute; top:0; right:.55rem; z-index:2; }
-    .wide-tabletop #duel-discard-button { padding-block:.2rem; }
     .p-card-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; z-index: 0; }
     .card-nameplate {
       background: linear-gradient(180deg, rgba(246, 234, 208, 0.95) 0%, rgba(226, 206, 168, 0.96) 100%);
@@ -279,7 +278,6 @@
     .wide-tabletop #progress-tokens-strip { width: min(60%, 330px); margin-inline: auto; }
     .wide-tabletop #progress-tokens-strip .progress-token-button { width: min(100%, 38px); }
     .wide-tabletop #conflict-and-progress { gap: 4px; padding-block: 5px; }
-    .wide-tabletop #military-marker-note { font-size: .57rem; margin-top: 1px; }
     .wide-tabletop .war-track { --war-cell-height: 1.1rem; --war-pawn-size: 2rem; }
     .wide-tabletop #hud-opponent, .wide-tabletop #hud-player { padding-block: 2px; }
     .wide-tabletop .laurel-score { width: 1.62rem; height: 1.62rem; }
@@ -481,6 +479,7 @@
       <a class="elevated rounded-lg px-3 py-1.5" href="../7-wonders-duel-guide/#cards">卡圖圖鑑</a>
       <button id="btn-music" class="elevated rounded-lg px-3 py-1.5" type="button" aria-pressed="false">背景音樂</button>
       <button id="btn-fx" class="elevated rounded-lg px-3 py-1.5" type="button" aria-pressed="false">特效</button>
+      <button id="duel-discard-button" type="button" class="hidden elevated rounded-lg px-3 py-1.5" aria-haspopup="dialog">棄牌堆</button>
       <audio id="duel-music" src="battle-music.mp3" preload="none" loop></audio>
     </nav>
     <p id="age-starter-note" class="hidden mx-2.5 mt-1 text-xs" aria-live="polite"></p>
@@ -515,7 +514,6 @@
               <span class="font-bold text-emerald-400">我方攻勢 ⚔️</span>
             </div>
             <div id="military-track" class="war-track rounded-lg bg-black/30 border border-amber-500/25" role="group" aria-label="軍事軌"></div>
-            <p id="military-marker-note" class="text-[11px] mt-1" style="color:var(--text-muted)"></p>
           </div>
 
         </div>
@@ -529,7 +527,6 @@
         <div id="duel-board-controls" class="hidden flex flex-wrap items-center gap-1.5">
           <button id="mobile-pantheon-toggle" type="button" class="hidden elevated rounded-lg px-2 py-1.5 text-xs font-bold" aria-haspopup="dialog" aria-expanded="false">萬神殿</button>
           <button id="mobile-agora-toggle" type="button" class="hidden elevated rounded-lg px-2 py-1.5 text-xs font-bold" aria-haspopup="dialog" aria-expanded="false">市政廣場</button>
-          <button id="duel-discard-button" type="button" class="elevated rounded-lg px-2 py-1.5 text-xs font-bold" aria-haspopup="dialog">棄牌堆</button>
         </div>
 
         <div id="hud-opponent" class="panel rounded-xl px-2.5 py-2"></div>
@@ -4718,7 +4715,9 @@
       document.body.classList.toggle('wide-tabletop', wide);
       if (!playing || wide || !state.exp[openExpansion]) openExpansion = '';
 
-      document.getElementById('duel-board-controls').classList.toggle('hidden', !playing);
+      document.getElementById('duel-discard-button').classList.toggle('hidden', !playing);
+      const showExpansionControls = playing && !wide && (state.exp.pantheon || state.exp.agora);
+      document.getElementById('duel-board-controls').classList.toggle('hidden', !showExpansionControls);
       const overlay = document.getElementById('mobile-expansion-overlay');
       overlay.classList.toggle('hidden', !openExpansion);
       document.body.classList.toggle('mobile-expansion-open', Boolean(openExpansion));
@@ -4965,10 +4964,6 @@
       const military = state.military;
       document.getElementById('military-status-text').textContent = military === 0 ? '戰局均衡（0）'
         : military > 0 ? `我方領先 +${military} 格` : `對手領先 ${Math.abs(military)} 格`;
-      document.getElementById('military-marker-note').textContent = state.exp.agora
-        ? '衝突棋距中央第 3 格時可放影響力，第 6 格時移除敵方方塊並可移動己方方塊。每枚標記只用一次。'
-        : '衝突棋距中央第 3、6 格觸發標記，分別由被推進的那一方扣 2、5 金。每枚標記只用一次。';
-
       const strip = document.getElementById('progress-tokens-strip');
       strip.innerHTML = state.boardTokens.length
         ? state.boardTokens.map(token => progressTokenButton(token)).join('')
