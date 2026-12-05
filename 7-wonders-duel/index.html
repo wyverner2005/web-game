@@ -313,12 +313,12 @@
     #pantheon-home, #senate-home { display: contents; }
     .wide-tabletop #resource-comparison { display: none; }
     .wide-tabletop #progress-token-area { border: 0; padding-top: 0; }
-    .wide-tabletop #progress-tokens-strip { width: min(80%, 520px); margin-inline: auto; gap:10px; }
-    .wide-tabletop #progress-tokens-strip .progress-token-button { width: min(100%, 62px); }
+    .wide-tabletop #progress-tokens-strip { width: min(84%, 560px); margin-inline: auto; gap:10px; }
+    .wide-tabletop #progress-tokens-strip .progress-token-button { width: min(100%, 70px); }
     .wide-tabletop #conflict-and-progress { gap: 4px; padding-block: 5px; }
     .wide-tabletop .war-track { --war-cell-height: 1.1rem; --war-pawn-size: 2rem; }
     .wide-tabletop #hud-opponent, .wide-tabletop #hud-player { padding-block: 2px; }
-    .wide-tabletop .laurel-score { width: 1.62rem; height: 1.62rem; }
+    .wide-tabletop .laurel-score { width: 1.95rem; height: 1.95rem; }
     .wide-tabletop .hud-expansion-note { font-size: .56rem; margin: 0; white-space: nowrap; }
     .wide-tabletop #duel-activity:not(.hidden) {
       display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
@@ -349,7 +349,7 @@
     .wide-tabletop .senate-chamber > :last-child { grid-area: 1 / 2; }
     .wide-tabletop .senate-chamber > strong { font-size: .65rem; }
     .wide-tabletop .wide-summary-resources { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; text-align: center; }
-    .wide-tabletop .wide-summary-resources .resource-icon { --resource-size: 19px; }
+    .wide-tabletop .wide-summary-resources .resource-icon { --resource-size: 25px; }
     .wide-tabletop .wide-summary-resources small {
       display:block; width:max-content; max-width:100%; margin:2px auto 0; padding:1px 4px; border-radius:999px;
       border:1px solid rgba(251,191,36,.45); background:rgba(251,191,36,.16); color:#ffe08a;
@@ -369,7 +369,20 @@
     .wide-tabletop .wide-resource-amount.zero { color:var(--text-main); opacity:.82; }
     .wide-tabletop .wide-summary-extras { display:grid; gap:3px; margin-top:5px; padding-top:4px; border-top:1px solid var(--border-gold); font-size:.62rem; line-height:1.3; }
     .wide-tabletop .wide-summary-token-list { display:flex; align-items:center; gap:4px; flex-wrap:wrap; margin-top:2px; }
-    .wide-tabletop .wide-summary-token-list .progress-token-button { width:28px; }
+    .wide-tabletop .wide-summary-token-list .progress-token-button { width:36px; }
+    .wide-tabletop .wide-summary-owned { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+    .wide-tabletop .wide-summary-owned > section { min-width:0; }
+    .wide-tabletop .wide-summary-owned-title { margin:0 0 4px; font-size:.63rem; font-weight:800; line-height:1.35; }
+    .wide-tabletop .wide-summary-owned > section + section { padding-left:8px; border-left:1px solid var(--border-gold); }
+    .wide-tabletop .wide-summary-science-list { display:flex; align-items:center; flex-wrap:wrap; gap:5px; }
+    .wide-tabletop .wide-summary-science-button { display:inline-flex; align-items:center; gap:2px; min-height:36px; padding:0; border:0; background:transparent; color:var(--text-main); font-size:.68rem; font-weight:900; }
+    .wide-tabletop .wide-summary-science-button .duel-hud-icon { width:32px; height:32px; }
+    .wide-tabletop .wide-summary-science-button:focus-visible { outline:2px solid var(--gold); outline-offset:2px; border-radius:4px; }
+    .wide-tabletop .duel-hud-icon { width:1.65em; height:1.65em; }
+    .wide-tabletop .duel-hud-metric .resource-icon { --resource-size:1.55em; }
+    .wide-tabletop .resource-wild .resource-icon { --resource-size:1.4rem; }
+    .wide-tabletop .nav-btn > span:first-child { font-size:1.25rem; }
+    .wide-tabletop #btn-sound, .wide-tabletop #btn-theme { font-size:1.05rem; }
     .wide-tabletop .wide-summary-empty { color:var(--text-muted); }
     .wide-tabletop .wide-summary-expansion strong { margin-right:.25rem; }
     .wide-tabletop .wide-wonder-art { max-height: clamp(36px, 7.25dvh, 78px); }
@@ -5620,6 +5633,7 @@
         const items = Object.entries(RES_META);
         const fixed = getBrownGreyProd(pIdx);
         const side = pIdx === 0 ? 'own' : 'opponent';
+        const science = Object.entries(getScienceCounts(pIdx)).filter(([id]) => SCI_META[id]);
         summary.innerHTML = `<section class="panel rounded-xl p-2">
           <h2 class="text-xs font-bold truncate mb-1">${escapeHtml(p.name)} · 資源與買價</h2>
           <div class="wide-summary-resources">
@@ -5628,8 +5642,18 @@
           </div>
           ${getWildProducers(pIdx).map(ids => `<p class="resource-wild mt-1 text-[11px]">建造時自動配 1 份 ${ids.map(id => RES_META[id].icon).join('／')}</p>`).join('')}
           <div class="wide-summary-extras">
-            <div><strong>📜 已擁有發展標記（${p.tokens.length}）</strong></div>
-            ${p.tokens.length ? `<div class="wide-summary-token-list" role="group" aria-label="${escapeHtml(p.name)}已擁有的發展標記">${p.tokens.map(token => progressTokenButton(token)).join('')}</div>` : '<div class="wide-summary-empty">尚未獲得</div>'}
+            <div class="wide-summary-owned">
+              <section aria-label="${escapeHtml(p.name)}已擁有發展標記">
+                <h3 class="wide-summary-owned-title">已擁有發展標記（${p.tokens.length}）</h3>
+                ${p.tokens.length ? `<div class="wide-summary-token-list" role="group" aria-label="${escapeHtml(p.name)}已擁有的發展標記">${p.tokens.map(token => progressTokenButton(token)).join('')}</div>` : '<div class="wide-summary-empty">尚未獲得</div>'}
+              </section>
+              <section aria-label="${escapeHtml(p.name)}已擁有科技符號">
+                <h3 class="wide-summary-owned-title">已擁有科技符號（${science.length}/6）</h3>
+                <div class="wide-summary-science-list">
+                  ${science.map(([id, count]) => `<button type="button" class="wide-summary-science-button" data-player-intelligence="${pIdx}" aria-label="${SCI_META[id].name} ${count} 枚，查看對戰情報" title="${SCI_META[id].name} ×${count}">${duelHudIcon(id, SCI_META[id].name)}${count > 1 ? `<span>×${count}</span>` : ''}</button>`).join('') || '<span class="wide-summary-empty">尚未獲得</span>'}
+                </div>
+              </section>
+            </div>
             ${state.exp.pantheon ? `<div class="wide-summary-expansion"><strong>⚡萬神殿</strong><span>神話 ${p.mythTokens.map(id => MYTH_META[id]).filter(Boolean).map(myth => `${myth.icon}${myth.name}`).join('、') || '—'} · 祭品 ${p.offerings.map(value => `−${value}金`).join('、') || '無'}${p.astarteCoins ? ` · 保護金 ${p.astarteCoins}` : ''}${p.nisabaScience ? ` · 蛇標記 ${SCI_META[p.nisabaScience]?.name || p.nisabaScience}` : ''}</span></div>` : ''}
             ${state.exp.agora ? `<div class="wide-summary-expansion"><strong>🏛️市政廣場</strong><span>控制議院 ${getControlledChambersCount(pIdx)}/${hasLeaderPassive(pIdx, 'senateFive') ? 5 : 6} · 剩餘影響力 ${12 - getInfluenceTotal(pIdx)}</span></div>` : ''}
           </div>
