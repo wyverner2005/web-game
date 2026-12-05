@@ -64,7 +64,7 @@ import {
   renderLogList,
   renderResourcePills,
   renderLiveStandingsTable,
-} from './ui.js?v=compact-compass-1';
+} from './ui.js?v=legal-compass-1';
 
 let setupConfig = defaultSetupConfig();
 let state = null;
@@ -144,7 +144,8 @@ function returnToActionCompass() {
 
 function returnToTop() {
   closeModals();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  const phases = document.getElementById('phase-stepper');
+  (phases || document.getElementById('player-hud-card'))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function showToast(msg) {
@@ -1267,12 +1268,14 @@ function openFactionGalleryModal(scope, seatIdx, navigation = {}) {
   const p = state.players[seatIdx];
   if (!p) return;
   const activeP = state.players[state.activePlayerIdx];
-  const isHumanTurn = !activeP.isAI && state.pendingHandoffPlayerIdx === null && activeP.seat === seatIdx && (state.phase === 'action' || state.phase === 'production');
+  const isHumanTurn = !activeP.isAI && state.pendingHandoffPlayerIdx === null && activeP.seat === seatIdx && (state.phase === 'action' || state.phase === 'production') && (!state.pendingChoice || state.pendingChoice.type === 'afterAction');
   const ownCards = !p.isAI;
   const onBack = navigation.onBack || (() => handleDockOpen(ownCards ? 'mycards' : 'opponents'));
   const backLabel = navigation.backLabel || (ownCards ? '返回角色選單' : '返回敵方人物');
-  const ids = scope === 'hand' ? p.hand : p.alliance;
-  const title = scope === 'hand' ? `${p.name} · 私人手牌全部能力（${ids.length} 張）` : `${p.name} · 已入盟陣營全部能力（${ids.length}/3）`;
+  if (scope === 'all' && (p.isAI || seatIdx !== state.activePlayerIdx || state.pendingHandoffPlayerIdx !== null)) return;
+  const ids = scope === 'all' ? [...p.alliance,...p.hand] : scope === 'hand' ? p.hand : p.alliance;
+  const abilityActions = scope === 'all' && isHumanTurn ? getFreeFactionActions(state,p.seat) : [];
+  const title = scope === 'all' ? `${p.name} · 全部角色能力（${ids.length} 張）` : scope === 'hand' ? `${p.name} · 私人手牌全部能力（${ids.length} 張）` : `${p.name} · 已入盟陣營全部能力（${ids.length}/3）`;
   const modalEl = document.getElementById('detail-modal');
   modalEl.classList.remove('hidden');
 
@@ -1280,20 +1283,22 @@ function openFactionGalleryModal(scope, seatIdx, navigation = {}) {
     <div class="modal-card aog-large-modal selectable-text" role="dialog" aria-modal="true" aria-label="${escapeGalleryHtml(title)}">
       <div class="aog-modal-header flex items-center justify-between gap-2 pb-2.5 border-b border-slate-700/70 shrink-0">
         <div>
-          <div class="text-[11px] font-bold text-cyan-300">${scope === 'hand' ? '免逐張點擊 · 一次檢視所有手牌能力' : '免逐張點擊 · 一次檢視全部聯盟能力'}</div>
+          <div class="text-[11px] font-bold text-cyan-300">${scope === 'all' ? '聯盟與手牌能力 · 只提供目前可執行的操作' : scope === 'hand' ? '免逐張點擊 · 一次檢視所有手牌能力' : '免逐張點擊 · 一次檢視全部聯盟能力'}</div>
           <h3 class="text-base font-black text-white m-0">${escapeGalleryHtml(title)}</h3>
         </div>
         <button data-modal-back id="btn-back-gallery" type="button" class="btn-secondary rounded-lg px-3 py-1.5 text-xs">↩ ${escapeGalleryHtml(backLabel)}</button>
         <button id="btn-close-gallery" type="button" class="btn-secondary rounded-lg px-3 py-1.5 text-xs font-black">✕ 關閉</button>
       </div>
       <div class="aog-modal-scroll pt-3 faction-gallery-grid">
+        ${abilityActions.map((a,i)=>`<button type="button" data-gallery-ability="${i}" class="btn-cyan rounded-xl px-3 py-2">${escapeGalleryHtml(a.label)}</button>`).join('')}
         ${ids.length ? ids.map((fid, idx) => {
+          const cardScope = p.hand.includes(fid) ? 'hand' : 'alliance';
           const f = getFactionById(fid);
           const ideo = IDEOLOGIES[f.ideology];
           const pt = PLANET_TYPES[f.planet];
-          const recChk = (scope === 'hand' && isHumanTurn) ? checkPlayFaction(state, p.seat, fid, 'recruit') : { ok: false };
-          const supChk = (scope === 'hand' && isHumanTurn) ? checkPlayFaction(state, p.seat, fid, 'support') : { ok: false };
-          const ideoChk = (scope === 'hand' && isHumanTurn) ? checkPlayFaction(state, p.seat, fid, 'ideology') : { ok: false };
+          const recChk = (cardScope === 'hand' && isHumanTurn) ? checkPlayFaction(state, p.seat, fid, 'recruit') : { ok: false };
+          const supChk = (cardScope === 'hand' && isHumanTurn) ? checkPlayFaction(state, p.seat, fid, 'support') : { ok: false };
+          const ideoChk = (cardScope === 'hand' && isHumanTurn) ? checkPlayFaction(state, p.seat, fid, 'ideology') : { ok: false };
           return `
             <div class="faction-gallery-card">
               <div class="flex items-center gap-2.5">
@@ -1301,7 +1306,7 @@ function openFactionGalleryModal(scope, seatIdx, navigation = {}) {
                 <div class="min-w-0 flex-1">
                   <div class="flex items-center gap-1.5">
                     <span class="text-sm font-black text-white truncate">${escapeGalleryHtml(f.name)}</span>
-                    ${scope === 'alliance' && idx === 0 ? '<span class="px-1.5 py-0.5 rounded bg-amber-400/25 text-amber-200 text-[10px] font-black">首席</span>' : ''}
+                    ${cardScope === 'alliance' && idx === 0 ? '<span class="px-1.5 py-0.5 rounded bg-amber-400/25 text-amber-200 text-[10px] font-black">首席</span>' : ''}
                   </div>
                   <div class="flex flex-wrap items-center gap-1.5 mt-1">
                     <span class="text-xs font-bold text-cyan-200">${ideologyImgHtml(f.ideology, 15)} ${ideo.name}</span>
@@ -1316,7 +1321,7 @@ function openFactionGalleryModal(scope, seatIdx, navigation = {}) {
         <div><span class="text-purple-300 font-black">意識形態計分：</span><span class="text-slate-300">${escapeGalleryHtml(ideo.scoringText)}</span></div>
                 <div><span class="text-emerald-300 font-black">一次性支援：</span>${formatBundleHtml(f.support)}</div>
               </div>
-              ${scope === 'hand' && isHumanTurn ? (() => {
+              ${cardScope === 'hand' && isHumanTurn ? (() => {
                 // Find reachable open planets matching this card's planet adaptation
                 const adaptTargets = [];
                 if (state.phase === 'action' && p.ap > 0) {
@@ -1358,10 +1363,11 @@ function openFactionGalleryModal(scope, seatIdx, navigation = {}) {
   modalEl.querySelector('#btn-back-gallery-footer')?.addEventListener('click', onBack);
   modalEl.querySelectorAll('[data-gallery-faction]').forEach(btn => btn.addEventListener('click', () => {
     const backToGallery = captureModalReturn(() => openFactionGalleryModal(scope, seatIdx, navigation));
-    openFactionModal(scope === 'hand' ? 'hand' : 'alliance', seatIdx, btn.dataset.galleryFaction, { onBack: backToGallery, backLabel: '返回全部能力' });
+    openFactionModal(p.hand.includes(btn.dataset.galleryFaction) ? 'hand' : 'alliance', seatIdx, btn.dataset.galleryFaction, { onBack: backToGallery, backLabel: '返回全部能力' });
   }));
   modalEl.querySelector('#btn-close-gallery')?.addEventListener('click', closeModals);
   modalEl.addEventListener('click', e => { if (e.target === modalEl) closeModals(); }, { once: true });
+  modalEl.querySelectorAll('[data-gallery-ability]').forEach(btn=>btn.addEventListener('click',()=>executeAndRefresh(abilityActions[Number(btn.dataset.galleryAbility)])));
   modalEl.querySelectorAll('[data-gal-act]').forEach(btn => {
     btn.addEventListener('click', () => {
       const [mode, fid] = btn.dataset.galAct.split(':');
@@ -1720,19 +1726,29 @@ function openOfficialChoices() {
   if (!state) return;
   const p = state.players[state.activePlayerIdx];
   const canAct = !p.isAI && state.pendingHandoffPlayerIdx === null;
-  const choices = canAct ? (state.pendingChoice ? getPendingFactionActions(state,p.seat) : getFreeFactionActions(state,p.seat)) : [];
-  const status = !canAct ? '目前為其他玩家的回合，可查看行動九宮格。'
-    : state.pendingChoice?.type === 'afterAction' ? '主要行動已完成，可使用自由行動，或結束此回合。'
-    : state.pendingChoice ? '請先完成角色觸發效果；查看九宮格不會略過待選效果。'
-    : state.phase === 'action' ? '自由行動不消耗 AP。也可前往九宮格選擇主要行動。'
-    : '目前階段尚未開放主要行動，可隨時查看九宮格。';
+  const pending = state.pendingChoice;
+  const choices = canAct ? (pending ? getPendingFactionActions(state,p.seat) : getFreeFactionActions(state,p.seat)) : [];
+  const canMainAction = canAct && state.phase === 'action' && !pending && p.ap > 0;
+  const actions = [];
+  if (canMainAction) actions.push({label:'🎯 前往行動九宮格',primary:true,run:()=>handleDockOpen('actions')});
+  if (canAct && !pending) {
+    const confirmations = {
+      production: ['確認生產完成，進入行動階段', 'confirm_production'],
+      war_summary: ['確認戰爭結算', 'confirm_war'],
+      galactic_summary: ['確認星際結算', 'confirm_galactic']
+    };
+    const next = confirmations[state.phase];
+    if (next) actions.push({label:next[0],primary:true,run:()=>executeAndRefresh({type:next[1],playerIdx:p.seat})});
+  }
+  if (canAct && state.phase === 'action' && (!pending || pending.type === 'afterAction') && (p.hand.length || p.alliance.length)) {
+    actions.push({label:'🃏 使用角色能力',run:()=>openFactionGalleryModal('all',p.seat,{onBack:openOfficialChoices,backLabel:'返回行動羅盤'})});
+  }
+  actions.push(...choices.map(a=>({label:a.label||a.type,primary:a.type==='skip_faction_choice',run:()=>executeAndRefresh(a)})));
+  const status = pending?.type === 'afterAction' ? '主要行動已完成，只列出可執行的自由行動與結束回合。'
+    : pending ? '請完成目前角色觸發效果。'
+    : actions.length ? '依目前階段、行動點與資源顯示可執行的選項。' : '目前沒有可執行的行動。';
   renderDetailModal(document.getElementById('detail-modal'), {
-    title: '🧭 行動羅盤', subtitle: status, rows: [],
-    actions: [
-      { label: '🎯 前往行動九宮格', primary: true, run: () => handleDockOpen('actions') },
-      ...choices.map(a => ({ label: a.label || a.type, primary: a.type === 'skip_faction_choice', run: () => executeAndRefresh(a) }))
-    ],
-    onClose: closeModals
+    title:'🧭 行動羅盤', subtitle:status, rows:[], actions, onClose:closeModals
   });
 }
 

@@ -855,7 +855,7 @@ export function renderGameBoard(container, state, uiState, handlers) {
     : state.phase === 'galactic_summary' ? 3 : -1;
 
   const phaseStepperHtml = state.phase !== 'draft' ? `
-    <div class="phase-stepper" aria-label="紀元四大階段">
+    <div id="phase-stepper" class="phase-stepper" aria-label="紀元四大階段">
       <div class="phase-step ${phaseStepIdx === 0 ? 'is-active' : ''}">① 生產階段</div>
       <div class="phase-step ${phaseStepIdx === 1 ? 'is-active' : ''}">② 行動階段</div>
       <div class="phase-step is-war ${phaseStepIdx === 2 ? 'is-active' : ''}">③ 戰爭階段</div>
