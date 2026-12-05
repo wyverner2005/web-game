@@ -66,10 +66,11 @@ import {
   renderGalaxyZoomHtml,
   renderPlanetStatusHtml,
   renderPlanetControlOverviewHtml,
+  getEnemyActivityRows,
   renderLogList,
   renderResourcePills,
   renderLiveStandingsTable,
-} from './ui.js?v=enemy-planets-1';
+} from './ui.js?v=desktop-activity-1';
 
 let setupConfig = defaultSetupConfig();
 let state = null;
@@ -1480,31 +1481,14 @@ function handleDockOpen(kind) {
   }
   if (kind === 'opponents') {
     const others = state.players.filter(p => p.seat !== viewerIdx);
-    const html = others.map(op => `
-      <div class="rounded-xl bg-slate-900/90 border border-slate-700 p-2.5 mb-2">
-        <div class="flex items-center justify-between gap-2 mb-1.5">
-          <span class="font-black text-white text-sm inline-flex items-center gap-1.5">
-            <span class="seat-dot" style="background:${op.colorHex};color:${op.colorHex}"></span>${op.name}
-          </span>
-          <span class="text-xs font-bold text-amber-300">AP ${op.ap} · 手牌 ${op.hand.length} 張</span>
-        </div>
-        ${renderResourcePills(op, true)}
-        <div class="mt-2">${renderPlayerFactionsBlock(state, op, false, false)}</div>
-
-      </div>
-    `).join('');
     renderDetailModal(document.getElementById('detail-modal'), {
       title: '👥 敵方動態',
       subtitle: `其他 ${others.length} 位玩家之資源、聯盟與科技`,
-      rows: [
-        { label:'本紀元敵方動態', html:state.log.filter(l=>l.round===state.round&&others.some(p=>p.name===l.actor)).slice(0,12).map(l=>`<p><strong>${escapeGalleryHtml(l.actor)}</strong>：${annotateIconsHtml(l.text)}</p>`).join('')||'本紀元尚無敵方行動。' },
-        { label:'敵我星球控制', html:renderPlanetControlOverviewHtml(state,viewerIdx) },
-        { label:'戰力預覽', html:getWarRanking(state).map((r,i)=>`<p>#${i+1} ${escapeGalleryHtml(r.name)} · ${iconImgHtml('fleet',15,'艦隊')} ${r.fleet} · ${iconImgHtml('power',15,'軍力')} ${r.power}</p>`).join('') },
-        { label:'對手已公開的角色與資源',html }
-      ],
+      rows: getEnemyActivityRows(state,viewerIdx),
       actions: [{label:'⚔️ 戰爭規則與戰力詳解',run:openWarPreviewModal}],
       onClose: closeModals,
     });
+    document.querySelectorAll('#detail-modal [data-open-tech-modal]').forEach(btn=>btn.addEventListener('click',()=>openTechTreeModal(Number(btn.dataset.openTechModal))));
     document.querySelectorAll('#detail-modal [data-control-planet]').forEach(btn=>btn.addEventListener('click',()=>{
       const [si,pi]=btn.dataset.controlPlanet.split(':').map(Number);
       openPlanetModal(si,pi,{onBack:captureModalReturn(()=>handleDockOpen('opponents')),backLabel:'返回敵方動態'});
@@ -1808,6 +1792,8 @@ function syncCompassHeight() {
   if (!hud) return;
   const update = () => {
     const style = document.documentElement.style;
+    const header=document.querySelector('header.app-header');
+    if(header)style.setProperty('--app-header-height',`${Math.ceil(header.getBoundingClientRect().height)}px`);
     style.setProperty('--compass-height', `${Math.ceil(hud.getBoundingClientRect().height) + 12}px`);
     const prestige = hud.querySelector('[data-inspect-resource="prestige"]');
     if (prestige) {
@@ -1820,6 +1806,8 @@ function syncCompassHeight() {
   if (typeof ResizeObserver === 'function') {
     compassSizeObserver = new ResizeObserver(update);
     compassSizeObserver.observe(hud);
+    const header=document.querySelector('header.app-header');
+    if(header)compassSizeObserver.observe(header);
   }
 }
 

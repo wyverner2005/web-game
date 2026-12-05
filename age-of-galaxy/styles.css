@@ -1836,3 +1836,16 @@ body:not(.layout-wide) #phase-stepper { scroll-margin-top: var(--compass-height,
 @media(max-width:640px){ .galaxy-zoom-navigation { font-size:.72rem; }.galaxy-zoom-system .system-card{height:320px;}#section-galaxy-map>div:first-child{flex-wrap:wrap;} }
 
 .galaxy-zoom-strip::after { content:''; flex:0 0 max(0px,calc(100% - 476px)); }
+
+/* Preserve document scrolling: column navigation must never trap the header above a locked viewport. */
+body.layout-wide.in-match { height:auto; min-height:100dvh; overflow-y:auto; overflow-x:clip; }
+body.layout-wide.in-match #app-shell { height:auto; min-height:100dvh; overflow:visible; }
+body.layout-wide.in-match .app-container { height:auto; overflow:visible; }
+body.layout-wide.in-match #main-content { height:auto; min-height:0; }
+body.layout-wide.in-match .game-grid { height:auto; overflow:visible; align-items:start; }
+body.layout-wide.in-match .game-grid > main { height:auto; max-height:none; overflow:visible; overscroll-behavior:auto; }
+body.layout-wide.in-match .game-grid > aside { position:sticky; top:calc(var(--app-header-height,64px) + 8px); height:auto; max-height:calc(100dvh - var(--app-header-height,64px) - 16px); overflow-y:auto; overscroll-behavior:auto; }
+body.layout-wide.in-match .app-header { position:sticky; top:0; flex-shrink:0; }
+body.layout-wide #section-galaxy-map { scroll-margin-top:calc(var(--app-header-height,64px) + 12px); }
+.enemy-activity-section { margin:0 0 .75rem; padding:.6rem; border:1px solid #334155; border-radius:10px; background:#080d18; overflow-wrap:anywhere; }
+#desktop-enemy-activity .galaxy-planet-detail { font-size:.75rem; padding:.5rem; }

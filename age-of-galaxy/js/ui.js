@@ -234,6 +234,22 @@ export function renderPlanetStatusHtml(state, pl, viewerIdx) {
   return `<span class="planet-owner-line">${piece}<span class="seat-dot" style="background:${color};color:${color}"></span><strong>${side} · ${esc(owner.name)}</strong> · ${type}</span><span class="planet-protection ${isProtected(state,pl)?'is-protected':'is-exposed'}">${isProtected(state,pl)?'🛡':'⚠'} ${esc(protection)}</span>`;
 }
 
+export function getEnemyActivityRows(state,viewerIdx) {
+  const others=state.players.filter(p=>p.seat!==viewerIdx);
+  const publicPlayers=others.map(p=>`<div class="rounded-xl bg-slate-900/90 border border-slate-700 p-2.5 mb-2">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-2"><strong class="inline-flex items-center gap-1.5"><span class="seat-dot" style="background:${esc(p.colorHex)};color:${esc(p.colorHex)}"></span>${esc(p.name)}</strong><span class="text-xs text-amber-300">AP ${p.ap} · 手牌 ${p.hand.length} 張</span></div>
+    ${renderResourcePills(p,true)}
+    <div class="mt-2">${renderPlayerFactionsBlock(state,p,false,false)}</div>
+    <div class="mt-2 border-t border-slate-700 pt-2"><strong class="text-xs text-emerald-300">已研發科技（${p.techs.length}）</strong><p class="text-xs text-slate-300 mt-1">${p.techs.map(id=>esc(getTechById(id)?.name||id)).join('、')||'尚未研發科技。'}</p><button type="button" data-open-tech-modal="${p.seat}" class="btn-secondary rounded-lg px-2 py-1.5 mt-1 text-xs">⬡ 查看科技圖</button></div>
+  </div>`).join('');
+  return [
+    {label:'本紀元敵方動態',html:state.log.filter(l=>l.round===state.round&&others.some(p=>p.name===l.actor)).slice(0,12).map(l=>`<p class="mb-2"><strong>${esc(l.actor)}</strong>：${annotateIconsHtml(l.text)}</p>`).join('')||'本紀元尚無敵方行動。'},
+    {label:'敵我星球控制',html:renderPlanetControlOverviewHtml(state,viewerIdx)},
+    {label:'戰力預覽',html:getWarRanking(state).map((p,i)=>`<p class="mb-1">#${i+1} ${esc(p.name)} · ${iconImgHtml('fleet',15,'艦隊')} ${p.fleet} · ${iconImgHtml('power',15,'軍力')} ${p.power}</p>`).join('')},
+    {label:'對手已公開的角色、資源與科技',html:publicPlayers}
+  ];
+}
+
 export function renderPlanetControlOverviewHtml(state, viewerIdx) {
   return state.players.map(player=>{
     const planets=state.systems.filter(sys=>sys.revealed).flatMap(sys=>sys.planets.map((pl,pi)=>({sys,pl,pi}))).filter(({pl})=>(pl.conqueredBy ?? pl.owner)===player.seat);
@@ -1068,48 +1084,10 @@ export function renderGameBoard(container, state, uiState, handlers) {
             `;
           })()}
         </section>
-        <section class="panel rounded-xl p-3">
-          <div class="flex items-center justify-between mb-2">
-            <h3 class="text-xs font-extrabold text-sky-300 m-0">玩家公開資訊切換</h3>
-            <span class="text-[11px] text-slate-400">${state.players.length} 人對局</span>
-          </div>
-          <div class="flex flex-wrap gap-1 mb-2.5">
-            ${state.players.map(p => `
-              <button type="button" data-inspect-seat="${p.seat}"
-                class="px-2 py-1 rounded-lg text-[11px] font-extrabold border transition flex items-center gap-1 ${inspectSeat === p.seat ? 'bg-indigo-800/90 border-amber-400 text-white' : 'bg-slate-900/80 border-slate-700 text-slate-300'}">
-                <span class="seat-dot" style="width:0.5rem;height:0.5rem;background:${p.colorHex};color:${p.colorHex}"></span>
-                <span>${esc(p.name.slice(0, 6))}</span>
-                ${p.seat === state.activePlayerIdx ? '<span class="text-cyan-300">●</span>' : ''}
-              </button>
-            `).join('')}
-          </div>
-          <div class="rounded-lg bg-slate-950/75 border border-slate-700/70 p-2.5">
-            <div class="flex items-center justify-between gap-2 mb-1.5">
-              <div class="flex items-center gap-1.5 min-w-0">
-                <span class="seat-dot" style="background:${inspectedP.colorHex};color:${inspectedP.colorHex}"></span>
-                <span class="text-xs font-black text-white truncate">${esc(inspectedP.name)}</span>
-                ${inspectedP.isAI ? `<span class="text-[10px] px-1.5 rounded bg-amber-400/20 text-amber-200 font-bold">AI·${AI_DIFFICULTIES[inspectedP.difficulty].name}</span>` : '<span class="text-[10px] px-1.5 rounded bg-cyan-400/20 text-cyan-200 font-bold">真人</span>'}
-              </div>
-              <span class="text-[11px] font-bold text-amber-300">AP ${inspectedP.ap}/3</span>
-            </div>
-            ${renderResourcePills(inspectedP, true)}
-            <div class="mt-2 pt-2 border-t border-slate-800">
-              <div class="flex items-center justify-between gap-1 mb-1">
-                <span class="text-[11px] font-bold text-slate-400">聯盟陣營（${inspectedP.alliance.length}/3） · 手牌 ${inspectedP.hand.length}</span>
-                ${inspectedP.alliance.length ? `<button type="button" data-open-faction-gallery="alliance:${inspectedP.seat}" class="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-400/60 text-[10px] font-black text-amber-200 hover:bg-amber-400/35">🔍 一次看全部</button>` : ''}
-              </div>
-              <div class="flex flex-wrap gap-1">
-                ${inspectedP.alliance.map(fid => {
-                  const f = getFactionById(fid);
-                  return `<button type="button" data-inspect-faction="alliance:${inspectedP.seat}:${fid}" class="text-[11px] px-2 py-0.5 rounded bg-indigo-950 border border-indigo-400/40 text-indigo-100 font-bold">${esc(f.name)}</button>`;
-                }).join('') || '<span class="text-[11px] text-slate-500">尚未入盟</span>'}
-              </div>
-              <button type="button" data-open-tech-modal="${inspectedP.seat}" class="mt-2 w-full rounded-lg bg-slate-900/80 hover:bg-slate-800/90 border border-emerald-500/45 px-2.5 py-1.5 flex items-center justify-between text-[11px] font-bold text-emerald-300 cursor-pointer transition">
-                <span>⬡ 已研發科技（${inspectedP.techs.length}/9）</span>
-                <span class="text-[10.5px] text-sky-300">🔍 放大九宮格</span>
-              </button>
-            </div>
-          </div>
+        <section id="desktop-enemy-activity" class="panel rounded-xl p-2.5" aria-label="敵方動態側欄">
+          <div class="flex items-center justify-between gap-2 mb-2"><h3 class="text-sm font-black text-cyan-200">👥 敵方動態</h3><button type="button" data-dock-open="opponents" class="btn-secondary rounded-lg px-2 py-1 text-xs">🔍 放大</button></div>
+          ${getEnemyActivityRows(state,viewerIdx).map(row=>`<section class="enemy-activity-section"><h4 class="text-xs font-black text-amber-200 mb-2">${esc(row.label)}</h4><div class="text-xs text-slate-200 leading-relaxed">${row.html}</div></section>`).join('')}
+          <button type="button" data-open-war-modal class="btn-secondary w-full rounded-lg px-3 py-2 text-xs">⚔️ 戰爭規則與戰力詳解</button>
         </section>
 
         <details open class="panel rounded-xl p-2.5">
@@ -1161,6 +1139,7 @@ export function renderGameBoard(container, state, uiState, handlers) {
   container.querySelectorAll('[data-inspect-seat]').forEach(btn => {
     btn.addEventListener('click', () => handlers.onInspectSeat(Number(btn.dataset.inspectSeat)));
   });
+  container.querySelectorAll('[data-control-planet]').forEach(btn=>btn.addEventListener('click',()=>{const [si,pi]=btn.dataset.controlPlanet.split(':').map(Number);handlers.onInspectPlanet(si,pi);}));
   container.querySelectorAll('[data-inspect-planet]').forEach(btn => {
     btn.addEventListener('click', () => {
       const [s, p] = btn.dataset.inspectPlanet.split(':').map(Number);

@@ -258,3 +258,14 @@ globalThis.window={innerWidth:1366,matchMedia:()=>({matches:false})};
 board.querySelectorAll('[data-inspect-planet]')[0].click();assert.deepEqual(taps.pop(),['planet',0,0]);
 delete globalThis.window;
 console.log('PASS: phone/tablet direct map taps, unknown systems, swipe suppression and desktop planet details');
+
+// Desktop and mobile share the exact public enemy sections; desktop controls stay interactive.
+scope.match.players[1].techs=['aegis_citadel'];
+scope.handlers=new Proxy({}, {get:(_,name)=>name==='onInspectPlanet'?(si,pi)=>taps.push(['planet',si,pi]):()=>{}});
+run('renderGameBoard(board,state,uiState,handlers)');
+assert(board.querySelector('#desktop-enemy-activity'));
+for(const row of run('getEnemyActivityRows(state,0)')) assert(board.innerHTML.includes(row.html),'desktop sidebar shares mobile content');
+assert(board.innerHTML.includes('行星護盾'));
+assert(!board.innerHTML.includes('HIDDEN_SECRET'));
+board.querySelectorAll('[data-control-planet]')[0].click();assert.deepEqual(taps.pop(),['planet',0,0]);
+console.log('PASS: shared desktop/mobile enemy sections, researched technology, public privacy and sidebar planet inspection');
