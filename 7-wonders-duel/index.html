@@ -77,8 +77,14 @@
     .resource-comparison .opponent th[scope="row"] { color: #fda4af; }
     body.theme-parchment .resource-comparison .own th[scope="row"] { color: #065f46; }
     body.theme-parchment .resource-comparison .opponent th[scope="row"] { color: #9f1239; }
-    .resource-comparison .zero { opacity: 0.56; }
+    .resource-comparison .zero { opacity: 0.78; }
     .resource-comparison .treasury { color: #ffdb85; border-left: 1px solid var(--border-gold); }
+    .resource-comparison td.resource-value { font-size:1.3rem; font-weight:950; line-height:1.05; }
+    .resource-comparison td.resource-value.has-output { color:#a7f3d0; text-shadow:0 0 8px rgba(16,185,129,.26); }
+    .resource-comparison .opponent td.resource-value.has-output { color:#fda4af; text-shadow:0 0 8px rgba(244,63,94,.22); }
+    body.theme-parchment .resource-comparison .own td.resource-value.has-output { color:#065f46; }
+    body.theme-parchment .resource-comparison .opponent td.resource-value.has-output { color:#9f1239; }
+    .resource-comparison td.treasury { font-size:1.42rem; font-weight:950; text-shadow:0 0 9px rgba(251,191,36,.35); }
     body.theme-parchment .resource-comparison .treasury { color: #804000; }
     @media (max-width: 370px) {
       .resource-comparison thead th:first-child { width: 2.65rem; }
@@ -89,6 +95,10 @@
     .resource-wild small { font-size: 0.7rem; padding-inline: 0.3rem; }
     .resource-wild .resource-icon { --resource-size: 1.05rem; }
     .city-resources .resource-icon { --resource-size: 1.4rem; }
+    .city-resources .resource-quantity { display:inline-block; min-width:1.3em; margin-left:.1rem; font-size:1.05rem; line-height:1; font-weight:950; font-variant-numeric:tabular-nums; }
+    .city-resources .resource-quantity.has-output { color:#6ee7b7; }
+    .city-resources .resource-quantity.zero { opacity:.82; }
+    body.theme-parchment .city-resources .resource-quantity.has-output { color:#065f46; }
     .leader-thumb { position:absolute; inset:0; background:url('leader-thumbnails.webp') var(--thumb-x) var(--thumb-y) / 800% 800% no-repeat; }
     .duel-hud-icon {
       display:inline-block; flex:none; width:1.3em; height:1.3em; border-radius:.18em;
@@ -96,6 +106,7 @@
     }
     .duel-mobile-hud { display:none; }
     .duel-hud-metric { display:inline-flex; align-items:center; gap:.14em; white-space:nowrap; }
+    .money-metric { padding:.06em .28em; border:1px solid rgba(251,191,36,.58); border-radius:.42em; background:linear-gradient(135deg,rgba(251,191,36,.22),rgba(120,53,15,.18)); color:#ffe08a; font-size:1.08em; line-height:1.18; font-variant-numeric:tabular-nums; text-shadow:0 1px 2px #000b; box-shadow:inset 0 1px #fff2; }
     .duel-intelligence { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.45rem; }
     .duel-intelligence-icon { font-size:1.2rem; }
     .duel-intelligence .exp-mine { color:#6ee7b7; }
@@ -105,6 +116,8 @@
     #resource-modal-comparison table { border-spacing:0; }
     #resource-modal-comparison caption { margin-bottom:.1rem; }
     #resource-modal-comparison tbody th, #resource-modal-comparison td { padding:.06rem; font-size:.82rem; }
+    #resource-modal-comparison td.resource-value { font-size:1rem; font-weight:950; }
+    #resource-modal-comparison td.treasury { font-size:1.12rem; }
     #resource-modal-comparison thead .resource-icon { --resource-size:1.1rem; }
     .mobile-resources { display: none; }
     @media (max-width: 767px) {
@@ -128,7 +141,9 @@
       .mobile-resources .opponent { color: #fda4af; }
       body.theme-parchment .mobile-resources .own { color: #065f46; }
       body.theme-parchment .mobile-resources .opponent { color: #9f1239; }
-      .mobile-resources .zero { opacity: 0.56; }
+      .mobile-resources .zero { opacity: 0.78; }
+      .mobile-resources .resource-amount { font-size:.95rem; font-weight:950; line-height:1; font-variant-numeric:tabular-nums; }
+      .mobile-resources .resource-amount:not(.zero) { text-shadow:0 0 7px currentColor; }
       .mobile-resource-rail {
         position: absolute; z-index: 65; top: 0; right: 0; width: 52px;
         padding: 2px 1px; display: grid; grid-template-rows: 16px repeat(6, 20px);
@@ -141,11 +156,13 @@
         display: grid; grid-template-columns: 14px repeat(2, minmax(0, 1fr)); align-items: center;
       }
       .mobile-resource-strip .mobile-resource-line {
-        display: grid; grid-template-rows: 16px repeat(2, 15px); align-items: center;
+        display: grid; grid-template-rows: 16px repeat(2, 18px); align-items: center;
       }
       .mobile-resource-head { font-size: 10px; }
       .mobile-resource-rail .mobile-treasury { font-size: 10px; border-top: 1px solid var(--border-gold); }
-      .mobile-resource-strip .mobile-treasury { border-left: 1px solid var(--border-gold); }
+      .mobile-resource-strip .mobile-treasury { border-left: 1px solid var(--border-gold); background: rgba(251,191,36,.08); }
+      .mobile-resource-rail .resource-amount { font-size:.74rem; }
+      .mobile-resource-strip .mobile-treasury .resource-amount { font-size:1rem; }
     }
     .progress-icon { display: inline-flex; align-items: center; justify-content: center; flex: none;
       width: 1.65rem; height: 1.65rem; border-radius: 50%; object-fit: cover; vertical-align: middle; }
@@ -271,12 +288,24 @@
     .wide-tabletop .wide-city-scroll {
       min-height: 0; overflow-y: auto; scrollbar-width: thin; display: grid; gap: 6px; padding-right: 2px;
     }
+    .discard-pile-button {
+      display:inline-flex; align-items:center; justify-content:center; gap:.42rem; min-height:2rem;
+      border:1.5px solid #fbbf24; border-radius:.65rem;
+      background:linear-gradient(180deg,#8a5b17 0%,#53350f 100%); color:#fff1c2;
+      font-weight:950; letter-spacing:.02em; box-shadow:0 0 0 1px #fbbf2433,0 3px 9px #0008;
+    }
+    .discard-pile-button::before { content:'🗑️'; }
+    .discard-pile-count {
+      display:inline-grid; place-items:center; min-width:1.55em; height:1.55em; padding:0 .24em;
+      border-radius:999px; background:#fbbf24; color:#2b1a08; font-size:.95em; font-weight:950;
+      font-variant-numeric:tabular-nums; box-shadow:inset 0 1px #fff8;
+    }
     .wide-tabletop .wide-expansion-dock:empty, .wide-tabletop .wide-expansion-dock:has(> .hidden), .wide-tabletop #pantheon-home:empty, .wide-tabletop #senate-home:empty { display: none; }
     #pantheon-home, #senate-home { display: contents; }
     .wide-tabletop #resource-comparison { display: none; }
     .wide-tabletop #progress-token-area { border: 0; padding-top: 0; }
-    .wide-tabletop #progress-tokens-strip { width: min(60%, 330px); margin-inline: auto; }
-    .wide-tabletop #progress-tokens-strip .progress-token-button { width: min(100%, 38px); }
+    .wide-tabletop #progress-tokens-strip { width: min(72%, 430px); margin-inline: auto; gap:8px; }
+    .wide-tabletop #progress-tokens-strip .progress-token-button { width: min(100%, 50px); }
     .wide-tabletop #conflict-and-progress { gap: 4px; padding-block: 5px; }
     .wide-tabletop .war-track { --war-cell-height: 1.1rem; --war-pawn-size: 2rem; }
     .wide-tabletop #hud-opponent, .wide-tabletop #hud-player { padding-block: 2px; }
@@ -313,6 +342,25 @@
     .wide-tabletop .wide-summary-resources { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; text-align: center; }
     .wide-tabletop .wide-summary-resources .resource-icon { --resource-size: 19px; }
     .wide-tabletop .wide-summary-resources small { display: block; font-size: .56rem; color: var(--text-muted); }
+    .wide-tabletop .wide-summary-treasury .resource-icon { --resource-size:17px; }
+    .wide-tabletop .wide-resource-cell, .wide-tabletop .wide-summary-treasury {
+      display:flex; min-width:0; flex-direction:column; align-items:center; justify-content:center;
+      padding:2px 1px; border-radius:.38rem; background:rgba(255,255,255,.045);
+    }
+    .wide-tabletop .wide-resource-amount { min-width:1.75em; margin-top:1px; border-radius:.32rem; font-size:.9rem; line-height:1.15; font-weight:950; font-variant-numeric:tabular-nums; }
+    .wide-tabletop .wide-resource-amount.has-output.own { color:#6ee7b7; background:rgba(16,185,129,.16); }
+    .wide-tabletop .wide-resource-amount.has-output.opponent { color:#fda4af; background:rgba(244,63,94,.16); }
+    body.theme-parchment .wide-tabletop .wide-resource-amount.has-output.own { color:#065f46; }
+    body.theme-parchment .wide-tabletop .wide-resource-amount.has-output.opponent { color:#9f1239; }
+    .wide-tabletop .wide-resource-amount.zero { color:var(--text-main); opacity:.82; }
+    .wide-tabletop .wide-summary-treasury { background:linear-gradient(180deg,rgba(251,191,36,.2),rgba(120,53,15,.2)); border:1px solid rgba(251,191,36,.35); }
+    .wide-tabletop .wide-summary-treasury strong { color:#ffdc8d; font-size:1rem; line-height:1.1; font-weight:950; text-shadow:0 0 8px rgba(251,191,36,.3); }
+    body.theme-parchment .wide-tabletop .wide-summary-treasury strong { color:#7c4a03; }
+    .wide-tabletop .wide-summary-extras { display:grid; gap:3px; margin-top:5px; padding-top:4px; border-top:1px solid var(--border-gold); font-size:.62rem; line-height:1.3; }
+    .wide-tabletop .wide-summary-token-list { display:flex; align-items:center; gap:4px; flex-wrap:wrap; margin-top:2px; }
+    .wide-tabletop .wide-summary-token-list .progress-token-button { width:28px; }
+    .wide-tabletop .wide-summary-empty { color:var(--text-muted); }
+    .wide-tabletop .wide-summary-expansion strong { margin-right:.25rem; }
     .wide-tabletop .wide-wonder-art { max-height: clamp(36px, 7.25dvh, 78px); }
 
     .laurel-score { position: relative; display: inline-grid; place-items: center; width: 2.1rem; height: 2.1rem; flex: none; color: var(--text-main); font-size: .72rem; font-weight: 900; cursor: pointer; }
@@ -479,7 +527,7 @@
       <a class="elevated rounded-lg px-3 py-1.5" href="../7-wonders-duel-guide/#cards">卡圖圖鑑</a>
       <button id="btn-music" class="elevated rounded-lg px-3 py-1.5" type="button" aria-pressed="false">背景音樂</button>
       <button id="btn-fx" class="elevated rounded-lg px-3 py-1.5" type="button" aria-pressed="false">特效</button>
-      <button id="duel-discard-button" type="button" class="hidden elevated rounded-lg px-3 py-1.5" aria-haspopup="dialog">棄牌堆</button>
+      <button id="duel-discard-button" type="button" class="discard-pile-button hidden px-3 py-1.5" aria-haspopup="dialog" title="查看棄牌堆"></button>
       <audio id="duel-music" src="battle-music.mp3" preload="none" loop></audio>
     </nav>
     <p id="age-starter-note" class="hidden mx-2.5 mt-1 text-xs" aria-live="polite"></p>
@@ -4787,7 +4835,7 @@
             ${isTurn ? '<span class="shrink-0 rounded bg-amber-500 px-1 text-[10px] font-black text-stone-950">行動中</span>' : ''}
           </span>
           <span class="flex shrink-0 items-center gap-1.5 text-xs font-bold">
-            <span class="duel-hud-metric text-amber-400">${COIN_ICON}${getSpendableCoins(pIdx)}</span>
+            <span class="duel-hud-metric money-metric text-amber-400">${COIN_ICON}${getSpendableCoins(pIdx)}</span>
             <span class="duel-hud-metric text-emerald-400">${duelHudIcon('compass','科技')}${scienceTotal}/6</span>
             <span class="duel-hud-metric text-sky-300">${duelHudIcon('wonder','奇蹟')}${builtW}/${p.wonders.length}</span>
             <span class="laurel-score" aria-label="${score.total} 分"><span class="resource-icon resource-laurel" aria-hidden="true"></span><span class="laurel-value">${score.total}</span></span>
@@ -4801,9 +4849,9 @@
             ${isTurn ? `<span class="text-[12px] px-1.5 py-0.2 rounded bg-amber-500 text-stone-950 font-black">行動中</span>` : ''}
           </div>
           <div class="flex items-center gap-2 text-xs font-bold shrink-0">
-            <span class="text-amber-400" title="${p.astarteCoins ? `國庫 ${p.coins} 金 + 阿斯塔蒂保護金 ${p.astarteCoins} 金` : `目前金幣 ${p.coins}`}">${COIN_ICON}${p.coins}${p.astarteCoins ? `<small class="text-purple-300 ml-0.5">(+${p.astarteCoins}🛡️)</small>` : ''}</span>
-            <span class="text-emerald-400">🔬${Object.keys(sci).length}/6</span>
-            <span class="text-sky-300">🏛️${builtW}/${p.wonders.length}</span>
+            <span class="duel-hud-metric money-metric text-amber-400" title="${p.astarteCoins ? `國庫 ${p.coins} 金 + 阿斯塔蒂保護金 ${p.astarteCoins} 金` : `目前金幣 ${p.coins}`}">${COIN_ICON}${p.coins}${p.astarteCoins ? `<small class="text-purple-300 ml-0.5">(+${p.astarteCoins}🛡️)</small>` : ''}</span>
+            <span class="duel-hud-metric text-emerald-400">${duelHudIcon('compass','科技')}${scienceTotal}/6</span>
+            <span class="duel-hud-metric text-sky-300">${duelHudIcon('wonder','奇蹟')}${builtW}/${p.wonders.length}</span>
             ${wideScreenEnabled() && badges.length ? `<span class="hud-expansion-note">${badges.join(' · ')}</span>` : ''}
             ${wideScreenEnabled() ? laurelScore(pIdx, score) : `<button type="button" data-score-player="${pIdx}" class="inline-flex items-center whitespace-nowrap rounded-md border border-amber-400/40 px-1.5 py-0.5" style="color:var(--text-main)" title="查看計分明細">🏆 ${score.total} 分</button>`}
           </div>
@@ -4891,7 +4939,7 @@
               const prod = getBrownGreyProd(index);
               const wilds = getWildProducers(index);
               return `<tr class="${color}"><th scope="row">${label}</th>
-                ${resources.map(([id]) => `<td class="${prod[id] ? '' : 'zero'}">${prod[id]}</td>`).join('')}
+                ${resources.map(([id]) => `<td class="resource-value ${prod[id] ? 'has-output' : 'zero'}">${prod[id]}</td>`).join('')}
                 <td class="treasury">${state.players[index].coins}</td>
               </tr>${wilds.length ? `<tr class="${color}"><th scope="row">自動配料</th>
                 <td colspan="6" class="resource-wild">${wilds.map(ids =>
@@ -4923,13 +4971,13 @@
           ${Object.entries(RES_META).map(([id, resource]) => `
             <span class="mobile-resource-line">
               ${resource.icon}
-              <span class="own ${own[id] ? '' : 'zero'}">${own[id]}</span>
-              <span class="opponent ${opponent[id] ? '' : 'zero'}">${opponent[id]}</span>
+              <span class="resource-amount own ${own[id] ? 'has-output' : 'zero'}">${own[id]}</span>
+              <span class="resource-amount opponent ${opponent[id] ? 'has-output' : 'zero'}">${opponent[id]}</span>
             </span>`).join('')}
           <span class="mobile-resource-line mobile-treasury" aria-label="金幣，我方 ${state.players[0].coins}，對手 ${state.players[1].coins}">
             ${COIN_ICON}
-            <span class="own">${state.players[0].coins}</span>
-            <span class="opponent">${state.players[1].coins}</span>
+            <span class="resource-amount own">${state.players[0].coins}</span>
+            <span class="resource-amount opponent">${state.players[1].coins}</span>
           </span>
         </button>`;
     }
@@ -5014,7 +5062,9 @@
 
       document.getElementById('mobile-pantheon-toggle').textContent = `萬神殿 · ${state.pantheonSlots.filter(Boolean).length}/6`;
       document.getElementById('mobile-agora-toggle').textContent = `市政廣場 · 我 ${getControlledChambersCount(0)}｜敵 ${getControlledChambersCount(1)}`;
-      document.getElementById('duel-discard-button').textContent = `棄牌堆 · ${state.discardPile.length}`;
+      const discardButton = document.getElementById('duel-discard-button');
+      discardButton.innerHTML = `<span>棄牌堆</span><strong class="discard-pile-count">${state.discardPile.length}</strong>`;
+      discardButton.setAttribute('aria-label', `查看棄牌堆，共 ${state.discardPile.length} 張牌`);
     }
 
     function renderPantheonBoard(panel) {
@@ -5524,14 +5574,22 @@
         const summary = document.getElementById(pIdx ? 'wide-opp-summary' : 'wide-my-summary');
         const items = Object.entries(RES_META);
         const fixed = getBrownGreyProd(pIdx);
+        const side = pIdx === 0 ? 'own' : 'opponent';
         summary.innerHTML = `<section class="panel rounded-xl p-2">
           <h2 class="text-xs font-bold truncate mb-1">${escapeHtml(p.name)} · 資源與買價</h2>
           <div class="wide-summary-resources">
-            ${items.map(([id, resource]) => `<div title="${resource.name}：產量 ${fixed[id]}，購買價 ${getTradePrice(pIdx, id)} 金">${resource.icon}<strong class="block text-xs">${fixed[id]}</strong><small>${getTradePrice(pIdx, id)}金</small></div>`).join('')}
-            <div title="${p.astarteCoins ? `國庫 ${p.coins} 金 + 阿斯塔蒂保護金 ${p.astarteCoins} 金` : '目前金幣'}">${COIN_ICON}<strong class="block text-xs">${p.coins}${p.astarteCoins ? `+${p.astarteCoins}` : ''}</strong></div>
+            ${items.map(([id, resource]) => `<div class="wide-resource-cell" title="${resource.name}：產量 ${fixed[id]}，購買價 ${getTradePrice(pIdx, id)} 金">${resource.icon}<strong class="wide-resource-amount ${fixed[id] ? `has-output ${side}` : 'zero'}">${fixed[id]}</strong><small>${getTradePrice(pIdx, id)}金</small></div>`).join('')}
+            <div class="wide-summary-treasury" title="${p.astarteCoins ? `國庫 ${p.coins} 金 + 阿斯塔蒂保護金 ${p.astarteCoins} 金` : '目前金幣'}">${COIN_ICON}<strong>${p.coins}</strong>${p.astarteCoins ? `<small>+${p.astarteCoins}🛡️</small>` : ''}</div>
           </div>
           ${getWildProducers(pIdx).map(ids => `<p class="resource-wild mt-1 text-[11px]">建造時自動配 1 份 ${ids.map(id => RES_META[id].icon).join('／')}</p>`).join('')}
+          <div class="wide-summary-extras">
+            <div><strong>📜 已擁有發展標記（${p.tokens.length}）</strong></div>
+            ${p.tokens.length ? `<div class="wide-summary-token-list" role="group" aria-label="${escapeHtml(p.name)}已擁有的發展標記">${p.tokens.map(token => progressTokenButton(token)).join('')}</div>` : '<div class="wide-summary-empty">尚未獲得</div>'}
+            ${state.exp.pantheon ? `<div class="wide-summary-expansion"><strong>⚡萬神殿</strong><span>神話 ${p.mythTokens.map(id => MYTH_META[id]).filter(Boolean).map(myth => `${myth.icon}${myth.name}`).join('、') || '—'} · 祭品 ${p.offerings.map(value => `−${value}金`).join('、') || '無'}${p.astarteCoins ? ` · 保護金 ${p.astarteCoins}` : ''}${p.nisabaScience ? ` · 蛇標記 ${SCI_META[p.nisabaScience]?.name || p.nisabaScience}` : ''}</span></div>` : ''}
+            ${state.exp.agora ? `<div class="wide-summary-expansion"><strong>🏛️市政廣場</strong><span>控制議院 ${getControlledChambersCount(pIdx)}/${hasLeaderPassive(pIdx, 'senateFive') ? 5 : 6} · 剩餘影響力 ${12 - getInfluenceTotal(pIdx)}</span></div>` : ''}
+          </div>
         </section>`;
+        bindProgressTokenInfo(summary, p.tokens);
       }
       const colors = ['brown','grey','yellow','blue','green','red','purple','senator'];
       const prod = getBrownGreyProd(pIdx);
@@ -5566,7 +5624,7 @@
             ${wideScreenEnabled() ? laurelScore(pIdx, score) : `<span class="text-xs font-extrabold text-amber-400">預估 ${score.total} 分</span>`}
           </div>
           <div class="city-resources grid grid-cols-5 gap-1 text-center text-[12px]">
-            ${['wood','clay','stone','glass','papyrus'].map(r => `<div class="elevated rounded-lg py-1"><div>${RES_META[r].icon}${prod[r]}</div><div class="text-[10px]" style="color:var(--text-muted)">${getTradePrice(pIdx, r)}金</div></div>`).join('')}
+            ${['wood','clay','stone','glass','papyrus'].map(r => `<div class="elevated rounded-lg py-1"><div>${RES_META[r].icon}<strong class="resource-quantity ${prod[r] ? 'has-output' : 'zero'}">${prod[r]}</strong></div><div class="text-[10px]" style="color:var(--text-muted)">${getTradePrice(pIdx, r)}金</div></div>`).join('')}
           </div>
         </div>
       `;
@@ -5634,10 +5692,10 @@
           </div>
         ` : ''}
 
-        <div class="panel rounded-xl p-3">
+        ${isSidebar ? '' : `<div class="panel rounded-xl p-3">
           <h3 class="text-xs font-classical font-bold mb-1.5">📜 已擁有發展標記（${p.tokens.length}）</h3>
           ${p.tokens.length === 0 ? `<div class="text-xs" style="color:var(--text-muted)">尚未獲得發展標記</div>` : `<div class="progress-token-grid" role="group" aria-label="已擁有的發展標記">${p.tokens.map(token => progressTokenButton(token)).join('')}</div>`}
-        </div>
+        </div>`}
 
         <div class="panel rounded-xl p-3">
           <h3 class="text-xs font-classical font-bold mb-2">🏛️ 已建造建築（${p.cards.length} 張）</h3>
