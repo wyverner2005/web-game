@@ -1437,6 +1437,9 @@
     let matchHistory = new Map();
     let matchStorageFailed = false;
     let matchSettings = { names:['', ''], difficulty:'normal' };
+    let cloudClient = null;
+    let cloudDuel = null;
+    let cloudMessage = '';
 
     function escapeHtml(text) {
       return String(text).replace(/[&<>"']/g, char => ({
@@ -1463,6 +1466,7 @@
     }
 
     function readCompletedMatches() {
+      if (cloudDuel) return cloudDuel.results.filter(match => !Number.isNaN(Date.parse(match.completedAt)));
       try {
         for (const key of Object.keys(localStorage)) {
           if (!key.startsWith(matchStoragePrefix) || matchHistory.has(key)) continue;
@@ -1480,13 +1484,18 @@
     }
 
     function saveCompletedMatch() {
-      const key = matchStoragePrefix + (globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random());
+      const id = state.matchId || (globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random());
+      const key = matchStoragePrefix + id;
       const match = {
         completedAt:new Date().toISOString(), names:state.players.map(player => player.name),
         mode:state.mode, difficulty:state.difficulty, winner:state.winner, reason:state.winReason,
         scores:state.players.map((_, index) => computeScoreBreakdown(index).total),
         expansions:Object.keys(expansionNames).filter(key => state.exp[key])
       };
+      if (cloudDuel) {
+        cloudDuel.queue(null, { id, match });
+        return;
+      }
       matchHistory.set(key, match);
       try { localStorage.setItem(key, JSON.stringify(match)); } catch (_) { matchStorageFailed = true; }
     }
@@ -1518,9 +1527,9 @@
     let duelSaveUnavailable = false;
     let duelSaveConflict = false;
 
-    function readDuelSave() {
+    function readDuelSave(raw = savedDuelRaw) {
       try {
-        const duel = JSON.parse(savedDuelRaw);
+        const duel = JSON.parse(raw);
         return resumablePhases.includes(duel?.phase) && [0, 1].includes(duel.turn)
           && [1, 2, 3].includes(duel.age) && duel.players?.length === 2
           && Array.isArray(duel.pyramid) && Array.isArray(duel.visibleActions) && duel.exp
@@ -1529,6 +1538,10 @@
     }
 
     function refreshDuelSave() {
+      if (cloudDuel) {
+        savedDuelRaw = cloudDuel.raw;
+        return;
+      }
       if (!duelSaveUnavailable) {
         try { savedDuelRaw = localStorage.getItem(duelSaveKey); } catch (_) { duelSaveUnavailable = true; }
       }
@@ -1536,6 +1549,7 @@
     }
 
     function writeDuelSave(raw) {
+      if (cloudDuel) return cloudDuel.queue(raw);
       if (duelSaveConflict) return false;
       if (!duelSaveUnavailable) {
         try {
@@ -1560,6 +1574,7 @@
     }
 
     function resumeDuel() {
+      if (!cloudDuelCanPlay()) return;
       refreshDuelSave();
       const duel = readDuelSave();
       if (!duel) { renderCenterStage(); return; }
@@ -1585,12 +1600,99 @@
       return `<section class="w-full elevated rounded-xl p-3" aria-labelledby="duel-save-title">
         <h3 id="duel-save-title" class="text-sm font-bold text-amber-300">未完成對局</h3>
         <p class="mt-1 text-sm break-words">${mode} · ${phase} · 輪到 ${escapeHtml(player.name)}</p>
-        ${duelSaveUnavailable ? '<p class="mt-1 text-xs">存檔僅在此分頁開啟期間有效。</p>' : ''}
+        ${!cloudDuel && duelSaveUnavailable ? '<p class="mt-1 text-xs">存檔僅在此分頁開啟期間有效。</p>' : ''}
         <div class="mt-3 flex flex-wrap gap-2">
           <button id="btn-resume-duel" type="button" class="rounded-lg bg-amber-400 px-3 py-2 text-sm font-black text-stone-950">繼續對局</button>
           <button id="btn-discard-duel" type="button" class="elevated rounded-lg px-3 py-2 text-sm font-bold">捨棄存檔</button>
         </div>
       </section>`;
+    }
+
+    function cloudDuelCanPlay() {
+      if (cloudDuel && (!cloudDuel.ready || cloudDuel.conflict || cloudDuel.pendingResult)) {
+        showToast('請先處理首頁的雲端同步狀態。', 'amber');
+        return false;
+      }
+      return true;
+    }
+
+    function renderCloudControls() {
+      if (!cloudClient) return '';
+      const button = (id, label) => `<button type="button" data-cloud-action="${id}" class="elevated rounded-lg px-3 py-2 text-sm font-bold">${label}</button>`;
+      let actions = button('login', '使用 Google 登入');
+      let status = '登入後同步未完成對局與戰績。';
+      if (cloudDuel) {
+        status = escapeHtml(cloudDuel.name) + ' · ' + escapeHtml(cloudDuel.status);
+        actions = cloudDuel.conflict
+          ? button('remote', '使用雲端進度') + (cloudDuel.pending ? button('device', '保留此裝置的進度') : '')
+          : button('retry', '重新同步') + (cloudDuel.ready ? button('import', '匯入本機舊紀錄') : '');
+        actions += button('logout', '登出');
+      }
+      return `<section class="w-full elevated rounded-xl p-3" aria-label="雲端同步">
+        <h3 class="text-sm font-bold text-amber-300">雲端同步</h3>
+        <p role="status" class="mt-1 text-sm break-words">${status}</p>
+        ${cloudMessage ? `<p class="mt-1 text-xs">${escapeHtml(cloudMessage)}</p>` : ''}
+        <div class="mt-2 flex flex-wrap gap-2">${actions}</div>
+      </section>`;
+    }
+
+    function refreshCloudHome() {
+      if (state.phase !== 'setup') return;
+      const controls = document.getElementById('duel-cloud-controls');
+      if (!controls) return;
+      if (controls.childElementCount || cloudClient) controls.innerHTML = renderCloudControls();
+      refreshDuelSave();
+      document.getElementById('duel-save-home').innerHTML = renderDuelSave();
+      document.getElementById('duel-history-home').innerHTML = renderCompletedMatches();
+    }
+
+    async function handleCloudAction(action) {
+      const session = cloudDuel;
+      cloudMessage = '';
+      try {
+        if (action === 'login') await cloudClient.signIn();
+        else if (action === 'logout') {
+          if (!session.pending || window.confirm('此裝置有尚未上傳的進度。仍要登出？')) await session.logOut();
+        } else if (action === 'remote' && window.confirm('使用雲端進度會放棄這台裝置未同步的變更。確定繼續？')) session.useCloud();
+        else if (action === 'device' && window.confirm('確定以這台裝置的進度取代雲端未完成對局？')) session.keepDevice();
+        else if (action === 'retry') session.retry();
+        else if (action === 'import' && cloudDuelCanPlay()) {
+          const entries = Object.keys(localStorage).filter(key => key.startsWith(matchStoragePrefix))
+            .map(key => [key.slice(matchStoragePrefix.length), JSON.parse(localStorage.getItem(key))])
+            .filter(([, match]) => match && !Number.isNaN(Date.parse(match.completedAt)))
+            .map(([id, match]) => [id, { ...match, difficulty:match.difficulty || 'normal' }]);
+          const raw = localStorage.getItem(duelSaveKey);
+          const copySave = readDuelSave(raw) && (raw === session.raw || window.confirm(session.raw
+            ? '雲端已有對局。要用這台裝置的舊對局覆蓋嗎？取消仍會匯入戰績。'
+            : '要一起匯入這台裝置的未完成對局嗎？'));
+          if (copySave && !session.queue(raw)) throw new Error('Checkpoint unavailable');
+          if (entries.length) await session.importHistory(entries);
+          cloudMessage = `已匯入 ${entries.length} 筆戰績${copySave ? '並排入存檔同步' : ''}。`;
+        }
+      } catch (_) {
+        cloudMessage = action === 'login' ? '登入未完成，請再試一次。' : '同步操作未完成，請確認連線後重試。';
+      }
+      refreshCloudHome();
+    }
+
+    async function initCloudDuel() {
+      try {
+        const { default:config } = await import('./duel-cloud-config.mjs');
+        if (!config) return;
+        const { connectDuelCloud } = await import('./duel-cloud.mjs');
+        cloudClient = connectDuelCloud(config, session => {
+          if (!cloudDuel && !session) { refreshCloudHome(); return; }
+          cloudDuel = session;
+          savedDuelRaw = null;
+          closeModal();
+          closeCardSheet();
+          closeCardZoom();
+          initHomeState();
+          setTab('board');
+          session?.watch(refreshCloudHome, () => state.phase === 'setup');
+        });
+        refreshCloudHome();
+      } catch (_) { showToast('雲端同步暫時無法載入。', 'rose'); }
     }
 
     function shuffle(arr) {
@@ -1668,9 +1770,11 @@
         visibleActions: [], winner: null, winReason: ''
       };
       renderAll();
+      cloudDuel?.reconcile();
     }
 
     function startNewMatch(mode, quickDraft = false) {
+      if (!cloudDuelCanPlay()) return;
       refreshDuelSave();
       if (readDuelSave() && !window.confirm('開始新局會取代未完成的對局。確定開始新局？')) return;
       FX.reset();
@@ -1696,6 +1800,7 @@
 
       state = {
         phase: 'playing',
+        matchId:globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random(),
         mode,
         difficulty:matchSettings.difficulty,
         exp,
@@ -3010,7 +3115,7 @@
       state.winner = winnerIdx;
       state.winReason = reason;
       saveCompletedMatch();
-      writeDuelSave(null);
+      if (!cloudDuel) writeDuelSave(null);
       Sound.win();
       const colors = reason.startsWith('軍事') ? ['#ef4444','#fb923c','#fde68a']
         : reason.startsWith('科技') ? ['#38bdf8','#34d399','#a7f3d0']
@@ -4450,7 +4555,8 @@
               </div>
             </div>
 
-            ${renderDuelSave()}
+            <div id="duel-cloud-controls" class="contents">${renderCloudControls()}</div>
+            <div id="duel-save-home" class="contents">${renderDuelSave()}</div>
 
             <div id="match-preferences" class="w-full elevated rounded-xl p-2.5">
               <div class="grid grid-cols-2 gap-2">
@@ -4510,12 +4616,17 @@
               </button>
               <button id="btn-art-settings" type="button" class="justify-self-center px-3 py-2 rounded-lg text-xs font-bold hover:bg-amber-400/15">卡圖設定</button>
             </div>
-            ${renderCompletedMatches()}
+            <div id="duel-history-home" class="contents">${renderCompletedMatches()}</div>
           </div>
         `;
-        stage.querySelector('#btn-resume-duel')?.addEventListener('click', resumeDuel);
-        stage.querySelector('#btn-discard-duel')?.addEventListener('click', () => {
-          if (!window.confirm('確定捨棄這局存檔？')) return;
+        stage.querySelector('#duel-cloud-controls').addEventListener('click', event => {
+          const action = event.target.closest('[data-cloud-action]')?.dataset.cloudAction;
+          if (action) void handleCloudAction(action);
+        });
+        stage.querySelector('#duel-save-home').addEventListener('click', event => {
+          const button = event.target.closest('button');
+          if (button?.id === 'btn-resume-duel') { resumeDuel(); return; }
+          if (button?.id !== 'btn-discard-duel' || !cloudDuelCanPlay() || !window.confirm('確定捨棄這局存檔？')) return;
           if (!writeDuelSave(null)) refreshDuelSave();
           renderCenterStage();
         });
@@ -5207,6 +5318,7 @@
 
       loadMatchSettings();
       initHomeState();
+      void initCloudDuel();
       if (typeof loadDuelCardArt === 'function') {
         loadDuelCardArt(ArtPack.defaults, () => { if (state) renderAll(); });
       }
