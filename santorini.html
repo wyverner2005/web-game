@@ -1255,7 +1255,7 @@
     const host=document.getElementById('savedGameControls');
     host.innerHTML=saved&&validCheckpoint(saved)?'<button id="resumeSavedGame" class="btn-storybook btn-gold px-4 py-2 rounded-xl">繼續未完成對局</button><button id="discardSavedGame" class="btn-storybook btn-cream px-4 py-2 rounded-xl">清除存檔</button>':'';
     host.querySelector('#resumeSavedGame')?.addEventListener('click',resumeSavedGame);
-    host.querySelector('#discardSavedGame')?.addEventListener('click',()=>{if(!cloudReady()){cloudPanel?.warn();return;}if(confirm('清除這個未完成對局？')){gameStorage().removeItem(SAVE_KEY);gameStarted=false;renderSaveControls();}});
+    host.querySelector('#discardSavedGame')?.addEventListener('click',()=>{if(!cloudReady()){cloudPanel?.warn();return;}if(confirm('清除這個未完成對局？')){gameStorage().removeItem(SAVE_KEY);gameStarted=false;activeGameConfig=null;state=newGameState();historyStack=[];document.getElementById('btnCloseSetup').classList.add('hidden');renderSaveControls();syncUI();}});
     cloudPanel?.refresh();
   }
   function resumeSavedGame(){
@@ -5196,7 +5196,7 @@
     state = newGameState();
     syncUI();
     requestAnimationFrame(renderLoop);
-    void import('./shared/cloud-panel.mjs?v=1').then(({createCloudPanel})=>{
+    void import('./shared/cloud-panel.mjs?v=2').then(({createCloudPanel})=>{
       cloudPanel=createCloudPanel({game:'santorini',title:'Santorini',saveKey:SAVE_KEY,historyKey:STORAGE_KEY_HIST,validateCheckpoint:validCheckpoint,isHome:setupOpen,onBlocked:()=>clearTimeout(aiTimer),onChange:type=>{
         clearTimeout(aiTimer);matchHistory=[];try{matchHistory=JSON.parse(gameStorage().getItem(STORAGE_KEY_HIST)||'[]');}catch{}
         if(type==='adopt'&&!setupOpen()){gameStarted=false;resumeSavedGame();if(gameStarted)return;}

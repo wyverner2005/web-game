@@ -2061,7 +2061,7 @@ function init() {
 
   renderApp();
   scheduleAIIfNeeded();
-  void import('../../shared/cloud-panel.mjs?v=1').then(({createCloudPanel})=>{
+  void import('../../shared/cloud-panel.mjs?v=2').then(({createCloudPanel})=>{
     cloudPanel=createCloudPanel({game:'age-of-galaxy',title:'銀河開拓史',saveKey:'age_of_galaxy_official_save_v2',historyKey:'astral_frontier_history_v1',historyLimit:30,
       validateCheckpoint:raw=>{try{const p=JSON.parse(raw);return p.version===1&&Array.isArray(p.players)&&p.players.length>=2&&Array.isArray(p.systems)&&Array.isArray(p.activeContracts);}catch{return false;}},
       isHome:()=>!state,onBlocked:clearAITimer,onChange:type=>{

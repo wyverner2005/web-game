@@ -60,7 +60,7 @@ export function createCloudPanel(options){
     const p=data(),guest=localStorage.getItem(saveKey);let history=[];try{history=JSON.parse(localStorage.getItem(historyKey)||'[]');}catch{}
     if(guest&&validateCheckpoint(guest)&&(!p.checkpoint||confirm('雲端已有未完成對局，要改用這台裝置的本機對局嗎？')))p.checkpoint=guest;
     p.history=mergeHistory(p.history,Array.isArray(history)?history:[],options.historyLimit||200);
-    session.queue(JSON.stringify(p));message='已加入同步佇列；本機原始紀錄仍保留。';
+    session.queue(JSON.stringify(p));message='已加入同步佇列；本機原始紀錄仍保留。';announce('adopt');
    }
   }catch(e){message=e.code==='auth/popup-closed-by-user'?'已取消登入。':e.code==='auth/popup-blocked'?'瀏覽器阻擋登入視窗，請允許彈出視窗後重試。':e.message||'目前無法同步，請稍後重試。';}
   render();
