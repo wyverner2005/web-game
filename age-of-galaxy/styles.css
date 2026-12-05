@@ -1849,3 +1849,6 @@ body.layout-wide.in-match .app-header { position:sticky; top:0; flex-shrink:0; }
 body.layout-wide #section-galaxy-map { scroll-margin-top:calc(var(--app-header-height,64px) + 12px); }
 .enemy-activity-section { margin:0 0 .75rem; padding:.6rem; border:1px solid #334155; border-radius:10px; background:#080d18; overflow-wrap:anywhere; }
 #desktop-enemy-activity .galaxy-planet-detail { font-size:.75rem; padding:.5rem; }
+/* Let sticky headers bind to the document scroller instead of an overflowing body. */
+html { overflow-y:auto; }
+body.layout-wide.in-match { overflow-y:visible; }
