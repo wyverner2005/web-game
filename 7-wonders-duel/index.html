@@ -228,6 +228,7 @@
     /* Ornate Card Backs */
     .card-back-1 { background: radial-gradient(circle at 50% 45%, rgba(212,152,82,0.35), transparent 62%), linear-gradient(155deg, #6b3f1d 0%, #3a1f0c 55%, #241106 100%); border-color: #d69f5c; }
     .card-back-2 { background: radial-gradient(circle at 50% 45%, rgba(102,168,224,0.32), transparent 62%), linear-gradient(155deg, #1c446e 0%, #102845 55%, #09182b 100%); border-color: #7eb6e6; }
+    .card-back-temple { background:linear-gradient(155deg,#414a9a,#191d4e); border-color:#8992d6; }
     .card-back-guild { background:linear-gradient(155deg,#4a3070,#231238); border-color:#8e6cb5; }
     .card-back-3 { background: radial-gradient(circle at 50% 45%, rgba(186,118,224,0.32), transparent 62%), linear-gradient(155deg, #52206e 0%, #2d1040 55%, #190724 100%); border-color: #c98ee6; }
 
@@ -755,7 +756,7 @@
     </div>
   </div>
 
-  <script src="card-art.js?v=static-cards-2"></script>
+  <script src="card-art.js?v=static-cards-3"></script>
   <script>
     // =========================================================================
     // 0. BUILT-IN ARTWORK (fallback illustrations and the Leaders v1.2 card sheet)
@@ -1159,7 +1160,8 @@
       { id:'age1_back', name:'時代 I 牌背', en:'Age I Back', color:'brown' },
       { id:'age2_back', name:'時代 II 牌背', en:'Age II Back', color:'blue' },
       { id:'age3_back', name:'時代 III 牌背', en:'Age III Back', color:'purple' },
-      { id:'guild_back', name:'公會牌背', en:'Guild Back', color:'purple' }
+      { id:'guild_back', name:'公會牌背', en:'Guild Back', color:'purple' },
+      { id:'grand_temple_back', name:'大神廟牌背', en:'Grand Temple Back', color:'blue' }
     ];
 
     // =========================================================================
@@ -1459,7 +1461,7 @@
       divine_theatre: 'the_divine_theater',
       age_i: 'age1_back', age_1: 'age1_back', back_age_1: 'age1_back',
       age_ii: 'age2_back', age_2: 'age2_back', back_age_2: 'age2_back',
-      age_iii: 'age3_back', age_3: 'age3_back', back_age_3: 'age3_back', guild_back: 'guild_back', back_guild: 'guild_back'
+      age_iii: 'age3_back', age_3: 'age3_back', back_age_3: 'age3_back', guild_back: 'guild_back', back_guild: 'guild_back', grand_temple_back: 'grand_temple_back', back_grand_temple: 'grand_temple_back'
     });
     GRAND_TEMPLES.forEach(c => { ART_LOOKUP_MAP[normKey(c.myth + ' Grand Temple')] = c.id; });
 
@@ -5554,18 +5556,18 @@
         const card = slot.card;
 
         if (!slot.faceUp) {
-          const backId = card.color === 'senator' ? 'senator_back' : card.guild ? 'guild_back' : `age${state.age}_back`;
+          const backId = card.color === 'senator' ? 'senator_back' : card.grandTemple ? 'grand_temple_back' : card.guild ? 'guild_back' : `age${state.age}_back`;
           const backArt = ArtPack.get(backId);
           const roman = state.age === 1 ? 'I' : state.age === 2 ? 'II' : 'III';
           const canFlip = avail && !state.committedSlotUid && state.phase === 'playing' && !state.players[state.turn].isAI;
           const tag = canFlip ? 'button' : 'div';
           const flipAction = canFlip ? `type="button" data-flip-slot="${slot.uid}" aria-label="翻牌並選定為本回合用牌"` : '';
           html += `
-            <${tag} ${flipAction} data-card-back="${backId}" class="p-card ${card.guild ? 'card-back-guild' : `card-back-${state.age}`} face-down ${canFlip ? 'available reveal-ready' : 'covered'}" style="left:${left}px;top:${top}px;width:${cardW}px;height:${cardH}px;z-index:${z};">
-              ${backArt ? `<img src="${backArt}" alt="${card.guild ? '公會牌背' : '牌背'}" class="p-card-art" />` : `
+            <${tag} ${flipAction} data-card-back="${backId}" class="p-card ${card.grandTemple ? 'card-back-temple' : card.guild ? 'card-back-guild' : `card-back-${state.age}`} face-down ${canFlip ? 'available reveal-ready' : 'covered'}" style="left:${left}px;top:${top}px;width:${cardW}px;height:${cardH}px;z-index:${z};">
+              ${backArt ? `<img src="${backArt}" alt="${card.grandTemple ? '大神廟牌背' : card.guild ? '公會牌背' : '牌背'}" class="p-card-art" />` : `
                 <div class="w-full h-full flex flex-col items-center justify-center p-1">
                   <div class="w-9 h-9 rounded-full border-2 border-amber-300/60 bg-black/35 flex items-center justify-center">
-                    <span class="font-classical text-sm font-black text-amber-200">${card.guild ? 'G' : roman}</span>
+                    <span class="font-classical text-sm font-black text-amber-200">${card.grandTemple ? '✦' : card.guild ? 'G' : roman}</span>
                   </div>
                 </div>
               `}
