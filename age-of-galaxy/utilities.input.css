@@ -1,0 +1,4 @@
+/* Build: npm exec --yes --package=tailwindcss@3.4.17 -- tailwindcss -c age-of-galaxy/tailwind.config.cjs -i age-of-galaxy/utilities.input.css -o age-of-galaxy/utilities.css --minify */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;

@@ -1,5 +1,8 @@
+import { createArtWarmer } from './art-warmup.js?v=1';
 import {
   AI_DIFFICULTIES,
+  FACTIONS,
+  ICON_PATHS,
   TECHS,
   PLANET_TYPES,
   RESOURCE_META,
@@ -72,6 +75,22 @@ import {
   renderResourcePills,
   renderLiveStandingsTable,
 } from './ui.js?v=art-loading-1';
+
+const warmArt = createArtWarmer(Image);
+const artByFaction = new Map(FACTIONS.map(faction => [faction.id, faction.art]));
+function warmMatchArt(match) {
+  if (!match) return;
+  const ids = match.players.flatMap(player => [
+    ...player.alliance, ...(!player.isAI ? player.hand : [])
+  ]);
+  warmArt([...ids.map(id => artByFaction.get(id)), ...Object.values(ICON_PATHS)], true);
+}
+function warmHomeArt() {
+  if (navigator.connection?.saveData) return;
+  const run = () => warmArt(FACTIONS.map(faction => faction.art));
+  if ('requestIdleCallback' in window) window.requestIdleCallback(run, {timeout:2000});
+  else window.setTimeout(run, 1200);
+}
 
 let setupConfig = defaultSetupConfig();
 let state = null;
@@ -1829,6 +1848,7 @@ function renderApp() {
     const logoHost = document.getElementById('header-logo-host');
   if (logoHost) logoHost.innerHTML = officialLogoSvg(true);
   const saved = loadState();
+    warmMatchArt(saved);
     renderSetupScreen(root, setupConfig, saved, {
       onResume: () => {
         if(!cloudReady())return;
@@ -1898,6 +1918,7 @@ function renderApp() {
         if(!cloudReady())return;
         uiState.mulliganSelection = [];
         state = createMatchState(setupConfig);
+        warmMatchArt(state);
         uiState.inspectedSeat = state.players.length > 1 ? 1 : 0;
         saveState(state);
         playTone('confirm');
@@ -1952,6 +1973,7 @@ function renderApp() {
       uiState.mulliganSelection = [];
       clearAITimer();
       state = createMatchState(setupConfig);
+      warmMatchArt(state);
       saveState(state);
       playTone('confirm');
       renderApp();
@@ -2061,6 +2083,7 @@ function init() {
 
   renderApp();
   scheduleAIIfNeeded();
+  warmHomeArt();
   void import('../../shared/cloud-panel.mjs?v=2').then(({createCloudPanel})=>{
     cloudPanel=createCloudPanel({game:'age-of-galaxy',title:'銀河開拓史',saveKey:'age_of_galaxy_official_save_v2',historyKey:'astral_frontier_history_v1',historyLimit:30,
       validateCheckpoint:raw=>{try{const p=JSON.parse(raw);return p.version===1&&Array.isArray(p.players)&&p.players.length>=2&&Array.isArray(p.systems)&&Array.isArray(p.activeContracts);}catch{return false;}},
