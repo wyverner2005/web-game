@@ -1818,3 +1818,5 @@ body:not(.layout-wide) #phase-stepper { scroll-margin-top: var(--compass-height,
 .compass-rounds .is-current { background:#fbbf24; color:#111827; border-color:#fbbf24; font-weight:900; }
 #nine-action-board.actions-locked { opacity:.45; filter:grayscale(.7); }
 #nine-action-board button:disabled { cursor:default; pointer-events:none; }
+.action-compass-entry .compass-small-btn { max-width: calc(100% - 145px); }
+.compass-rounds { flex-shrink: 0; }
