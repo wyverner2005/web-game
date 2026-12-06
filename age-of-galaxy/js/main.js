@@ -71,11 +71,12 @@ import {
   getPhaseFinishOption,
   renderPlanetStatusHtml,
   renderPlanetControlOverviewHtml,
+  renderWarProtectionOverviewHtml,
   getEnemyActivityRows,
   renderLogList,
   renderResourcePills,
   renderLiveStandingsTable,
-} from './ui.js?v=v2-5';
+} from './ui.js?v=v2-6';
 
 const warmArt = createArtWarmer(Image);
 const artByFaction = new Map(FACTIONS.map(faction => [faction.id, faction.art]));
@@ -463,6 +464,7 @@ function openResourceDetailModal(resKey) {
 function openWarPreviewModal() {
   if (!state) return;
   const warRank = getWarRanking(state);
+  const viewerIdx=!state.players[state.activePlayerIdx]?.isAI&&state.pendingHandoffPlayerIdx===null?state.activePlayerIdx:Math.max(0,state.lastHumanViewerIdx??0);
   const first = warRank[0];
   const second = warRank[1];
   const isSole = first && first.fleet > 0 && (!second || first.fleet > second.fleet || first.power > second.power);
@@ -487,7 +489,7 @@ function openWarPreviewModal() {
             </td>
             <td class="py-1.5 text-right font-black text-rose-200 tabular-nums">${iconImgHtml('fleet', 13, '艦隊')} ${w.fleet}</td>
             <td class="py-1.5 text-right font-black text-amber-200 tabular-nums">${iconImgHtml('power', 13, '軍力')} ${w.power}</td>
-            <td class="py-1.5 text-right text-slate-300 tabular-nums">最多 ${Math.max(1, w.power)} 艘</td>
+            <td class="py-1.5 text-right text-slate-300 tabular-nums">最多 ${Math.min(5,w.power+(hasTech(state.players[w.seat],'energy_shields')?2:0))} 艘</td>
           </tr>
         `).join('')}
       </tbody>
@@ -500,13 +502,19 @@ function openWarPreviewModal() {
     visualHtml: iconImgHtml('power', 46, '軍力'),
     rows: [
       { label: '目前全體戰力排行', html: tableHtml },
+      { label: '敵我星球與保護狀態', html: renderWarProtectionOverviewHtml(state,viewerIdx) },
       { label: '1. 排名聲望獎勵（第 2–5 紀元結算，首輪跳過）', text: '先比較各玩家手邊「艦隊數」，相同時再比較「軍力」。2 人霸主：1 金錢、1 聲望；3 人霸主：2 金錢、1 聲望，第二名 1 聲望；4 人霸主：3 金錢、1 聲望，第二名 1 金錢、1 聲望，第三名 1 聲望。平手者同領對應名次獎勵。' },
-      { label: '2. 唯一霸主佔領敵方星球', text: '若第一名無平手且至少有 1 艘戰艦，霸主可消耗 1 艘戰艦佔領 1 顆航程內敵方星球（神盾要塞保護之星港除外），原持有者立即失去該星球與終局分數！' },
+      { label: '2. 唯一霸主佔領敵方星球', text: '若第一名無平手且至少有 1 艘戰艦，霸主可消耗 1 艘戰艦佔領 1 顆航程內、符合條件且未受保護的星球，原持有者立即失去該星球與終局分數！' },
       { label: '3. 戰後留艦上限', text: '戰爭階段結束時，每位玩家最多只能保留等於「軍力」數量的艦隊（軍力 0 時全部退役；能量護盾可額外保留 2 艘），超出的艦隊將自動退役。' },
     ],
     actions: [],
     onClose: closeModals,
   });
+  bindWarPlanetDetails(()=>openWarPreviewModal(), '返回戰力預覽');
+}
+
+function bindWarPlanetDetails(onBack, backLabel){
+  document.querySelectorAll('#detail-modal [data-war-planet]').forEach(btn=>btn.addEventListener('click',()=>{const [si,pi]=btn.dataset.warPlanet.split(':').map(Number);openPlanetModal(si,pi,{onBack:captureModalReturn(onBack),backLabel});}));
 }
 
 function openPlanetModal(sysIdx, planetIdx, navigation = {}) {
@@ -1525,6 +1533,7 @@ function handleDockOpen(kind) {
       onClose: closeModals,
     });
     document.querySelectorAll('#detail-modal [data-open-tech-modal]').forEach(btn=>btn.addEventListener('click',()=>openTechTreeModal(Number(btn.dataset.openTechModal))));
+    bindWarPlanetDetails(()=>handleDockOpen('opponents'),'返回敵方動態');
     document.querySelectorAll('#detail-modal [data-control-planet]').forEach(btn=>btn.addEventListener('click',()=>{
       const [si,pi]=btn.dataset.controlPlanet.split(':').map(Number);
       openPlanetModal(si,pi,{onBack:captureModalReturn(()=>handleDockOpen('opponents')),backLabel:'返回敵方動態'});

@@ -222,7 +222,7 @@ export function renderPlanetStatusHtml(state, pl, viewerIdx) {
     const reasons=[];
     if(owner.fleet>=getPlayerOutpostCounts(state,owner.seat).total) reasons.push('艦隊保護');
     if(pl.level===2&&hasTech(owner,'aegis_citadel')) reasons.push('行星護盾');
-    if(hasTech(owner,'water_dome')&&['oceanic','arctic'].includes(pl.type)) reasons.push('水之穹頂');
+    if(hasTech(owner,'water_dome')&&['oceanic','arctic'].includes(pl.type)) reasons.push('水穹護盾');
     if(owner.alliance.includes('yojima')&&['verdant','desert'].includes(pl.type)) reasons.push('角色能力');
     protection='受到保護：'+reasons.join('、');
   }
@@ -289,6 +289,22 @@ export function renderAllianceAbilitiesOverviewHtml(state, viewerIdx, scope = 'a
   }).join('');
 }
 
+export function renderWarProtectionOverviewHtml(state, viewerIdx) {
+  const rules='<div class="rounded-lg bg-slate-950/75 border border-slate-700 p-2 mb-2"><strong class="text-cyan-200">重要概念 · 保護星球（第一版）</strong><p>手邊戰艦數 ≥ 自己的「據點＋星港」總數時，這些星球全部受保護。未達此數量時，星港須有「行星護盾」才受保護；派系或專屬科技提供的保護另計。戰艦已佔領的星球不會再被佔領。</p><p class="text-amber-200">⚠ 未受保護仍須符合霸主、航程及支付戰艦等佔領條件。</p></div>';
+  return rules+state.players.map(player=>{
+    const planets=state.systems.filter(sys=>sys.revealed).flatMap(sys=>sys.planets.map((pl,pi)=>({sys,pl,pi}))).filter(({pl})=>(pl.conqueredBy??pl.owner)===player.seat);
+    const exposed=planets.filter(({pl})=>!isProtected(state,pl)).length;
+    const outposts=planets.filter(({pl})=>pl.conqueredBy==null&&pl.level===1).length;
+    const ports=planets.filter(({pl})=>pl.conqueredBy==null&&pl.level===2).length;
+    const occupied=planets.filter(({pl})=>pl.conqueredBy!=null).length;
+    return `<section class="war-protection-player" data-war-controller="${player.seat}"><h4 class="text-xs font-black"><span class="seat-dot" style="background:${esc(player.colorHex)};color:${esc(player.colorHex)}"></span>${player.seat===viewerIdx?'我方':'敵方'} · ${esc(player.name)}</h4><p class="text-xs">控制 ${planets.length} 顆 · 據點 ${outposts}／星港 ${ports}／佔領 ${occupied} · 手邊戰艦 ${player.fleet}</p><p class="text-xs"><strong>🛡 已保護 ${planets.length-exposed} 顆</strong> · <strong class="text-rose-200">⚠ 未保護 ${exposed} 顆</strong></p><div class="war-planet-grid">${planets.length?planets.map(({sys,pl,pi})=>{
+      const protectedPlanet=isProtected(state,pl);
+      const kind=pl.conqueredBy!=null?'佔領':pl.level===2?'星港':'據點';
+      return `<button type="button" data-war-planet="${sys.index}:${pi}" class="war-planet-chip ${protectedPlanet?'is-protected':'is-exposed'}" aria-label="${esc(player.name)} ${esc(sys.code)} 星球 ${pi+1} ${esc(PLANET_TYPES[pl.type].name)} ${kind} ${protectedPlanet?'已保護':'未保護'}">${planetSvg(pl.type,24)}<span>${esc(sys.code)} · ${pi+1} ${esc(PLANET_TYPES[pl.type].name)}<br>${kind} · ${protectedPlanet?'🛡 已保護':'⚠ 未保護'}</span></button>`;
+    }).join(''):'<span class="text-xs text-slate-400">尚未控制星球。</span>'}</div></section>`;
+  }).join('');
+}
+
 export function getEnemyActivityRows(state,viewerIdx) {
   const others=state.players.filter(p=>p.seat!==viewerIdx);
   const publicPlayers=others.map(p=>`<div class="rounded-xl bg-slate-900/90 border border-slate-700 p-2.5 mb-2">
@@ -299,7 +315,7 @@ export function getEnemyActivityRows(state,viewerIdx) {
   </div>`).join('');
   return [
     {label:'本紀元敵方動態',html:state.log.filter(l=>l.round===state.round&&others.some(p=>p.name===l.actor)).slice(0,12).map(l=>`<p class="mb-2"><strong>${esc(l.actor)}</strong>：${annotateIconsHtml(l.text)}</p>`).join('')||'本紀元尚無敵方行動。'},
-    {label:'戰力預覽',html:getWarRanking(state).map((p,i)=>`<p class="mb-1">#${i+1} ${esc(p.name)} · ${iconImgHtml('fleet',15,'艦隊')} ${p.fleet} · ${iconImgHtml('power',15,'軍力')} ${p.power}</p>`).join('')},
+    {label:'戰力預覽',html:getWarRanking(state).map((p,i)=>`<p class="mb-1">#${i+1} ${esc(p.name)} · ${iconImgHtml('fleet',15,'艦隊')} ${p.fleet} · ${iconImgHtml('power',15,'軍力')} ${p.power}</p>`).join('')+renderWarProtectionOverviewHtml(state,viewerIdx)},
     {label:'對手已公開的角色、資源與科技',html:publicPlayers},
     {label:'已招募角色能力',html:renderAllianceAbilitiesOverviewHtml(state,viewerIdx,'opponents')},
     {label:'敵我星球控制',html:renderPlanetControlOverviewHtml(state,viewerIdx)}
@@ -1196,6 +1212,7 @@ export function renderGameBoard(container, state, uiState, handlers) {
   container.querySelectorAll('[data-inspect-seat]').forEach(btn => {
     btn.addEventListener('click', () => handlers.onInspectSeat(Number(btn.dataset.inspectSeat)));
   });
+  container.querySelectorAll('[data-war-planet]').forEach(btn=>btn.addEventListener('click',()=>{const [si,pi]=btn.dataset.warPlanet.split(':').map(Number);handlers.onInspectPlanet(si,pi);}));
   container.querySelectorAll('[data-control-planet]').forEach(btn=>btn.addEventListener('click',()=>{const [si,pi]=btn.dataset.controlPlanet.split(':').map(Number);handlers.onInspectPlanet(si,pi);}));
   container.querySelectorAll('[data-inspect-planet]').forEach(btn => {
     btn.addEventListener('click', () => {

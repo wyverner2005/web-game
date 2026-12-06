@@ -1903,3 +1903,9 @@ body.layout-wide.in-match { overflow-y:visible; }
 .phase-finish-btn { flex:0 0 auto; min-height:30px; border-radius:8px; padding:.22rem .55rem; font-size:.78rem; font-weight:900; }
 .phase-finish-btn:disabled { opacity:.45; cursor:not-allowed; }
 .action-compass-entry .compass-rounds { flex-basis:100%; }
+
+.war-protection-player { border-top:1px solid #334155; margin-top:.6rem; padding-top:.6rem; }
+.war-planet-grid { display:flex; flex-wrap:wrap; gap:.35rem; margin-top:.35rem; }
+.war-planet-chip { display:flex; align-items:center; gap:.3rem; border:1px solid #34d399; border-radius:8px; background:#0f172a; padding:.35rem; color:#d1fae5; font-size:11px; text-align:left; cursor:pointer; }
+.war-planet-chip.is-exposed { border-color:#fb7185; color:#fecdd3; }
+.war-planet-chip>svg { flex-shrink:0; }

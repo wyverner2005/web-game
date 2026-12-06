@@ -293,3 +293,21 @@ let enemyPanel=board.querySelector('#desktop-enemy-activity');assert.equal(enemy
 enemyPanel.events.toggle[0]({target:{open:false}});assert.equal(run('uiState.enemyActivityOpen'),false);
 run('renderGameBoard(board,state,uiState,handlers)');assert(!('open' in board.querySelector('#desktop-enemy-activity').attrs));
 console.log('PASS: collapsible opponent sidebar retains state across renders');
+// War preview shares live protection rules and exposes only revealed planet details.
+setMatch();scope.match.phase='action';scope.match.pendingHandoffPlayerIdx=null;scope.match.activePlayerIdx=0;
+Object.assign(scope.match.players[0],{alliance:[],techs:[],fleet:1,power:0,basePower:0});
+Object.assign(scope.match.players[1],{alliance:[],techs:['aegis_citadel','energy_shields'],fleet:0,power:0,basePower:0});
+scope.match.systems=[
+ {index:0,code:'Z1',name:'保護測試',revealed:true,nebula:'#111',planets:[{type:'verdant',owner:0,level:1},{type:'oceanic',owner:0,level:2},{type:'arctic',owner:1,level:2}],anomalies:[]},
+ {index:1,code:'Z2',name:'未知',revealed:false,planets:[{type:'desert',owner:1,level:1,label:'HIDDEN_SECRET'}],anomalies:[]}
+];
+let protection=run('renderWarProtectionOverviewHtml(state,0)');
+assert(protection.includes('重要概念 · 保護星球（第一版）'));
+assert(protection.includes('未保護 2 顆')&&protection.includes('已保護 1 顆'));
+assert(!protection.includes('HIDDEN_SECRET'));assert(protection.includes('據點＋星港'));
+run('openWarPreviewModal()');assert(modal.innerHTML.includes('最多 0 艘')&&modal.innerHTML.includes('最多 2 艘'),'retirement preview includes zero strength and energy shields');
+assert.equal(modal.querySelectorAll('[data-war-planet]').length,3);
+modal.querySelectorAll('[data-war-planet]')[0].click();assert(modal.innerHTML.includes('返回戰力預覽'));modal.querySelector('#btn-back-detail-modal').click();assert.equal(modal.querySelectorAll('[data-war-planet]').length,3);
+scope.match.players[0].fleet=2;protection=run('renderWarProtectionOverviewHtml(state,0)');assert(protection.includes('已保護 2 顆'));assert(!protection.includes('未保護 2 顆'));
+run("handleDockOpen('opponents')");assert.equal(modal.querySelectorAll('[data-war-planet]').length,3);modal.querySelectorAll('[data-war-planet]')[0].click();modal.querySelector('#btn-back-detail-modal').click();assert(modal.innerHTML.includes('敵方動態'));
+console.log('PASS: war protection counts, first-edition shield rules, hidden information, retirement limits and planet detail return');
