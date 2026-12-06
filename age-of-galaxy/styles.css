@@ -1910,27 +1910,14 @@ body.layout-wide.in-match { overflow-y:visible; }
 .war-planet-chip.is-exposed { border-color:#fb7185; color:#fecdd3; }
 .war-planet-chip>svg { flex-shrink:0; }
 
-/* Give tablet landscape the main board width instead of squeezing three columns. */
+/* Keep enemy activity beside the board on landscape tablets. */
 @media (min-width: 1024px) and (max-width: 1439px) {
   body.layout-wide.in-match .game-grid {
-    grid-template-columns: 250px minmax(0, 1fr);
-  }
-  body.layout-wide.in-match .game-grid > aside:first-child {
-    grid-column: 1;
-    grid-row: 1 / span 2;
-  }
-  body.layout-wide.in-match .game-grid > main {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  body.layout-wide.in-match .game-grid > aside:last-child {
-    grid-column: 2;
-    grid-row: 2;
-    position: static;
-    max-height: none;
-    overflow: visible;
+    grid-template-columns: 200px minmax(0, 1fr) 240px;
+    gap: 0.55rem;
   }
   body.layout-wide .wide-bottom-split { display: flex; flex-direction: column; }
+  body.layout-wide .game-grid > aside:last-child > section:first-child > div:first-child { flex-wrap: wrap; }
 }
 @media (min-width: 1024px) and (max-width: 1279px) {
   body.layout-wide .galaxy-scroll { display: flex; overflow-x: auto; scroll-snap-type: x proximity; }
