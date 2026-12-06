@@ -579,6 +579,7 @@ function renderTechTreeBlock(state, player, isInteractive) {
     { branch: '航行探索', short: '航行探索', ids: ['quantum_archive', 'deep_scanner', 'warp_drive'] },
     { branch: '星際軍工', short: '星際軍工', ids: ['dyson_ring', 'galactic_charter', 'ion_cannons'] },
   ];
+  const factionTechs = TECHS.filter(t => t.factionId && player.alliance.includes(t.factionId));
   const shortEffect = {
     terraforming: '+1產能｜殖民荒蕪',
     orbital_engineering: '+1產能｜發展-2金',
@@ -609,6 +610,7 @@ function renderTechTreeBlock(state, player, isInteractive) {
             <span class="text-[9.5px] font-black text-slate-800">${t.advanced?'高階':'基礎'}</span>
           </div>
           <div class="text-[9.5px] font-bold text-slate-900 leading-tight">${annotateIconsHtml(shortEffect[t.id] || t.effectText)}</div>
+          ${t.factionId ? `<div class="text-[10px] text-slate-900 leading-relaxed">${esc(getFactionById(t.factionId).name)} · ${owned ? '✓ 已研發' : `1 AP ＋ ${formatBundleHtml(chk.stdCost || {credits:t.costCredits,research:t.costResearch})}，或 ${formatBundleHtml({research:t.altResearch})}`}<br>${owned ? '點擊查看科技效果' : chk.ok ? '點擊選擇付款並研發' : esc(chk.reason || '自己的行動回合可研發')}</div>` : ''}
         </div>
       </button>
     `;
@@ -625,6 +627,11 @@ function renderTechTreeBlock(state, player, isInteractive) {
       <div class="aog-tech-grid-3x3">${cols.map(c => renderCell(c.ids[1])).join('')}</div>
       <div class="aog-tech-arrow-row"><span>▲</span><span>▲</span><span>▲</span></div>
       <div class="aog-tech-grid-3x3">${cols.map(c => renderCell(c.ids[2])).join('')}</div>
+      <div class="pt-2 border-t border-slate-700" data-faction-techs>
+        <h4 class="text-xs font-black text-cyan-200 mb-1">已入盟派系的專屬科技</h4>
+        <p class="text-[11px] text-slate-300 mb-2">須另花 1 AP 與研發資源；點擊科技可查看費用並確認研發。</p>
+        <div class="grid grid-cols-1 gap-2">${factionTechs.map(t => renderCell(t.id)).join('') || '<p class="text-xs text-slate-400">目前聯盟沒有專屬科技。</p>'}</div>
+      </div>
     </div>
   `;
 }
@@ -1066,9 +1073,10 @@ export function renderGameBoard(container, state, uiState, handlers) {
 
         <section id="section-tech-tree-wide" class="wide-only panel rounded-xl p-2.5">
           <button type="button" data-open-tech-modal="${viewerP.seat}" class="w-full flex items-center justify-between gap-2 bg-transparent border-0 p-0 cursor-pointer text-left">
-            <span class="text-xs font-extrabold text-amber-300">⬡ 星際科技樹（${viewerP.techs.length}/9）</span>
+            <span class="text-xs font-extrabold text-amber-300">⬡ 星際科技樹（${viewerP.techs.length}/${9 + TECHS.filter(t => t.factionId && viewerP.alliance.includes(t.factionId)).length}）</span>
             <span class="px-2 py-0.5 rounded bg-sky-500/20 border border-sky-400/60 text-[11px] text-sky-200 font-bold">🔍 放大九宮格</span>
           </button>
+          <div class="mt-2">${renderTechTreeBlock(state, viewerP, isActiveHuman && state.phase === 'action')}</div>
         </section>
       </aside>
 
@@ -1110,13 +1118,13 @@ export function renderGameBoard(container, state, uiState, handlers) {
         <!-- Mobile-only Collapsible Player Panel (Factions / Tech / Standings) -->
         <details id="section-mobile-tabs" class="compact-only panel rounded-xl p-2.5" ${uiState.mobilePanelOpen ? 'open' : ''}>
           <summary class="cursor-pointer list-none flex items-center justify-between gap-2">
-            <span class="text-xs font-extrabold text-amber-300">🃏 角色卡（手牌 ${viewerP.hand.length}）／⬡ 科技樹（${viewerP.techs.length}/9）／戰績</span>
+            <span class="text-xs font-extrabold text-amber-300">🃏 角色卡（手牌 ${viewerP.hand.length}）／⬡ 科技樹（${viewerP.techs.length}/${9 + TECHS.filter(t => t.factionId && viewerP.alliance.includes(t.factionId)).length}）／戰績</span>
             <span class="text-xs text-slate-300">展開／收合 ▾</span>
           </summary>
           <div class="mt-2.5">
             <div class="flex gap-1.5 mb-3">
               <button type="button" data-mobile-tab="factions" class="flex-1 py-1.5 rounded-lg text-xs font-extrabold ${mTab === 'factions' ? 'btn-primary' : 'btn-secondary'}">陣營（${viewerP.alliance.length}/3）</button>
-              <button type="button" data-mobile-tab="tech" class="flex-1 py-1.5 rounded-lg text-xs font-extrabold ${mTab === 'tech' ? 'btn-primary' : 'btn-secondary'}">科技（${viewerP.techs.length}/9）</button>
+              <button type="button" data-mobile-tab="tech" class="flex-1 py-1.5 rounded-lg text-xs font-extrabold ${mTab === 'tech' ? 'btn-primary' : 'btn-secondary'}">科技（${viewerP.techs.length}/${9 + TECHS.filter(t => t.factionId && viewerP.alliance.includes(t.factionId)).length}）</button>
               <button type="button" data-mobile-tab="scores" class="flex-1 py-1.5 rounded-lg text-xs font-extrabold ${mTab === 'scores' ? 'btn-primary' : 'btn-secondary'}">即時戰績</button>
             </div>
             ${mTab === 'factions'
