@@ -1341,9 +1341,9 @@ function openFactionGalleryModal(scope, seatIdx, navigation = {}) {
   const onBack = navigation.onBack || (() => handleDockOpen(ownCards ? 'mycards' : 'opponents'));
   const backLabel = navigation.backLabel || (ownCards ? '返回角色選單' : '返回敵方動態');
   if (scope === 'all' && (p.isAI || seatIdx !== state.activePlayerIdx || state.pendingHandoffPlayerIdx !== null)) return;
-  const ids = scope === 'all' ? [...p.alliance,...p.hand] : scope === 'hand' ? p.hand : p.alliance;
+  const ids = scope === 'all' || scope === 'hand' ? p.hand : p.alliance;
   const abilityActions = scope === 'all' && isHumanTurn ? getFreeFactionActions(state,p.seat) : [];
-  const title = scope === 'all' ? `${p.name} · 全部角色能力（${ids.length} 張）` : scope === 'hand' ? `${p.name} · 私人手牌全部能力（${ids.length} 張）` : `${p.name} · 已入盟陣營全部能力（${ids.length}/3）`;
+  const title = scope === 'all' ? `${p.name} · 手牌角色能力（${ids.length} 張）` : scope === 'hand' ? `${p.name} · 私人手牌全部能力（${ids.length} 張）` : `${p.name} · 已入盟陣營全部能力（${ids.length}/3）`;
   const modalEl = document.getElementById('detail-modal');
   modalEl.classList.remove('hidden');
 
@@ -1351,7 +1351,7 @@ function openFactionGalleryModal(scope, seatIdx, navigation = {}) {
     <div class="modal-card aog-large-modal selectable-text" role="dialog" aria-modal="true" aria-label="${escapeGalleryHtml(title)}">
       <div class="aog-modal-header flex items-center justify-between gap-2 pb-2.5 border-b border-slate-700/70 shrink-0">
         <div>
-          <div class="text-[11px] font-bold text-cyan-300">${scope === 'all' ? '聯盟與手牌能力 · 只提供目前可執行的操作' : scope === 'hand' ? '免逐張點擊 · 一次檢視所有手牌能力' : '免逐張點擊 · 一次檢視全部聯盟能力'}</div>
+          <div class="text-[11px] font-bold text-cyan-300">${scope === 'all' ? '手牌角色能力 · 只提供目前可執行的操作' : scope === 'hand' ? '免逐張點擊 · 一次檢視所有手牌能力' : '免逐張點擊 · 一次檢視全部聯盟能力'}</div>
           <h3 class="text-base font-black text-white m-0">${escapeGalleryHtml(title)}</h3>
         </div>
         <button data-modal-back id="btn-back-gallery" type="button" class="btn-secondary rounded-lg px-3 py-1.5 text-xs">↩ ${escapeGalleryHtml(backLabel)}</button>
