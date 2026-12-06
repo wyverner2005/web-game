@@ -21,7 +21,7 @@ import {
   renderOfficialFactionCardHtml,
   COVER_HERO_PATH,
   ideologyImgHtml,
-} from './data.js?v=v2-11';
+} from './data.js?v=v2-12';
 import {
   getFactionById,
   getTechById,
@@ -44,7 +44,7 @@ import {
   getWarRanking,
   getConquerableTargets,
   isProtected,
-} from './rules.js?v=v2-11';
+} from './rules.js?v=v2-12';
 
 function esc(str) {
   return String(str ?? '')

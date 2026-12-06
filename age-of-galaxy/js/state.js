@@ -7,7 +7,7 @@ import {
   SYSTEM_TEMPLATES,
   TRADE_CONTRACTS,
   ANOMALY_POOL,
-} from './data.js?v=v2-11';
+} from './data.js?v=v2-12';
 
 export const SAVE_KEY = 'age_of_galaxy_official_save_v2';
 export const PREFS_KEY = 'astral_frontier_prefs_v1';
