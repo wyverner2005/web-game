@@ -76,7 +76,7 @@ import {
   renderLogList,
   renderResourcePills,
   renderLiveStandingsTable,
-} from './ui.js?v=v2-8';
+} from './ui.js?v=v2-9';
 
 const warmArt = createArtWarmer(Image);
 const artByFaction = new Map(FACTIONS.map(faction => [faction.id, faction.art]));

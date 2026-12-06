@@ -307,16 +307,17 @@ export function renderWarProtectionOverviewHtml(state, viewerIdx) {
 
 export function getEnemyActivityRows(state,viewerIdx) {
   const others=state.players.filter(p=>p.seat!==viewerIdx);
+  const publicResources=others.map(p=>`<div class="rounded-xl bg-slate-900/90 border border-slate-700 p-2.5 mb-2"><div class="flex flex-wrap items-center justify-between gap-2 mb-2"><strong class="inline-flex items-center gap-1.5"><span class="seat-dot" style="background:${esc(p.colorHex)};color:${esc(p.colorHex)}"></span>${esc(p.name)}</strong><span class="text-xs text-amber-300">AP ${p.ap} · 手牌 ${p.hand.length} 張</span></div>${renderResourcePills(p,true)}</div>`).join('');
   const publicPlayers=others.map(p=>`<div class="rounded-xl bg-slate-900/90 border border-slate-700 p-2.5 mb-2">
     <div class="flex flex-wrap items-center justify-between gap-2 mb-2"><strong class="inline-flex items-center gap-1.5"><span class="seat-dot" style="background:${esc(p.colorHex)};color:${esc(p.colorHex)}"></span>${esc(p.name)}</strong><span class="text-xs text-amber-300">AP ${p.ap} · 手牌 ${p.hand.length} 張</span></div>
-    ${renderResourcePills(p,true)}
     <div class="mt-2">${renderPlayerFactionsBlock(state,p,false,false)}</div>
     <div class="mt-2 border-t border-slate-700 pt-2"><strong class="text-xs text-emerald-300">已研發科技（${p.techs.length}）</strong><p class="text-xs text-slate-300 mt-1">${p.techs.map(id=>esc(getTechById(id)?.name||id)).join('、')||'尚未研發科技。'}</p><button type="button" data-open-tech-modal="${p.seat}" class="btn-secondary rounded-lg px-2 py-1.5 mt-1 text-xs">⬡ 查看科技圖</button></div>
   </div>`).join('');
   return [
+    {label:'對手資源',html:publicResources},
     {label:'本紀元敵方動態',html:state.log.filter(l=>l.round===state.round&&others.some(p=>p.name===l.actor)).slice(0,12).map(l=>`<p class="mb-2"><strong>${esc(l.actor)}</strong>：${annotateIconsHtml(l.text)}</p>`).join('')||'本紀元尚無敵方行動。'},
     {label:'戰力預覽',html:getWarRanking(state).map((p,i)=>`<p class="mb-1">#${i+1} ${esc(p.name)} · ${iconImgHtml('fleet',15,'艦隊')} ${p.fleet} · ${iconImgHtml('power',15,'軍力')} ${p.power}</p>`).join('')+renderWarProtectionOverviewHtml(state,viewerIdx)},
-    {label:'對手已公開的角色、資源與科技',html:publicPlayers},
+    {label:'對手已公開的角色與科技',html:publicPlayers},
     {label:'已招募角色能力',html:renderAllianceAbilitiesOverviewHtml(state,viewerIdx,'opponents')},
     {label:'敵我星球控制',html:renderPlanetControlOverviewHtml(state,viewerIdx)}
   ];

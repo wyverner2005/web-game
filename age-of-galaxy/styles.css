@@ -1909,3 +1909,31 @@ body.layout-wide.in-match { overflow-y:visible; }
 .war-planet-chip { display:flex; align-items:center; gap:.3rem; border:1px solid #34d399; border-radius:8px; background:#0f172a; padding:.35rem; color:#d1fae5; font-size:11px; text-align:left; cursor:pointer; }
 .war-planet-chip.is-exposed { border-color:#fb7185; color:#fecdd3; }
 .war-planet-chip>svg { flex-shrink:0; }
+
+/* Give tablet landscape the main board width instead of squeezing three columns. */
+@media (min-width: 1024px) and (max-width: 1439px) {
+  body.layout-wide.in-match .game-grid {
+    grid-template-columns: 250px minmax(0, 1fr);
+  }
+  body.layout-wide.in-match .game-grid > aside:first-child {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+  body.layout-wide.in-match .game-grid > main {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  body.layout-wide.in-match .game-grid > aside:last-child {
+    grid-column: 2;
+    grid-row: 2;
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+  body.layout-wide .wide-bottom-split { display: flex; flex-direction: column; }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  body.layout-wide .galaxy-scroll { display: flex; overflow-x: auto; scroll-snap-type: x proximity; }
+  body.layout-wide .system-card { flex: 0 0 245px; height: 348px; min-height: 348px; scroll-snap-align: start; }
+  body.layout-wide .sys-map-canvas { min-height: 296px; }
+}
