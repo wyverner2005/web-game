@@ -996,7 +996,7 @@
       { id:'berenice', name:'貝勒尼基', en:'Berenice', cost:1, desc:'棄牌換錢時額外 +1 金幣', passive:'discardPlus1' },
       { id:'bilkis', name:'比爾琪絲', en:'Bilkis', cost:1, passive:'bilkis', desc:'建造建築時，每次最多把一份高於 2 金的銀行購料降至 2 金。' },
       { id:'caesar', name:'凱撒', en:'Caesar', cost:5, desc:'招募時立即 +2 軍事盾牌', shields:2 },
-      { id:'caligula', name:'卡利古拉', en:'Caligula', cost:3, passive:'caligula', desc:'我方觸發軍事征服的扣金標記時，對手應扣的金幣加倍。' },
+      { id:'caligula', name:'卡利古拉', en:'Caligula', cost:3, passive:'caligula', desc:'我方觸發軍事征服的扣金標記時，對手應扣的金幣加倍。混搭市政廣場時，改為軍事標記的議院行動加倍。' },
       { id:'cleopatra', name:'克麗奧佩脫拉', en:'Cleopatra', cost:4, desc:'直接提供 +5 分', vp:5 },
       { id:'croesus', name:'克羅伊斯', en:'Croesus', cost:3, ageBonus:'croesus', desc:'牌陣備妥後，從當時代設置時移除的 3 張牌中選 1 張免費建造。限一次。' },
       { id:'da_vinci', name:'達文西', en:'Da Vinci', cost:5, chains:['harp','gear','book','lamp','mask','senate_link','sun','drop','pillar','moon','target','helmet','horseshoe','sword','tower','vase','barrel'], desc:'取得本體全部 17 種連鎖。依作者建議，與四位各提供單色連鎖的領袖分開出場。' },
@@ -1026,7 +1026,7 @@
       { id:'sappho', name:'莎芙', en:'Sappho', cost:1, desc:'直接提供 +2 分', vp:2 },
       { id:'semiramis', name:'塞米拉米斯', en:'Semiramis', cost:2, passive:'semiramis', desc:'對手每觸發一枚軍事征服標記，該次移動完成後，我方反推 1 格。' },
       { id:'solomon', name:'所羅門', en:'Solomon', cost:3, desc:'招募時可從棄牌堆免費建 1 張卡', buildDiscard:true },
-      { id:'tomyris', name:'托米麗司', en:'Tomyris', cost:0, passive:'tomyris', desc:'每當對手的軍事征服使你失去金幣，對手也失去同等數目的金幣。' },
+      { id:'tomyris', name:'托米麗司', en:'Tomyris', cost:0, passive:'tomyris', desc:'每當對手的軍事征服使你失去金幣，對手也失去同等數目的金幣。混搭市政廣場時，每當己方影響力被軍事標記移除，反擊移除對手 1 枚影響力。' },
       { id:'varro', name:'瓦羅', en:'Varro', cost:3, desc:'結束時每張黃卡 +1 分', vpCond:'yellow1' },
       { id:'vitruvius', name:'維特魯威', en:'Vitruvius', cost:3, vpCond:'chains2', desc:'終局時，每一對相符的連鎖來源與已建成的建築得 2 分，領袖提供的連鎖也計入。' },
       { id:'xenophon', name:'色諾芬', en:'Xenophon', cost:0, chains:['vase','barrel'], desc:'取得兩種黃色連鎖，可免費建造使用對應連鎖的商業牌。' },
@@ -2615,7 +2615,8 @@
         if (!leader) continue;
         const player = state.players[pIdx];
         player.leaderPool = player.leaderPool.filter(card => card.id !== leader.id);
-        player.coins += isDiscard ? 2 : -cost;
+        if (isDiscard) player.coins += 2;
+        else spendCoins(pIdx, cost);
         if (isDiscard) recordVisibleAction(pIdx, '棄置領袖', leader, 'leader', '＋2 金');
       }
       state.phase = 'recruit_resolving';
@@ -2660,8 +2661,8 @@
       showToast(`👑 ${player.name} 招募【${leader.name}】`, 'amber');
       if (leader.oppLoseCoins) opponent.coins = Math.max(0, opponent.coins - leader.oppLoseCoins);
       if (leader.shields && applyMilitary(pIdx, leader.shields, onDone)) return;
-      if (leader.ageBonus === 'croesus' && state.phase === 'playing') {
-        resolveLeaderAgeBonus(pIdx, 'croesus', onDone);
+      if (state.phase === 'playing' && (leader.ageBonus === 'croesus' || (leader.ageBonus === 'ramses' && state.age === 3))) {
+        resolveLeaderAgeBonus(pIdx, leader.ageBonus, onDone);
         return;
       }
       if (leader.freeUnusedLeader) {
@@ -2677,7 +2678,7 @@
         const choose = picked => {
           state.unusedLeaders.push(...choices.filter(card => card !== picked));
           if (!picked) { onDone(); return; }
-          const printedCost = picked.cost === 'age' ? 0 : picked.cost;
+          const printedCost = getLeaderCost(picked);
           recruitLeader(pIdx, picked, printedCost, onDone);
         };
         if (player.isAI) choose(bestAIChoice(eligible, aiLeaderValue));
@@ -3895,7 +3896,7 @@
           const choices = p.leaderPool.filter(canRecruitLeader);
           const hire = leader => {
             if (!leader) { finish(); return; }
-            const cost = leader.cost === 'age' ? 0 : leader.cost;
+            const cost = getLeaderCost(leader);
             p.leaderPool = p.leaderPool.filter(card => card !== leader);
             recruitLeader(pIdx, leader, cost, finish);
           };
