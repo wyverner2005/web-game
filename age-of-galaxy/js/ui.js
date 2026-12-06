@@ -1132,11 +1132,12 @@ export function renderGameBoard(container, state, uiState, handlers) {
             `;
           })()}
         </section>
-        <section id="desktop-enemy-activity" class="panel rounded-xl p-2.5" aria-label="敵方動態側欄">
-          <div class="flex items-center justify-between gap-2 mb-2"><h3 class="text-sm font-black text-cyan-200">👥 敵方動態</h3><button type="button" data-dock-open="opponents" class="btn-secondary rounded-lg px-2 py-1 text-xs">🔍 放大</button></div>
+        <details id="desktop-enemy-activity" class="panel rounded-xl p-2.5" aria-label="敵方動態側欄" ${uiState.enemyActivityOpen !== false ? 'open' : ''}>
+          <summary class="cursor-pointer list-none flex items-center justify-between gap-2"><span class="text-sm font-black text-cyan-200">👥 敵方動態</span><span class="text-[10px] text-slate-400">展開／收合 ▾</span></summary>
+          <button type="button" data-dock-open="opponents" class="btn-secondary rounded-lg px-2 py-1 mt-2 text-xs">🔍 放大查看敵方動態</button>
           ${getEnemyActivityRows(state,viewerIdx).map(row=>`<section class="enemy-activity-section"><h4 class="text-xs font-black text-amber-200 mb-2">${esc(row.label)}</h4><div class="text-xs text-slate-200 leading-relaxed">${row.html}</div></section>`).join('')}
           <button type="button" data-open-war-modal class="btn-secondary w-full rounded-lg px-3 py-2 text-xs">⚔️ 戰爭規則與戰力詳解</button>
-        </section>
+        </details>
 
         <details open class="panel rounded-xl p-2.5">
           <summary class="cursor-pointer list-none flex items-center justify-between">
@@ -1158,6 +1159,7 @@ export function renderGameBoard(container, state, uiState, handlers) {
   `;
 
   // Bind board events
+  container.querySelector('#desktop-enemy-activity')?.addEventListener('toggle', e => handlers.onEnemyActivityToggle?.(e.target.open));
   container.querySelector('#mobile-others-details')?.addEventListener('toggle', e => {
     handlers.onMobileOthersToggle(e.target.open);
   });

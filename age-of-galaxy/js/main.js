@@ -74,7 +74,7 @@ import {
   renderLogList,
   renderResourcePills,
   renderLiveStandingsTable,
-} from './ui.js?v=v2-2';
+} from './ui.js?v=v2-4';
 
 const warmArt = createArtWarmer(Image);
 const artByFaction = new Map(FACTIONS.map(faction => [faction.id, faction.art]));
@@ -103,6 +103,7 @@ let aiPausedByReveal = false;
 const uiState = {
   mobileTab: 'factions',
   mobileOthersOpen: false,
+  enemyActivityOpen: true,
   mobilePanelOpen: false,
   mobileLogOpen: false,
   inspectedSeat: null,
@@ -1950,6 +1951,7 @@ function renderApp() {
 
   renderGameBoard(root, state, uiState, {
     onMobileOthersToggle: open => { uiState.mobileOthersOpen = open; },
+    onEnemyActivityToggle: open => { uiState.enemyActivityOpen = open; },
     onMobilePanelToggle: open => { uiState.mobilePanelOpen = open; },
     onMobileLogToggle: open => { uiState.mobileLogOpen = open; },
     onDockOpen: handleDockOpen,

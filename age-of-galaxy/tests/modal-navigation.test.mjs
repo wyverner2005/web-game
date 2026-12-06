@@ -285,3 +285,11 @@ const overviewCard=modal.querySelectorAll('[data-inspect-faction]').find(n=>n.da
 run('renderGameBoard(board,state,uiState,handlers)');assert(board.innerHTML.includes('我方已招募角色能力'));assert(board.innerHTML.includes('水穹護盾'));
 setMatch();run("handleDockOpen('free')");assert.equal(modal.querySelectorAll('[data-preview-toggle]').length,7,'yellow draft compass opens the full ability list');
 console.log('PASS: public alliance abilities, researched/unresearched badges, nested return, desktop/mobile parity and draft compass');
+
+// Opponent sidebar collapses without losing the chosen state on a board refresh.
+scope.handlers=new Proxy({}, {get:(_,name)=>name==='onEnemyActivityToggle'?open=>run('uiState.enemyActivityOpen='+open):()=>{}});
+run('uiState.enemyActivityOpen=true;renderGameBoard(board,state,uiState,handlers)');
+let enemyPanel=board.querySelector('#desktop-enemy-activity');assert.equal(enemyPanel.tag,'details');assert('open' in enemyPanel.attrs);
+enemyPanel.events.toggle[0]({target:{open:false}});assert.equal(run('uiState.enemyActivityOpen'),false);
+run('renderGameBoard(board,state,uiState,handlers)');assert(!('open' in board.querySelector('#desktop-enemy-activity').attrs));
+console.log('PASS: collapsible opponent sidebar retains state across renders');
