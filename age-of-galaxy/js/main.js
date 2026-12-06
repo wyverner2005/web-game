@@ -18,7 +18,7 @@ import {
   iconImgHtml,
   ideologyImgHtml,
   annotateIconsHtml,
-} from './data.js?v=v2-1';
+} from './data.js?v=v2-11';
 import {
   setCloudStorage,
   defaultSetupConfig,
@@ -31,7 +31,7 @@ import {
   loadMatchHistory,
   recordMatchHistory,
   clearMatchHistory,
-} from './state.js?v=v2-1';
+} from './state.js?v=v2-11';
 import {
   getFactionById,
   getActionVariants,
@@ -53,8 +53,8 @@ import {
   checkNominate,
   getWarRanking,
   getConquerableTargets,
-} from './rules.js?v=v2-5';
-import { chooseAIAction } from './ai.js?v=v2-5';
+} from './rules.js?v=v2-11';
+import { chooseAIAction } from './ai.js?v=v2-11';
 import { playTone, setSoundEnabled, toggleMusic, isMusicEnabled, onMusicStateChange } from './audio.js?v=epic-music-1';
 import {
   renderSetupScreen,
@@ -76,7 +76,7 @@ import {
   renderLogList,
   renderResourcePills,
   renderLiveStandingsTable,
-} from './ui.js?v=v2-9';
+} from './ui.js?v=v2-11';
 
 const warmArt = createArtWarmer(Image);
 const artByFaction = new Map(FACTIONS.map(faction => [faction.id, faction.art]));

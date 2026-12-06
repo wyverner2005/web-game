@@ -1,5 +1,5 @@
 import {rules} from './rules.mjs?v=ideology-score-1';
-import {factions} from './factions.mjs';
+import {factions} from './factions.mjs?v=ability-timing-1';
 import {ideologies, scoreFields, total, rank, validMatch} from './scoring.mjs?v=ideology-score-1';
 
 const $ = selector => document.querySelector(selector);

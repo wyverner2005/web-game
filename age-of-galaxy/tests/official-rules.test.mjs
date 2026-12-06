@@ -128,6 +128,33 @@ s=make();s.players[0].credits=0;gainResources(s.players[0],{credits:30,fleet:20,
 s=make();s.players[0].basePower=0;s.players[0].power=0;s.players[0].techs=['energy_shields'];s.phase='war_summary';act(s,{type:'confirm_war'});eq(s.players[0].fleet,2);eq(s.players[1].fleet,3);
 // Research prerequisites apply at every tier; Zephrion may bypass, but never bypass Alliance ownership.
 s=make(['human']);eq(checkResearch(s,0,'orbital_engineering').ok,false);s.players[0].alliance=['zephrion'];eq(checkResearch(s,0,'orbital_engineering').ok,true);eq(checkResearch(s,0,'bioship_factories').ok,false);
+// One-time strength gains persist through save/load, war, and the next production.
+function retainStrengthAcrossPhases(g, expected) {
+ g=JSON.parse(JSON.stringify(g));
+ for(let n=0;n<3;n++){syncFactionStrength(g);eq(g.players[0].basePower,expected);eq(g.players[0].power,expected);}
+ g.pendingChoice=null;g.phase='war_summary';act(g,{type:'confirm_war'});
+ eq(g.players[0].basePower,expected);eq(g.players[0].power,expected);
+ act(g,{type:'confirm_galactic'});
+ if(g.phase==='production')act(g,{type:'confirm_production',playerIdx:g.activePlayerIdx});
+ eq(g.players[0].basePower,expected);eq(g.players[0].power,expected);
+ return g;
+}
+for(const id of ['drorda','bjordolf']){
+ const g=debut(id);eq(g.players[0].basePower,4);
+ retainStrengthAcrossPhases(g,4);
+ const f=FACTIONS.find(f=>f.id===id);
+ assert(renderOfficialFactionCardHtml(f).includes('永久增加'));
+}
+for(const t of TECHS.filter(t=>t.factionId&&t.instant.power)){
+ const g=make([t.factionId]);const before=g.players[0].basePower;
+ act(g,{type:'research',techId:t.id,payMode:'alt'});
+ eq(g.players[0].basePower,before+t.instant.power);
+ const next=retainStrengthAcrossPhases(g,before+t.instant.power);
+ eq(checkResearch(next,0,t.id).ok,false,'completed technology cannot grant strength a second time');
+ assert(t.effectText.includes('永久增加'));
+ assert(renderOfficialFactionCardHtml(FACTIONS.find(f=>f.id===t.factionId)).includes('永久增加'));
+}
+console.log('PASS permanent strength: 2 alliance bonuses and 5 unique technologies survive save/load and phase changes without repeating');
 // Fixed AI seed is unnecessary: each accepted action must be legal and every game must terminate.
 for(let match=0;match<8;match++){
  const cfg=defaultSetupConfig();cfg.seatCount=match%3+2;const g=createMatchState(cfg);g.players.forEach(p=>p.isAI=true);let n=0;

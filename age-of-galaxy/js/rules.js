@@ -6,7 +6,7 @@ import {
   IDEOLOGIES,
   formatBundle,
   ANOMALY_POOL,
-} from './data.js?v=v2-1';
+} from './data.js?v=v2-11';
 
 export function getFactionById(id) {
   return FACTIONS.find(f => f.id === id) || null;
