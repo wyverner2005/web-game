@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>七大奇蹟：對決 7 Wonders Duel — 手機網頁版</title>
+  <title>七大奇蹟：對決 7 Wonders Duel — 市政廣場 Agora 完整原版</title>
   <link rel="modulepreload" href="duel-cloud.mjs">
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js">
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js">
@@ -982,8 +982,8 @@
       { id:'the_divine_theater', name:'神聖劇場', en:'The Divine Theater', exp:'pantheon', cost:{wood:2, glass:1, papyrus:2}, vp:2, freeGod:true, desc:'選一個神話牌堆，免費啟動其中一位神祇，終局 2 分' }
     ];
     const AGORA_WONDERS = [
-      { id:'curia_julia', name:'尤利亞元老院', en:'Curia Julia', exp:'agora', cost:{stone:2, clay:1, glass:1}, vp:3, senateInfluence:2, desc:'放置2個元老院影響力、3分' },
-      { id:'knossos', name:'克諾索斯宮', en:'Knossos', exp:'agora', cost:{wood:2, stone:1, papyrus:1}, vp:3, extraTurn:true, senateInfluence:1, desc:'放置1個影響力、再一回合、3分' }
+      { id:'curia_julia', name:'尤利亞元老院', en:'Curia Julia', exp:'agora', cost:{stone:2, clay:1, glass:1}, coins:6, extraTurn:true, draftEffect:'drawConspiracy', triggerUnpreparedConspiracy:true, desc:'選秀時抽 2 張陰謀卡留 1 張；建成時獲 6 金、再一回合，並可發動 1 張尚未準備的陰謀' },
+      { id:'knossos', name:'克諾索斯宮', en:'Knossos', exp:'agora', cost:{wood:2, stone:1, papyrus:1}, vp:3, draftEffect:'placeInfluence', senatePlaceAndMove:true, desc:'選秀時在任一議院放 1 枚影響力；建成時放 1 枚影響力、可移 1 枚己方影響力至相鄰議院，終局 3 分' }
     ];
 
     // The supported subset of the fan-made Leaders v1.2 deck.
@@ -1095,23 +1095,49 @@
       { id:'grand_temple_roman', name:'羅馬大神廟', en:'Grand Temple', age:3, color:'purple', myth:'roman', cost:{stone:2, clay:1, glass:1}, grandTemple:true }
     ];
 
-    // EXPANSION 3: AGORA (Senators + Decrees + Conspiracies)
+    // EXPANSION 3: AGORA (Official 16 Decrees + 16 Conspiracies + 2 Progress Tokens + Chamber VPs)
+    const CHAMBER_VPS = [1, 1, 2, 2, 3, 3];
     const SENATE_DECREES = [
-      { id:'decree_discard', name:'財政法令', desc:'棄牌換錢額外 +1 金', vp:1 },
-      { id:'decree_blue', name:'市政法令', desc:'藍卡建造成本 -1 資源', vp:2 },
-      { id:'decree_military', name:'軍事法令', desc:'控制時額外 +2 分', vp:2 },
-      { id:'decree_wonder', name:'奇蹟法令', desc:'奇蹟建造成本 -1 資源', vp:2 },
-      { id:'decree_trade', name:'貿易法令', desc:'控制時提供 3 勝利分', vp:3 },
-      { id:'decree_senate', name:'元老特權', desc:'控制時提供 3 勝利分', vp:3 }
+      { id:'decree_disc_blue',   name:'市政減免政令', desc:'建造藍卡時忽略 1 項資源或金幣成本', ignoreCost:'blue' },
+      { id:'decree_disc_green',  name:'科技減免政令', desc:'建造綠卡時忽略 1 項資源或金幣成本', ignoreCost:'green' },
+      { id:'decree_disc_yellow', name:'商業減免政令', desc:'建造黃卡時忽略 1 項資源或金幣成本', ignoreCost:'yellow' },
+      { id:'decree_disc_red',    name:'軍事減免政令', desc:'建造紅卡時忽略 1 項資源或金幣成本', ignoreCost:'red' },
+      { id:'decree_disc_wonder', name:'奇蹟減免政令', desc:'建造奇蹟時少付 1 份自選資源', wonderRebate:1 },
+      { id:'decree_tax_blue',    name:'市政稅收政令', desc:'任一方建造藍卡時，控制者獲等同當前時代數的金幣', taxColor:'blue' },
+      { id:'decree_tax_green',   name:'科技稅收政令', desc:'任一方建造綠卡時，控制者獲等同當前時代數的金幣', taxColor:'green' },
+      { id:'decree_tax_yellow',  name:'商業稅收政令', desc:'任一方建造黃卡時，控制者獲等同當前時代數的金幣', taxColor:'yellow' },
+      { id:'decree_tax_red',     name:'軍事稅收政令', desc:'任一方建造紅卡時，控制者獲等同當前時代數的金幣', taxColor:'red' },
+      { id:'decree_tax_wonder',  name:'奇蹟稅收政令', desc:'任一方建造奇蹟時，控制者獲等同當前時代數的金幣', taxWonder:true },
+      { id:'decree_trade_1',     name:'貿易優惠政令', desc:'向銀行購買任一棕/灰資源時每份少付 1 金（最低 1 金）', tradeMinus1:true },
+      { id:'decree_blue_plus2',  name:'元老擴權政令', desc:'計算政客元老行動次數時，藍卡總數額外 +2', blueBonus:2 },
+      { id:'decree_mil_shield',  name:'邊防警戒政令', desc:'控制時獲得 +1 軍事盾牌（失去控制退 1 格，被搶走退 2 格）', dynamicShield:true },
+      { id:'decree_discard_2',   name:'財政回收政令', desc:'棄牌換取金幣時額外獲得 +2 金', discardBonus:2 },
+      { id:'decree_opp_chains',  name:'連鎖共享政令', desc:'建造建築時，可借用對手城市已擁有的連鎖圖示免費建造', oppChains:true },
+      { id:'decree_consp_turn',  name:'暗影特權政令', desc:'招募陰謀家元老時，立即再行動一回合', conspiratorExtraTurn:true }
     ];
 
     const CONSPIRACIES = [
-      { id:'conspiracy_bribe', name:'賄賂陰謀', en:'Bribe', desc:'立即從對手搶奪 4 金幣', type:'stealCoins', amt:4 },
-      { id:'conspiracy_coup', name:'軍事政變', en:'Coup', desc:'立即推進 2 格軍事盾牌', type:'shields', amt:2 },
-      { id:'conspiracy_subversion', name:'顛覆議院', en:'Subversion', desc:'在任意議院放置 2 個我方影響力', type:'influence', amt:2 },
-      { id:'conspiracy_sabotage', name:'暗中破壞', en:'Sabotage', desc:'摧毀對手 1 張棕/灰資源卡', type:'destroyRes' },
-      { id:'conspiracy_extortion', name:'勒索公庫', en:'Extortion', desc:'立即獲得 6 金幣與 2 勝利分', type:'coinsVp', coins:6, vp:2 },
-      { id:'conspiracy_espionage', name:'竊取情報', en:'Espionage', desc:'獲得 1 枚未使用的發展標記', type:'token' }
+      { id:'consp_place_move',      name:'政變佈局', en:'Political Coup',    desc:'放置 1 枚影響力，並可將己方 1 枚影響力移至相鄰議院', type:'placeAndMove' },
+      { id:'consp_own_inf_coins',   name:'議會募資', en:'Senate Funding',    desc:'獲得等同於「己方在元老院影響力總數」的金幣', type:'coinsOwnInf' },
+      { id:'consp_opp_inf_lose',    name:'醜聞勒索', en:'Scandal',           desc:'對手失去等同於「對手在元老院影響力總數」的金幣', type:'oppLoseInf' },
+      { id:'consp_ban_token',       name:'焚毀典籍', en:'Censorship',        desc:'選擇 1 枚版圖上、對手已擁有或未使用的發展標記，面朝下封鎖移出遊戲', type:'banToken' },
+      { id:'consp_destroy_blue',    name:'破壞市政', en:'Civil Unrest',      desc:'棄掉對手城市中 1 張藍卡', type:'destroyColor', color:'blue' },
+      { id:'consp_destroy_yellow',  name:'商業封鎖', en:'Embargo',           desc:'棄掉對手城市中 1 張黃卡', type:'destroyColor', color:'yellow' },
+      { id:'consp_discard_2',       name:'雙重暗殺', en:'Assassination',     desc:'棄掉牌陣中 1 張可用牌，並可立即再棄掉第 2 張可用牌', type:'discardTwo' },
+      { id:'consp_destroy_wonder',  name:'焚毀奇蹟', en:'Sabotage Wonder',   desc:'將對手 1 座已建奇蹟移出遊戲（先前即時效果保留，無法重建）', type:'destroyWonder' },
+      { id:'consp_build_end',       name:'內應接管', en:'Infiltration',      desc:'拿取牌陣最頂排 1 張非元老建築牌免費建造', type:'buildTopCard' },
+      { id:'consp_build_removed',   name:'黑市秘藏', en:'Black Market',      desc:'檢視本局已移出遊戲的時代牌（每時代 3 張），秘密選 1 張免費建造', type:'buildRemovedAge' },
+      { id:'consp_unused_token',    name:'竊取機密', en:'Espionage',         desc:'檢視所有開局未使用的發展標記，選 1 枚取得', type:'takeUnusedToken' },
+      { id:'consp_steal_wonder',    name:'奪取藍圖', en:'Usurpation',        desc:'奪取對手 1 座尚未建造的奇蹟加入自己城市', type:'stealWonder' },
+      { id:'consp_half_coins',      name:'抄沒國庫', en:'Extortion',         desc:'奪取對手一半金幣（無條件進位）加入自己國庫', type:'stealHalfCoins' },
+      { id:'consp_steal_res',       name:'資源徵收', en:'Requisition',       desc:'從對手城市奪取 1 張棕卡或灰卡加入自己城市', type:'stealRes' },
+      { id:'consp_swap_bg',         name:'移花接木', en:'Subversion',        desc:'與對手交換 1 張同色的藍卡或綠卡', type:'swapBlueGreen' },
+      { id:'consp_move_decree',     name:'竄改政令', en:'Tampering',         desc:'選擇元老院 1 枚政令，移至另一座議院的現有政令下方（形成一院雙政令、一院無政令）', type:'moveDecree' }
+    ];
+
+    const AGORA_PROGRESS_TOKENS = [
+      { id:'corruption',      name:'貪腐',     icon:'🏛️', desc:'日後招募所有元老（政客與陰謀家）皆完全免費' },
+      { id:'organized_crime', name:'組織犯罪', icon:'🗡️', desc:'進行密謀抽 2 張陰謀卡時，兩張全部保留' }
     ];
 
     function createSenatorDeck() {
@@ -1576,7 +1602,7 @@
     // =========================================================================
     // 4. GAME STATE & EXPANSION ENGINE
     // =========================================================================
-    const selectedExp = { leaders: false, pantheon: false, agora: false };
+    const selectedExp = { leaders: false, pantheon: false, agora: true };
     const expansionNames = { leaders:'領袖', pantheon:'萬神殿', agora:'市政廣場' };
     const difficultyNames = { easy:'簡單', normal:'一般', hard:'困難' };
     const difficultyHelp = {
@@ -1939,7 +1965,8 @@
       if (Sound.enabled) Sound.init();
       const exp = { ...selectedExp };
       const startCoins = exp.leaders ? 10 : 7;
-      const shuffledTokens = shuffle(PROGRESS_TOKENS);
+      const allTokens = exp.agora ? [...PROGRESS_TOKENS, ...AGORA_PROGRESS_TOKENS] : PROGRESS_TOKENS;
+      const shuffledTokens = shuffle(allTokens);
 
       let wonderPool = [...BASE_WONDERS];
       if (exp.leaders) wonderPool.push(...LEADER_WONDERS);
@@ -1988,8 +2015,13 @@
           mesopotamian: shuffle(DIVINITIES.filter(d => d.myth === 'mesopotamian')),
           roman: shuffle(DIVINITIES.filter(d => d.myth === 'roman'))
         } : {},
-        // Agora Senate: 6 chambers
-        senateChambers: exp.agora ? SENATE_DECREES.map((d, idx) => ({ idx, decree: d, p0: 0, p1: 0 })) : [],
+        // Agora Senate: 6 chambers with official VPs (1,1,2,2,3,3), random 6/16 decrees, 3 face-up & 3 face-down
+        senateChambers: exp.agora ? shuffle(SENATE_DECREES).slice(0, 6).map((d, idx) => ({
+          idx, vp: CHAMBER_VPS[idx], decrees: [d], revealed: idx % 2 === 0, p0: 0, p1: 0
+        })) : [],
+        militaryDecreeOwner: null,
+        removedAgeCards: [],
+        bannedTokens: [],
         minervaPosition: null,
         senatorDeck: exp.agora ? createSenatorDeck() : [],
         conspiracyDeck: exp.agora ? shuffle(CONSPIRACIES) : [],
@@ -2006,7 +2038,7 @@
         }
         state.players[0].wonders = wonderPool.slice(0, 4).map(w => ({ ...w, built: false }));
         state.players[1].wonders = wonderPool.slice(4, 8).map(w => ({ ...w, built: false }));
-        beginAgeOrRecruitment(1, 0);
+        applyQuickDraftWonderEffects(() => beginAgeOrRecruitment(1, 0));
       } else if (exp.leaders) {
         // Official Leaders Phase: Round 1 P2->P1->P1->P2, Round 2 P1->P2->P2->P1
         state.phase = 'leader_draft';
@@ -2114,6 +2146,7 @@
       const shuffledAge = shuffle(baseDeck);
       const deck = shuffledAge.slice(3);
       state.unusedAgeCards = shuffledAge.slice(0, 3);
+      state.removedAgeCards = [...(state.removedAgeCards || []), ...state.unusedAgeCards];
       state.unusedGuildCards = [];
       if (age === 3) {
         const guilds = shuffle(state.exp.pantheon ? GRAND_TEMPLES : GUILD_CARDS);
@@ -2189,11 +2222,38 @@
     }
     function hasToken(pIdx, id) { return state.players[pIdx].tokens.some(t => t.id === id); }
     function hasLeaderPassive(pIdx, passive) { return state.players[pIdx].leaders.some(l => l.passive === passive); }
+    function getControlledDecrees(pIdx) {
+      if (!state.exp.agora) return [];
+      const res = [];
+      for (const ch of state.senateChambers) {
+        if (!ch.revealed) continue;
+        const ctrl = pIdx === 0 ? ch.p0 > ch.p1 : ch.p1 > ch.p0;
+        if (ctrl && ch.decrees?.length) res.push(...ch.decrees);
+      }
+      return res;
+    }
     function controlsDecree(pIdx, decreeId) {
-      if (!state.exp.agora) return false;
-      const ch = state.senateChambers.find(c => c.decree.id === decreeId);
-      if (!ch) return false;
-      return pIdx === 0 ? ch.p0 > ch.p1 : ch.p1 > ch.p0;
+      return getControlledDecrees(pIdx).some(d => d.id === decreeId);
+    }
+    function controlsDecreeProp(pIdx, prop, val = true) {
+      return getControlledDecrees(pIdx).some(d => val === true ? Boolean(d[prop]) : d[prop] === val);
+    }
+    function getDecreeSum(pIdx, prop) {
+      return getControlledDecrees(pIdx).reduce((sum, d) => sum + (d[prop] || 0), 0);
+    }
+    function awardDecreeTaxes(cardOrWonder, isWonder) {
+      if (!state.exp.agora) return;
+      for (const pIdx of [0, 1]) {
+        const decrees = getControlledDecrees(pIdx);
+        let hits = 0;
+        if (isWonder) hits = decrees.filter(d => d.taxWonder).length;
+        else if (cardOrWonder?.color) hits = decrees.filter(d => d.taxColor === cardOrWonder.color).length;
+        if (hits > 0) {
+          const gain = state.age * hits;
+          state.players[pIdx].coins += gain;
+          showToast(`🏛️ 政令稅收：${state.players[pIdx].name} 獲得 +${gain} 金`, 'amber');
+        }
+      }
     }
     function getControlledChambersCount(pIdx) {
       if (!state.exp.agora) return 0;
@@ -2219,13 +2279,18 @@
 
     function getTradePrice(pIdx, res) {
       if (state.players[pIdx].cards.some(c => c.discount && c.discount.includes(res))) return 1;
-      return 2 + (getBrownGreyProd(1 - pIdx)[res] || 0);
+      const base = 2 + (getBrownGreyProd(1 - pIdx)[res] || 0);
+      const decreeDisc = controlsDecreeProp(pIdx, 'tradeMinus1') ? 1 : 0;
+      return Math.max(1, base - decreeDisc);
     }
 
     function getOwnedChains(pIdx) {
       const set = new Set();
       state.players[pIdx].cards.forEach(c => { if (c.chainOut) set.add(c.chainOut); });
       state.players[pIdx].leaders.forEach(leader => leader.chains?.forEach(chain => set.add(chain)));
+      if (controlsDecreeProp(pIdx, 'oppChains')) {
+        state.players[1 - pIdx].cards.forEach(c => { if (c.chainOut) set.add(c.chainOut); });
+      }
       return set;
     }
 
@@ -2249,8 +2314,12 @@
       const cost = item.cost || {};
       let coinCost = cost.coins || 0;
       if (item.senatorType) {
-        const discount = hasLeaderPassive(pIdx, item.senatorType + 'Discount') ? 1 : 0;
-        coinCost = Math.max(0, state.players[pIdx].cards.filter(card => card.color === 'senator').length - discount);
+        if (hasToken(pIdx, 'corruption')) {
+          coinCost = 0;
+        } else {
+          const discount = hasLeaderPassive(pIdx, item.senatorType + 'Discount') ? 1 : 0;
+          coinCost = Math.max(0, state.players[pIdx].cards.filter(card => card.color === 'senator').length - discount);
+        }
       }
       const prod = getBrownGreyProd(pIdx);
       const missing = [];
@@ -2262,9 +2331,12 @@
       const wilds = getWildProducers(pIdx);
       let rebate = 0;
       if (isWonder && hasToken(pIdx, 'architecture')) rebate += 2;
-      if (isWonder && controlsDecree(pIdx, 'decree_wonder')) rebate += 1;
+      if (isWonder) rebate += getDecreeSum(pIdx, 'wonderRebate');
       if (!isWonder && item.color === 'blue' && hasToken(pIdx, 'masonry')) rebate += 2;
-      if (!isWonder && item.color === 'blue' && controlsDecree(pIdx, 'decree_blue')) rebate += 1;
+      if (!isWonder && item.color && controlsDecreeProp(pIdx, 'ignoreCost', item.color)) {
+        if (missing.length > 0) rebate += 1;
+        else if (coinCost > 0) coinCost = Math.max(0, coinCost - 1);
+      }
 
       const bilkis = !isWonder && hasLeaderPassive(pIdx, 'bilkis');
       let minTrade = Infinity;
@@ -2393,12 +2465,12 @@
       p.divinities.forEach(d => { expVP += (d.vp || 0); });
       expVP += (p.astarteCoins || 0);
 
-      // Agora Senate Chambers & Conspiracies VP
+      // Agora Senate Chambers VP (official 1,1,2,2,3,3 printed on chambers)
       expVP += p.conspiracyVP || 0;
       if (state.exp.agora) {
         state.senateChambers.forEach(ch => {
           const ctrl = pIdx === 0 ? ch.p0 > ch.p1 : ch.p1 > ch.p0;
-          if (ctrl) expVP += ch.decree.vp;
+          if (ctrl) expVP += (ch.vp ?? CHAMBER_VPS[ch.idx] ?? 1);
         });
       }
 
@@ -2448,29 +2520,68 @@
       const d = state.draft;
       const idx = d.pool.findIndex(w => w.id === wonderId);
       if (idx === -1) return;
+      const picker = state.turn;
       const [wonder] = d.pool.splice(idx, 1);
-      state.players[state.turn].wonders.push({ ...wonder, built: false });
-      recordVisibleAction(state.turn, '選入奇蹟', wonder, 'wonder');
+      state.players[picker].wonders.push({ ...wonder, built: false });
+      recordVisibleAction(picker, '選入奇蹟', wonder, 'wonder');
 
-      d.step++;
-      if (d.pool.length === 1) {
-        const remaining = d.pool.pop();
-        state.players[d.order[3]].wonders.push({ ...remaining, built: false });
-        recordVisibleAction(d.order[3], '取得本輪剩餘奇蹟', remaining, 'wonder');
-        if (d.round === 1) {
-          d.round = 2; d.pool = d.nextPool; d.nextPool = [];
-          d.order = [1, 0, 0, 1]; d.step = 0; state.turn = d.order[0];
-          showToast('✨ 第 2 輪奇蹟選秀！', 'amber');
-        } else {
-          state.draft = null;
-          beginAgeOrRecruitment(1, 0);
+      const afterPickedEffect = () => {
+        d.step++;
+        if (d.pool.length === 1) {
+          const lastPicker = d.order[3];
+          const remaining = d.pool.pop();
+          state.players[lastPicker].wonders.push({ ...remaining, built: false });
+          recordVisibleAction(lastPicker, '取得本輪剩餘奇蹟', remaining, 'wonder');
+          const afterRemainingEffect = () => {
+            if (d.round === 1) {
+              d.round = 2; d.pool = d.nextPool; d.nextPool = [];
+              d.order = [1, 0, 0, 1]; d.step = 0; state.turn = d.order[0];
+              showToast('✨ 第 2 輪奇蹟選秀！', 'amber');
+              renderAll();
+              maybeRunAI();
+            } else {
+              state.draft = null;
+              beginAgeOrRecruitment(1, 0);
+            }
+          };
+          applyWonderDraftEffect(lastPicker, remaining, afterRemainingEffect);
           return;
         }
-      } else {
         state.turn = d.order[d.step];
+        renderAll();
+        maybeRunAI();
+      };
+      applyWonderDraftEffect(picker, wonder, afterPickedEffect);
+    }
+
+    function applyWonderDraftEffect(pIdx, wonder, onDone) {
+      if (!state.exp.agora || !wonder?.draftEffect) { onDone(); return; }
+      if (wonder.draftEffect === 'drawConspiracy' && state.conspiracyDeck.length) {
+        showToast(`🏛️ 尤利亞元老院（選秀效果）：${state.players[pIdx].name} 抽 2 張陰謀卡留 1 張`, 'amber');
+        drawConspiracy(pIdx, onDone);
+        return;
       }
-      renderAll();
-      maybeRunAI();
+      if (wonder.draftEffect === 'placeInfluence') {
+        showToast(`🏛️ 克諾索斯宮（選秀效果）：${state.players[pIdx].name} 在任意議院放置 1 枚影響力`, 'amber');
+        chooseSenateAction(pIdx, '克諾索斯宮（選秀）：在任一議院放 1 枚影響力', senateActionOptions(pIdx, ['place']), onDone);
+        return;
+      }
+      onDone();
+    }
+
+    function applyQuickDraftWonderEffects(onDone) {
+      if (!state.exp.agora) { onDone(); return; }
+      const queue = [];
+      for (const pIdx of [0, 1]) {
+        for (const w of state.players[pIdx].wonders) {
+          if (w.draftEffect) queue.push({ pIdx, wonder: w });
+        }
+      }
+      const run = i => {
+        if (!queue[i]) { onDone(); return; }
+        applyWonderDraftEffect(queue[i].pIdx, queue[i].wonder, () => run(i + 1));
+      };
+      run(0);
     }
 
     function resolveRecruitAction(pIdx, leaderId, isDiscard) {
@@ -2625,7 +2736,9 @@
         state.loot[marker] = false;
         if (hasLeaderPassive(1 - pIdx, 'semiramis')) counterShields++;
         if (state.exp.agora) {
-          senateActions.push(...(value === 2 ? ['place'] : ['remove', 'move']));
+          const mult = hasLeaderPassive(pIdx, 'caligula') ? 2 : 1;
+          const baseActs = value === 2 ? ['place'] : ['remove', 'move'];
+          for (let m = 0; m < mult; m++) senateActions.push(...baseActs);
         } else {
           const loser = state.players[1 - pIdx];
           const lost = collectConquestCoins(pIdx, value);
@@ -2659,6 +2772,37 @@
       return state.senateChambers.reduce((sum, chamber) => sum + chamber['p' + pIdx], 0);
     }
 
+    function revealChamberIfHidden(chamber) {
+      if (chamber && !chamber.revealed) {
+        chamber.revealed = true;
+        const names = chamber.decrees.map(d => d.name).join('、') || '無政令';
+        showToast(`📜 第 ${chamber.idx + 1} 議院政令翻開：【${names}】`, 'amber');
+      }
+    }
+
+    function syncMilitaryShieldDecree() {
+      if (!state.exp.agora) return false;
+      let newOwner = null;
+      for (const ch of state.senateChambers) {
+        if (!ch.revealed || !ch.decrees?.some(d => d.dynamicShield)) continue;
+        if (ch.p0 > ch.p1) newOwner = 0;
+        else if (ch.p1 > ch.p0) newOwner = 1;
+      }
+      const oldOwner = state.militaryDecreeOwner;
+      if (newOwner === oldOwner) return false;
+      state.militaryDecreeOwner = newOwner;
+      let delta = 0;
+      if (oldOwner === 0) delta -= 1;
+      if (oldOwner === 1) delta += 1;
+      if (newOwner === 0) delta += 1;
+      if (newOwner === 1) delta -= 1;
+      if (!delta) return false;
+      const mover = delta > 0 ? 0 : 1;
+      const steps = Math.abs(delta);
+      showToast(`⚔️ 邊防警戒政令控制權變動：衝突棋移動 ${steps} 格`, 'amber');
+      return applyMilitary(mover, steps, () => renderAll());
+    }
+
     function addSenateInfluence(pIdx, chamberIdx, amount = 1) {
       if (!state.exp.agora) return false;
       const chamber = state.senateChambers[chamberIdx];
@@ -2666,7 +2810,9 @@
       const added = Math.min(amount, 12 - getInfluenceTotal(pIdx));
       if (added <= 0) return false;
       chamber['p' + pIdx] += added;
-      return checkPoliticalSupremacy(pIdx);
+      revealChamberIfHidden(chamber);
+      if (checkPoliticalSupremacy(pIdx)) return true;
+      return syncMilitaryShieldDecree();
     }
 
     function senateActionOptions(pIdx, types, section) {
@@ -2682,7 +2828,8 @@
         if (types.includes('remove') && chamber[enemy] > 0) {
           options.push({ name:`移除對手第 ${idx + 1} 議院的一枚影響力`, changes:[[idx, 1]], apply:() => {
             chamber[enemy]--;
-            return checkPoliticalSupremacy(pIdx);
+            if (checkPoliticalSupremacy(pIdx)) return true;
+            return syncMilitaryShieldDecree();
           }});
         }
         if (types.includes('move') && chamber[own] > 0) {
@@ -2691,7 +2838,9 @@
             options.push({ name:`將第 ${idx + 1} 議院的己方影響力移至第 ${target + 1} 議院`, changes:[[idx, -1], [target, 1]], apply:() => {
               chamber[own]--;
               state.senateChambers[target][own]++;
-              return checkPoliticalSupremacy(pIdx) || checkPoliticalSupremacy(1 - pIdx);
+              revealChamberIfHidden(state.senateChambers[target]);
+              if (checkPoliticalSupremacy(pIdx) || checkPoliticalSupremacy(1 - pIdx)) return true;
+              return syncMilitaryShieldDecree();
             }});
           }
         }
@@ -2726,10 +2875,23 @@
       if (!type) { onDone(); return; }
       const choices = senateActionOptions(pIdx, [type]);
       const next = () => resolveMilitarySenateActions(pIdx, actions, index + 1, onDone, title);
-      if (type === 'remove' && choices.length && hasLeaderPassive(pIdx, 'nero')) {
-        chooseSenateAction(pIdx, '市政廣場：移除對手影響力', choices, () => {
-          chooseSenateAction(pIdx, '尼祿：可加一枚影響力', senateActionOptions(pIdx, ['place']), next, true, true);
-        });
+      if (type === 'remove' && choices.length) {
+        const afterRemove = () => {
+          const afterTomyris = () => {
+            if (hasLeaderPassive(pIdx, 'nero')) {
+              chooseSenateAction(pIdx, '尼祿：可加一枚影響力', senateActionOptions(pIdx, ['place']), next, true, true);
+            } else next();
+          };
+          if (hasLeaderPassive(1 - pIdx, 'tomyris')) {
+            const retal = senateActionOptions(1 - pIdx, ['remove']);
+            if (retal.length) {
+              chooseSenateAction(1 - pIdx, '托米麗絲反擊：移除對手 1 枚影響力', retal, afterTomyris);
+              return;
+            }
+          }
+          afterTomyris();
+        };
+        chooseSenateAction(pIdx, '市政廣場：移除對手影響力', choices, afterRemove);
       } else {
         chooseSenateAction(pIdx, title, choices, next, type === 'move');
       }
@@ -3193,34 +3355,203 @@
       else promptLeaderChoice('神聖劇場：選擇神話牌堆', decks, selectDeck);
     }
 
-    function triggerConspiracy(cIdx) {
-      if (state.phase !== 'playing' || state.committedSlotUid || !state.exp.agora || state.conspiracyTriggered) return false;
+    function triggerConspiracy(cIdx, allowUnprepared = false, customDone = null) {
+      if (!allowUnprepared && (state.phase !== 'playing' || state.committedSlotUid || !state.exp.agora || state.conspiracyTriggered)) return false;
       const pIdx = state.turn;
       const p = state.players[pIdx];
       const opp = state.players[1 - pIdx];
       const c = p.conspiracies[cIdx];
-      if (!c?.prepared || c.triggered) return false;
+      if (!c || c.triggered || (!allowUnprepared && !c.prepared)) return false;
       c.triggered = true;
       recordVisibleAction(pIdx, '發動陰謀', c, 'conspiracy');
-      state.conspiracyTriggered = true;
-      const done = () => { renderAll(); maybeRunAI(); };
+      if (!allowUnprepared) state.conspiracyTriggered = true;
+      const done = customDone || (() => { renderAll(); maybeRunAI(); });
       Sound.military();
       showToast(`🗡️ ${p.name} 發動陰謀【${c.name}】`, 'rose');
-      if (c.type === 'stealCoins') {
-        const amt = Math.min(opp.coins, c.amt);
-        opp.coins -= amt; p.coins += amt;
-      } else if (c.type === 'shields') {
-        if (applyMilitary(pIdx, c.amt, done)) return true;
-      } else if (c.type === 'influence') {
-        resolveMilitarySenateActions(pIdx, Array(c.amt).fill('place'), 0, done);
+
+      if (c.type === 'placeAndMove') {
+        resolveMilitarySenateActions(pIdx, ['place', 'move'], 0, done, `陰謀【${c.name}】`);
         return true;
-      } else if (c.type === 'destroyRes') {
-        const targets = opp.cards.filter(cd => cd.color === 'brown' || cd.color === 'grey');
+      }
+      if (c.type === 'coinsOwnInf') {
+        const gain = getInfluenceTotal(pIdx);
+        p.coins += gain;
+        showToast(`💰 ${c.name}：${p.name} 獲得 ${gain} 金幣`, 'amber');
+        done(); return true;
+      }
+      if (c.type === 'oppLoseInf') {
+        const loss = Math.min(opp.coins, getInfluenceTotal(1 - pIdx));
+        opp.coins -= loss;
+        showToast(`💸 ${c.name}：${opp.name} 失去 ${loss} 金幣`, 'rose');
+        done(); return true;
+      }
+      if (c.type === 'banToken') {
+        const pool = [
+          ...state.boardTokens.map(t => ({ token:t, src:'board', name:`版圖：${t.icon}${t.name}`, desc:t.desc })),
+          ...opp.tokens.map(t => ({ token:t, src:'opp', name:`對手：${t.icon}${t.name}`, desc:t.desc })),
+          ...state.unusedTokens.map(t => ({ token:t, src:'unused', name:`盒中：${t.icon}${t.name}`, desc:t.desc }))
+        ];
+        if (!pool.length) { done(); return true; }
+        const ban = choice => {
+          if (choice.src === 'board') state.boardTokens = state.boardTokens.filter(t => t.id !== choice.token.id);
+          else if (choice.src === 'opp') opp.tokens = opp.tokens.filter(t => t.id !== choice.token.id);
+          else state.unusedTokens = state.unusedTokens.filter(t => t.id !== choice.token.id);
+          state.bannedTokens = [...(state.bannedTokens || []), choice.token];
+          showToast(`🔥 ${c.name}：已封鎖發展標記【${choice.token.name}】`, 'rose');
+          done();
+        };
+        if (p.isAI) ban(pool.find(x => x.src === 'opp') || pool[0]);
+        else promptLeaderChoice(`${c.name}：選擇要封鎖的發展標記`, pool, ban);
+        return true;
+      }
+      if (c.type === 'destroyColor') {
+        const targets = opp.cards.filter(cd => cd.color === c.color);
         if (targets.length > 0) { promptDestroyCard(pIdx, targets, done); return true; }
-      } else if (c.type === 'coinsVp') {
-        p.coins += c.coins; p.conspiracyVP += c.vp;
-      } else if (c.type === 'token' && state.unusedTokens.length > 0) {
-        promptProgressToken(pIdx, shuffle(state.unusedTokens).slice(0, 3), true, done);
+        done(); return true;
+      }
+      if (c.type === 'discardTwo') {
+        const pickAvail = (step, next) => {
+          const avail = state.pyramid.filter(s => !s.taken && isSlotAvailable(s)).map(s => ({
+            slot: s, name: s.faceUp ? s.card.name : `面朝下牌｜第 ${s.r + 1} 排`, desc: `位置 ${Math.floor(s.x / 2) + 1}`
+          }));
+          if (!avail.length) { next(); return; }
+          const drop = choice => {
+            if (!choice) { next(); return; }
+            choice.slot.taken = true;
+            state.discardPile.push(choice.slot.card);
+            showToast(`🗡️ ${c.name}：棄置牌陣【${choice.slot.card.name}】`, 'rose');
+            handleSlotTokens(pIdx, choice.slot, next);
+          };
+          if (p.isAI) drop(avail[0]);
+          else promptLeaderChoice(`${c.name}（第 ${step}/2 張）：選擇棄置牌陣可用牌`, avail, drop, step === 2);
+        };
+        pickAvail(1, () => pickAvail(2, () => awardExposedTokens(pIdx, done)));
+        return true;
+      }
+      if (c.type === 'destroyWonder') {
+        const oppBuilt = opp.wonders.filter(w => w.built);
+        if (!oppBuilt.length) { done(); return true; }
+        const removeW = choice => {
+          opp.wonders = opp.wonders.filter(w => w !== choice.wonder);
+          showToast(`💥 ${c.name}：對手奇蹟【${choice.wonder.name}】已移出遊戲！`, 'rose');
+          done();
+        };
+        if (p.isAI) removeW({ wonder: bestAIChoice(oppBuilt, w => (w.vp || 0) * 2 + (w.offeringBonus ? 5 : 0)) });
+        else promptLeaderChoice(`${c.name}：選擇對手 1 座已建奇蹟移出遊戲`, oppBuilt.map(w => ({ name:w.name, desc:`終局 ${w.vp || 0} 分`, wonder:w })), removeW);
+        return true;
+      }
+      if (c.type === 'buildTopCard') {
+        const nonSenators = state.pyramid.filter(s => !s.taken && !s.card.senatorType);
+        if (!nonSenators.length) { done(); return true; }
+        const minRow = Math.min(...nonSenators.map(s => s.r));
+        const topSlots = nonSenators.filter(s => s.r === minRow).map(s => ({
+          slot: s, name: s.faceUp ? s.card.name : `${s.card.name}（原為蓋牌）`, desc: COLOR_LABEL[s.card.color] || ''
+        }));
+        const take = ({ slot }) => {
+          slot.taken = true;
+          showToast(`🗡️ ${c.name}：免費建造頂排【${slot.card.name}】`, 'emerald');
+          handleSlotTokens(pIdx, slot, () => applyCardEffects(pIdx, slot.card, false, done));
+        };
+        if (p.isAI) take(topSlots[0]);
+        else promptLeaderChoice(`${c.name}：選擇最頂排 1 張建築免費建造`, topSlots, take);
+        return true;
+      }
+      if (c.type === 'buildRemovedAge') {
+        const pool = (state.removedAgeCards || []).slice();
+        if (!pool.length) { done(); return true; }
+        const buildCard = card => {
+          const idx = state.removedAgeCards.indexOf(card);
+          if (idx >= 0) state.removedAgeCards.splice(idx, 1);
+          showToast(`🗡️ ${c.name}：從移出時代牌免費建造【${card.name}】`, 'emerald');
+          applyCardEffects(pIdx, card, false, done);
+        };
+        if (p.isAI) buildCard(bestAIChoice(pool, cd => aiMoveValue(pIdx, { item:cd, type:'build', cost:0 })));
+        else promptLeaderChoice(`${c.name}：從移出遊戲的時代牌選 1 張免費建造`, pool.map(cd => ({ name:cd.name, desc:`時代 ${cd.age} · ${COLOR_LABEL[cd.color]}`, card:cd })), ch => buildCard(ch.card));
+        return true;
+      }
+      if (c.type === 'takeUnusedToken') {
+        if (!state.unusedTokens.length) { done(); return true; }
+        promptProgressToken(pIdx, state.unusedTokens.slice(), true, done);
+        return true;
+      }
+      if (c.type === 'stealWonder') {
+        const unbuilt = opp.wonders.filter(w => !w.built);
+        if (!unbuilt.length) { done(); return true; }
+        const steal = w => {
+          opp.wonders = opp.wonders.filter(x => x !== w);
+          p.wonders.push(w);
+          showToast(`🗡️ ${c.name}：奪取對手未建奇蹟【${w.name}】！`, 'amber');
+          done();
+        };
+        if (p.isAI) steal(bestAIChoice(unbuilt, w => (w.vp || 0) * 1.5 + (w.extraTurn ? 5 : 0)));
+        else promptLeaderChoice(`${c.name}：奪取對手 1 座未建奇蹟`, unbuilt.map(w => ({ name:w.name, desc:w.desc || '', wonder:w })), ch => steal(ch.wonder));
+        return true;
+      }
+      if (c.type === 'stealHalfCoins') {
+        const amt = Math.ceil(opp.coins / 2);
+        opp.coins -= amt; p.coins += amt;
+        showToast(`💰 ${c.name}：從 ${opp.name} 奪取 ${amt} 金幣！`, 'amber');
+        done(); return true;
+      }
+      if (c.type === 'stealRes') {
+        const resCards = opp.cards.filter(cd => cd.color === 'brown' || cd.color === 'grey');
+        if (!resCards.length) { done(); return true; }
+        const steal = card => {
+          opp.cards = opp.cards.filter(x => x !== card);
+          p.cards.push(card);
+          showToast(`🗡️ ${c.name}：奪取對手資源卡【${card.name}】`, 'amber');
+          done();
+        };
+        if (p.isAI) steal(resCards[0]);
+        else promptLeaderChoice(`${c.name}：選擇奪取對手 1 張棕/灰資源卡`, resCards, steal);
+        return true;
+      }
+      if (c.type === 'swapBlueGreen') {
+        const validColors = ['blue', 'green'].filter(col => p.cards.some(cd => cd.color === col) && opp.cards.some(cd => cd.color === col));
+        if (!validColors.length) { done(); return true; }
+        const oppTargets = opp.cards.filter(cd => validColors.includes(cd.color));
+        const pickOpp = oppCard => {
+          const ownSame = p.cards.filter(cd => cd.color === oppCard.color);
+          const doSwap = ownCard => {
+            opp.cards = opp.cards.filter(x => x !== oppCard);
+            p.cards = p.cards.filter(x => x !== ownCard);
+            p.cards.push(oppCard);
+            opp.cards.push(ownCard);
+            showToast(`🔄 ${c.name}：以【${ownCard.name}】交換對手【${oppCard.name}】`, 'amber');
+            const sci = getScienceCounts(pIdx);
+            if (Object.keys(sci).length >= 6) { endGame(pIdx, '科技壓制勝利 (Scientific Supremacy)'); return; }
+            done();
+          };
+          if (p.isAI) doSwap(ownSame.sort((a, b) => (a.vp || 0) - (b.vp || 0))[0]);
+          else promptLeaderChoice(`${c.name}：選擇要交給對手的己方${COLOR_LABEL[oppCard.color]}卡`, ownSame, doSwap);
+        };
+        if (p.isAI) pickOpp(oppTargets.sort((a, b) => (b.vp || 0) - (a.vp || 0))[0]);
+        else promptLeaderChoice(`${c.name}：選擇要從對手拿取的藍/綠卡`, oppTargets, pickOpp);
+        return true;
+      }
+      if (c.type === 'moveDecree') {
+        const sources = [];
+        state.senateChambers.forEach(ch => {
+          (ch.decrees || []).forEach(d => {
+            sources.push({ ch, decree: d, name: `第 ${ch.idx + 1} 議院｜${ch.revealed ? d.name : '暗置政令'}`, desc: ch.revealed ? d.desc : '尚未翻開' });
+          });
+        });
+        if (!sources.length) { done(); return true; }
+        const pickSrc = src => {
+          const dests = state.senateChambers.filter(ch => ch.idx !== src.ch.idx).map(ch => ({
+            ch, name: `移至第 ${ch.idx + 1} 議院`, desc: `目前我 ${ch.p0}：敵 ${ch.p1}`
+          }));
+          const pickDest = dest => {
+            src.ch.decrees = src.ch.decrees.filter(d => d !== src.decree);
+            dest.ch.decrees.push(src.decree);
+            showToast(`📜 ${c.name}：已將政令移至第 ${dest.ch.idx + 1} 議院`, 'amber');
+            if (!syncMilitaryShieldDecree()) done();
+          };
+          if (p.isAI) pickDest(dests.sort((a, b) => (b.ch['p' + pIdx] - b.ch['p' + (1 - pIdx)]) - (a.ch['p' + pIdx] - a.ch['p' + (1 - pIdx)]))[0]);
+          else promptLeaderChoice(`${c.name}：選擇目標議院`, dests, pickDest);
+        };
+        if (p.isAI) pickSrc(sources[0]);
+        else promptLeaderChoice(`${c.name}：選擇要搬移的政令`, sources, pickSrc);
         return true;
       }
       done();
@@ -3288,6 +3619,7 @@
         showToast(`🏘️ 都市計畫：${p.name} +4 金`, 'amber');
       }
 
+      awardDecreeTaxes(card, false);
       if (card.senatorType) {
         resolveSenator(pIdx, card, afterEffectsCallback);
         return;
@@ -3311,31 +3643,44 @@
 
     function resolveSenator(pIdx, card, onDone) {
       if (card.senatorType === 'politician') {
-        const allowance = Math.min(3, 1 + Math.floor(countCardsByColor(pIdx, ['blue']) / 2));
+        const blueCount = countCardsByColor(pIdx, ['blue']) + getDecreeSum(pIdx, 'blueBonus');
+        const allowance = Math.min(3, 1 + Math.floor(blueCount / 2));
         const takeAction = remaining => {
           if (!remaining) { onDone(); return; }
           const actions = senateActionOptions(pIdx, ['place', 'move'], card.section);
           if (!actions.length) { onDone(); return; }
-          chooseSenateAction(pIdx, `政客元老：剩餘 ${remaining} 次議院行動`, actions,
-            () => takeAction(remaining - 1));
+          chooseSenateAction(pIdx, `政客元老：剩餘 ${remaining} 次議院行動（可略過）`, actions,
+            () => takeAction(remaining - 1), true, true);
         };
         takeAction(allowance);
         return;
       }
 
+      const extraTurn = controlsDecreeProp(pIdx, 'conspiratorExtraTurn');
+      const finishConsp = () => {
+        if (extraTurn) showToast(`🏛️ 暗影特權政令：${state.players[pIdx].name} 招募陰謀家獲得再一回合！`, 'amber');
+        onDone(extraTurn);
+      };
       const choices = senateActionOptions(pIdx, ['place']);
       if (state.conspiracyDeck.length) {
         choices.unshift({ name:'密謀：抽陰謀卡', apply:() => {
-          drawConspiracy(pIdx, onDone);
+          drawConspiracy(pIdx, finishConsp);
           return true;
         }});
       }
-      chooseSenateAction(pIdx, '陰謀家元老：選擇一項行動', choices, onDone);
+      chooseSenateAction(pIdx, '陰謀家元老：選擇一項行動', choices, finishConsp);
     }
 
     function drawConspiracy(pIdx, onDone) {
       const p = state.players[pIdx];
       const cards = state.conspiracyDeck.splice(0, 2);
+      if (!cards.length) { onDone(); return; }
+      if (hasToken(pIdx, 'organized_crime')) {
+        cards.forEach(cd => p.conspiracies.push({ ...cd, prepared:false, triggered:false }));
+        showToast(`🗡️ 組織犯罪：${p.name} 保留全部 ${cards.length} 張陰謀卡！`, 'amber');
+        onDone();
+        return;
+      }
       const keep = (card, onTop) => {
         p.conspiracies.push({ ...card, prepared:false, triggered:false });
         const other = cards.find(option => option !== card);
@@ -3402,7 +3747,7 @@
     function discardCoinGain(pIdx) {
       return 2 + countCardsByColor(pIdx, ['yellow'])
         + Number(hasLeaderPassive(pIdx, 'discardPlus1'))
-        + Number(controlsDecree(pIdx, 'decree_discard'));
+        + getDecreeSum(pIdx, 'discardBonus');
     }
 
     function executeAction(slotUid, actionType, wonderId = null) {
@@ -3461,7 +3806,7 @@
           c.freeByChain ? '免費連鎖' : c.total ? `支付 ${c.total} 金` : '免費');
         Sound.build();
         showToast(`${p.name} 建造【${slot.card.name}】${c.freeByChain ? '（免費連鎖）' : c.total > 0 ? `（-${c.total}金）` : ''}`, 'emerald');
-        applyCardEffects(pIdx, slot.card, c.freeByChain, () => finishTurn(false));
+        applyCardEffects(pIdx, slot.card, c.freeByChain, (extra = false) => finishTurn(Boolean(extra)));
         return;
       }
 
@@ -3496,10 +3841,31 @@
       FX.burst({ colors:['#fbbf24','#fde68a','#f59e0b'], count:45, style:'spark' });
       showToast(`🏛️ ${p.name} 建成奇蹟【${wonder.name}】！${extraTurn ? '獲得額外回合！' : ''}`, 'amber');
 
+      awardDecreeTaxes(wonder, true);
       if (wonder.coins) p.coins += wonder.coins;
       if (wonder.oppLoseCoins) opp.coins = Math.max(0, opp.coins - wonder.oppLoseCoins);
       const finish = () => onComplete(extraTurn);
       const resolveWonder = () => {
+        if (wonder.triggerUnpreparedConspiracy) {
+          const unprepared = p.conspiracies.map((c, idx) => ({ c, idx })).filter(x => !x.c.prepared && !x.c.triggered);
+          if (unprepared.length) {
+            if (p.isAI) {
+              triggerConspiracy(unprepared[0].idx, true, finish);
+              return;
+            }
+            promptLeaderChoice('尤利亞元老院：可立即發動 1 張尚未準備的陰謀', unprepared.map(x => ({
+              name: x.c.name, desc: x.c.desc, cIdx: x.idx
+            })), choice => {
+              if (!choice) { finish(); return; }
+              triggerConspiracy(choice.cIdx, true, finish);
+            }, true);
+            return;
+          }
+        }
+        if (wonder.senatePlaceAndMove) {
+          resolveMilitarySenateActions(pIdx, ['place', 'move'], 0, finish, `${wonder.name}：放置並可移動影響力`);
+          return;
+        }
         if (wonder.senateInfluence) {
           resolveMilitarySenateActions(pIdx, Array(wonder.senateInfluence).fill('place'), 0,
             finish, `${wonder.name}：放置影響力`);
@@ -4104,7 +4470,7 @@
           lines.push(`目前牌上的兩枚發展標記：${card.enkiTokens.map(t => `${t.icon} ${t.name}`).join('、')}`);
         }
         const sections = [{ label:'原版牌面（已依原版規則實作）', lines, source:`${rules}#page=${page}` }];
-        if (!['gate','tanit','aphrodite','mars','zeus','hades','baal','minerva','ishtar','enki','ra','isis','anubis','astarte','nisaba','neptune','the_sanctuary','the_divine_theater'].includes(card.id)) {
+        if (!['gate','tanit','aphrodite','mars','zeus','hades','baal','minerva','ishtar','enki','ra','isis','anubis','astarte','nisaba','neptune','the_sanctuary','the_divine_theater','curia_julia','knossos'].includes(card.id)) {
           sections.push({ label:'這個網頁版', lines:[card.desc] });
         }
         return sections;
@@ -5235,28 +5601,34 @@
                 return `<button type="button" class="senate-chamber ${owner}" data-chamber-info="${ch.idx}" aria-label="第 ${ch.idx + 1} 議院，${escapeHtml(state.players[0].name)} ${ch.p0}，${escapeHtml(state.players[1].name)} ${ch.p1}">
                   <strong class="text-xs">${ch.idx + 1} 院</strong>
                   <span class="exp-mine text-[11px]">我 ${ch.p0}</span><span class="exp-enemy text-[11px]">敵 ${ch.p1}</span>
-                  <span class="text-[10px]">${ch.decree.vp} 分</span>
+                  <span class="text-[10px]">${ch.vp ?? CHAMBER_VPS[ch.idx]} 分${ch.revealed ? (ch.decrees?.length ? '' : '·無令') : '·🔒'}</span>
                 </button>`;
               }).join('')}
             </div>
           </section>`).join('')}
         </div>
-        <p class="text-[11px] mt-2">點議院查看政令與控制者。</p>
+        <p class="text-[11px] mt-2">點議院查看政令與控制者（🔒 表示暗置政令，首放影響力即翻開）。</p>
         ${canTrigger ? `<div class="flex flex-wrap gap-1 mt-1">${curP.conspiracies.map((c, idx) => c.prepared && !c.triggered
-          ? `<button type="button" data-trigger-consp="${idx}" class="bg-rose-900 rounded-lg px-2 py-1 text-xs">發動陰謀：${c.name}</button>` : '').join('')}</div>` : ''}
+          ? `<button type="button" data-trigger-consp="${idx}" class="bg-rose-900 rounded-lg px-2 py-1 text-xs">🗡️ 發動陰謀：${c.name}</button>` : '').join('')}</div>` : ''}
       </div>`;
-      panel.querySelector('#senate-board-info').addEventListener('click', () => showBoardInfo('市政廣場 · 議院規則', `<div class="text-sm leading-relaxed space-y-2">
-        <p>每人有 12 枚影響力。政客元老可在牌指定的區域放置方塊，或把自己的方塊移到相鄰議院。</p>
-        <p>在一座議院的方塊數多於對手，就控制該院並取得政令效果。控制全部六院即勝，已招募提比略時只需五院。</p>
-        <p>陰謀要先用牌陣上的一張牌準備。每回合開始時至多可額外發動一張已準備的陰謀。</p>
+      panel.querySelector('#senate-board-info').addEventListener('click', () => showBoardInfo('市政廣場 · 議院規則（原版）', `<div class="text-sm leading-relaxed space-y-2">
+        <p>每人有 12 枚影響力。政客元老依藍卡數決定行動次數（0–1張=1次、2–3張=2次、4+張=3次），可在指定區域放置或將己方方塊移至相鄰議院。</p>
+        <p>開局從 16 枚政令隨機抽 6 枚（3 張正面、3 張暗置，首次放入方塊翻開）。控制該院即享政令效果；終局各議院固定提供 1 / 1 / 2 / 2 / 3 / 3 分。</p>
+        <p>控制全部 6 院立即政治壓制勝利（提比略為 5 院）。陰謀須先以牌陣牌準備，每回合開始前至多發動 1 張已準備陰謀。</p>
       </div>`));
       const preview = (start = -1) => {
         const entries = state.senateChambers.map(ch => {
           const who = ch.p0 === ch.p1 ? '無人控制' : `${escapeHtml(state.players[ch.p0 > ch.p1 ? 0 : 1].name)}控制`;
           const status = `我 ${ch.p0} · 敵 ${ch.p1} · ${who}`;
-          return { card:ch.decree, status, options:{
-            title:`第 ${ch.idx + 1} 議院 · ${ch.decree.name}`,
-            artUrl:'', badge:`${status} · 終局控制得 ${ch.decree.vp} 分`
+          const vp = ch.vp ?? CHAMBER_VPS[ch.idx];
+          const decreeCard = !ch.revealed
+            ? { id:`hidden_${ch.idx}`, name:'暗置政令', desc:'尚未翻開：當任一方首次在此議院放入影響力方塊時立即翻開。' }
+            : ch.decrees?.length
+              ? { id:ch.decrees[0].id, name:ch.decrees.map(d => d.name).join(' ＋ '), desc:ch.decrees.map(d => `${d.name}：${d.desc}`).join('；') }
+              : { id:`empty_${ch.idx}`, name:'無政令', desc:'此議院的政令已被陰謀卡移走，但控制此院仍可計入終局分數與政治霸權。' };
+          return { card:decreeCard, status, options:{
+            title:`第 ${ch.idx + 1} 議院 · ${decreeCard.name}`,
+            artUrl:'', badge:`${status} · 終局控制得 ${vp} 分`
           } };
         });
         openCardGallery('市政廣場 · 議院全覽', entries, start);
