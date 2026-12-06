@@ -1022,7 +1022,7 @@
       { id:'praxiteles', name:'普拉克西特列斯', en:'Praxiteles', cost:2, desc:'結束時每張灰卡 +2 分', vpCond:'grey2' },
       { id:'ptolemy', name:'托勒密', en:'Ptolemy', cost:4, passive:'ptolemy', desc:'時代 II 或 III 建造綠牌時，可把新牌的科技符號改成已建綠牌上的符號。限一次。' },
       { id:'pythagoras', name:'畢達哥拉斯', en:'Pythagoras', cost:4, passive:'pythagoras', desc:'把本回合選的牌放在這位領袖下方，立即再行動一回合。該牌沒有建造或棄牌收益。限一次。' },
-      { id:'ramses', name:'拉美西斯', en:'Ramses', cost:4, ageBonus:'ramses', requiresGuilds:true, desc:'時代 III 牌陣備妥後，從未放入牌陣的公會牌抽 2 張，可選 1 張免費建造。' },
+      { id:'ramses', name:'拉美西斯', en:'Ramses', cost:4, ageBonus:'ramses', requiresGuilds:true, desc:'可在任一時代招募。時代 III 牌陣設置完成時，若已招募此領袖，從未放入牌陣的公會牌抽 2 張，可免費建造其中 1 張。此時點之後招募不補發能力。' },
       { id:'sappho', name:'莎芙', en:'Sappho', cost:1, desc:'直接提供 +2 分', vp:2 },
       { id:'semiramis', name:'塞米拉米斯', en:'Semiramis', cost:2, passive:'semiramis', desc:'對手每觸發一枚軍事征服標記，該次移動完成後，我方反推 1 格。' },
       { id:'solomon', name:'所羅門', en:'Solomon', cost:3, desc:'招募時可從棄牌堆免費建 1 張卡', buildDiscard:true },
@@ -2661,8 +2661,8 @@
       showToast(`👑 ${player.name} 招募【${leader.name}】`, 'amber');
       if (leader.oppLoseCoins) opponent.coins = Math.max(0, opponent.coins - leader.oppLoseCoins);
       if (leader.shields && applyMilitary(pIdx, leader.shields, onDone)) return;
-      if (state.phase === 'playing' && (leader.ageBonus === 'croesus' || (leader.ageBonus === 'ramses' && state.age === 3))) {
-        resolveLeaderAgeBonus(pIdx, leader.ageBonus, onDone);
+      if (leader.ageBonus === 'croesus' && state.phase === 'playing') {
+        resolveLeaderAgeBonus(pIdx, 'croesus', onDone);
         return;
       }
       if (leader.freeUnusedLeader) {
