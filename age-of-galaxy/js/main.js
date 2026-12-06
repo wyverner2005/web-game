@@ -18,7 +18,7 @@ import {
   iconImgHtml,
   ideologyImgHtml,
   annotateIconsHtml,
-} from './data.js?v=art-loading-1';
+} from './data.js?v=v2-1';
 import {
   setCloudStorage,
   defaultSetupConfig,
@@ -31,7 +31,7 @@ import {
   loadMatchHistory,
   recordMatchHistory,
   clearMatchHistory,
-} from './state.js?v=art-loading-1';
+} from './state.js?v=v2-1';
 import {
   getFactionById,
   getActionVariants,
@@ -53,8 +53,8 @@ import {
   checkNominate,
   getWarRanking,
   getConquerableTargets,
-} from './rules.js?v=art-loading-1';
-import { chooseAIAction } from './ai.js?v=art-loading-1';
+} from './rules.js?v=v2-1';
+import { chooseAIAction } from './ai.js?v=v2-1';
 import { playTone, setSoundEnabled, toggleMusic, isMusicEnabled, onMusicStateChange } from './audio.js?v=epic-music-1';
 import {
   renderSetupScreen,
@@ -67,14 +67,13 @@ import {
   renderPlayerFactionsBlock,
   getPhaseLabel,
   renderPhaseReportHtml,
-  renderGalaxyZoomHtml,
   renderPlanetStatusHtml,
   renderPlanetControlOverviewHtml,
   getEnemyActivityRows,
   renderLogList,
   renderResourcePills,
   renderLiveStandingsTable,
-} from './ui.js?v=art-loading-1';
+} from './ui.js?v=v2-1';
 
 const warmArt = createArtWarmer(Image);
 const artByFaction = new Map(FACTIONS.map(faction => [faction.id, faction.art]));
@@ -507,31 +506,6 @@ function openWarPreviewModal() {
   });
 }
 
-function openGalaxyZoomModal(startIndex = state?.fleetPos || 0) {
-  if (!state) return;
-  const active = state.players[state.activePlayerIdx];
-  const viewerIdx = !active.isAI && state.pendingHandoffPlayerIdx === null ? active.seat : Math.max(0,state.lastHumanViewerIdx);
-  const modal = document.getElementById('detail-modal');
-  modal.classList.remove('hidden');
-  modal.innerHTML = `<div class="modal-card aog-large-modal galaxy-zoom-modal" role="dialog" aria-modal="true" aria-label="星系航路放大圖">
-    <div class="aog-modal-header"><h3 class="text-base font-black">🔍 星系航路放大圖</h3><button id="close-galaxy-zoom" type="button" class="btn-secondary rounded-lg px-3 py-2">✕ 關閉</button></div>
-    <p class="text-xs text-slate-300">左右滑動切換星系；點星球查看詳情。方塊＝據點，建築＝星港，戰艦＝佔領。玩家顏色標示控制者；能否佔領仍須符合戰爭與航程條件。</p>
-    <nav class="galaxy-zoom-navigation" aria-label="切換星系"><button id="galaxy-zoom-prev" type="button" class="btn-secondary rounded-lg px-3 py-2">← 前一星系</button><span id="galaxy-zoom-position" aria-live="polite"></span><button id="galaxy-zoom-next" type="button" class="btn-secondary rounded-lg px-3 py-2">下一星系 →</button></nav>
-    <div class="galaxy-zoom-strip aog-modal-scroll" id="galaxy-zoom-strip">${renderGalaxyZoomHtml(state,viewerIdx)}</div>
-  </div>`;
-  let index = Math.max(0,Math.min(state.systems.length-1,Number(startIndex)||0));
-  const strip=modal.querySelector('#galaxy-zoom-strip');
-  const cards=[...modal.querySelectorAll('[data-zoom-system]')];
-  const previous=modal.querySelector('#galaxy-zoom-prev'), next=modal.querySelector('#galaxy-zoom-next');
-  const update=()=>{modal.querySelector('#galaxy-zoom-position').textContent=`${index+1} / ${cards.length}`;previous.disabled=index===0;next.disabled=index===cards.length-1;};
-  const move=direction=>{index=Math.max(0,Math.min(cards.length-1,index+direction));cards[index]?.scrollIntoView({behavior:'smooth',block:'nearest',inline:'start'});update();};
-  previous.addEventListener('click',()=>move(-1));next.addEventListener('click',()=>move(1));
-  strip.addEventListener('scroll',()=>{const left=strip.getBoundingClientRect().left;index=cards.reduce((best,c,i)=>Math.abs(c.getBoundingClientRect().left-left)<Math.abs(cards[best].getBoundingClientRect().left-left)?i:best,0);update();},{passive:true});
-  cards[index]?.scrollIntoView({behavior:'instant',block:'nearest',inline:'start'});update();
-  modal.querySelector('#close-galaxy-zoom').addEventListener('click',closeModals);
-  [...modal.querySelectorAll('[data-zoom-planet]'),...modal.querySelectorAll('[data-inspect-planet]')].forEach(btn=>btn.addEventListener('click',()=>{const [si,pi]=(btn.dataset.zoomPlanet||btn.dataset.inspectPlanet).split(':').map(Number);openPlanetModal(si,pi,{onBack:()=>openGalaxyZoomModal(si),backLabel:'返回星系放大圖'});}));
-}
-
 function openPlanetModal(sysIdx, planetIdx, navigation = {}) {
   if (!state) return;
   playTone('click');
@@ -718,35 +692,67 @@ function confirmMulligan() {
   if (executeAndRefresh({ type: 'draft_mulligan', playerIdx: p.seat, discardIds: discards })) uiState.mulliganSelection = [];
 }
 
-function openDraftPreviewModal(scrollTop = 0, scrollLeft = 0) {
+function openDraftPreviewModal(scrollTop = 0) {
   const p = state?.players[state.activePlayerIdx];
   if (!p || p.isAI || state.phase !== 'draft' || p.draftDone || state.pendingHandoffPlayerIdx !== null) return;
   const choosingChief = p.mulliganDone;
   const selected = uiState.mulliganSelection;
   const modal = document.getElementById('detail-modal');
+  const title = choosingChief
+    ? `${p.name} · 選定首席陣營全部能力（${p.hand.length} 張）`
+    : `${p.name} · 開局手牌全部能力（${p.hand.length} 張）`;
+  const subtitle = choosingChief
+    ? '免逐張點擊 · 一次瀏覽全部角色能力，直接選定 1 張作為首席陣營（餘 6 張留作手牌）'
+    : `免逐張點擊 · 一次瀏覽全部角色能力，勾選最多 3 張棄掉換牌（已選 ${selected.length}/3）`;
   modal.innerHTML = `
-    <div class="modal-card aog-large-modal selectable-text" role="dialog" aria-modal="true" aria-label="${choosingChief ? '選定首席陣營全卡預覽' : '開局七張角色全卡預覽'}">
-      <div class="aog-modal-header flex items-center justify-between gap-2 pb-2.5 border-b border-slate-700/70">
-        <div><h3 class="text-base font-bold text-amber-200 m-0">${choosingChief ? '選定首席陣營 · 七張全卡預覽' : '七張角色全卡預覽'}</h3><p class="text-xs text-cyan-200 m-0 mt-1">${choosingChief ? '比較完整能力與計分，選 1 張作為首席陣營，其餘 6 張保留為手牌。' : `先看完整卡面，再選最多 3 張棄換（已選 ${selected.length}/3）。`}</p></div>
-        <button type="button" data-modal-back id="btn-back-draft-preview" class="btn-secondary rounded-lg px-3 py-2 text-xs shrink-0">↩ 返回開局選牌</button>
+    <div class="modal-card aog-large-modal selectable-text" role="dialog" aria-modal="true" aria-label="${escapeGalleryHtml(title)}">
+      <div class="aog-modal-header flex items-center justify-between gap-2 pb-2.5 border-b border-slate-700/70 shrink-0">
+        <div class="min-w-0">
+          <div class="text-[11px] font-bold text-cyan-300">${escapeGalleryHtml(subtitle)}</div>
+          <h3 class="text-base font-black text-white m-0 mt-0.5">${escapeGalleryHtml(title)}</h3>
+        </div>
+        <button type="button" id="btn-back-draft-preview" class="btn-secondary rounded-lg px-3 py-1.5 text-xs font-black shrink-0">✕ 關閉</button>
       </div>
-      <div class="draft-carousel-nav" aria-label="開局角色切換"><button type="button" id="draft-card-prev" class="btn-secondary rounded-lg px-3 py-2" aria-label="前一張角色">上一張</button><span id="draft-card-position" aria-live="polite">1 / ${p.hand.length} · 左右滑動</span><button type="button" id="draft-card-next" class="btn-secondary rounded-lg px-3 py-2" aria-label="下一張角色">下一張</button></div>
-      <div class="aog-modal-scroll draft-preview-grid pt-3" tabindex="0" aria-label="左右滑動瀏覽七張角色">
+      <div class="aog-modal-scroll pt-3 faction-gallery-grid">
         ${p.hand.map(fid => {
           const f = getFactionById(fid);
+          const ideo = IDEOLOGIES[f.ideology];
+          const pt = PLANET_TYPES[f.planet];
           const marked = !choosingChief && selected.includes(fid);
-          return `<section class="draft-preview-card ${marked ? 'is-selected' : ''}">
-            <button type="button" data-preview-faction="${fid}" class="draft-card-art" aria-label="放大${escapeGalleryHtml(f.name)}完整圖卡">${renderOfficialFactionCardHtml(f)}</button>
-            ${choosingChief
-              ? `<button type="button" data-preview-chief="${fid}" class="btn-primary rounded-xl px-3 py-3 text-sm w-full">選定「${escapeGalleryHtml(f.name)}」為首席陣營</button>`
-              : `<button type="button" data-preview-toggle="${fid}" aria-pressed="${marked}" class="${marked ? 'btn-primary' : 'btn-secondary'} rounded-xl px-3 py-3 text-sm w-full">${marked ? '☑ 已選棄換（點此改為保留）' : '☐ 保留此角色（點此選為棄換）'}</button>`}
-          </section>`;
+          return `
+            <div class="faction-gallery-card ${marked ? 'border-rose-400 bg-rose-950/35' : ''}">
+              <div class="flex items-center gap-2.5">
+                <button type="button" data-preview-faction="${fid}" class="gallery-portrait" aria-label="查看${escapeGalleryHtml(f.name)}完整圖卡">
+                  <img src="${f.art}" alt="${escapeGalleryHtml(f.name)}" class="w-14 h-14 rounded-lg object-cover border border-amber-400/50"/>
+                </button>
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="text-sm font-black text-white truncate">${escapeGalleryHtml(f.name)}</span>
+                    ${marked ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/30 border border-rose-400/70 text-rose-200 text-[10px] font-black">✓ 棄掉換牌</span>' : ''}
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                    <span class="text-xs font-bold text-cyan-200">${ideologyImgHtml(f.ideology, 15)} ${ideo.name}</span>
+                    <span class="adapt-planet-pill">${planetSvg(f.planet, 14)} 適應：${pt.name}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="rounded-lg bg-slate-950/75 border border-slate-700/60 p-2 space-y-1 text-xs">
+                <div><span class="text-amber-300 font-black">登場獎勵：</span>${formatBundleHtml(f.debut)}</div>
+                <div><span class="text-cyan-300 font-black">${escapeGalleryHtml(f.abilityName)}：</span><span class="text-slate-200">${annotateIconsHtml(f.abilityText)}</span></div>
+                <div><span class="text-cyan-300 font-black">${escapeGalleryHtml(f.abilities[1][0])}（${escapeGalleryHtml(f.abilities[1][1])}）：</span><span class="text-slate-200">${annotateIconsHtml(f.abilities[1][2])}</span></div>
+                <div><span class="text-purple-300 font-black">意識形態計分：</span><span class="text-slate-300">${escapeGalleryHtml(ideo.scoringText)}</span></div>
+                <div><span class="text-emerald-300 font-black">一次性支援：</span>${formatBundleHtml(f.support)}</div>
+              </div>
+              ${choosingChief
+                ? `<button type="button" data-preview-chief="${fid}" class="btn-primary rounded-xl px-3 py-2.5 text-xs font-black w-full">⭐ 選定「${escapeGalleryHtml(f.name)}」為首席陣營</button>`
+                : `<button type="button" data-preview-toggle="${fid}" aria-pressed="${marked}" class="${marked ? 'btn-primary' : 'btn-secondary'} rounded-xl px-3 py-2.5 text-xs font-black w-full">${marked ? '☑ 已勾選棄掉換牌（點此取消）' : '☐ 勾選棄掉換牌'}</button>`}
+            </div>`;
         }).join('')}
       </div>
-      <div class="draft-preview-footer">
+      <div class="draft-preview-footer pt-2.5 mt-2 border-t border-slate-700/70 shrink-0">
         ${choosingChief
-          ? '<button type="button" id="btn-back-chief-preview" class="btn-secondary rounded-xl px-4 py-3 text-sm w-full">↩ 返回開局選牌</button>'
-          : `<button type="button" id="btn-confirm-preview-mulligan" class="btn-primary rounded-xl px-4 py-3 text-sm w-full">${selected.length ? `確認棄換 ${selected.length} 張並重抽` : '全部保留，前往選首席'}</button>`}
+          ? '<button type="button" id="btn-back-chief-preview" class="btn-secondary rounded-xl px-4 py-2.5 text-sm w-full">↩ 返回開局盤面</button>'
+          : `<button type="button" id="btn-confirm-preview-mulligan" class="btn-primary rounded-xl px-4 py-3 text-sm font-black w-full">${selected.length ? `確認棄置 ${selected.length} 張並補滿 7 張（前往選首席）` : '不棄牌，直接前往選首席'}</button>`}
       </div>
     </div>`;
   modal.classList.remove('hidden');
@@ -757,18 +763,21 @@ function openDraftPreviewModal(scrollTop = 0, scrollLeft = 0) {
     executeAndRefresh({ type: 'draft_pick', playerIdx: p.seat, factionId: btn.dataset.previewChief });
   }));
   modal.onclick = e => { if (e.target === modal) back(); };
-  modal.querySelector('#btn-confirm-preview-mulligan')?.addEventListener('click', confirmMulligan);
+  modal.querySelector('#btn-confirm-preview-mulligan')?.addEventListener('click', () => {
+    confirmMulligan();
+    const cur = state?.players[state.activePlayerIdx];
+    if (cur && !cur.isAI && state.phase === 'draft' && cur.mulliganDone && !cur.draftDone && state.pendingHandoffPlayerIdx === null) {
+      openDraftPreviewModal(0);
+    }
+  });
   modal.querySelector('.aog-modal-scroll').scrollTop = scrollTop;
-  modal.querySelector('.aog-modal-scroll').scrollLeft = scrollLeft;
-  bindDraftCarousel(modal,p.hand.length);
   modal.querySelectorAll('[data-preview-toggle]').forEach(btn => btn.addEventListener('click', () => {
     const top = modal.querySelector('.aog-modal-scroll').scrollTop;
-    const left = modal.querySelector('.aog-modal-scroll').scrollLeft;
-    if (toggleMulliganSelection(btn.dataset.previewToggle)) { renderApp(); openDraftPreviewModal(top,left); }
+    if (toggleMulliganSelection(btn.dataset.previewToggle)) { renderApp(); openDraftPreviewModal(top); }
   }));
   modal.querySelectorAll('[data-preview-faction]').forEach(btn => btn.addEventListener('click', () => {
-    const backToPreview = captureModalReturn(openDraftPreviewModal);
-    openFactionModal(choosingChief ? 'draft' : 'hand', p.seat, btn.dataset.previewFaction, { onBack: backToPreview, backLabel: '返回七張全卡預覽' });
+    const backToPreview = captureModalReturn(() => openDraftPreviewModal(modal.querySelector('.aog-modal-scroll')?.scrollTop || 0));
+    openFactionModal(choosingChief ? 'draft' : 'hand', p.seat, btn.dataset.previewFaction, { onBack: backToPreview, backLabel: '返回開局全部能力' });
   }));
 }
 
@@ -1777,6 +1786,10 @@ function openOfficialChoices() {
   if (!state) return;
   const p = state.players[state.activePlayerIdx];
   const canAct = !p.isAI && state.pendingHandoffPlayerIdx === null;
+  if (state.phase === 'draft' && canAct && !p.draftDone) {
+    openDraftPreviewModal();
+    return;
+  }
   const pending = state.pendingChoice;
   const choices = canAct ? (pending ? getPendingFactionActions(state,p.seat) : getFreeFactionActions(state,p.seat)) : [];
   const canMainAction = canAct && state.phase === 'action' && !pending && p.ap > 0;
@@ -1939,7 +1952,6 @@ function renderApp() {
     onMobilePanelToggle: open => { uiState.mobilePanelOpen = open; },
     onMobileLogToggle: open => { uiState.mobileLogOpen = open; },
     onDockOpen: handleDockOpen,
-    onGalaxyZoom: index => openGalaxyZoomModal(index),
     onMobileTab: tab => { uiState.mobileTab = tab; renderApp(); },
     onInspectSeat: seat => { uiState.inspectedSeat = seat; renderApp(); },
     onInspectPlanet: openPlanetModal,

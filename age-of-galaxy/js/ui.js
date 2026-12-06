@@ -21,7 +21,7 @@ import {
   renderOfficialFactionCardHtml,
   COVER_HERO_PATH,
   ideologyImgHtml,
-} from './data.js?v=art-loading-1';
+} from './data.js?v=v2-1';
 import {
   getFactionById,
   getTechById,
@@ -44,7 +44,7 @@ import {
   getWarRanking,
   getConquerableTargets,
   isProtected,
-} from './rules.js?v=art-loading-1';
+} from './rules.js?v=v2-1';
 
 function esc(str) {
   return String(str ?? '')
@@ -52,10 +52,6 @@ function esc(str) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
-}
-
-function prefersTouchGalaxyZoom() {
-  return typeof window !== 'undefined' && (window.innerWidth <= 1024 || window.matchMedia?.('(pointer: coarse)')?.matches);
 }
 
 export function renderResourcePills(player, compact = false, clickable = false, excludeKeys = []) {
@@ -234,6 +230,65 @@ export function renderPlanetStatusHtml(state, pl, viewerIdx) {
   return `<span class="planet-owner-line">${piece}<span class="seat-dot" style="background:${color};color:${color}"></span><strong>${side} · ${esc(owner.name)}</strong> · ${type}</span><span class="planet-protection ${isProtected(state,pl)?'is-protected':'is-exposed'}">${isProtected(state,pl)?'🛡':'⚠'} ${esc(protection)}</span>`;
 }
 
+export function renderAllianceAbilitiesOverviewHtml(state, viewerIdx) {
+  const ordered = [
+    ...state.players.filter(p => p.seat === viewerIdx),
+    ...state.players.filter(p => p.seat !== viewerIdx),
+  ];
+  return ordered.map(p => {
+    const isSelf = p.seat === viewerIdx;
+    const major = getMajorIdeology(p);
+    const majorObj = major ? IDEOLOGIES[major] : null;
+    const uniqueByFaction = new Map(TECHS.filter(t => t.factionId).map(t => [`${t.factionId}:${t.name}`, t]));
+    const cardsHtml = p.alliance.length
+      ? p.alliance.map((fid, idx) => {
+          const f = getFactionById(fid);
+          if (!f) return '';
+          const ideo = IDEOLOGIES[f.ideology];
+          const pt = PLANET_TYPES[f.planet];
+          const abList = (f.abilities && f.abilities.length ? f.abilities : [[f.abilityName, '持續', f.abilityText]]).map(([abName, abTrigger, abDesc]) => {
+            const uTech = uniqueByFaction.get(`${f.id}:${abName}`);
+            const techStateBadge = uTech
+              ? (hasTech(p, uTech.id)
+                  ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/50 text-[10px] font-bold text-emerald-200">已研發</span>'
+                  : '<span class="ml-1 px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-[10px] font-bold text-slate-300">未研發</span>')
+              : '';
+            return `<div class="mt-1 text-[11.5px] leading-snug"><span class="text-cyan-300 font-black">${esc(abName)}</span><span class="text-slate-400">（${esc(abTrigger)}）</span>${techStateBadge}：<span class="text-slate-200">${annotateIconsHtml(abDesc)}</span></div>`;
+          }).join('');
+          return `
+            <button type="button" data-inspect-faction="alliance:${p.seat}:${fid}" class="alliance-ability-card w-full text-left rounded-lg bg-slate-950/80 border border-slate-700/75 hover:border-amber-400/70 p-2 transition cursor-pointer">
+              <div class="flex items-center gap-2">
+                ${factionArtHtml(f, 34)}
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-1">
+                    <span class="text-xs font-black text-white">${esc(f.name)}</span>
+                    ${idx === 0 ? '<span class="px-1.5 py-0.5 rounded bg-amber-400/25 text-amber-200 text-[10px] font-black">首席</span>' : ''}
+                    <span class="text-[11px] text-cyan-200">${ideologyImgHtml(f.ideology, 13)} ${ideo ? esc(ideo.name) : ''}</span>
+                    <span class="adapt-planet-pill">${planetSvg(f.planet, 12)} ${pt ? esc(pt.name) : ''}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="mt-1.5 pt-1.5 border-t border-slate-800/90">${abList}</div>
+            </button>
+          `;
+        }).join('')
+      : '<p class="text-xs text-slate-400 m-0">尚未有角色加入聯盟。</p>';
+    return `
+      <section class="rounded-xl bg-slate-900/90 border ${isSelf ? 'border-cyan-400/55' : 'border-slate-700'} p-2.5 mb-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-1.5 mb-2">
+          <strong class="inline-flex items-center gap-1.5 text-xs">
+            <span class="seat-dot" style="background:${esc(p.colorHex)};color:${esc(p.colorHex)}"></span>
+            <span class="px-1.5 py-0.5 rounded text-[10px] font-black ${isSelf ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/50' : 'bg-rose-500/15 text-rose-200 border border-rose-400/40'}">${isSelf ? '我方' : '敵方'}</span>
+            ${esc(p.name)}
+          </strong>
+          <span class="text-[11px] text-amber-200 font-bold">已入盟 ${p.alliance.length}/3${majorObj ? ` · 主導：${majorObj.name}` : ''}</span>
+        </div>
+        <div class="grid gap-1.5">${cardsHtml}</div>
+      </section>
+    `;
+  }).join('');
+}
+
 export function getEnemyActivityRows(state,viewerIdx) {
   const others=state.players.filter(p=>p.seat!==viewerIdx);
   const publicPlayers=others.map(p=>`<div class="rounded-xl bg-slate-900/90 border border-slate-700 p-2.5 mb-2">
@@ -244,6 +299,7 @@ export function getEnemyActivityRows(state,viewerIdx) {
   </div>`).join('');
   return [
     {label:'本紀元敵方動態',html:state.log.filter(l=>l.round===state.round&&others.some(p=>p.name===l.actor)).slice(0,12).map(l=>`<p class="mb-2"><strong>${esc(l.actor)}</strong>：${annotateIconsHtml(l.text)}</p>`).join('')||'本紀元尚無敵方行動。'},
+    {label:'敵我已入盟角色能力總覽',html:renderAllianceAbilitiesOverviewHtml(state,viewerIdx)},
     {label:'敵我星球控制',html:renderPlanetControlOverviewHtml(state,viewerIdx)},
     {label:'戰力預覽',html:getWarRanking(state).map((p,i)=>`<p class="mb-1">#${i+1} ${esc(p.name)} · ${iconImgHtml('fleet',15,'艦隊')} ${p.fleet} · ${iconImgHtml('power',15,'軍力')} ${p.power}</p>`).join('')},
     {label:'對手已公開的角色、資源與科技',html:publicPlayers}
@@ -262,16 +318,6 @@ export function renderPlanetControlOverviewHtml(state, viewerIdx) {
       <div class="grid gap-2">${planets.length?planets.map(({sys,pl,pi})=>`<button type="button" class="galaxy-planet-detail" data-control-planet="${sys.index}:${pi}"><span class="galaxy-planet-title">${planetSvg(pl.type,28)}<strong>${esc(sys.code)} · ${esc(PLANET_TYPES[pl.type].name)} · 星球 ${pi+1}</strong></span>${renderPlanetStatusHtml(state,pl,viewerIdx)}</button>`).join(''):'<p class="text-xs text-slate-400">尚未控制星球。</p>'}</div>
     </section>`;
   }).join('');
-}
-
-export function renderGalaxyZoomHtml(state, viewerIdx) {
-  return state.systems.map((sys,i)=>`<article class="galaxy-zoom-system" data-zoom-system="${i}" aria-label="${esc(sys.code)} ${sys.revealed?'星系詳情':'尚未揭露'}">
-    ${renderSystemCard(state,sys,viewerIdx,false)}
-    ${sys.revealed ? `<div class="galaxy-planet-list">${sys.planets.map((pl,pi)=>`<button type="button" class="galaxy-planet-detail" data-zoom-planet="${i}:${pi}">
-      <span class="galaxy-planet-title">${planetSvg(pl.type,34)}<strong>${esc(PLANET_TYPES[pl.type].name)} · 星球 ${pi+1}</strong><span class="text-slate-300">${esc(pl.label||'')}</span></span>
-      ${renderPlanetStatusHtml(state,pl,viewerIdx)}
-    </button>`).join('')}</div>` : '<p class="text-slate-400 p-3">尚未揭露，僅顯示星系背面。</p>'}
-  </article>`).join('');
 }
 
 // --- Star System Card ---
@@ -323,7 +369,7 @@ function renderSystemCard(state, sys, viewerIdx, isActiveHuman) {
   }
 
   return `
-    <div data-open-system-zoom="${sys.index}" role="group" tabindex="0" aria-label="放大星系 ${esc(sys.code)}" title="點擊星系圖空白處放大；放大後可左右切換" class="system-card ${isFleetHere ? 'is-fleet' : isReachable ? 'is-reachable' : ''} p-2">
+    <div role="group" aria-label="星系 ${esc(sys.code)} ${esc(sys.name)}" class="system-card ${isFleetHere ? 'is-fleet' : isReachable ? 'is-reachable' : ''} p-2">
       <div class="system-nebula" style="background:${sys.nebula}"></div>
       <div class="relative z-10 flex flex-col h-full">
         <div class="flex items-center justify-between gap-1 mb-1">
@@ -836,7 +882,7 @@ export function renderGameBoard(container, state, uiState, handlers) {
         </div>
         ${isActiveHuman ? `
           <div class="flex flex-wrap gap-2 shrink-0">
-            <button id="btn-preview-draft" type="button" class="btn-secondary rounded-lg px-3.5 py-2 text-xs">🔍 七張角色全卡預覽</button>
+            <button id="btn-preview-draft" type="button" class="btn-secondary rounded-lg px-3.5 py-2 text-xs">${!activeP.mulliganDone ? '🃏 瀏覽全部能力並勾選棄換' : '🃏 瀏覽全部能力並選首席'}</button>
             ${!activeP.mulliganDone ? `<button id="btn-confirm-mulligan" type="button" class="btn-primary rounded-lg px-3.5 py-2 text-xs">
               ${mulliganSet.length > 0 ? `棄置 ${mulliganSet.length} 張並補滿 7 張` : '不棄牌，直接選首席'}
             </button>` : ''}
@@ -996,7 +1042,7 @@ export function renderGameBoard(container, state, uiState, handlers) {
 
         <section id="section-galaxy-map" class="panel rounded-xl p-2.5">
           <div class="flex items-center justify-between gap-2 mb-2">
-            <h2 class="text-sm font-black text-white m-0">星系航路圖（5 星系）</h2><button type="button" data-open-galaxy-zoom class="btn-secondary rounded-lg px-3 py-2 text-xs">🔍 放大星系圖</button>
+            <h2 class="text-sm font-black text-white m-0">星系航路圖（5 星系）</h2>
             <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-indigo-950 border border-indigo-400/40 text-cyan-200">
               航程：${getReachableMaxIndex(state, viewerIdx) === 0 ? '第 1 星系' : `第 1–${getReachableMaxIndex(state, viewerIdx) + 1} 星系`}${hasTech(viewerP, 'warp_drive') ? '（含曲速）' : ''}
             </span>
@@ -1110,17 +1156,6 @@ export function renderGameBoard(container, state, uiState, handlers) {
   `;
 
   // Bind board events
-  container.querySelectorAll('[data-open-galaxy-zoom]').forEach(btn=>btn.addEventListener('click',()=>handlers.onGalaxyZoom()));
-  container.querySelectorAll('[data-open-system-zoom]').forEach(card=>{
-    let start=null, swiped=false;
-    card.addEventListener('touchstart',e=>{const t=e.touches[0];start={x:t.clientX,y:t.clientY};swiped=false;},{passive:true});
-    card.addEventListener('touchend',e=>{const t=e.changedTouches[0];swiped=!!start&&(Math.abs(t.clientX-start.x)>20||Math.abs(t.clientY-start.y)>20);},{passive:true});
-    card.addEventListener('click',e=>{
-      if(swiped||e.target.closest?.('button,[role="button"]'))return;
-      handlers.onGalaxyZoom(Number(card.dataset.openSystemZoom));
-    });
-    card.addEventListener('keydown',e=>{if(e.target===card&&['Enter',' '].includes(e.key)){e.preventDefault();handlers.onGalaxyZoom(Number(card.dataset.openSystemZoom));}});
-  });
   container.querySelector('#mobile-others-details')?.addEventListener('toggle', e => {
     handlers.onMobileOthersToggle(e.target.open);
   });
@@ -1143,8 +1178,7 @@ export function renderGameBoard(container, state, uiState, handlers) {
   container.querySelectorAll('[data-inspect-planet]').forEach(btn => {
     btn.addEventListener('click', () => {
       const [s, p] = btn.dataset.inspectPlanet.split(':').map(Number);
-      if(prefersTouchGalaxyZoom())handlers.onGalaxyZoom(s);
-      else handlers.onInspectPlanet(s, p);
+      handlers.onInspectPlanet(s, p);
     });
   });
   container.querySelectorAll('[data-inspect-anomaly]').forEach(btn => {
@@ -1154,7 +1188,7 @@ export function renderGameBoard(container, state, uiState, handlers) {
     });
   });
   container.querySelectorAll('[data-inspect-system-back]').forEach(el => {
-    el.addEventListener('click', () => {const index=Number(el.dataset.inspectSystemBack);if(prefersTouchGalaxyZoom())handlers.onGalaxyZoom(index);else handlers.onInspectSystemBack(index);});
+    el.addEventListener('click', () => {const index=Number(el.dataset.inspectSystemBack);handlers.onInspectSystemBack(index);});
   });
   container.querySelectorAll('[data-inspect-faction]').forEach(btn => {
     btn.addEventListener('click', () => {

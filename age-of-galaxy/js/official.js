@@ -546,7 +546,7 @@ export const OFFICIAL_FACTIONS = [
       [
         "離子砲",
         "專屬科技 · 一次性",
-        "研發完成當下，一次性增加 2 軍力。第二版的離子砲在同一時點另給 1 艘戰艦。"
+        "研發完成當下，一次性增加 2 軍力。"
       ]
     ],
     "aliases": "Us'ud",
@@ -1039,7 +1039,7 @@ export const OFFICIAL_FACTIONS = [
 export const UNIQUE_TECHS = [
   {
     "id": "water_dome",
-    "name": "水生作物",
+    "name": "水穹護盾",
     "factionId": "legarchaea",
     "branch": "派系專屬科技",
     "tier": 3,
@@ -1053,12 +1053,12 @@ export const UNIQUE_TECHS = [
     "instant": {
       "power": 1
     },
-    "trigger": "每輪生產",
-    "effectText": "每輪生產階段結束時，你每有 1 顆海洋星球，就獲得 2 金錢。"
+    "trigger": "專屬科技 · 即時與持續",
+    "effectText": "研發完成當下，一次性增加 1 軍力。此後，你的海洋與極地星球持續受到保護。"
   },
   {
     "id": "energy_shields",
-    "name": "超群智識",
+    "name": "能量護盾",
     "factionId": "psykrio",
     "branch": "派系專屬科技",
     "tier": 3,
@@ -1072,8 +1072,8 @@ export const UNIQUE_TECHS = [
     "instant": {
       "power": 1
     },
-    "trigger": "研發",
-    "effectText": "每次研發少付 2 金錢。"
+    "trigger": "專屬科技 · 即時與持續",
+    "effectText": "研發完成當下，一次性增加 1 軍力。往後每輪戰爭階段結束時，可額外保留最多 2 艘戰艦。"
   },
   {
     "id": "nanoconstruct",
@@ -1237,11 +1237,10 @@ export const UNIQUE_TECHS = [
     "altResearch": 2,
     "vp": 0,
     "instant": {
-      "power": 2,
-      "fleet": 1
+      "power": 2
     },
     "trigger": "專屬科技 · 一次性",
-    "effectText": "研發完成時獲得 2 軍力與 1 戰艦（第二版）。"
+    "effectText": "研發完成當下，一次性增加 2 軍力。"
   },
   {
     "id": "ai_complex",

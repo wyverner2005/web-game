@@ -1,4 +1,4 @@
-import { OFFICIAL_FACTIONS, UNIQUE_TECHS } from './official.js?v=ideology-score-1';
+import { OFFICIAL_FACTIONS, UNIQUE_TECHS } from './official.js?v=v2-1';
 // Original game data and procedural SVG artwork for 《星環開拓紀》 (Astral Frontier)
 
 export const SEAT_COLORS = [
@@ -1221,7 +1221,7 @@ export const TRADE_CONTRACTS = [
     cost: { influence: 2 },
     gain: { relics: 1, prestige: 1 },
     trigger: '主要行動 · 填滿觸發黃金時代',
-    desc: '支付 2 影響力，購得 +1 文物（終局 2 分）與 +1 聲望。',
+    desc: '支付 2 影響力，購得 +1 文物（終局 1 分）與 +1 聲望。',
   },
 ];
 

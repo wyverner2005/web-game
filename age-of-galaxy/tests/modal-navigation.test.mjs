@@ -42,14 +42,15 @@ const document = {
 globalThis.document = document;
 const source = fs.readFileSync(new URL('../js/main.js', import.meta.url),'utf8');
 const bindings = {};
-for (const [,names,file] of source.matchAll(/import\s*\{([\s\S]*?)\}\s*from\s*'\.\/(\w+)\.js[^']*';/g)) {
+for (const [,names,file] of source.matchAll(/import\s*\{([\s\S]*?)\}\s*from\s*'\.\/([\w-]+)\.js[^']*';/g)) {
   const module = await import(new URL(`../js/${file}.js`,import.meta.url));
   for (const name of names.split(',').map(n=>n.trim()).filter(Boolean)) {
     assert(name in module,`Missing export: ${file}.${name}`);
     bindings[name]=module[name];
   }
 }
-const scope = vm.createContext({...bindings,document,window:{addEventListener(){},scrollTo(options){this.lastScroll=options;}},setTimeout(){},clearTimeout(){},console,playTone(){}});
+bindings.renderAllianceAbilitiesOverviewHtml=(await import('../js/ui.js')).renderAllianceAbilitiesOverviewHtml;
+const scope = vm.createContext({...bindings,Image:class {},document,window:{addEventListener(){},scrollTo(options){this.lastScroll=options;}},setTimeout(){},clearTimeout(){},console,playTone(){}});
 vm.runInContext(source.replace(/import\s*\{[\s\S]*?\}\s*from\s*'[^']+';/g,''),scope);
 vm.runInContext('var executeForCompass = executeAndRefresh;',scope);
 // UI rendering is tested directly below; board refreshes need no browser in this regression.
@@ -71,12 +72,13 @@ modal.querySelectorAll('[data-preview-toggle]')[3].click();
 assert.equal(run('uiState.mulliganSelection.length'),3,'fourth card must be rejected');
 const scroller = modal.querySelector('.aog-modal-scroll');scroller.scrollTop=780;
 modal.querySelectorAll('[data-preview-faction]')[0].click();
-assert(modal.innerHTML.includes('返回七張全卡預覽'));
+assert(modal.innerHTML.includes('返回開局全部能力'));
 modal.querySelector('#btn-back-detail-modal').click();
 assert.equal(modal.querySelector('.aog-modal-scroll').scrollTop,780);
 assert.equal(run('uiState.mulliganSelection.length'),3,'back preserves selection');
 modal.querySelector('#btn-confirm-preview-mulligan').click();
 assert(scope.match.players[0].mulliganDone);
+assert.equal(modal.querySelectorAll('[data-preview-chief]').length,7,'redraw automatically opens chief ability list');
 assert.equal(scope.match.players[0].hand.length,7);
 assert(originalHand.slice(0,3).every(fid=>!scope.match.players[0].hand.includes(fid)));
 assert.equal(run('uiState.mulliganSelection.length'),0);
@@ -212,7 +214,7 @@ console.log('PASS: 7-card preview, 3-card limit, redraw/keep-all, chief selectio
 const indexHtml=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
 assert(indexHtml.indexOf('id="return-actions-pill"')>indexHtml.indexOf('id="detail-modal"'),'floating return must share the body stacking context with overlays');
 
-// Galaxy zoom shows public ownership and protection, keeps hidden systems private, and returns to the same system.
+// Public planet details retain ownership, protection and hidden-information boundaries without zoom.
 setMatch();scope.match.phase='action';scope.match.activePlayerIdx=0;scope.match.pendingHandoffPlayerIdx=null;
 scope.match.players[0].alliance=[];scope.match.players[0].fleet=0;scope.match.players[1].alliance=[];scope.match.players[1].fleet=0;
 scope.match.players[0].techs=[];scope.match.players[1].techs=['aegis_citadel'];
@@ -221,17 +223,15 @@ scope.match.systems=[
  {index:1,id:'test',code:'Z2',name:'佔領星系',revealed:true,nebula:'#222',planets:[{type:'desert',owner:null,conqueredBy:1,level:0,label:'佔領測試'}],anomalies:[]},
  {index:2,id:'test',code:'Z3',name:'隱藏星系',revealed:false,planets:[{type:'arctic',owner:1,level:2,label:'HIDDEN_SECRET'}],anomalies:[]}
 ];scope.match.fleetPos=0;
-const galaxyHtml=run('renderGalaxyZoomHtml(state,0)');
+const galaxyHtml=run('renderPlanetControlOverviewHtml(state,0)');
 assert(galaxyHtml.includes('我方 ·')&&galaxyHtml.includes('敵方 ·'));
 assert(galaxyHtml.includes('未受保護')&&galaxyHtml.includes('行星護盾'));
 assert(galaxyHtml.includes('已發展星港')&&galaxyHtml.includes('戰艦佔領'));
 assert(!galaxyHtml.includes('HIDDEN_SECRET'),'unrevealed systems reveal no planet contents');
-run('openGalaxyZoomModal(0)');assert(modal.innerHTML.includes('星系航路放大圖'));
-modal.querySelector('#galaxy-zoom-next').click();assert.equal(modal.querySelector('#galaxy-zoom-position').textContent,'2 / 3');
-modal.querySelectorAll('[data-zoom-planet]')[2].click();assert(modal.innerHTML.includes('保護狀態'));
-modal.querySelector('#btn-back-detail-modal').click();assert.equal(modal.querySelector('#galaxy-zoom-position').textContent,'2 / 3');
+assert(!source.includes('openGalaxyZoomModal'));
+run('openPlanetModal(0,1)');assert(modal.innerHTML.includes('保護狀態'));
 run('returnToTop()');assert(document.getElementById('section-galaxy-map').lastScroll);
-console.log('PASS: galaxy ownership, starports, protection, hidden systems, paging, detail return and map anchor');
+console.log('PASS: planet ownership, starports, protection, hidden systems, direct details and map anchor');
 
 // Enemy activity uses the same public planet states, including our own holdings.
 run("handleDockOpen('opponents')");
@@ -246,18 +246,18 @@ modal.querySelectorAll('[data-control-planet]')[0].click();assert(modal.innerHTM
 modal.querySelector('#btn-back-detail-modal').click();assert(modal.innerHTML.includes('敵我星球控制'));
 console.log('PASS: enemy activity planet counts, controller icons, protection, hidden information and nested return');
 
-// Phones/tablets tap planets to open the large system view; desktop planet inspection remains direct.
-const taps=[];scope.handlers=new Proxy({}, {get:(_,name)=>name==='onGalaxyZoom'?index=>taps.push(['zoom',index]):name==='onInspectPlanet'?(si,pi)=>taps.push(['planet',si,pi]):()=>{}});
-globalThis.window={innerWidth:768,matchMedia:()=>({matches:true})};
-run('renderGameBoard(board,state,uiState,handlers)');
-board.querySelectorAll('[data-inspect-planet]')[0].click();assert.deepEqual(taps.pop(),['zoom',0]);
-board.querySelectorAll('[data-inspect-system-back]')[0].click();assert.deepEqual(taps.pop(),['zoom',2]);
-const mapCard=board.querySelectorAll('[data-open-system-zoom]')[0];mapCard.click();assert.deepEqual(taps.pop(),['zoom',0]);
-mapCard.events.touchstart[0]({touches:[{clientX:240,clientY:50}]});mapCard.events.touchend[0]({changedTouches:[{clientX:80,clientY:50}]});mapCard.click();assert.equal(taps.length,0,'swiping must not also open zoom');
-globalThis.window={innerWidth:1366,matchMedia:()=>({matches:false})};
-board.querySelectorAll('[data-inspect-planet]')[0].click();assert.deepEqual(taps.pop(),['planet',0,0]);
+// All devices inspect planets directly; no removed zoom callback is invoked.
+const taps=[];scope.handlers=new Proxy({}, {get:(_,name)=>name==='onInspectPlanet'?(si,pi)=>taps.push(['planet',si,pi]):name==='onInspectSystemBack'?si=>taps.push(['back',si]):()=>{}});
+for(const width of [390,768,1366]){
+ globalThis.window={innerWidth:width,matchMedia:()=>({matches:width<=1024})};
+ run('renderGameBoard(board,state,uiState,handlers)');
+ board.querySelectorAll('[data-inspect-planet]')[0].click();assert.deepEqual(taps.pop(),['planet',0,0]);
+ board.querySelectorAll('[data-inspect-system-back]')[0].click();assert.deepEqual(taps.pop(),['back',2]);
+ assert.equal(board.querySelectorAll('[data-open-system-zoom]').length,0);
+ assert.equal(board.querySelectorAll('[data-open-galaxy-zoom]').length,0);
+}
 delete globalThis.window;
-console.log('PASS: phone/tablet direct map taps, unknown systems, swipe suppression and desktop planet details');
+console.log('PASS: phone, tablet and desktop direct planet details; no galaxy zoom controls');
 
 // Desktop and mobile share the exact public enemy sections; desktop controls stay interactive.
 scope.match.players[1].techs=['aegis_citadel'];
@@ -269,3 +269,16 @@ assert(board.innerHTML.includes('行星護盾'));
 assert(!board.innerHTML.includes('HIDDEN_SECRET'));
 board.querySelectorAll('[data-control-planet]')[0].click();assert.deepEqual(taps.pop(),['planet',0,0]);
 console.log('PASS: shared desktop/mobile enemy sections, researched technology, public privacy and sidebar planet inspection');
+
+// The public ability overview includes every alliance and exactly the researched technology state.
+setMatch();scope.match.phase='action';scope.match.players[0].alliance=['legarchaea'];scope.match.players[0].techs=['water_dome'];scope.match.players[1].alliance=['psykrio'];scope.match.players[1].techs=[];
+scope.match.players[1].hand=['usud'];
+const overview=run('renderAllianceAbilitiesOverviewHtml(state,0)');
+assert(overview.includes('水穹護盾')&&overview.includes('能量護盾'));
+assert(overview.includes('已研發')&&overview.includes('未研發'));
+assert(!overview.includes('離子砲'),'hidden enemy hand must not contribute abilities');
+run("handleDockOpen('opponents')");assert(modal.innerHTML.includes('敵我已入盟角色能力總覽'));assert(modal.innerHTML.includes('水穹護盾'));
+const overviewCard=modal.querySelectorAll('[data-inspect-faction]').find(n=>n.dataset.inspectFaction==='alliance:0:legarchaea');overviewCard.click();assert(modal.innerHTML.includes('水穹護盾'));modal.querySelector('#btn-back-detail-modal').click();assert(modal.innerHTML.includes('敵我已入盟角色能力總覽'));
+run('renderGameBoard(board,state,uiState,handlers)');assert(board.innerHTML.includes('敵我已入盟角色能力總覽'));assert(board.innerHTML.includes('水穹護盾'));
+setMatch();run("handleDockOpen('free')");assert.equal(modal.querySelectorAll('[data-preview-toggle]').length,7,'yellow draft compass opens the full ability list');
+console.log('PASS: public alliance abilities, researched/unresearched badges, nested return, desktop/mobile parity and draft compass');

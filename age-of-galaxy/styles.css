@@ -1821,11 +1821,7 @@ body:not(.layout-wide) #phase-stepper { scroll-margin-top: var(--compass-height,
 .action-compass-entry .compass-small-btn { max-width: calc(100% - 145px); }
 .compass-rounds { flex-shrink: 0; }
 
-.galaxy-zoom-modal { width:min(1050px,96vw); display:flex; flex-direction:column; gap:.6rem; }
-.galaxy-zoom-modal .aog-modal-header,.galaxy-zoom-navigation { display:flex; align-items:center; justify-content:space-between; gap:.5rem; flex-shrink:0; }
-.galaxy-zoom-strip { display:flex; align-items:flex-start; gap:1rem; overflow:auto; scroll-snap-type:x mandatory; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch; }
-.galaxy-zoom-system { flex:0 0 min(460px,100%); min-width:0; scroll-snap-align:start; }
-.galaxy-zoom-system .system-card { width:100%; min-width:0; height:365px; }
+/* Galaxy map zoom modal removed in v2; large-screen galaxy map enlarged inline below */
 .galaxy-planet-list { display:grid; gap:.5rem; padding-top:.5rem; }
 .galaxy-planet-detail { display:flex; flex-direction:column; gap:.4rem; text-align:left; width:100%; padding:.75rem; border:1px solid #475569; border-radius:12px; background:#111827; color:#f8fafc; font-size:.85rem; }
 .galaxy-planet-title,.planet-owner-line { display:flex; align-items:center; gap:.4rem; flex-wrap:wrap; }
@@ -1833,9 +1829,8 @@ body:not(.layout-wide) #phase-stepper { scroll-margin-top: var(--compass-height,
 .planet-protection.is-protected { color:#6ee7b7; }
 .planet-protection.is-exposed { color:#fda4af; }
 .planet-status-empty { color:#94a3b8; }
-@media(max-width:640px){ .galaxy-zoom-navigation { font-size:.72rem; }.galaxy-zoom-system .system-card{height:320px;}#section-galaxy-map>div:first-child{flex-wrap:wrap;} }
+@media(max-width:640px){ #section-galaxy-map>div:first-child{flex-wrap:wrap;} }
 
-.galaxy-zoom-strip::after { content:''; flex:0 0 max(0px,calc(100% - 476px)); }
 
 /* Preserve document scrolling: column navigation must never trap the header above a locked viewport. */
 body.layout-wide.in-match { height:auto; min-height:100dvh; overflow-y:auto; overflow-x:clip; }
@@ -1852,3 +1847,53 @@ body.layout-wide #section-galaxy-map { scroll-margin-top:calc(var(--app-header-h
 /* Let sticky headers bind to the document scroller instead of an overflowing body. */
 html { overflow-y:auto; }
 body.layout-wide.in-match { overflow-y:visible; }
+
+
+/* === v2 Upgrade: Larger Desktop Galaxy Map (No Zoom Needed) & Alliance Ability Cards === */
+@media (min-width: 1280px) {
+  body.layout-wide.in-match .game-grid {
+    grid-template-columns: 292px minmax(0, 1fr) 288px;
+  }
+  body.layout-wide .galaxy-scroll {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.65rem;
+    overflow: visible;
+    padding: 0.25rem 0.1rem 0.35rem;
+  }
+  body.layout-wide .system-card {
+    height: 348px;
+    min-height: 348px;
+    min-width: 0;
+  }
+  body.layout-wide .sys-map-canvas {
+    min-height: 296px;
+  }
+  body.layout-wide .sys-planet-spot {
+    transform: translate(-50%, -50%) scale(1.1);
+  }
+  body.layout-wide .sys-planet-spot:hover {
+    transform: translate(-50%, -50%) scale(1.18);
+  }
+}
+
+@media (min-width: 1680px) {
+  body.layout-wide.in-match .game-grid {
+    grid-template-columns: 300px minmax(0, 1fr) 296px;
+  }
+  body.layout-wide .galaxy-scroll {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
+  body.layout-wide .system-card {
+    height: 368px;
+    min-height: 368px;
+  }
+  body.layout-wide .sys-map-canvas {
+    min-height: 316px;
+  }
+}
+
+.alliance-ability-card {
+  display: block;
+}

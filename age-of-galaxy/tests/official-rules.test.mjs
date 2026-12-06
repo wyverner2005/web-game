@@ -83,6 +83,17 @@ for(const t of TECHS.filter(t=>t.factionId)){
  if(t.id==='psionic_connection')eq(s.players[0].prestige,5);
  s=make();eq(checkResearch(s,0,t.id).ok,false,t.id+' alliance gate');
 }
+// First edition corrections: faction technology text and exact rewards.
+for(const [id,name] of [['water_dome','水穹護盾'],['energy_shields','能量護盾']]){
+ const tech=TECHS.find(t=>t.id===id),f=FACTIONS.find(f=>f.id===tech.factionId);
+ eq(tech.name,name);assert(tech.effectText.includes('1 軍力'));
+ eq(f.abilities[1][0],name);eq(tech.effectText,f.abilities[1][2]);
+}
+s=make(['usud']);const beforeFleet=s.players[0].fleet,beforePower=s.players[0].power;
+act(s,{type:'research',techId:'ion_cannon'});eq(s.players[0].fleet,beforeFleet,'first-edition ion cannon gives no fleet');eq(s.players[0].power,beforePower+2);
+s=make([],[[0,2],[1,1]]);s.players[0].fleet=1;eq(isProtected(s,s.systems[0].planets[0]),false,'starport is not automatically protected');s.players[0].fleet=2;eq(isProtected(s,s.systems[0].planets[0]),true,'fleet must cover every controlled planet');
+s.players[0].fleet=0;s.players[0].techs=['aegis_citadel'];eq(isProtected(s,s.systems[0].planets[0]),true);eq(isProtected(s,s.systems[0].planets[1]),false);
+assert(TRADE_CONTRACTS.find(t=>t.id==='ancient_auction')?.desc?.includes('終局 1 分')||TRADE_CONTRACTS.some(t=>t.desc.includes('終局 1 分')));
 eq(FACTIONS.find(f=>f.id==='ophrellic').debut,{});
 eq([...covered].sort(),FACTIONS.map(f=>f.id).sort(),'all 45 factions exercised');
 for(const f of FACTIONS){const html=renderOfficialFactionCardHtml(f);assert(html.includes(f.abilities[0][0])&&html.includes(f.abilities[1][0]),f.id+' card both abilities');}
