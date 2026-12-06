@@ -65,6 +65,7 @@ import {
   renderRulesCodexModal,
   renderHistoryModal,
   renderPlayerFactionsBlock,
+  renderAllianceAbilitiesOverviewHtml,
   getPhaseLabel,
   renderPhaseReportHtml,
   renderPlanetStatusHtml,
@@ -73,7 +74,7 @@ import {
   renderLogList,
   renderResourcePills,
   renderLiveStandingsTable,
-} from './ui.js?v=v2-1';
+} from './ui.js?v=v2-2';
 
 const warmArt = createArtWarmer(Image);
 const artByFaction = new Map(FACTIONS.map(faction => [faction.id, faction.art]));
@@ -1490,7 +1491,7 @@ function handleDockOpen(kind) {
     renderDetailModal(document.getElementById('detail-modal'), {
       title: `🃏 ${viewerP.name} 的角色卡牌`,
       subtitle: `已入盟 ${viewerP.alliance.length}/3 · 手牌 ${viewerP.hand.length} 張（點任一角色卡可預覽並打出）`,
-      rows: [{ label: '聯盟與手牌', html: renderPlayerFactionsBlock(state, viewerP, showPrivate, isActiveHuman) }],
+      rows: [{ label: '我方已招募角色能力', html: renderAllianceAbilitiesOverviewHtml(state, viewerIdx, 'self') }, { label: '聯盟與手牌', html: renderPlayerFactionsBlock(state, viewerP, showPrivate, isActiveHuman) }],
       actions: [],
       onClose: closeModals,
     });

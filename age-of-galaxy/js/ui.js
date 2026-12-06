@@ -230,12 +230,12 @@ export function renderPlanetStatusHtml(state, pl, viewerIdx) {
   return `<span class="planet-owner-line">${piece}<span class="seat-dot" style="background:${color};color:${color}"></span><strong>${side} · ${esc(owner.name)}</strong> · ${type}</span><span class="planet-protection ${isProtected(state,pl)?'is-protected':'is-exposed'}">${isProtected(state,pl)?'🛡':'⚠'} ${esc(protection)}</span>`;
 }
 
-export function renderAllianceAbilitiesOverviewHtml(state, viewerIdx) {
+export function renderAllianceAbilitiesOverviewHtml(state, viewerIdx, scope = 'all') {
   const ordered = [
     ...state.players.filter(p => p.seat === viewerIdx),
     ...state.players.filter(p => p.seat !== viewerIdx),
   ];
-  return ordered.map(p => {
+  return ordered.filter(p => scope === 'self' ? p.seat === viewerIdx : scope === 'opponents' ? p.seat !== viewerIdx : true).map(p => {
     const isSelf = p.seat === viewerIdx;
     const major = getMajorIdeology(p);
     const majorObj = major ? IDEOLOGIES[major] : null;
@@ -274,7 +274,7 @@ export function renderAllianceAbilitiesOverviewHtml(state, viewerIdx) {
         }).join('')
       : '<p class="text-xs text-slate-400 m-0">尚未有角色加入聯盟。</p>';
     return `
-      <section class="rounded-xl bg-slate-900/90 border ${isSelf ? 'border-cyan-400/55' : 'border-slate-700'} p-2.5 mb-2.5">
+      <section data-alliance-abilities-seat="${p.seat}" class="rounded-xl bg-slate-900/90 border ${isSelf ? 'border-cyan-400/55' : 'border-slate-700'} p-2.5 mb-2.5">
         <div class="flex flex-wrap items-center justify-between gap-1.5 mb-2">
           <strong class="inline-flex items-center gap-1.5 text-xs">
             <span class="seat-dot" style="background:${esc(p.colorHex)};color:${esc(p.colorHex)}"></span>
@@ -299,10 +299,10 @@ export function getEnemyActivityRows(state,viewerIdx) {
   </div>`).join('');
   return [
     {label:'本紀元敵方動態',html:state.log.filter(l=>l.round===state.round&&others.some(p=>p.name===l.actor)).slice(0,12).map(l=>`<p class="mb-2"><strong>${esc(l.actor)}</strong>：${annotateIconsHtml(l.text)}</p>`).join('')||'本紀元尚無敵方行動。'},
-    {label:'敵我已入盟角色能力總覽',html:renderAllianceAbilitiesOverviewHtml(state,viewerIdx)},
-    {label:'敵我星球控制',html:renderPlanetControlOverviewHtml(state,viewerIdx)},
     {label:'戰力預覽',html:getWarRanking(state).map((p,i)=>`<p class="mb-1">#${i+1} ${esc(p.name)} · ${iconImgHtml('fleet',15,'艦隊')} ${p.fleet} · ${iconImgHtml('power',15,'軍力')} ${p.power}</p>`).join('')},
-    {label:'對手已公開的角色、資源與科技',html:publicPlayers}
+    {label:'對手已公開的角色、資源與科技',html:publicPlayers},
+    {label:'已招募角色能力',html:renderAllianceAbilitiesOverviewHtml(state,viewerIdx,'opponents')},
+    {label:'敵我星球控制',html:renderPlanetControlOverviewHtml(state,viewerIdx)}
   ];
 }
 
@@ -1024,6 +1024,8 @@ export function renderGameBoard(container, state, uiState, handlers) {
 
         <!-- Desktop-only Left Column Factions & Tech -->
         <section class="wide-only panel rounded-xl p-3">
+          <h3 class="text-xs font-black text-cyan-200 mb-2">我方已招募角色能力</h3>
+          ${renderAllianceAbilitiesOverviewHtml(state, viewerIdx, 'self')}
           ${renderPlayerFactionsBlock(state, viewerP, showViewerPrivateHand, isActiveHuman)}
         </section>
 
@@ -1083,7 +1085,7 @@ export function renderGameBoard(container, state, uiState, handlers) {
               <button type="button" data-mobile-tab="scores" class="flex-1 py-1.5 rounded-lg text-xs font-extrabold ${mTab === 'scores' ? 'btn-primary' : 'btn-secondary'}">即時戰績</button>
             </div>
             ${mTab === 'factions'
-              ? renderPlayerFactionsBlock(state, viewerP, showViewerPrivateHand, isActiveHuman)
+              ? `<h3 class="text-xs font-black text-cyan-200 mb-2">我方已招募角色能力</h3>${renderAllianceAbilitiesOverviewHtml(state, viewerIdx, 'self')}${renderPlayerFactionsBlock(state, viewerP, showViewerPrivateHand, isActiveHuman)}`
               : mTab === 'tech'
                 ? renderTechTreeBlock(state, viewerP, isActiveHuman && state.phase === 'action')
                 : renderLiveStandingsTable(state)}
