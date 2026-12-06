@@ -530,6 +530,7 @@ export function renderPlayerFactionsBlock(state, player, isPrivateVisible, isAct
             ${player.hand.map(fid => {
               const f = getFactionById(fid);
               const pt = PLANET_TYPES[f.planet];
+              const ideo = IDEOLOGIES[f.ideology];
               return `
                 <button type="button" class="game-card w-full flex items-center gap-2" data-inspect-faction="hand:${player.seat}:${fid}">
                   ${factionArtHtml(f, 40)}
@@ -538,6 +539,7 @@ export function renderPlayerFactionsBlock(state, player, isPrivateVisible, isAct
                       <span class="text-xs font-black text-white truncate">${esc(f.name)}</span>
                       <span class="adapt-planet-pill shrink-0">${planetSvg(f.planet, 13)} ${pt.name}</span>
                     </div>
+                    <div class="flex items-center gap-1 mt-1 text-xs text-cyan-200" data-hand-ideology="${f.ideology}">${ideologyImgHtml(f.ideology, 15)} ${esc(ideo.name)}</div>
                     <div class="flex items-center justify-between gap-2 text-[10.5px] mt-1">
                       <span class="text-amber-200 whitespace-nowrap">登場 ${formatBundleHtml(f.debut)}</span>
                       <span class="px-1.5 py-0.5 rounded bg-emerald-950/85 border border-emerald-400/50 text-emerald-200 whitespace-nowrap shrink-0">支援 ${formatBundleHtml(f.support)}</span>
