@@ -200,7 +200,7 @@ assert(!board.querySelector('#phase-stepper'));
 scope.match.pendingChoice=null;scope.match.phase='production';
 scope.match.phaseReport={type:'production',round:1,items:[{name:'生產測試',ap:3,creditGain:4,industryDecayed:true}]};
 run('openOfficialChoices()');assert(modal.innerHTML.includes('生產階段'));
-assert(modal.innerHTML.includes('生產 +4'));assert(modal.innerHTML.includes('招募角色預覽'));
+assert(modal.innerHTML.includes('生產 +4'));assert(modal.innerHTML.includes('查看手牌（行動階段可招募）'));
 scope.match.phase='war_summary';scope.match.phaseReport={type:'war',round:2,ranked:[{name:'戰爭測試',fleet:3,power:2,reward:1}],conquerNote:'已佔領 S1'};
 run('openOfficialChoices()');assert(modal.innerHTML.includes('戰爭階段'));assert(modal.innerHTML.includes('已佔領 S1'));assert(modal.innerHTML.includes('確認戰爭結算'));
 scope.match.phase='galactic_summary';scope.match.phaseReport={type:'galactic',completedRound:2,nextRound:3,goldenAges:[{contractName:'黃金測試',returns:[{name:'玩家',ap:2}]}],retired:[],transferred:[],nextTurnOrder:[]};

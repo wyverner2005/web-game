@@ -1897,3 +1897,9 @@ body.layout-wide.in-match { overflow-y:visible; }
 .alliance-ability-card {
   display: block;
 }
+
+/* Keep the phase confirmation immediately to the right of the phase compass. */
+.action-compass-entry .compass-small-btn { flex:1 1 120px; width:auto; max-width:calc(100% - 90px); }
+.phase-finish-btn { flex:0 0 auto; min-height:30px; border-radius:8px; padding:.22rem .55rem; font-size:.78rem; font-weight:900; }
+.phase-finish-btn:disabled { opacity:.45; cursor:not-allowed; }
+.action-compass-entry .compass-rounds { flex-basis:100%; }

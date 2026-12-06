@@ -44,7 +44,7 @@ import {
   getWarRanking,
   getConquerableTargets,
   isProtected,
-} from './rules.js?v=v2-1';
+} from './rules.js?v=v2-5';
 
 function esc(str) {
   return String(str ?? '')
@@ -507,7 +507,7 @@ export function renderPlayerFactionsBlock(state, player, isPrivateVisible, isAct
           </div>
         </summary>
         <div class="text-[10.5px] mb-1.5 ${canDeployNow ? 'text-emerald-300 font-bold' : 'text-slate-400'}">
-          ${state.phase === 'draft' ? '點卡預覽並選定首席陣營' : state.phase === 'production' ? '生產效果已結算；進入行動階段後可打派系卡。' : player.freeCardUsedThisTurn ? '本回合已打過 1 張派系卡，下回合可再打。' : '✦ 本回合可打 1 張角色卡（主要行動前或後）'}
+          ${state.phase === 'draft' ? '點卡預覽並選定首席陣營' : state.phase === 'production' ? (state.productionAbilitiesPending===state.round ? '確認結束生產時結算派系能力；行動階段才可招募。' : '生產效果已結算；進入行動階段後可打派系卡。') : player.freeCardUsedThisTurn ? '本回合已打過 1 張派系卡，下回合可再打。' : '✦ 本回合可打 1 張角色卡（主要行動前或後）'}
         </div>
         ${player.hand.length ? `
           <div class="grid grid-cols-1 gap-1.5">
@@ -615,13 +615,28 @@ export function getPhaseLabel(state) {
   return ({production:'生產階段',action:'行動階段',war_conquer:'戰爭階段',war_summary:'戰爭階段',galactic_summary:'星際階段',draft:'開局選牌',finished:'終局結算'})[state.phase] || '行動階段';
 }
 
+export function getPhaseFinishOption(state) {
+  const p=state.players[state.activePlayerIdx];
+  const labels={production:'結束生產',action:'結束回合',war_summary:'結束戰爭',war_conquer:'結束佔領',galactic_summary:'結束星際'};
+  const blocked=reason=>({type:null,label:labels[state.phase]||'結束階段',reason});
+  if(!p||p.isAI||state.pendingHandoffPlayerIdx!=null)return blocked('請等待目前玩家完成回合。');
+  if(state.pendingChoice){
+    if(state.phase==='action'&&state.pendingChoice.type==='afterAction'&&state.pendingChoice.playerIdx===p.seat)return {type:'skip_faction_choice',label:'結束回合',reason:''};
+    return blocked('請先完成目前待處理的角色效果。');
+  }
+  const type={production:'confirm_production',war_summary:'confirm_war',war_conquer:'war_skip',galactic_summary:'confirm_galactic'}[state.phase];
+  return type?{type,label:labels[state.phase],reason:''}:blocked(state.phase==='action'?'請先執行本回合的主要行動。':'請先完成開局選牌。');
+}
+
 export function renderPhaseReportHtml(state) {
   const report = state.phaseReport;
   const row = (label,body) => `<div class="rounded-lg bg-slate-950/70 border border-slate-700 p-2 mb-2"><strong>${esc(label)}</strong><div class="mt-1 flex flex-wrap items-center gap-1.5">${body}</div></div>`;
   if (report?.type === 'production') {
     const gains = report.items.map(it=>row(it.name,`${iconImgHtml('ap',16,'行動點')} +${it.ap}${it.bonusAp ? `（黃金時代 +${it.bonusAp}）` : ''} · ${iconImgHtml('credits',16,'金幣')} 生產 +${it.creditGain}（持有上限 12） · ${iconImgHtml('industry',16,'生產力')} ${it.industryDecayed ? '−1' : '0，不再下降'}${esc(it.extraNote||'')}`)).join('');
     const effects = state.log.filter(l=>l.round===state.round&&l.text.includes('生產結束派系能力')).map(l=>row(l.actor,annotateIconsHtml(l.text))).join('');
-    return gains+effects+'<p>生產已結算。可先預覽招募角色；確認進入行動階段後，在自己的回合招募。</p>';
+    const pending=state.productionAbilitiesPending===state.round;
+    const aggression=pending?state.players.filter(p=>p.alliance.includes('z-qhikeox')).map(p=>row('待結算 · 高度侵略',`${esc(p.name)}：確認結束生產時，讓每位對手各失去 1 艘手邊戰艦。`)).join(''):'';
+    return gains+effects+aggression+`<p>${pending?'基本生產已完成；按「結束生產」或確認完成時結算生產結束能力。':'生產已結算。'}進入行動階段後，在自己的回合招募。</p>`;
   }
   if (report?.type === 'war') {
     return report.ranked.map((r,i)=>row(`#${i+1} ${r.name}`,`${iconImgHtml('fleet',16,'艦隊')} ${r.fleet} · ${iconImgHtml('power',16,'軍力')} ${r.power} · ${iconImgHtml('prestige',16,'聲望')} +${r.reward||0}`)).join('')+
@@ -833,6 +848,7 @@ export function renderLogList(state) {
 // --- Main Board Render ---
 
 export function renderGameBoard(container, state, uiState, handlers) {
+  const finishOption=getPhaseFinishOption(state);
   if (state.phase === 'finished') {
     renderGameOverView(container, state, handlers);
     return;
@@ -1017,6 +1033,7 @@ export function renderGameBoard(container, state, uiState, handlers) {
           </div>
           <div id="action-compass" class="action-compass-entry mt-2" aria-label="${getPhaseLabel(state)}固定入口">
             <button id="official-choices-button" type="button" data-dock-open="free" class="vp-total-badge compass-small-btn justify-center" title="查看目前階段摘要與可執行操作">🧭 ${getPhaseLabel(state)}${state.pendingChoice ? ' · 待處理' : ''}</button>
+            <button id="btn-finish-phase" type="button" class="btn-secondary phase-finish-btn" ${finishOption.type?'':'disabled'} title="${esc(finishOption.reason||finishOption.label)}">${esc(finishOption.label)}</button>
             <div class="compass-rounds" aria-label="紀元進度">${[1,2,3,4,5].map(r=>`<span class="${r===(state.phaseReport?.type==='galactic'?state.phaseReport.completedRound:state.round)?'is-current':''}">R${r}</span>`).join('')}</div>
           </div>
         </section>
@@ -1159,6 +1176,7 @@ export function renderGameBoard(container, state, uiState, handlers) {
   `;
 
   // Bind board events
+  container.querySelector('#btn-finish-phase')?.addEventListener('click', () => handlers.onFinishPhase?.());
   container.querySelector('#desktop-enemy-activity')?.addEventListener('toggle', e => handlers.onEnemyActivityToggle?.(e.target.open));
   container.querySelector('#mobile-others-details')?.addEventListener('toggle', e => {
     handlers.onMobileOthersToggle(e.target.open);

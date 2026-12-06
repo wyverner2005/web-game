@@ -15,7 +15,7 @@ function make(ids=[],own=[]){const s=createMatchState(defaultSetupConfig());s.ph
 function act(s,a){const r=applyAction(s,{playerIdx:0,...a});assert(r.ok,JSON.stringify(a)+': '+r.error);assertions++;return r;}
 function done(s){if(s.pendingChoice)act(s,{type:'skip_faction_choice'});}
 function debut(fid,s=make()){s.players[0].hand=[fid];act(s,{type:'recruit_faction',factionId:fid});return s;}
-function production(ids,own=[],configure=()=>{}){const s=make(ids,own);s.phase='galactic_summary';configure(s);act(s,{type:'confirm_galactic'});return s;}
+function production(ids,own=[],configure=()=>{}){const s=make(ids,own);s.phase='galactic_summary';configure(s);act(s,{type:'confirm_galactic'});if(s.phase==='production')act(s,{type:'confirm_production',playerIdx:s.activePlayerIdx});return s;}
 function role(id,fn){fn();covered.add(id);console.log('PASS faction:',id);}
 // Core costs, reach, occupied planets and the one-card-per-turn adaptation constraint.
 for(const [n,d] of [[0,0],[2,0],[2,1],[0,1]]){const own=[...Array.from({length:n},(_,i)=>[i,1]),...Array.from({length:d},(_,i)=>[n+i,2])];const s=make(['rt182'],own);eq(checkColonize(s,0,0,4).cost.credits,n);}

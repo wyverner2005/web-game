@@ -53,8 +53,8 @@ import {
   checkNominate,
   getWarRanking,
   getConquerableTargets,
-} from './rules.js?v=v2-1';
-import { chooseAIAction } from './ai.js?v=v2-1';
+} from './rules.js?v=v2-5';
+import { chooseAIAction } from './ai.js?v=v2-5';
 import { playTone, setSoundEnabled, toggleMusic, isMusicEnabled, onMusicStateChange } from './audio.js?v=epic-music-1';
 import {
   renderSetupScreen,
@@ -68,13 +68,14 @@ import {
   renderAllianceAbilitiesOverviewHtml,
   getPhaseLabel,
   renderPhaseReportHtml,
+  getPhaseFinishOption,
   renderPlanetStatusHtml,
   renderPlanetControlOverviewHtml,
   getEnemyActivityRows,
   renderLogList,
   renderResourcePills,
   renderLiveStandingsTable,
-} from './ui.js?v=v2-4';
+} from './ui.js?v=v2-5';
 
 const warmArt = createArtWarmer(Image);
 const artByFaction = new Map(FACTIONS.map(faction => [faction.id, faction.art]));
@@ -1804,7 +1805,7 @@ function openOfficialChoices() {
       galactic_summary: ['確認星際結算', 'confirm_galactic']
     };
     const next = confirmations[state.phase];
-    if (state.phase==='production' && p.hand.length) actions.push({label:'🃏 招募角色預覽',run:()=>openFactionGalleryModal('all',p.seat,{onBack:openOfficialChoices,backLabel:'返回生產階段'})});
+    if (state.phase==='production' && p.hand.length) actions.push({label:'🃏 查看手牌（行動階段可招募）',run:()=>openFactionGalleryModal('all',p.seat,{onBack:openOfficialChoices,backLabel:'返回生產階段'})});
     if (state.phase==='war_conquer') {
       for (const t of getConquerableTargets(state,p.seat)) actions.push({label:`佔領 ${t.sysCode} ${PLANET_TYPES[t.planetType].name}（付 1 戰艦）`,run:()=>executeAndRefresh({type:'war_conquer',playerIdx:p.seat,sysIdx:t.sysIdx,planetIdx:t.planetIdx})});
       actions.push({label:'放棄佔領，確認戰爭結果',primary:true,run:()=>executeAndRefresh({type:'war_skip',playerIdx:p.seat})});
@@ -1950,6 +1951,7 @@ function renderApp() {
   }
 
   renderGameBoard(root, state, uiState, {
+    onFinishPhase: () => { const option=getPhaseFinishOption(state);if(option.type)executeAndRefresh({type:option.type,playerIdx:state.activePlayerIdx});else showToast(option.reason); },
     onMobileOthersToggle: open => { uiState.mobileOthersOpen = open; },
     onEnemyActivityToggle: open => { uiState.enemyActivityOpen = open; },
     onMobilePanelToggle: open => { uiState.mobilePanelOpen = open; },

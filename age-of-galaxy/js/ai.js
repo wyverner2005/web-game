@@ -13,7 +13,7 @@ import {
   checkNominate,
   hasTech,
   hasEffect,
-} from './rules.js?v=v2-1';
+} from './rules.js?v=v2-5';
 
 /**
  * Build a strictly visible-only view of the state for the acting AI player.

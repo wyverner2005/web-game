@@ -550,7 +550,8 @@ function startProductionPhase(state) {
     addLog(state, p.name, p.colorHex, `第 ${state.round} 紀元整備：領取 ${p.ap} 行動點${bonusAp > 0 ? `（含黃金時代 +${bonusAp}）` : ''}、+${creditGain} 金幣${extraNote}。`);
   }
 
-  resolveFactionProduction(state);
+  // Human games settle end-of-production effects on explicit confirmation.
+  state.productionAbilitiesPending = state.round;
   state.phaseReport = {
     type: 'production',
     round: state.round,
@@ -559,12 +560,14 @@ function startProductionPhase(state) {
 
   const humanIdx = findFirstHumanIdx(state);
   if (humanIdx >= 0) {
-    // Pause in Production Phase so Human can review gains & deploy characters before Action Phase!
+    // Pause so the player can review base production before end-of-phase abilities.
     state.phase = 'production';
     state.activePlayerIdx = humanIdx;
     state.activeTurnPos = Math.max(0, state.turnOrder.indexOf(humanIdx));
     updateHandoff(state);
   } else {
+    resolveFactionProduction(state);
+    state.productionAbilitiesPending = null;
     state.phase = 'action';
     state.activeTurnPos = 0;
     state.activePlayerIdx = state.turnOrder[0];
@@ -801,6 +804,11 @@ function applyCoreAction(state, action) {
 
   if (action.type === 'confirm_production') {
     if (state.phase !== 'production') return { ok: false, error: '目前不在生產階段。' };
+    // Older saves already settled these effects before showing Production; never double-charge them.
+    if (state.productionAbilitiesPending === state.round) {
+      resolveFactionProduction(state);
+      state.productionAbilitiesPending = null;
+    }
     state.phase = 'action';
     state.phaseReport = null;
     state.activeTurnPos = 0;
@@ -1256,9 +1264,18 @@ function resolveFactionProduction(state){
  if(hasFaction(p,'wudu'))add('research',planets.filter(x=>x.type==='verdant').length);
  if(hasFaction(p,'guliee'))add('research',Math.floor(p.industry/3));
  return g;});
- const attacks=state.players.map(p=>state.players.filter(other=>other.seat!==p.seat&&hasFaction(other,'z-qhikeox')).length);
+ const attacks=state.players.map(p=>state.players.filter(other=>other.seat!==p.seat&&hasFaction(other,'z-qhikeox')));
  // Separate simultaneous loss events, so Recycling Protocols triggers once per attacking faction.
- state.players.forEach((p,i)=>{for(let n=0;n<attacks[i];n++)loseFleet(p,1);gainResources(p,changes[i]);if(Object.values(changes[i]).some(Boolean))addLog(state,p.name,p.colorHex,`生產結束派系能力：${formatBundle(changes[i])}`);});
+ state.players.forEach((p,i)=>{
+  for(const attacker of attacks[i]){
+   const before=p.fleet,loss=loseFleet(p,1);
+   addLog(state,attacker.name,attacker.colorHex,loss>0
+    ? `生產結束派系能力【高度侵略】：${p.name}失去 ${loss} 艘手邊戰艦（${before} → ${p.fleet}）。`
+    : `生產結束派系能力【高度侵略】：${p.name}沒有手邊戰艦，本次未損失戰艦。`);
+  }
+  gainResources(p,changes[i]);
+  if(Object.values(changes[i]).some(Boolean))addLog(state,p.name,p.colorHex,`生產結束派系能力：${formatBundle(changes[i])}`);
+ });
  syncFactionStrength(state);
 }
 const EXCHANGES={
