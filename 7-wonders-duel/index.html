@@ -448,6 +448,7 @@
       pointer-events:none;
     }
     .war-vp-zone { grid-row:3; display:flex; align-items:center; gap:0.2rem; margin-top:-0.05rem; color:#ffdb85; font-size:0.62rem; font-weight:900; line-height:1; }
+    .war-vp-zone .laurel-score { width:1.35rem; height:1.35rem; font-size:0.62rem; cursor:default; flex:none; }
     .war-vp-zone::before, .war-vp-zone::after { content:''; flex:1; height:1px; background:#ffdb8599; }
     .war-label { align-self:start; justify-self:center; color:#fff0c8; font-size:0.62rem; font-weight:900; letter-spacing:-0.03em; white-space:nowrap; }
     .war-label.spent { color:var(--text-muted); text-decoration:line-through; }
@@ -5422,13 +5423,13 @@
         const side = pos < 0 ? 'opp' : 'you';
         const hasMarker = threshold && state.loot[side + threshold];
         const effect = state.exp.agora ? (threshold === 2 ? '放方塊' : '移除／移動') : `−${threshold}金`;
+        const vp = Math.abs(pos) >= 6 && Math.abs(pos) <= 8 ? 10 : Math.abs(pos) >= 3 && Math.abs(pos) <= 5 ? 5 : Math.abs(pos) >= 1 && Math.abs(pos) <= 2 ? 2 : 0;
         const description = [
           pos > 0 ? '+' + pos : String(pos),
           threshold ? effect + (hasMarker ? '' : '（已觸發）') : Math.abs(pos) === 9 ? '軍事勝利' : '',
           vp ? (pos > 0 ? '我方' : '對手') + '得 ' + vp + ' 分' : '',
           isPawn ? '衝突棋' : '', pos === state.minervaPosition ? '密涅瓦棋' : ''
         ].filter(Boolean).join('，');
-        const vp = Math.abs(pos) >= 6 && Math.abs(pos) <= 8 ? 10 : Math.abs(pos) >= 3 && Math.abs(pos) <= 5 ? 5 : Math.abs(pos) >= 1 && Math.abs(pos) <= 2 ? 2 : 0;
         const pawn = (isPawn ? '<span class="war-pawn" aria-hidden="true">⚔</span>' : pos === state.minervaPosition
           ? '<span class="block text-center text-sky-300 font-bold" aria-hidden="true">◆</span>' : '');
         cells.push(`<div class="war-cell ${pos < 0 ? 'enemy' : pos > 0 ? 'mine' : ''} ${threshold && hasMarker ? 'threshold' : ''} ${isPawn ? 'active' : ''}" role="img" aria-label="${description}" title="${description}">${pawn}</div>`);
@@ -5442,7 +5443,7 @@
       [[1,2,2],[3,5,5],[6,8,10]].forEach(([from, to, vp]) => {
         [1, -1].forEach(sign => {
           const a = sign > 0 ? from : -to;
-          labels.push(`<span aria-hidden="true" class="war-vp-zone" style="grid-column:${a + 10}/span ${to - from + 1}">${vp}</span>`);
+          labels.push(`<span aria-hidden="true" class="war-vp-zone" style="grid-column:${a + 10}/span ${to - from + 1}"><span class="laurel-score"><span class="resource-icon resource-laurel"></span><span class="laurel-value">${vp}</span></span></span>`);
         });
       });
       track.innerHTML = cells.join('') + labels.join('');
