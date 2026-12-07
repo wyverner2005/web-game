@@ -89,142 +89,143 @@ export function renderSetupScreen(container, setupConfig, savedMatch, handlers) 
   const seatCount = setupConfig.seatCount;
   const activeSeats = setupConfig.seats.slice(0, seatCount);
   const humanCount = activeSeats.filter(s => s.type === 'human').length;
+  const soloOpen = Boolean(handlers.soloScenariosOpen);
 
   let resumeBanner = '';
   if (savedMatch && savedMatch.phase !== 'finished') {
     const activeP = savedMatch.players[savedMatch.activePlayerIdx];
     const phaseLabel = savedMatch.phase === 'draft' ? '開局選陣營' : `第 ${savedMatch.round}/${savedMatch.totalRounds} 紀元`;
     resumeBanner = `
-      <div class="panel-elevated rounded-2xl p-3.5 mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-amber-400/50">
-        <div>
-          <div class="text-xs font-bold text-amber-300">偵測到本機未完成對局</div>
-          <div class="text-sm font-bold text-white mt-0.5">
-            ${savedMatch.players.length} 人對局 · ${phaseLabel} · 目前輪到「${esc(activeP ? activeP.name : '')}」
+      <section class="setup-card setup-resume" aria-label="繼續未完成對局">
+        <div class="setup-resume-info">
+          <span class="setup-resume-eyebrow">未完成對局</span>
+          <div class="setup-resume-meta">
+            ${savedMatch.players.length} 人 · ${phaseLabel} · 輪到「${esc(activeP ? activeP.name : '')}」
           </div>
         </div>
-        <div class="flex gap-2 shrink-0">
-          <button id="btn-resume-match" type="button" class="btn-primary rounded-xl px-4 py-2 text-sm">繼續對局</button>
-          <button id="btn-discard-save" type="button" class="btn-secondary rounded-xl px-3 py-2 text-xs text-rose-300">捨棄存檔</button>
+        <div class="setup-resume-actions">
+          <button id="btn-resume-match" type="button" class="btn-primary setup-btn-sm">繼續</button>
+          <button id="btn-discard-save" type="button" class="setup-ghost-btn setup-ghost-danger">捨棄</button>
         </div>
-      </div>
+      </section>
     `;
   }
 
   container.innerHTML = `
-    <div class="max-w-2xl mx-auto py-3">
-      <div class="cover-hero-box mb-4">
+    <div class="setup-shell">
+      <div class="cover-hero-box setup-hero">
         <img src="${COVER_HERO_PATH}" alt="Age of Galaxy 銀河開拓史 封面主視覺" />
-        <div class="cover-hero-vignette">
-          <div class="inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-slate-950/80 border border-amber-400/50 text-[11px] font-extrabold text-amber-200 mb-1">
-            <span>銀河開拓史 · 繁體中文網頁版</span>
-            <span>·</span>
-            <span>單人劇本／2–4 人對戰</span>
-          </div>
-          <p class="text-xs text-slate-200 m-0 text-center drop-shadow">收錄全 45 位星際派系角色、官方風格星系航路與多難度 AI 對戰</p>
+        <div class="cover-hero-vignette setup-hero-overlay">
+          <span class="setup-hero-eyebrow font-sci">AGE OF GALAXY</span>
+          <h1 class="setup-hero-title">銀河開拓史</h1>
+          <p class="setup-hero-sub">單人劇本 · 2–4 人星際探索策略</p>
         </div>
       </div>
 
       ${resumeBanner}
 
-      <div class="panel rounded-2xl p-4 sm:p-5">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <h2 class="text-base font-black text-amber-300 m-0">自訂對局設定</h2>
-          <div class="flex gap-1.5">
+      <section class="setup-card" aria-label="自訂對局設定">
+        <div class="setup-card-head">
+          <h2 class="setup-section-title">對局設定</h2>
+          <div class="setup-seg" role="group" aria-label="玩家人數">
             ${[2, 3, 4].map(n => `
-              <button type="button" data-seat-count="${n}" class="px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${seatCount === n ? 'btn-primary' : 'btn-secondary'}">
-                ${n} 位玩家
+              <button type="button" data-seat-count="${n}" aria-pressed="${seatCount === n}" class="setup-seg-btn ${seatCount === n ? 'is-active' : ''}">
+                ${n} 人
               </button>
             `).join('')}
           </div>
         </div>
 
-        <div class="flex flex-wrap gap-1.5 mb-4">
-          <button type="button" data-preset="1v1" class="btn-secondary rounded-lg px-2.5 py-1 text-xs">1 真人 vs 1 AI</button>
-          <button type="button" data-preset="2h" class="btn-secondary rounded-lg px-2.5 py-1 text-xs">雙人同機輪流</button>
-          <button type="button" data-preset="1v3" class="btn-secondary rounded-lg px-2.5 py-1 text-xs">1 真人＋3 AI</button>
-          <button type="button" data-preset="2v2" class="btn-secondary rounded-lg px-2.5 py-1 text-xs">2 真人＋2 AI</button>
-          <button type="button" data-preset="4h" class="btn-secondary rounded-lg px-2.5 py-1 text-xs">4 人同機輪流</button>
-        </div>
-
-        <div class="space-y-2.5" id="setup-seats-list">
+        <div class="setup-seats-list" id="setup-seats-list">
           ${activeSeats.map((s, idx) => {
             const c = SEAT_COLORS[idx];
             const isLastHuman = s.type === 'human' && humanCount <= 1;
             return `
-              <div class="rounded-xl p-3 bg-slate-950/70 border border-slate-700/60 flex flex-col sm:flex-row sm:items-center gap-2.5">
-                <div class="flex items-center gap-2 flex-1 min-w-0">
+              <div class="setup-seat-row">
+                <div class="setup-seat-identity">
                   <span class="seat-dot" style="background:${c.hex};color:${c.hex}"></span>
-                  <span class="text-xs font-bold text-slate-400 shrink-0">玩家 ${idx + 1}</span>
                   <input type="text" maxlength="16" data-seat-name="${idx}" value="${esc(s.name)}"
-                    class="flex-1 min-w-0 rounded-lg bg-slate-900 border border-slate-600/70 px-2.5 py-1.5 text-sm text-white focus:outline-none focus:border-cyan-400" />
+                    placeholder="玩家 ${idx + 1}" aria-label="玩家 ${idx + 1} 名稱"
+                    class="setup-seat-input" />
                 </div>
-                <div class="flex items-center gap-2 shrink-0 flex-wrap">
-                  <div class="inline-flex rounded-lg overflow-hidden border border-slate-600/70">
-                    <button type="button" data-seat-type="${idx}:human" class="px-2.5 py-1 text-xs font-bold ${s.type === 'human' ? 'bg-cyan-500 text-slate-950' : 'bg-slate-900 text-slate-300'}">真人</button>
-                    <button type="button" data-seat-type="${idx}:ai" ${isLastHuman ? 'disabled title="至少需保留 1 位真人玩家"' : ''}
-                      class="px-2.5 py-1 text-xs font-bold ${s.type === 'ai' ? 'bg-amber-400 text-slate-950' : 'bg-slate-900 text-slate-300'} disabled:opacity-35">AI</button>
+                <div class="setup-seat-controls">
+                  <div class="setup-type-seg" role="group" aria-label="玩家 ${idx + 1} 類型">
+                    <button type="button" data-seat-type="${idx}:human" aria-pressed="${s.type === 'human'}" class="setup-type-btn ${s.type === 'human' ? 'is-human' : ''}">真人</button>
+                    <button type="button" data-seat-type="${idx}:ai" aria-pressed="${s.type === 'ai'}" ${isLastHuman ? 'disabled title="至少需保留 1 位真人玩家"' : ''}
+                      class="setup-type-btn ${s.type === 'ai' ? 'is-ai' : ''}">AI</button>
                   </div>
                   ${s.type === 'ai' ? `
-                    <select data-seat-diff="${idx}" aria-label="玩家 ${idx + 1} AI 難度"
-                      class="rounded-lg bg-slate-900 border border-amber-400/50 px-2 py-1 text-xs font-bold text-amber-200 focus:outline-none">
-                      ${Object.values(AI_DIFFICULTIES).map(d => `<option value="${d.id}" ${s.difficulty === d.id ? 'selected' : ''}>難度：${d.name}</option>`).join('')}
+                    <select data-seat-diff="${idx}" aria-label="玩家 ${idx + 1} AI 難度" class="setup-diff-select">
+                      ${Object.values(AI_DIFFICULTIES).map(d => `<option value="${d.id}" ${s.difficulty === d.id ? 'selected' : ''}>${d.name}</option>`).join('')}
                     </select>
-                  ` : `<span class="text-[11px] text-cyan-300 font-semibold px-1">${humanCount > 1 ? '同機交接保護' : '本機玩家'}</span>`}
+                  ` : `<span class="setup-seat-tag">${humanCount > 1 ? '交接保護' : '本機'}</span>`}
                 </div>
               </div>
             `;
           }).join('')}
         </div>
 
-        <p class="text-[11px] text-slate-400 mt-3 mb-4">
-          ※ 至少保留 1 位真人玩家。多位真人同機時，換手將自動顯示交接畫面以隱藏手牌；多位 AI 將依順位逐一根據最新盤面決策。
-        </p>
+        ${humanCount > 1 ? '<p class="setup-hint">多位真人同機時，換手將自動顯示交接畫面隱藏手牌。</p>' : ''}
 
-        <p class="text-sm text-cyan-200 leading-relaxed mb-3"><a class="underline" href="../age-of-galaxy-guide/#factions" target="_blank" rel="noopener">角色圖鑑與規則</a> · <a class="underline" href="https://journeys-on-earth.wyverner.chatgpt.site/#creativeShelf">返回故事星球</a></p>
-        <div class="flex flex-col sm:flex-row gap-2.5">
-          <button id="btn-start-match" type="button" class="btn-primary rounded-xl py-3 px-5 text-base flex-1">開始銀河開拓史</button>
-          <button id="btn-open-rules-setup" type="button" class="btn-secondary rounded-xl py-3 px-4 text-sm">📖 教學圖鑑</button>
-          <button id="btn-open-history-setup" type="button" class="btn-secondary rounded-xl py-3 px-4 text-sm">🏆 玩家紀錄</button>
+        <div class="setup-cta-wrap">
+          <button id="btn-start-match" type="button" class="btn-primary setup-start-btn">開始對局</button>
         </div>
-      </div>
 
-      <div class="panel rounded-2xl p-4 sm:p-5 mt-4 border-amber-400/45">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <div>
-            <h2 class="text-base font-black text-amber-300 m-0">🎯 官方單人劇本挑戰（5 大劇本）</h2>
-            <p class="text-xs text-slate-300 mt-0.5 mb-0">改編自官方 Kickstarter / BGG 5 個單人劇本，含專屬勝利條件、特殊盤面與骰子對手 AI</p>
+        <nav class="setup-utility-bar" aria-label="輔助功能與外部連結">
+          <button id="btn-open-rules-setup" type="button" class="setup-link-btn">教學圖鑑</button>
+          <span class="setup-dot-sep" aria-hidden="true">·</span>
+          <button id="btn-open-history-setup" type="button" class="setup-link-btn">玩家紀錄</button>
+          <span class="setup-dot-sep" aria-hidden="true">·</span>
+          <a class="setup-link-btn" href="../age-of-galaxy-guide/#factions" target="_blank" rel="noopener">角色圖鑑 ↗</a>
+          <span class="setup-dot-sep" aria-hidden="true">·</span>
+          <a class="setup-link-btn" href="https://journeys-on-earth.wyverner.chatgpt.site/#creativeShelf">故事星球 ↗</a>
+        </nav>
+      </section>
+
+      <details class="setup-card setup-solo-collapse" data-solo-collapse ${soloOpen ? 'open' : ''}>
+        <summary class="setup-solo-summary">
+          <div class="setup-solo-head-text">
+            <div class="setup-solo-title-row">
+              <h2 class="setup-section-title">官方單人劇本挑戰</h2>
+              <span class="setup-pill">5 大劇本</span>
+            </div>
+            <p class="setup-solo-subtitle">官方單人戰役，含專屬勝利條件、特殊盤面與對手 AI</p>
           </div>
-          <span class="px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/50 text-[11px] font-bold text-cyan-200">1 人挑戰</span>
-        </div>
-        <div class="grid grid-cols-1 gap-2.5">
+          <span class="setup-solo-chevron" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+          </span>
+        </summary>
+        <div class="setup-solo-list">
           ${SOLO_SCENARIOS.map(sc => {
             const mainImgs = sc.mainFactions.map(fid => {
               const f = getFactionById(fid);
-              return f ? factionArtHtml(f, 44) : '';
+              return f ? factionArtHtml(f, 36) : '';
             }).join('');
             return `
-              <div class="rounded-xl p-3 bg-slate-950/75 border border-slate-700/70 hover:border-amber-400/60 transition">
-                <div class="flex flex-wrap items-start justify-between gap-2">
-                  <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                    <div class="flex items-center gap-1 shrink-0">${mainImgs}</div>
-                    <div class="min-w-0 flex-1">
-                      <div class="flex flex-wrap items-center gap-1.5">
-                        <span class="px-1.5 py-0.5 rounded bg-amber-400/25 text-amber-200 text-[10px] font-black">劇本 ${sc.number}</span>
-                        <strong class="text-sm text-white">${esc(sc.name)}</strong>
-                        <span class="text-[11px] text-slate-400">${esc(sc.en)}</span>
+              <article class="setup-solo-item">
+                <div class="setup-solo-item-top">
+                  <div class="setup-solo-item-main">
+                    <div class="setup-solo-avatars">${mainImgs}</div>
+                    <div class="setup-solo-item-meta">
+                      <div class="setup-solo-item-title">
+                        <span class="setup-solo-num">0${sc.number}</span>
+                        <strong>${esc(sc.name)}</strong>
+                        <span class="setup-solo-en">${esc(sc.en)}</span>
                       </div>
-                      <div class="text-[11px] text-cyan-200 mt-0.5">難度 ${sc.difficulty}/7 · ${sc.rounds} 紀元${sc.opponent ? ` · 對手：${esc(sc.opponent.name)}` : ' · 無對手純挑戰'}</div>
+                      <div class="setup-solo-submeta">難度 ${sc.difficulty}/7 · ${sc.rounds} 紀元${sc.opponent ? ` · ${esc(sc.opponent.name)}` : ' · 無對手挑戰'}</div>
                     </div>
                   </div>
-                  <button type="button" data-start-solo="${sc.id}" class="btn-primary rounded-lg px-3 py-1.5 text-xs shrink-0">🚀 開始劇本 ${sc.number}</button>
+                  <button type="button" data-start-solo="${sc.id}" class="btn-primary setup-solo-start">開始</button>
                 </div>
-                <p class="text-xs text-slate-300 mt-2 mb-1.5 leading-relaxed">${esc(sc.summary)}</p>
-                <div class="text-[11px] text-emerald-300 font-bold">🏆 勝利條件：${esc(sc.goalText)}</div>
-              </div>
+                <p class="setup-solo-desc">${esc(sc.summary)}</p>
+                <div class="setup-solo-goal">勝利條件：${esc(sc.goalText)}</div>
+              </article>
             `;
           }).join('')}
         </div>
-      </div>
+      </details>
+
+      <div data-cloud-host="age-of-galaxy" class="setup-cloud-slot"></div>
     </div>
   `;
 
@@ -234,9 +235,6 @@ export function renderSetupScreen(container, setupConfig, savedMatch, handlers) 
   }
   container.querySelectorAll('[data-seat-count]').forEach(btn => {
     btn.addEventListener('click', () => handlers.onSeatCount(Number(btn.dataset.seatCount)));
-  });
-  container.querySelectorAll('[data-preset]').forEach(btn => {
-    btn.addEventListener('click', () => handlers.onPreset(btn.dataset.preset));
   });
   container.querySelectorAll('[data-seat-name]').forEach(inp => {
     inp.addEventListener('input', () => handlers.onSeatName(Number(inp.dataset.seatName), inp.value));
@@ -253,6 +251,9 @@ export function renderSetupScreen(container, setupConfig, savedMatch, handlers) 
   container.querySelector('#btn-start-match')?.addEventListener('click', handlers.onStart);
   container.querySelectorAll('[data-start-solo]').forEach(btn => {
     btn.addEventListener('click', () => handlers.onStartSoloScenario?.(btn.dataset.startSolo));
+  });
+  container.querySelector('[data-solo-collapse]')?.addEventListener('toggle', e => {
+    handlers.onSoloToggle?.(e.currentTarget.open);
   });
   container.querySelector('#btn-open-rules-setup')?.addEventListener('click', handlers.onOpenRules);
   container.querySelector('#btn-open-history-setup')?.addEventListener('click', handlers.onOpenHistory);

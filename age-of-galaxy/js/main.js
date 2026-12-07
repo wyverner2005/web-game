@@ -83,7 +83,7 @@ import {
   renderLogList,
   renderResourcePills,
   renderLiveStandingsTable,
-} from './ui.js?v=v3-2';
+} from './ui.js?v=v3-3';
 
 const warmArt = createArtWarmer(Image);
 const artByFaction = new Map(FACTIONS.map(faction => [faction.id, faction.art]));
@@ -115,6 +115,7 @@ const uiState = {
   enemyActivityOpen: true,
   mobilePanelOpen: false,
   mobileLogOpen: false,
+  soloScenariosOpen: false,
   inspectedSeat: null,
   mulliganSelection: [],
 };
@@ -1910,36 +1911,8 @@ function renderApp() {
         }
         renderApp();
       },
-      onPreset: code => {
-        if (code === '1v1') {
-          setupConfig.seatCount = 2;
-          setupConfig.seats[0] = { name: '指揮官一號', type: 'human', difficulty: 'standard' };
-          setupConfig.seats[1] = { name: '星環 AI-2', type: 'ai', difficulty: 'expert' };
-        } else if (code === '2h') {
-          setupConfig.seatCount = 2;
-          setupConfig.seats[0] = { name: '指揮官一號', type: 'human', difficulty: 'standard' };
-          setupConfig.seats[1] = { name: '指揮官二號', type: 'human', difficulty: 'standard' };
-        } else if (code === '1v3') {
-          setupConfig.seatCount = 4;
-          setupConfig.seats[0] = { name: '指揮官一號', type: 'human', difficulty: 'standard' };
-          setupConfig.seats[1] = { name: '獵戶 AI-2', type: 'ai', difficulty: 'expert' };
-          setupConfig.seats[2] = { name: '天琴 AI-3', type: 'ai', difficulty: 'expert' };
-          setupConfig.seats[3] = { name: '天龍 AI-4', type: 'ai', difficulty: 'expert' };
-        } else if (code === '2v2') {
-          setupConfig.seatCount = 4;
-          setupConfig.seats[0] = { name: '指揮官一號', type: 'human', difficulty: 'standard' };
-          setupConfig.seats[1] = { name: '指揮官二號', type: 'human', difficulty: 'standard' };
-          setupConfig.seats[2] = { name: '天琴 AI-3', type: 'ai', difficulty: 'expert' };
-          setupConfig.seats[3] = { name: '天龍 AI-4', type: 'ai', difficulty: 'expert' };
-        } else if (code === '4h') {
-          setupConfig.seatCount = 4;
-          setupConfig.seats[0] = { name: '指揮官一號', type: 'human', difficulty: 'standard' };
-          setupConfig.seats[1] = { name: '指揮官二號', type: 'human', difficulty: 'standard' };
-          setupConfig.seats[2] = { name: '指揮官三號', type: 'human', difficulty: 'standard' };
-          setupConfig.seats[3] = { name: '指揮官四號', type: 'human', difficulty: 'standard' };
-        }
-        renderApp();
-      },
+      soloScenariosOpen: uiState.soloScenariosOpen,
+      onSoloToggle: open => { uiState.soloScenariosOpen = open; },
       onSeatName: (idx, val) => { setupConfig.seats[idx].name = val; },
       onSeatType: (idx, type) => {
         setupConfig.seats[idx].type = type;
@@ -1980,7 +1953,10 @@ function renderApp() {
         renderRulesCodexModal(document.getElementById('rules-modal'), closeModals);
       },
     });
-    const cloudHost=document.createElement('div');cloudHost.dataset.cloudHost='age-of-galaxy';root.prepend(cloudHost);cloudPanel?.refresh();
+    if (!root.querySelector('[data-cloud-host="age-of-galaxy"]')) {
+      const cloudHost=document.createElement('div');cloudHost.dataset.cloudHost='age-of-galaxy';root.prepend(cloudHost);
+    }
+    cloudPanel?.refresh();
     return;
   }
 
