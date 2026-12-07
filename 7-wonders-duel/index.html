@@ -447,6 +447,8 @@
       font-size:calc(var(--war-pawn-size) * 0.7); font-weight:900; line-height:1;
       pointer-events:none;
     }
+    .war-vp-zone { grid-row:3; display:flex; align-items:center; gap:0.2rem; margin-top:-0.05rem; color:#ffdb85; font-size:0.62rem; font-weight:900; line-height:1; }
+    .war-vp-zone::before, .war-vp-zone::after { content:''; flex:1; height:1px; background:#ffdb8599; }
     .war-label { align-self:start; justify-self:center; color:#fff0c8; font-size:0.62rem; font-weight:900; letter-spacing:-0.03em; white-space:nowrap; }
     .war-label.spent { color:var(--text-muted); text-decoration:line-through; }
     .minerva-picker-track { display:grid; grid-template-columns:repeat(19, minmax(0, 1fr)); gap:2px; align-items:stretch; }
@@ -5423,10 +5425,12 @@
         const description = [
           pos > 0 ? '+' + pos : String(pos),
           threshold ? effect + (hasMarker ? '' : '（已觸發）') : Math.abs(pos) === 9 ? '軍事勝利' : '',
+          vp ? (pos > 0 ? '我方' : '對手') + '得 ' + vp + ' 分' : '',
           isPawn ? '衝突棋' : '', pos === state.minervaPosition ? '密涅瓦棋' : ''
         ].filter(Boolean).join('，');
-        const pawn = isPawn ? '<span class="war-pawn" aria-hidden="true">⚔</span>' : pos === state.minervaPosition
-          ? '<span class="block text-center text-sky-300 font-bold" aria-hidden="true">◆</span>' : '';
+        const vp = Math.abs(pos) >= 6 && Math.abs(pos) <= 8 ? 10 : Math.abs(pos) >= 3 && Math.abs(pos) <= 5 ? 5 : Math.abs(pos) >= 1 && Math.abs(pos) <= 2 ? 2 : 0;
+        const pawn = (isPawn ? '<span class="war-pawn" aria-hidden="true">⚔</span>' : pos === state.minervaPosition
+          ? '<span class="block text-center text-sky-300 font-bold" aria-hidden="true">◆</span>' : '');
         cells.push(`<div class="war-cell ${pos < 0 ? 'enemy' : pos > 0 ? 'mine' : ''} ${threshold && hasMarker ? 'threshold' : ''} ${isPawn ? 'active' : ''}" role="img" aria-label="${description}" title="${description}">${pawn}</div>`);
         if (threshold || Math.abs(pos) === 9 || pos === 0) {
           const col = pos + 10;
@@ -5435,6 +5439,12 @@
           labels.push(`<span aria-hidden="true" class="war-label ${threshold && !hasMarker ? 'spent' : ''}" style="grid-row:2;grid-column:${start}/span ${threshold ? 3 : 1}">${label}</span>`);
         }
       }
+      [[1,2,2],[3,5,5],[6,8,10]].forEach(([from, to, vp]) => {
+        [1, -1].forEach(sign => {
+          const a = sign > 0 ? from : -to;
+          labels.push(`<span aria-hidden="true" class="war-vp-zone" style="grid-column:${a + 10}/span ${to - from + 1}">${vp}</span>`);
+        });
+      });
       track.innerHTML = cells.join('') + labels.join('');
       const military = state.military;
       document.getElementById('military-status-text').textContent = military === 0 ? '戰局均衡（0）'
