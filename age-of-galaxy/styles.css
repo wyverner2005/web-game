@@ -1924,3 +1924,13 @@ body.layout-wide.in-match { overflow-y:visible; }
   body.layout-wide .system-card { flex: 0 0 245px; height: 348px; min-height: 348px; scroll-snap-align: start; }
   body.layout-wide .sys-map-canvas { min-height: 296px; }
 }
+
+.compact-faction-summary { display: grid; gap: .35rem; font-size: .8rem; line-height: 1.55; }
+.compact-ability-row { font-size: .8rem; line-height: 1.55; margin-top: .25rem; overflow-wrap: anywhere; }
+.compact-ability-row > strong { color: #67e8f9; font-weight: 800; }
+.compact-ability-icon { display: inline-flex; align-items: center; vertical-align: middle; margin: 0 .12rem; }
+.compact-ability-timing { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; margin-left: .25rem; color: #f8fafc; font-size: 1rem; }
+.compact-tech-state { display: inline-block; margin-right: .3rem; padding: 0 .25rem; border: 1px solid #475569; border-radius: 4px; font-size: .65rem; color: #cbd5e1; }
+.compact-tech-state.is-owned { border-color: #34d399; color: #6ee7b7; }
+
+.compact-tech-note { margin-top: .2rem; font-size: .7rem; color: #cbd5e1; line-height: 1.5; }

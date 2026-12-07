@@ -1,3 +1,4 @@
+import { renderCompactFactionAbilitiesHtml } from './compact-abilities.js?v=v2-13';
 import {
   SEAT_COLORS,
   AI_DIFFICULTIES,
@@ -21,7 +22,7 @@ import {
   renderOfficialFactionCardHtml,
   COVER_HERO_PATH,
   ideologyImgHtml,
-} from './data.js?v=v2-12';
+} from './data.js?v=v2-13';
 import {
   getFactionById,
   getTechById,
@@ -44,7 +45,7 @@ import {
   getWarRanking,
   getConquerableTargets,
   isProtected,
-} from './rules.js?v=v2-12';
+} from './rules.js?v=v2-13';
 
 function esc(str) {
   return String(str ?? '')
@@ -239,22 +240,13 @@ export function renderAllianceAbilitiesOverviewHtml(state, viewerIdx, scope = 'a
     const isSelf = p.seat === viewerIdx;
     const major = getMajorIdeology(p);
     const majorObj = major ? IDEOLOGIES[major] : null;
-    const uniqueByFaction = new Map(TECHS.filter(t => t.factionId).map(t => [`${t.factionId}:${t.name}`, t]));
     const cardsHtml = p.alliance.length
       ? p.alliance.map((fid, idx) => {
           const f = getFactionById(fid);
           if (!f) return '';
           const ideo = IDEOLOGIES[f.ideology];
           const pt = PLANET_TYPES[f.planet];
-          const abList = (f.abilities && f.abilities.length ? f.abilities : [[f.abilityName, '持續', f.abilityText]]).map(([abName, abTrigger, abDesc]) => {
-            const uTech = uniqueByFaction.get(`${f.id}:${abName}`);
-            const techStateBadge = uTech
-              ? (hasTech(p, uTech.id)
-                  ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/50 text-[10px] font-bold text-emerald-200">已研發</span>'
-                  : '<span class="ml-1 px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-[10px] font-bold text-slate-300">未研發</span>')
-              : '';
-            return `<div class="mt-1 text-[11.5px] leading-snug"><span class="text-cyan-300 font-black">${esc(abName)}</span><span class="text-slate-400">（${esc(abTrigger)}）</span>${techStateBadge}：<span class="text-slate-200">${annotateIconsHtml(abDesc)}</span></div>`;
-          }).join('');
+          const abList = renderCompactFactionAbilitiesHtml(f, p);
           return `
             <button type="button" data-inspect-faction="alliance:${p.seat}:${fid}" class="alliance-ability-card w-full text-left rounded-lg bg-slate-950/80 border border-slate-700/75 hover:border-amber-400/70 p-2 transition cursor-pointer">
               <div class="flex items-center gap-2">

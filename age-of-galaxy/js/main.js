@@ -1,3 +1,4 @@
+import { renderCompactFactionAbilitiesHtml, renderCompactFactionSummaryHtml, compactTechCostNoteHtml } from './compact-abilities.js?v=v2-13';
 import { createArtWarmer } from './art-warmup.js?v=1';
 import {
   AI_DIFFICULTIES,
@@ -18,7 +19,7 @@ import {
   iconImgHtml,
   ideologyImgHtml,
   annotateIconsHtml,
-} from './data.js?v=v2-12';
+} from './data.js?v=v2-13';
 import {
   setCloudStorage,
   defaultSetupConfig,
@@ -31,7 +32,7 @@ import {
   loadMatchHistory,
   recordMatchHistory,
   clearMatchHistory,
-} from './state.js?v=v2-12';
+} from './state.js?v=v2-13';
 import {
   getFactionById,
   getActionVariants,
@@ -53,8 +54,8 @@ import {
   checkNominate,
   getWarRanking,
   getConquerableTargets,
-} from './rules.js?v=v2-12';
-import { chooseAIAction } from './ai.js?v=v2-12';
+} from './rules.js?v=v2-13';
+import { chooseAIAction } from './ai.js?v=v2-13';
 import { playTone, setSoundEnabled, toggleMusic, isMusicEnabled, onMusicStateChange } from './audio.js?v=epic-music-1';
 import {
   renderSetupScreen,
@@ -76,7 +77,7 @@ import {
   renderLogList,
   renderResourcePills,
   renderLiveStandingsTable,
-} from './ui.js?v=v2-12';
+} from './ui.js?v=v2-13';
 
 const warmArt = createArtWarmer(Image);
 const artByFaction = new Map(FACTIONS.map(faction => [faction.id, faction.art]));
@@ -713,14 +714,15 @@ function openDraftPreviewModal(scrollTop = 0) {
     ? `${p.name} · 選定首席陣營全部能力（${p.hand.length} 張）`
     : `${p.name} · 開局手牌全部能力（${p.hand.length} 張）`;
   const subtitle = choosingChief
-    ? '免逐張點擊 · 一次瀏覽全部角色能力，直接選定 1 張作為首席陣營（餘 6 張留作手牌）'
-    : `免逐張點擊 · 一次瀏覽全部角色能力，勾選最多 3 張棄掉換牌（已選 ${selected.length}/3）`;
+    ? '選1張首席，其餘留作手牌。點頭像看完整圖卡。'
+    : `最多棄換3張；點頭像看完整圖卡（已選 ${selected.length}/3）`;
   modal.innerHTML = `
     <div class="modal-card aog-large-modal selectable-text" role="dialog" aria-modal="true" aria-label="${escapeGalleryHtml(title)}">
       <div class="aog-modal-header flex items-center justify-between gap-2 pb-2.5 border-b border-slate-700/70 shrink-0">
         <div class="min-w-0">
           <div class="text-[11px] font-bold text-cyan-300">${escapeGalleryHtml(subtitle)}</div>
           <h3 class="text-base font-black text-white m-0 mt-0.5">${escapeGalleryHtml(title)}</h3>
+          ${compactTechCostNoteHtml()}
         </div>
         <button type="button" id="btn-back-draft-preview" class="btn-secondary rounded-lg px-3 py-1.5 text-xs font-black shrink-0">✕ 關閉</button>
       </div>
@@ -748,11 +750,7 @@ function openDraftPreviewModal(scrollTop = 0) {
                 </div>
               </div>
               <div class="rounded-lg bg-slate-950/75 border border-slate-700/60 p-2 space-y-1 text-xs">
-                <div><span class="text-amber-300 font-black">登場獎勵：</span>${formatBundleHtml(f.debut)}</div>
-                <div><span class="text-cyan-300 font-black">${escapeGalleryHtml(f.abilityName)}：</span><span class="text-slate-200">${annotateIconsHtml(f.abilityText)}</span></div>
-                <div><span class="text-cyan-300 font-black">${escapeGalleryHtml(f.abilities[1][0])}（${escapeGalleryHtml(f.abilities[1][1])}）：</span><span class="text-slate-200">${annotateIconsHtml(f.abilities[1][2])}</span></div>
-                <div><span class="text-purple-300 font-black">意識形態計分：</span><span class="text-slate-300">${escapeGalleryHtml(ideo.scoringText)}</span></div>
-                <div><span class="text-emerald-300 font-black">一次性支援：</span>${formatBundleHtml(f.support)}</div>
+                ${renderCompactFactionSummaryHtml(f, p)}
               </div>
               ${choosingChief
                 ? `<button type="button" data-preview-chief="${fid}" class="btn-primary rounded-xl px-3 py-2.5 text-xs font-black w-full">⭐ 選定「${escapeGalleryHtml(f.name)}」為首席陣營</button>`
@@ -1326,9 +1324,7 @@ function openEnemyRecruitSpotlight(seatIdx, factionId, isChief) {
         </div>
       </div>
       <div class="rounded-xl bg-black/55 border border-slate-700/70 p-3 space-y-1.5 text-xs">
-        <div><span class="text-cyan-300 font-bold">${escapeGalleryHtml(f.abilityName)}：</span><span class="text-slate-100">${annotateIconsHtml(f.abilityText)}</span></div>
-        <div><span class="text-cyan-300 font-bold">${escapeGalleryHtml(f.abilities[1][0])}（${escapeGalleryHtml(f.abilities[1][1])}）：</span><span class="text-slate-200">${annotateIconsHtml(f.abilities[1][2])}</span></div>
-        <div><span class="text-purple-300 font-bold">意識形態計分：</span><span class="text-slate-300">${escapeGalleryHtml(ideo.scoringText)}</span></div>
+        ${renderCompactFactionAbilitiesHtml(f, p)}
       </div>
       <button id="btn-dismiss-enemy-recruit" type="button" class="btn-primary rounded-xl py-2.5 px-4 text-sm w-full">
         ✓ 確定（繼續對局）
@@ -1361,8 +1357,9 @@ function openFactionGalleryModal(scope, seatIdx, navigation = {}) {
     <div class="modal-card aog-large-modal selectable-text" role="dialog" aria-modal="true" aria-label="${escapeGalleryHtml(title)}">
       <div class="aog-modal-header flex items-center justify-between gap-2 pb-2.5 border-b border-slate-700/70 shrink-0">
         <div>
-          <div class="text-[11px] font-bold text-cyan-300">${scope === 'all' ? '手牌角色能力 · 只提供目前可執行的操作' : scope === 'hand' ? '免逐張點擊 · 一次檢視所有手牌能力' : '免逐張點擊 · 一次檢視全部聯盟能力'}</div>
+          <div class="text-[11px] font-bold text-cyan-300">${scope === 'all' ? '手牌能力 · 點頭像看完整圖卡' : scope === 'hand' ? '手牌能力 · 點頭像看完整圖卡' : '聯盟能力 · 點頭像看完整圖卡'}</div>
           <h3 class="text-base font-black text-white m-0">${escapeGalleryHtml(title)}</h3>
+          ${compactTechCostNoteHtml()}
         </div>
         <button data-modal-back id="btn-back-gallery" type="button" class="btn-secondary rounded-lg px-3 py-1.5 text-xs">↩ ${escapeGalleryHtml(backLabel)}</button>
         <button id="btn-close-gallery" type="button" class="btn-secondary rounded-lg px-3 py-1.5 text-xs font-black">✕ 關閉</button>
@@ -1393,11 +1390,7 @@ function openFactionGalleryModal(scope, seatIdx, navigation = {}) {
                 </div>
               </div>
               <div class="rounded-lg bg-slate-950/75 border border-slate-700/60 p-2 space-y-1 text-xs">
-                <div><span class="text-amber-300 font-black">登場獎勵：</span>${formatBundleHtml(f.debut)}</div>
-                <div><span class="text-cyan-300 font-black">${escapeGalleryHtml(f.abilityName)}：</span><span class="text-slate-200">${annotateIconsHtml(f.abilityText)}</span></div>
-                <div><span class="text-cyan-300 font-black">${escapeGalleryHtml(f.abilities[1][0])}（${escapeGalleryHtml(f.abilities[1][1])}）：</span><span class="text-slate-200">${annotateIconsHtml(f.abilities[1][2])}</span></div>
-        <div><span class="text-purple-300 font-black">意識形態計分：</span><span class="text-slate-300">${escapeGalleryHtml(ideo.scoringText)}</span></div>
-                <div><span class="text-emerald-300 font-black">一次性支援：</span>${formatBundleHtml(f.support)}</div>
+                ${renderCompactFactionSummaryHtml(f, p)}
               </div>
               ${cardScope === 'hand' && isHumanTurn ? (() => {
                 // Find reachable open planets matching this card's planet adaptation
