@@ -6,14 +6,14 @@
   <title>Age of Galaxy｜銀河開拓史 — 銀河探索策略網頁版</title>
   <link rel="modulepreload" href="../shared/firebase-game-cloud.mjs?v=v3-2">
   <link rel="modulepreload" href="../shared/cloud-panel.mjs?v=v3-2">
-  <link rel="modulepreload" href="js/main.js?v=v3-3">
+  <link rel="modulepreload" href="js/main.js?v=v3-4">
   <link rel="modulepreload" href="js/art-warmup.js?v=v3-2">
   <link rel="preload" as="image" href="img/cover-hero.webp">
   <link rel="stylesheet" href="utilities.css?v=v3-2">
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=v3-3" />
+  <link rel="stylesheet" href="styles.css?v=v3-4" />
 </head>
 <body>
   <div id="app-shell">
@@ -45,6 +45,11 @@
     <div class="app-container flex-1">
       <div id="main-content"></div>
     </div>
+
+    <footer class="app-footer text-center text-xs text-slate-400 py-1.5">
+      配樂：<a href="https://www.scottbuckley.com.au/library/legionnaire-2022/" target="_blank" rel="noopener">Legionnaire — Scott Buckley</a>
+      · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>
+    </footer>
   </div>
 
   <!-- Card Detail Preview & Confirm Modal -->
@@ -68,10 +73,6 @@
     <button id="return-actions-pill" type="button" class="hidden">↑ 返回星系圖</button>
 
   <audio id="galaxy-bgm" loop preload="none" playsinline src="audio/legionnaire.mp3"></audio>
-  <div class="text-center text-xs text-slate-400 py-2">
-    配樂：<a href="https://www.scottbuckley.com.au/library/legionnaire-2022/" target="_blank" rel="noopener">Legionnaire — Scott Buckley</a>
-    · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>
-  </div>
-  <script type="module" src="js/main.js?v=v3-3"></script>
+  <script type="module" src="js/main.js?v=v3-4"></script>
 </body>
 </html>

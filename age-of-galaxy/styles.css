@@ -1944,6 +1944,14 @@ body.layout-wide.in-match { overflow-y:visible; }
   flex-direction: column;
   gap: 0.85rem;
 }
+.setup-col {
+  display: contents;
+}
+.setup-hero { order: 1; }
+.setup-resume { order: 2; }
+.setup-match-card { order: 3; }
+.setup-solo-collapse { order: 4; }
+.setup-cloud-slot { order: 5; }
 
 .setup-hero {
   border-radius: 1rem;
@@ -2406,12 +2414,100 @@ body.layout-wide.in-match { overflow-y:visible; }
   border-color: rgba(148, 185, 255, 0.45);
 }
 
+/* Desktop Single-Screen 2-Column Layout (No Vertical Scroll) */
+@media (min-width: 960px) {
+  body:not(.in-match) .app-container {
+    max-width: 1020px;
+    width: 100%;
+    padding: 0.5rem 1.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  body:not(.in-match) #main-content {
+    width: 100%;
+  }
+  .setup-shell {
+    display: grid;
+    grid-template-columns: minmax(320px, 0.92fr) minmax(0, 1.08fr);
+    gap: 1rem;
+    align-items: start;
+    max-width: 960px;
+    width: 100%;
+    padding: 0.25rem 0;
+  }
+  .setup-col {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+  .setup-hero,
+  .setup-resume,
+  .setup-match-card,
+  .setup-solo-collapse,
+  .setup-cloud-slot {
+    order: 0;
+  }
+  .setup-hero img {
+    height: 184px;
+    max-height: 184px;
+  }
+  .setup-card:not(.setup-solo-collapse) {
+    padding: 0.95rem 1.1rem;
+  }
+  .setup-resume {
+    padding: 0.75rem 1rem;
+  }
+  .setup-card-head {
+    margin-bottom: 0.72rem;
+  }
+  .setup-seat-row {
+    padding: 0.44rem 0.7rem;
+  }
+  .setup-cta-wrap {
+    margin-top: 0.8rem;
+  }
+  .setup-start-btn {
+    padding: 0.68rem 1.2rem;
+  }
+  .setup-utility-bar {
+    margin-top: 0.65rem;
+    padding-top: 0.58rem;
+  }
+  .setup-solo-summary {
+    padding: 0.8rem 1.1rem;
+  }
+  .setup-solo-list {
+    max-height: clamp(160px, calc(100dvh - 500px), 270px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 185, 255, 0.28) transparent;
+  }
+  .setup-solo-item {
+    padding: 0.72rem 1.05rem;
+  }
+  .setup-cloud-slot .game-cloud-panel {
+    padding: 0.75rem 1rem;
+    font-size: 0.74rem;
+    line-height: 1.45;
+  }
+  .setup-cloud-slot .game-cloud-panel p:last-child {
+    font-size: 0.68rem !important;
+    margin-top: 0.3rem;
+  }
+  .app-footer {
+    padding-top: 0.25rem;
+    padding-bottom: 0.35rem;
+  }
+}
+
 @media (max-width: 520px) {
   .setup-hero img {
     height: 146px;
     max-height: 146px;
   }
-  .setup-card {
+  .setup-card:not(.setup-solo-collapse) {
     padding: 0.95rem 1rem;
   }
   .setup-solo-summary,
