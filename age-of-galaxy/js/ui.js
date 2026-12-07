@@ -1,4 +1,4 @@
-import { renderCompactFactionAbilitiesHtml } from './compact-abilities.js?v=v3-1';
+import { renderCompactFactionAbilitiesHtml } from './compact-abilities.js?v=v3-2';
 import {
   SEAT_COLORS,
   AI_DIFFICULTIES,
@@ -22,7 +22,7 @@ import {
   renderOfficialFactionCardHtml,
   COVER_HERO_PATH,
   ideologyImgHtml,
-} from './data.js?v=v3-1';
+} from './data.js?v=v3-2';
 import {
   getFactionById,
   getTechById,
@@ -45,13 +45,13 @@ import {
   getWarRanking,
   getConquerableTargets,
   isProtected,
-} from './rules.js?v=v3-1';
+} from './rules.js?v=v3-2';
 import {
   SOLO_SCENARIOS,
   LEARNER_TECHS,
   getActiveTechList,
   renderSoloScenarioPanelHtml,
-} from './solo.js?v=v3-1';
+} from './solo.js?v=v3-2';
 
 function esc(str) {
   return String(str ?? '')

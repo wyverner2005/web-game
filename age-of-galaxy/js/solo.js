@@ -12,8 +12,8 @@ import {
   iconImgHtml,
   planetSvg,
   factionArtHtml,
-} from './data.js?v=v3-1';
-import { shuffle } from './state.js?v=v3-1';
+} from './data.js?v=v3-2';
+import { shuffle } from './state.js?v=v3-2';
 
 // Official 5 Solo Scenarios (ICE Makes / BGG Thread #3025697)
 export const SOLO_SCENARIOS = [

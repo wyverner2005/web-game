@@ -6,7 +6,7 @@ import {
   IDEOLOGIES,
   formatBundle,
   ANOMALY_POOL,
-} from './data.js?v=v3-1';
+} from './data.js?v=v3-2';
 import {
   LEARNER_TECHS,
   getLearnerTechById,
@@ -15,7 +15,7 @@ import {
   getScytheStrength,
   getBotOwnedPlanetsCount,
   evaluateSoloOutcome,
-} from './solo.js?v=v3-1';
+} from './solo.js?v=v3-2';
 
 export function getFactionById(id) {
   return FACTIONS.find(f => f.id === id) || null;

@@ -1,5 +1,5 @@
-import { renderCompactFactionAbilitiesHtml, renderCompactFactionSummaryHtml, compactTechCostNoteHtml } from './compact-abilities.js?v=v3-1';
-import { createArtWarmer } from './art-warmup.js?v=v3-1';
+import { renderCompactFactionAbilitiesHtml, renderCompactFactionSummaryHtml, compactTechCostNoteHtml } from './compact-abilities.js?v=v3-2';
+import { createArtWarmer } from './art-warmup.js?v=v3-2';
 import {
   AI_DIFFICULTIES,
   FACTIONS,
@@ -19,9 +19,10 @@ import {
   iconImgHtml,
   ideologyImgHtml,
   annotateIconsHtml,
-} from './data.js?v=v3-1';
+} from './data.js?v=v3-2';
 import {
   setCloudStorage,
+  validateCheckpoint,
   defaultSetupConfig,
   createMatchState,
   saveState,
@@ -32,7 +33,7 @@ import {
   loadMatchHistory,
   recordMatchHistory,
   clearMatchHistory,
-} from './state.js?v=v3-1';
+} from './state.js?v=v3-2';
 import {
   getFactionById,
   getActionVariants,
@@ -55,13 +56,13 @@ import {
   getWarRanking,
   getConquerableTargets,
   startProductionPhase,
-} from './rules.js?v=v3-1';
+} from './rules.js?v=v3-2';
 import {
   LEARNER_TECHS,
   createSoloScenarioState,
-} from './solo.js?v=v3-1';
-import { chooseAIAction } from './ai.js?v=v3-1';
-import { playTone, setSoundEnabled, toggleMusic, isMusicEnabled, onMusicStateChange } from './audio.js?v=v3-1';
+} from './solo.js?v=v3-2';
+import { chooseAIAction } from './ai.js?v=v3-2';
+import { playTone, setSoundEnabled, toggleMusic, isMusicEnabled, onMusicStateChange } from './audio.js?v=v3-2';
 import {
   renderSetupScreen,
   renderGameBoard,
@@ -82,7 +83,7 @@ import {
   renderLogList,
   renderResourcePills,
   renderLiveStandingsTable,
-} from './ui.js?v=v3-1';
+} from './ui.js?v=v3-2';
 
 const warmArt = createArtWarmer(Image);
 const artByFaction = new Map(FACTIONS.map(faction => [faction.id, faction.art]));
@@ -1783,28 +1784,17 @@ function handleNineAction(actionId) {
   });
 }
 
-function openReturnSetupConfirm() {
-  if (!state) return;
+function returnToSetup() {
   playTone('click');
-  const modal = document.getElementById('confirm-modal');
-  modal.classList.remove('hidden');
-  modal.innerHTML = `
-    <div class="modal-card max-w-sm text-center" role="dialog" aria-modal="true">
-      <h3 class="text-base font-black text-amber-300 mt-0 mb-2">返回自訂對局設定？</h3>
-      <p class="text-xs text-slate-300 mb-4">目前對局已自動保存在本機，你可以隨時從設定頁點擊「繼續對局」回來，或開啟一場全新對局。</p>
-      <div class="flex gap-2">
-        <button id="btn-confirm-go-setup" type="button" class="btn-primary rounded-xl py-2 px-4 text-xs flex-1">返回設定頁</button>
-        <button id="btn-cancel-go-setup" type="button" class="btn-secondary rounded-xl py-2 px-4 text-xs flex-1">留在對局</button>
-      </div>
-    </div>
-  `;
-  modal.querySelector('#btn-confirm-go-setup')?.addEventListener('click', () => {
-    clearAITimer();
-    state = null;
-    closeModals();
-    renderApp();
+  clearAITimer();
+  if (state) saveState(state);
+  state = null;
+  closeModals();
+  renderApp();
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  requestAnimationFrame(() => {
+    if (!state) window.scrollTo({ top: 0, behavior: 'instant' });
   });
-  modal.querySelector('#btn-cancel-go-setup')?.addEventListener('click', closeModals);
 }
 
 // --- Master Render ---
@@ -2137,10 +2127,7 @@ function init() {
     renderRulesCodexModal(document.getElementById('rules-modal'), closeModals);
   });
 
-  document.getElementById('btn-setup-header')?.addEventListener('click', () => {
-    if (state) openReturnSetupConfirm();
-    else renderApp();
-  });
+  document.getElementById('btn-setup-header')?.addEventListener('click', returnToSetup);
 
   window.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
@@ -2165,9 +2152,9 @@ function init() {
   }
   scheduleAIIfNeeded();
   warmHomeArt();
-  void import('../../shared/cloud-panel.mjs?v=v3-1').then(({createCloudPanel})=>{
+  void import('../../shared/cloud-panel.mjs?v=v3-2').then(({createCloudPanel})=>{
     cloudPanel=createCloudPanel({game:'age-of-galaxy',title:'銀河開拓史',saveKey:'age_of_galaxy_official_save_v2',historyKey:'astral_frontier_history_v1',historyLimit:30,
-      validateCheckpoint:raw=>{try{const p=JSON.parse(raw);return p.version===1&&Array.isArray(p.players)&&p.players.length>=2&&Array.isArray(p.systems)&&Array.isArray(p.activeContracts);}catch{return false;}},
+      validateCheckpoint,
       isHome:()=>!state,onBlocked:clearAITimer,onChange:type=>{
         clearAITimer();closeModals();
         if(type==='account')state=null;

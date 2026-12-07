@@ -7,7 +7,7 @@ import {
   SYSTEM_TEMPLATES,
   TRADE_CONTRACTS,
   ANOMALY_POOL,
-} from './data.js?v=v3-1';
+} from './data.js?v=v3-2';
 
 export const SAVE_KEY = 'age_of_galaxy_official_save_v2';
 export const PREFS_KEY = 'astral_frontier_prefs_v1';
@@ -208,19 +208,27 @@ export function saveState(state) {
   }
 }
 
+// Cloud and local resume must accept the same checkpoint formats.
+export function validateCheckpoint(raw) {
+  try {
+    const p = JSON.parse(raw);
+    if (!p || p.version !== 1 || !Array.isArray(p.players) || !Array.isArray(p.systems) || !Array.isArray(p.activeContracts)) return false;
+    if (p.soloScenario) {
+      const scenarios = ['jamaireh_great', 'new_home', 'interstellar_merchant', 'menace_swarm', 'the_learner'];
+      return p.players.length === 1 && scenarios.includes(p.soloScenario.id);
+    }
+    const contracts = new Set(TRADE_CONTRACTS.map(c => c.id));
+    return p.players.length >= 2 && p.players.length <= 4 && p.activeContracts.every(id => contracts.has(id));
+  } catch (_) {
+    return false;
+  }
+}
+
 export function loadState() {
   try {
     const raw = gameStorage().getItem(SAVE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!parsed || parsed.version !== 1 || !Array.isArray(parsed.players) || !Array.isArray(parsed.systems)) {
-      return null;
-    }
-    const validContractIds = new Set(TRADE_CONTRACTS.map(c => c.id));
-    if (!parsed.soloScenario && (!Array.isArray(parsed.activeContracts) || parsed.activeContracts.some(cid => !validContractIds.has(cid)))) {
-      return null;
-    }
-    return parsed;
+    return validateCheckpoint(raw) ? JSON.parse(raw) : null;
   } catch (_) {
     return null;
   }
