@@ -2417,9 +2417,9 @@ body.layout-wide.in-match { overflow-y:visible; }
 /* Desktop Single-Screen 2-Column Layout (No Vertical Scroll) */
 @media (min-width: 960px) {
   body:not(.in-match) .app-container {
-    max-width: 1020px;
+    max-width: 1140px;
     width: 100%;
-    padding: 0.5rem 1.25rem;
+    padding: 0.75rem 1.5rem;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -2427,19 +2427,22 @@ body.layout-wide.in-match { overflow-y:visible; }
   body:not(.in-match) #main-content {
     width: 100%;
   }
+  body:not(.in-match) .game-cloud-badge {
+    display: none;
+  }
   .setup-shell {
     display: grid;
-    grid-template-columns: minmax(320px, 0.92fr) minmax(0, 1.08fr);
-    gap: 1rem;
-    align-items: start;
-    max-width: 960px;
+    grid-template-columns: minmax(420px, 1.06fr) minmax(400px, 0.94fr);
+    gap: 1.15rem;
+    align-items: stretch;
+    max-width: 1080px;
     width: 100%;
-    padding: 0.25rem 0;
+    padding: 0;
   }
   .setup-col {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: 0.8rem;
     min-width: 0;
   }
   .setup-hero,
@@ -2449,34 +2452,52 @@ body.layout-wide.in-match { overflow-y:visible; }
   .setup-cloud-slot {
     order: 0;
   }
+  .setup-hero {
+    flex: 1 1 200px;
+    min-height: 196px;
+    max-height: 255px;
+  }
   .setup-hero img {
-    height: 184px;
-    max-height: 184px;
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    object-position: center 22%;
   }
   .setup-card:not(.setup-solo-collapse) {
-    padding: 0.95rem 1.1rem;
+    padding: 1rem 1.2rem;
+  }
+  .setup-match-card {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
   }
   .setup-resume {
-    padding: 0.75rem 1rem;
+    padding: 0.78rem 1.05rem;
+  }
+  .setup-resume-meta {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .setup-card-head {
-    margin-bottom: 0.72rem;
+    margin-bottom: 0.75rem;
   }
   .setup-seat-row {
-    padding: 0.44rem 0.7rem;
+    padding: 0.46rem 0.72rem;
   }
   .setup-cta-wrap {
-    margin-top: 0.8rem;
+    margin-top: auto;
+    padding-top: 0.85rem;
   }
   .setup-start-btn {
-    padding: 0.68rem 1.2rem;
+    padding: 0.72rem 1.25rem;
   }
   .setup-utility-bar {
-    margin-top: 0.65rem;
-    padding-top: 0.58rem;
+    margin-top: 0.68rem;
+    padding-top: 0.6rem;
   }
   .setup-solo-summary {
-    padding: 0.8rem 1.1rem;
+    padding: 0.82rem 1.15rem;
   }
   .setup-solo-list {
     max-height: clamp(160px, calc(100dvh - 500px), 270px);
@@ -2485,16 +2506,28 @@ body.layout-wide.in-match { overflow-y:visible; }
     scrollbar-color: rgba(148, 185, 255, 0.28) transparent;
   }
   .setup-solo-item {
-    padding: 0.72rem 1.05rem;
+    padding: 0.72rem 1.1rem;
   }
   .setup-cloud-slot .game-cloud-panel {
-    padding: 0.75rem 1rem;
+    padding: 0.82rem 1.05rem;
     font-size: 0.74rem;
     line-height: 1.45;
   }
+  .setup-cloud-slot .game-cloud-panel > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.35rem;
+  }
+  .setup-cloud-slot .game-cloud-panel button {
+    margin: 0;
+    padding: 0.32rem 0.68rem;
+    font-size: 0.73rem;
+  }
   .setup-cloud-slot .game-cloud-panel p:last-child {
     font-size: 0.68rem !important;
-    margin-top: 0.3rem;
+    margin: 0.38rem 0 0;
+    opacity: 0.75;
   }
   .app-footer {
     padding-top: 0.25rem;
