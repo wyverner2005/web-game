@@ -1,4 +1,4 @@
-import { renderCompactFactionAbilitiesHtml } from './compact-abilities.js?v=v2-14';
+import { renderCompactFactionAbilitiesHtml } from './compact-abilities.js?v=v3-1';
 import {
   SEAT_COLORS,
   AI_DIFFICULTIES,
@@ -22,7 +22,7 @@ import {
   renderOfficialFactionCardHtml,
   COVER_HERO_PATH,
   ideologyImgHtml,
-} from './data.js?v=v2-14';
+} from './data.js?v=v3-1';
 import {
   getFactionById,
   getTechById,
@@ -45,7 +45,13 @@ import {
   getWarRanking,
   getConquerableTargets,
   isProtected,
-} from './rules.js?v=v2-14';
+} from './rules.js?v=v3-1';
+import {
+  SOLO_SCENARIOS,
+  LEARNER_TECHS,
+  getActiveTechList,
+  renderSoloScenarioPanelHtml,
+} from './solo.js?v=v3-1';
 
 function esc(str) {
   return String(str ?? '')
@@ -112,7 +118,7 @@ export function renderSetupScreen(container, setupConfig, savedMatch, handlers) 
           <div class="inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-slate-950/80 border border-amber-400/50 text-[11px] font-extrabold text-amber-200 mb-1">
             <span>銀河開拓史 · 繁體中文網頁版</span>
             <span>·</span>
-            <span>2–4 人自訂對局</span>
+            <span>單人劇本／2–4 人對戰</span>
           </div>
           <p class="text-xs text-slate-200 m-0 text-center drop-shadow">收錄全 45 位星際派系角色、官方風格星系航路與多難度 AI 對戰</p>
         </div>
@@ -181,6 +187,44 @@ export function renderSetupScreen(container, setupConfig, savedMatch, handlers) 
           <button id="btn-open-history-setup" type="button" class="btn-secondary rounded-xl py-3 px-4 text-sm">🏆 玩家紀錄</button>
         </div>
       </div>
+
+      <div class="panel rounded-2xl p-4 sm:p-5 mt-4 border-amber-400/45">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-base font-black text-amber-300 m-0">🎯 官方單人劇本挑戰（5 大劇本）</h2>
+            <p class="text-xs text-slate-300 mt-0.5 mb-0">改編自官方 Kickstarter / BGG 5 個單人劇本，含專屬勝利條件、特殊盤面與骰子對手 AI</p>
+          </div>
+          <span class="px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/50 text-[11px] font-bold text-cyan-200">1 人挑戰</span>
+        </div>
+        <div class="grid grid-cols-1 gap-2.5">
+          ${SOLO_SCENARIOS.map(sc => {
+            const mainImgs = sc.mainFactions.map(fid => {
+              const f = getFactionById(fid);
+              return f ? factionArtHtml(f, 44) : '';
+            }).join('');
+            return `
+              <div class="rounded-xl p-3 bg-slate-950/75 border border-slate-700/70 hover:border-amber-400/60 transition">
+                <div class="flex flex-wrap items-start justify-between gap-2">
+                  <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                    <div class="flex items-center gap-1 shrink-0">${mainImgs}</div>
+                    <div class="min-w-0 flex-1">
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="px-1.5 py-0.5 rounded bg-amber-400/25 text-amber-200 text-[10px] font-black">劇本 ${sc.number}</span>
+                        <strong class="text-sm text-white">${esc(sc.name)}</strong>
+                        <span class="text-[11px] text-slate-400">${esc(sc.en)}</span>
+                      </div>
+                      <div class="text-[11px] text-cyan-200 mt-0.5">難度 ${sc.difficulty}/7 · ${sc.rounds} 紀元${sc.opponent ? ` · 對手：${esc(sc.opponent.name)}` : ' · 無對手純挑戰'}</div>
+                    </div>
+                  </div>
+                  <button type="button" data-start-solo="${sc.id}" class="btn-primary rounded-lg px-3 py-1.5 text-xs shrink-0">🚀 開始劇本 ${sc.number}</button>
+                </div>
+                <p class="text-xs text-slate-300 mt-2 mb-1.5 leading-relaxed">${esc(sc.summary)}</p>
+                <div class="text-[11px] text-emerald-300 font-bold">🏆 勝利條件：${esc(sc.goalText)}</div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
     </div>
   `;
 
@@ -207,12 +251,16 @@ export function renderSetupScreen(container, setupConfig, savedMatch, handlers) 
     sel.addEventListener('change', () => handlers.onSeatDiff(Number(sel.dataset.seatDiff), sel.value));
   });
   container.querySelector('#btn-start-match')?.addEventListener('click', handlers.onStart);
+  container.querySelectorAll('[data-start-solo]').forEach(btn => {
+    btn.addEventListener('click', () => handlers.onStartSoloScenario?.(btn.dataset.startSolo));
+  });
   container.querySelector('#btn-open-rules-setup')?.addEventListener('click', handlers.onOpenRules);
   container.querySelector('#btn-open-history-setup')?.addEventListener('click', handlers.onOpenHistory);
 }
 
 export function renderPlanetStatusHtml(state, pl, viewerIdx) {
   const owner = pl.conqueredBy != null ? state.players[pl.conqueredBy] : pl.owner != null ? state.players[pl.owner] : null;
+  if (pl.owner === -1) return `<span class="planet-owner-line"><strong>敵方 · ${esc(state.soloScenario?.bot?.name || '法外之徒')}</strong> · 殖民據點</span><span class="planet-protection is-exposed">劇本對手控制</span>`;
   if (!owner) return '<span class="planet-status-empty">○ 空置星球</span>';
   const side = owner.seat === viewerIdx ? '我方' : '敵方';
   const color = esc(owner.colorHex);
@@ -418,7 +466,7 @@ function renderSystemCard(state, sys, viewerIdx, isActiveHuman) {
             const pt = PLANET_TYPES[pl.type];
             const px = Math.round(spreadPlanets[pi].x);
             const py = Math.round(spreadPlanets[pi].y);
-            const owner = pl.owner !== null ? state.players[pl.owner] : null;
+            const owner = pl.owner !== null && pl.owner >= 0 ? state.players[pl.owner] : (pl.owner === -1 ? { name: pl.botTag === 'scythe' ? '鐮刀蟲群' : pl.botTag === 'zephrion' ? '澤弗翁' : '法外之徒', colorHex: '#fb7185' } : null);
             let ringStyle = '';
             let orbExtraCls = '';
             let subTag = '';
@@ -567,7 +615,8 @@ export function renderPlayerFactionsBlock(state, player, isPrivateVisible, isAct
 }
 
 function renderTechTreeBlock(state, player, isInteractive) {
-  const cols = [
+  const isLearner = state.soloScenario?.id === 'the_learner';
+  const cols = isLearner ? [0,1,2].map(col=>({short:['左欄（骰1）','中欄（骰2）','右欄（骰3）'][col],ids:LEARNER_TECHS.filter(t=>t.col===col).sort((a,b)=>b.tier-a.tier).map(t=>t.id)})) : [
     { branch: '殖民工程', short: '殖民工程', ids: ['aegis_citadel', 'orbital_engineering', 'terraforming'] },
     { branch: '航行探索', short: '航行探索', ids: ['quantum_archive', 'deep_scanner', 'warp_drive'] },
     { branch: '星際軍工', short: '星際軍工', ids: ['dyson_ring', 'galactic_charter', 'ion_cannons'] },
@@ -603,12 +652,14 @@ function renderTechTreeBlock(state, player, isInteractive) {
             <span class="text-[9.5px] font-black text-slate-800">${t.advanced?'高階':'基礎'}</span>
           </div>
           <div class="text-[9.5px] font-bold text-slate-900 leading-tight">${annotateIconsHtml(shortEffect[t.id] || t.effectText)}</div>
+          ${isLearner && state.soloScenario.zephrionTechs.includes(t.id) ? '<div class="text-[10px] font-bold text-rose-700">紅格：澤弗翁已研發</div>' : ''}
           ${t.factionId ? `<div class="text-[10px] text-slate-900 leading-relaxed">${esc(getFactionById(t.factionId).name)} · ${owned ? '✓ 已研發' : `1 AP ＋ ${formatBundleHtml(chk.stdCost || {credits:t.costCredits,research:t.costResearch})}，或 ${formatBundleHtml({research:t.altResearch})}`}<br>${owned ? '點擊查看科技效果' : chk.ok ? '點擊選擇付款並研發' : esc(chk.reason || '自己的行動回合可研發')}</div>` : ''}
         </div>
       </button>
     `;
   };
 
+  if (isLearner) return `<div data-learner-tech-board class="space-y-1.5"><p class="text-xs text-cyan-200">學習者專屬科技 · 3欄×4階</p>${[0,1,2,3].map(row=>`<div class="aog-tech-grid-3x3">${cols.map(c=>renderCell(c.ids[row])).join('')}</div>`).join('')}</div>`;
   return `
     <div class="space-y-1.5">
       <div class="grid grid-cols-3 gap-1 text-center text-[10.5px] font-extrabold text-cyan-300">
@@ -692,7 +743,7 @@ function renderNineActionBoard(state, viewerIdx, isActiveHuman) {
         if (checkExplore(state, viewerIdx, s, ai).ok) expCount++;
       }
     }
-    techCount = TECHS.filter(t => checkResearch(state, viewerIdx, t.id, 'standard').ok).length;
+    techCount = getActiveTechList(state).filter(t => checkResearch(state, viewerIdx, t.id, 'standard').ok).length;
     tradeCount = state.activeContracts.filter(cid => checkTrade(state, viewerIdx, cid).ok).length;
   }
   const mfgOk = canAct && checkManufacture(state, viewerIdx).ok;
@@ -829,7 +880,7 @@ function renderTradeContractsBlock(state, viewerIdx, isActiveHuman) {
                   const seat = slot.cubes[ci];
                   const srcLbl = slot.cubeSources?.[ci] || '貿易';
                   if (seat !== undefined) {
-                    const owner = state.players[seat];
+                    const owner = state.players[seat] || {name:state.soloScenario?.bot?.name || '劇本對手',colorHex:'#fb7185'};
                     return `<span class="inline-block w-3 h-3 rounded-sm border border-black/40" style="background:${owner.colorHex}" title="${esc(owner.name)}（${srcLbl}）"></span>`;
                   }
                   return '<span class="inline-block w-3 h-3 rounded-sm bg-stone-400/50 border border-stone-700/40"></span>';
@@ -1066,7 +1117,7 @@ export function renderGameBoard(container, state, uiState, handlers) {
 
         <section id="section-tech-tree-wide" class="wide-only panel rounded-xl p-2.5">
           <button type="button" data-open-tech-modal="${viewerP.seat}" class="w-full flex items-center justify-between gap-2 bg-transparent border-0 p-0 cursor-pointer text-left">
-            <span class="text-xs font-extrabold text-amber-300">⬡ 星際科技樹（${viewerP.techs.length}/${9 + TECHS.filter(t => t.factionId && viewerP.alliance.includes(t.factionId)).length}）</span>
+            <span class="text-xs font-extrabold text-amber-300">⬡ 星際科技樹（${viewerP.techs.length}/${state.soloScenario?.id === 'the_learner' ? 12 : 9 + TECHS.filter(t => t.factionId && viewerP.alliance.includes(t.factionId)).length}）</span>
             <span class="px-2 py-0.5 rounded bg-sky-500/20 border border-sky-400/60 text-[11px] text-sky-200 font-bold">🔍 放大九宮格</span>
           </button>
           <div class="mt-2">${renderTechTreeBlock(state, viewerP, isActiveHuman && state.phase === 'action')}</div>
@@ -1077,10 +1128,11 @@ export function renderGameBoard(container, state, uiState, handlers) {
       <main class="min-w-0 flex flex-col gap-2.5">
         ${aiStatusBar}
         ${draftBanner}
+        ${state.soloScenario ? renderSoloScenarioPanelHtml(state, isActiveHuman) : ''}
 
         <section id="section-galaxy-map" class="panel rounded-xl p-2.5">
           <div class="flex items-center justify-between gap-2 mb-2">
-            <h2 class="text-sm font-black text-white m-0">星系航路圖（5 星系）</h2>
+            <h2 class="text-sm font-black text-white m-0">星系航路圖（${state.systems.length} 星系）</h2>
             <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-indigo-950 border border-indigo-400/40 text-cyan-200">
               航程：${getReachableMaxIndex(state, viewerIdx) === 0 ? '第 1 星系' : `第 1–${getReachableMaxIndex(state, viewerIdx) + 1} 星系`}${hasTech(viewerP, 'warp_drive') ? '（含曲速）' : ''}
             </span>
@@ -1111,13 +1163,13 @@ export function renderGameBoard(container, state, uiState, handlers) {
         <!-- Mobile-only Collapsible Player Panel (Factions / Tech / Standings) -->
         <details id="section-mobile-tabs" class="compact-only panel rounded-xl p-2.5" ${uiState.mobilePanelOpen ? 'open' : ''}>
           <summary class="cursor-pointer list-none flex items-center justify-between gap-2">
-            <span class="text-xs font-extrabold text-amber-300">🃏 角色卡（手牌 ${viewerP.hand.length}）／⬡ 科技樹（${viewerP.techs.length}/${9 + TECHS.filter(t => t.factionId && viewerP.alliance.includes(t.factionId)).length}）</span>
+            <span class="text-xs font-extrabold text-amber-300">🃏 角色卡（手牌 ${viewerP.hand.length}）／⬡ 科技樹（${viewerP.techs.length}/${state.soloScenario?.id === 'the_learner' ? 12 : 9 + TECHS.filter(t => t.factionId && viewerP.alliance.includes(t.factionId)).length}）</span>
             <span class="text-xs text-slate-300">展開／收合 ▾</span>
           </summary>
           <div class="mt-2.5">
             <div class="flex gap-1.5 mb-3">
               <button type="button" data-mobile-tab="factions" class="flex-1 py-1.5 rounded-lg text-xs font-extrabold ${mTab === 'factions' ? 'btn-primary' : 'btn-secondary'}">陣營（${viewerP.alliance.length}/3）</button>
-              <button type="button" data-mobile-tab="tech" class="flex-1 py-1.5 rounded-lg text-xs font-extrabold ${mTab === 'tech' ? 'btn-primary' : 'btn-secondary'}">科技（${viewerP.techs.length}/${9 + TECHS.filter(t => t.factionId && viewerP.alliance.includes(t.factionId)).length}）</button>
+              <button type="button" data-mobile-tab="tech" class="flex-1 py-1.5 rounded-lg text-xs font-extrabold ${mTab === 'tech' ? 'btn-primary' : 'btn-secondary'}">科技（${viewerP.techs.length}/${state.soloScenario?.id === 'the_learner' ? 12 : 9 + TECHS.filter(t => t.factionId && viewerP.alliance.includes(t.factionId)).length}）</button>
               <button type="button" data-dock-open="abilities" class="flex-1 btn-secondary py-1.5 rounded-lg text-xs font-extrabold">🃏 使用能力</button>
             </div>
             ${mTab === 'factions'
@@ -1200,6 +1252,12 @@ export function renderGameBoard(container, state, uiState, handlers) {
   container.querySelector('#mobile-log-details')?.addEventListener('toggle', e => {
     handlers.onMobileLogToggle(e.target.open);
   });
+  container.querySelectorAll('[data-solo-action]').forEach(btn => {
+    btn.addEventListener('click', () => handlers.onSoloAction?.(btn.dataset.soloAction));
+  });
+  container.querySelectorAll('[data-solo-trade]').forEach(btn => {
+    btn.addEventListener('click', () => handlers.onSoloTrade?.(Number(btn.dataset.soloTrade)));
+  });
   container.querySelectorAll('[data-dock-open]').forEach(btn => {
     btn.addEventListener('click', () => handlers.onDockOpen(btn.dataset.dockOpen));
   });
@@ -1224,7 +1282,7 @@ export function renderGameBoard(container, state, uiState, handlers) {
     });
   });
   container.querySelectorAll('[data-inspect-system-back]').forEach(el => {
-    el.addEventListener('click', () => {const index=Number(el.dataset.inspectSystemBack);handlers.onInspectSystemBack(index);});
+    el.addEventListener('click', () => handlers.onInspectSystemBack(Number(el.dataset.inspectSystemBack)));
   });
   container.querySelectorAll('[data-inspect-faction]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -1324,19 +1382,36 @@ export function renderGameOverView(container, state, handlers) {
 
   container.innerHTML = `
     <div class="max-w-3xl mx-auto py-3 space-y-4">
-      <div class="panel-elevated rounded-2xl p-5 text-center border-amber-400/65">
-        <div class="text-xs font-extrabold text-cyan-300 tracking-widest">五紀元終局結算</div>
-        <h2 class="font-sci metallic-title text-2xl sm:text-3xl font-black mt-1 mb-2">
-          🏆 冠軍：${esc(champ.name)}
-        </h2>
-        <p class="text-sm text-slate-200 m-0">
-          以總分 <strong class="text-amber-300 text-lg">${champ.total} 分</strong>（聲望 ${champ.prestigePts}、星港 ${champ.starports}、據點 ${champ.outposts}）稱霸星環！
-        </p>
-        <div class="flex flex-wrap justify-center gap-2.5 mt-4">
-          <button id="btn-new-match-over" type="button" class="btn-primary rounded-xl px-5 py-2.5 text-sm">開啟新自訂對局</button>
-          <button id="btn-rematch-over" type="button" class="btn-secondary rounded-xl px-4 py-2.5 text-sm">原班人馬再戰一局</button>
+      ${state.soloScenario?.outcome ? `
+        <div class="panel-elevated rounded-2xl p-5 text-center ${state.soloScenario.outcome.won ? 'border-emerald-400/75' : 'border-rose-400/75'}">
+          <div class="text-xs font-extrabold text-cyan-300 tracking-widest">單人劇本 ${state.soloScenario.number} · ${esc(state.soloScenario.name)}</div>
+          <h2 class="font-sci text-2xl sm:text-3xl font-black mt-1 mb-2 ${state.soloScenario.outcome.won ? 'text-emerald-300' : 'text-rose-300'}">
+            ${state.soloScenario.outcome.won ? '🏆 劇本挑戰成功！' : '💥 劇本挑戰失敗'}
+          </h2>
+          <p class="text-sm text-slate-200 m-0">${esc(state.soloScenario.outcome.reason)}</p>
+          <div class="flex flex-wrap justify-center gap-2 mt-3">
+            ${(state.soloScenario.outcome.checks || []).map(c => `<span class="px-2.5 py-1 rounded-lg text-xs font-bold border ${c.ok ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200' : 'bg-rose-500/20 border-rose-400 text-rose-200'}">${c.ok ? '✓' : '✕'} ${esc(c.label)}（${esc(c.detail)}）</span>`).join('')}
+          </div>
+          <div class="flex flex-wrap justify-center gap-2.5 mt-4">
+            <button id="btn-new-match-over" type="button" class="btn-primary rounded-xl px-5 py-2.5 text-sm">返回首頁選擇其他劇本</button>
+            <button id="btn-rematch-over" type="button" class="btn-secondary rounded-xl px-4 py-2.5 text-sm">再挑戰一次此劇本</button>
+          </div>
         </div>
-      </div>
+      ` : `
+        <div class="panel-elevated rounded-2xl p-5 text-center border-amber-400/65">
+          <div class="text-xs font-extrabold text-cyan-300 tracking-widest">五紀元終局結算</div>
+          <h2 class="font-sci metallic-title text-2xl sm:text-3xl font-black mt-1 mb-2">
+            🏆 冠軍：${esc(champ.name)}
+          </h2>
+          <p class="text-sm text-slate-200 m-0">
+            以總分 <strong class="text-amber-300 text-lg">${champ.total} 分</strong>（聲望 ${champ.prestigePts}、星港 ${champ.starports}、據點 ${champ.outposts}）稱霸星環！
+          </p>
+          <div class="flex flex-wrap justify-center gap-2.5 mt-4">
+            <button id="btn-new-match-over" type="button" class="btn-primary rounded-xl px-5 py-2.5 text-sm">開啟新自訂對局</button>
+            <button id="btn-rematch-over" type="button" class="btn-secondary rounded-xl px-4 py-2.5 text-sm">原班人馬再戰一局</button>
+          </div>
+        </div>
+      `}
 
       <div class="panel rounded-2xl p-4 overflow-x-auto">
         <h3 class="text-sm font-black text-amber-300 mt-0 mb-3">對局結算明細（${rows.length} 位玩家）</h3>
@@ -1345,9 +1420,9 @@ export function renderGameOverView(container, state, handlers) {
             <tr class="text-slate-400 border-b border-slate-700 text-left">
               <th class="py-2 pr-2">名次／玩家</th>
               <th class="py-2 px-1.5 text-right">★聲望</th>
-              <th class="py-2 px-1.5 text-right">據點(×2)</th>
-              <th class="py-2 px-1.5 text-right">星港(×4)</th>
-              <th class="py-2 px-1.5 text-right">◆文物(×2)</th>
+              <th class="py-2 px-1.5 text-right">據點(×1)</th>
+              <th class="py-2 px-1.5 text-right">星港(×2)</th>
+              <th class="py-2 px-1.5 text-right">◆文物(×1)</th>
               <th class="py-2 px-1.5 text-right">科技分</th>
               <th class="py-2 px-1.5 text-right">意識形態加分</th>
               <th class="py-2 pl-2 text-right text-amber-300">總分</th>

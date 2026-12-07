@@ -1,4 +1,4 @@
-import { OFFICIAL_FACTIONS, UNIQUE_TECHS } from './official.js?v=v2-14';
+import { OFFICIAL_FACTIONS, UNIQUE_TECHS } from './official.js?v=v3-1';
 // Original game data and procedural SVG artwork for 《星環開拓紀》 (Astral Frontier)
 
 export const SEAT_COLORS = [

@@ -6,14 +6,23 @@ import {
   IDEOLOGIES,
   formatBundle,
   ANOMALY_POOL,
-} from './data.js?v=v2-14';
+} from './data.js?v=v3-1';
+import {
+  LEARNER_TECHS,
+  getLearnerTechById,
+  getActiveTechList,
+  getSoloExtraFactions,
+  getScytheStrength,
+  getBotOwnedPlanetsCount,
+  evaluateSoloOutcome,
+} from './solo.js?v=v3-1';
 
 export function getFactionById(id) {
   return FACTIONS.find(f => f.id === id) || null;
 }
 
 export function getTechById(id) {
-  return TECHS.find(t => t.id === id) || null;
+  return TECHS.find(t => t.id === id) || getLearnerTechById(id) || null;
 }
 
 export function getContractById(id) {
@@ -21,7 +30,7 @@ export function getContractById(id) {
 }
 
 export function hasFaction(player, factionId) {
-  return player.alliance.includes(factionId);
+  return player.alliance.includes(factionId) || (player.soloBonusFactions || []).includes(factionId);
 }
 
 export function hasTech(player, techId) {
@@ -125,23 +134,35 @@ export function checkColonize(state, playerIdx, sysIdx, planetIdx, adaptCardId =
   }
   if (pl.conqueredBy !== undefined && pl.conqueredBy !== null) return {ok:false,cost:{},reason:'此星球已由戰艦佔領。'};
   if (pl.owner !== null) {
-    const ownerName = state.players[pl.owner].name;
+    const ownerName = state.players[pl.owner]?.name || state.soloScenario?.bot?.name || '法外之徒';
     return { ok: false, cost: {}, reason: `此星球已被「${ownerName}」佔據。` };
   }
 
   let adaptMode = 'alliance';
   let handAdaptCards = [];
 
-  if (pl.type === 'barren') {
-    if (!hasTech(p, 'terraforming')) {
-      return { ok: false, cost: {}, reason: '荒蕪星球只能在研發「行星改造」後殖民。' };
+  const solo = state.soloScenario;
+  if (solo?.id === 'new_home') {
+    const nextNode = solo.path?.[solo.playerPathIdx + 1];
+    if (!nextNode || nextNode.sysIdx !== sysIdx || nextNode.planetIdx !== planetIdx) {
+      return { ok: false, cost: {}, reason: nextNode ? `劇本 2 必須沿路徑殖民下一站：${nextNode.sysCode} ${PLANET_TYPES[nextNode.type].name}。` : '已抵達終點星球！' };
     }
-    adaptMode = 'tech';
+  }
+  if (pl.type === 'barren') {
+    if (solo?.id === 'new_home') {
+      adaptMode = 'alliance';
+    } else if (!hasTech(p, 'terraforming')) {
+      return { ok: false, cost: {}, reason: '荒蕪星球只能在研發「行星改造」後殖民。' };
+    } else {
+      adaptMode = 'tech';
+    }
+  } else if (solo?.id === 'jamaireh_great' || solo?.id === 'new_home') {
+    adaptMode = 'alliance';
   } else {
     const hasAllianceAdapt = p.alliance.some(fid => {
       const f = getFactionById(fid);
       return f && (f.planet === pl.type || fid==='rt182' || (fid==='picocivis' && ['verdant','oceanic','desert'].includes(pl.type)));
-    });
+    }) || (hasTech(p, 'ln_extremely_adaptive') && ['oceanic','verdant','desert','arctic'].includes(pl.type));
     handAdaptCards = p.hand.filter(fid => {
       const f = getFactionById(fid);
       return f && f.planet === pl.type;
@@ -173,10 +194,11 @@ export function checkColonize(state, playerIdx, sysIdx, planetIdx, adaptCardId =
 
 export function checkUpgrade(state, playerIdx, sysIdx, planetIdx, options={}) {
  const p=state.players[playerIdx],sys=state.systems[sysIdx],pl=sys?.planets[planetIdx];
+ if(state.soloScenario?.id==='new_home')return {ok:false,cost:{},reason:'劇本 2「尋找新家園」不可執行發展行動。'};
  if(state.phase!=='action'||state.activePlayerIdx!==playerIdx||p.ap<1)return {ok:false,cost:{},reason:'目前不能執行發展。'};
  if(state.pendingChoice)return {ok:false,cost:{},reason:'請先完成角色待選效果。'};
  if(!pl||pl.owner!==playerIdx||pl.level!==1)return {ok:false,cost:{},reason:'只能發展自己的僅殖民星球。'};
- let credits=7-(hasTech(p,'orbital_engineering')?2:0)-(hasTech(p,'nanoconstruct')?3:0)-(hasFaction(p,'zahaleon')?1:0)-(hasFaction(p,'ghusama')&&pl.type==='desert'?3:0)-(hasFaction(p,'inor-xelids')?Math.floor(p.techs.length/2):0);
+ let credits=7-(hasTech(p,'orbital_engineering')?2:0)-(hasTech(p,'nanoconstruct')?3:0)-(hasFaction(p,'zahaleon')?1:0)-(hasFaction(p,'ghusama')&&pl.type==='desert'?3:0)-((hasFaction(p,'inor-xelids')||hasTech(p,'ln_living_metal'))?Math.floor(p.techs.length/2):0);
  const useIndustry=options.industryPayment===true||(options.industryPayment===undefined&&hasFaction(p,'feimur-v5')&&p.credits<Math.max(0,credits)&&p.industry>=2);
  const cost=useIndustry?{industry:2}:{credits:Math.max(0,credits)};
  if(options.subterranean)cost.research=1;
@@ -213,6 +235,7 @@ export function checkResearch(state, playerIdx, techId, payMode = 'standard', op
   const p = state.players[playerIdx];
   const tech = getTechById(techId);
   if (!tech) return { ok: false, cost: {}, reason: '找不到指定科技。' };
+  if (state.soloScenario?.id === 'the_learner' && !getLearnerTechById(techId)) return {ok:false,cost:{},reason:'本劇本使用專屬12格科技板。'};
   if (hasTech(p, techId)) return { ok: false, cost: {}, reason: '你已研發此項科技。' };
   if (state.phase !== 'action' || state.activePlayerIdx !== playerIdx) {
     return { ok: false, cost: {}, reason: '目前不是你的行動回合。' };
@@ -227,7 +250,7 @@ export function checkResearch(state, playerIdx, techId, payMode = 'standard', op
     return { ok: false, cost: {}, reason: `需先研發前置科技（任一）：${names}。` };
   }
 
-  const creditDiscount = (hasFaction(p,'psykrio')?2:0)+(hasFaction(p,'kratox7')&&state.players.some(r=>r.seat!==playerIdx&&hasTech(r,techId))?3:0)+(hasFaction(p,'ikhnopede')&&(tech.instant.power||0)>0?2:0);
+  const rivalHasTech = state.players.some(r=>r.seat!==playerIdx&&hasTech(r,techId)) || (state.soloScenario?.id==='the_learner' && (state.soloScenario.zephrionTechs||[]).includes(techId)); const creditDiscount = (state.soloScenario?.id==='new_home'?3:0)+(hasFaction(p,'psykrio')?2:0)+(hasFaction(p,'kratox7')&&rivalHasTech?3:0)+(hasFaction(p,'ikhnopede')&&(tech.instant.power||0)>0?2:0);
   const stdCost = {
     credits: Math.max(0, tech.costCredits - creditDiscount),
     research: tech.costResearch,
@@ -262,6 +285,7 @@ export function checkResearch(state, playerIdx, techId, payMode = 'standard', op
 }
 
 export function checkTrade(state, playerIdx, contractId, options={}) {
+  if (state.soloScenario?.id === 'new_home') return { ok: false, cost: {}, reason: '劇本 2「尋找新家園」不可執行貿易。' };
   const p = state.players[playerIdx];
   const contract = getContractById(contractId);
   if (!contract) return { ok: false, cost: {}, reason: '找不到貿易合約。' };
@@ -297,7 +321,7 @@ export function checkManufacture(state, playerIdx, qty=1) {
 
 
 export function checkRetrieve(state,playerIdx,qty=1,options={}) {
- const p=state.players[playerIdx],unit=hasFaction(p,'dhafizah')?2:3,q=Math.max(1,Math.floor(Number(qty)||1));
+ const p=state.players[playerIdx],unit=Math.max(1,3-(hasFaction(p,'dhafizah')?1:0)-(state.soloScenario?.merchantUnlocked?.includes('retrieve_minus_1')?1:0)),q=Math.max(1,Math.floor(Number(qty)||1));
  const cost={credits:q*unit+(options.fanatic?3:0),research:q};
  const aff=canAfford(p,cost),maxQty=Math.min(p.research,Math.floor(p.credits/unit));
  const turn=state.phase==='action'&&state.activePlayerIdx===playerIdx&&(p.ap>0||!!options.nomadSource);
@@ -314,7 +338,7 @@ export function checkNominate(state, playerIdx, slotIdx = null, options={}) {
   if (state.phase !== 'action' || state.activePlayerIdx !== playerIdx) return { ok: false, cost, reason: '目前不是你的行動回合。' };
   if (p.ap < 1) return { ok: false, cost, reason: '本輪行動點（AP）已用完。' };
   const counts = getPlayerOutpostCounts(state, playerIdx);
-  if (counts.starports < 1) return { ok: false, cost, reason: '提名需至少擁有 1 座已發展星球（升級星港）。' };
+  if (counts.starports < 1 && state.soloScenario?.id !== 'new_home') return { ok: false, cost, reason: '提名需至少擁有 1 座已發展星球（升級星港）。' };
   const openSlots = slots.filter(s => pCount >= s.minPlayers && s.owner === null);
   if (openSlots.length === 0) return { ok: false, cost, reason: '銀河議會本局所有開放席位均已佔滿。' };
   if (slotIdx !== null) {
@@ -325,7 +349,7 @@ export function checkNominate(state, playerIdx, slotIdx = null, options={}) {
   const aff = canAfford(p, cost);
   if (!aff.ok) return { ok: false, cost, reason: aff.missing.join('；') };
   const chosen = slotIdx !== null ? slots[slotIdx] : openSlots[0];
-  return { ok: true, cost, reason: '', slotIndex: chosen.index, reward: chosen.reward };
+  return { ok: true, cost, reason: '', slotIndex: chosen.index, reward: state.soloScenario?.id === 'new_home' ? 5 : chosen.reward };
 }
 
 export function checkPlayFaction(state, playerIdx, factionId, mode) {
@@ -346,7 +370,7 @@ export function checkPlayFaction(state, playerIdx, factionId, mode) {
     if (p.customIdeology) return { ok: false, reason: '本局已使用過「指定終局意識形態」（每局限 1 次）。' };
   }
   if (mode === 'recruit') {
-    if (p.alliance.length >= 3) return { ok: false, reason: '聯盟陣營已達上限（3 個），可改用「戰術支援」棄牌換資源。' };
+    const maxAlliance = state.soloScenario?.merchantUnlocked?.includes('four_main_factions') ? 4 : 3; if (p.alliance.length >= maxAlliance) return { ok: false, reason: `聯盟陣營已達上限（${maxAlliance} 個），可改用「戰術支援」棄牌換資源。` };
     if (p.alliance.includes(factionId)) return { ok: false, reason: '你的聯盟已有相同陣營。' };
   }
   return { ok: true, reason: '' };
@@ -460,7 +484,7 @@ export function getLegalActions(state, playerIdx) {
   }
 
   // Research
-  for (const tech of TECHS) {
+  for (const tech of getActiveTechList(state)) {
     const chk = checkResearch(state, playerIdx, tech.id, 'standard');
     if (chk.ok) {
       actions.push({
@@ -520,7 +544,7 @@ function updateHandoff(state) {
   }
 }
 
-function startProductionPhase(state) {
+export function startProductionPhase(state) {
   const items = [];
   for (const p of state.players) {
     const bonusAp = Math.min(3, p.bonusApNextRound || 0);
@@ -552,6 +576,8 @@ function startProductionPhase(state) {
 
   // Human games settle end-of-production effects on explicit confirmation.
   state.productionAbilitiesPending = state.round;
+  if (state.soloScenario?.id === 'interstellar_merchant') state.soloScenario.merchantHarvestDoneRound = 0;
+
   state.phaseReport = {
     type: 'production',
     round: state.round,
@@ -596,11 +622,49 @@ function finishAfterWar(state) {
     state.phaseReport = null;
     state.pendingHandoffPlayerIdx = null;
     state.winnerSummary = computeScoring(state);
+    if (state.soloScenario) {
+      state.soloScenario.outcome = evaluateSoloOutcome(state, true);
+      addLog(state, '劇本結算', state.soloScenario.outcome?.won ? '#34d399' : '#fb7185', `${state.soloScenario.outcome?.won ? '🏆 勝利' : '💥 失敗'}：${state.soloScenario.outcome?.reason || ''}`);
+      return;
+    }
     const champ = state.winnerSummary[0];
     addLog(state, '終局結算', '#fde047', `五紀元結束！冠軍為「${champ.name}」（總分 ${champ.total} 分）。`);
     return;
   }
 
+  // Scenario 4: Scythe gains +1 Prestige per 2 planets it owns at Galactic Phase
+  if (state.soloScenario?.id === 'menace_swarm') {
+    const bp = getBotOwnedPlanetsCount(state);
+    const gainP = Math.floor(bp / 2);
+    if (gainP > 0) {
+      state.soloScenario.bot.prestige += gainP;
+      addLog(state, '鐮刀蟲群', '#fb7185', `星際階段：依佔領 ${bp} 顆星球獲得 +${gainP} 聲望（共 ${state.soloScenario.bot.prestige}）。`);
+    }
+  }
+  // Scenario 3: Transfer cubes to bottom 3 Special Trade tracks
+  if (state.soloScenario?.id === 'interstellar_merchant' && state.pendingTransferCubes) {
+    const mapKeys = [['manufacture', 1, '製造'], ['retrieve', 2, '考古'], ['supply', 3, '拾荒']];
+    for (const [k, idx, lbl] of mapKeys) {
+      const moved = state.pendingTransferCubes[k] || [];
+      const mt = state.soloScenario.merchantTrades[idx];
+      if (mt && !mt.completed && moved.length > 0) {
+        for (let i = 0; i < moved.length && mt.filled < mt.slots.length; i++) {
+          mt.cubes.push('player');
+          mt.filled++;
+        }
+        if (mt.filled >= mt.slots.length) {
+          mt.completed = true;
+          const playerCubes = mt.cubes.filter(c => c === 'player').length;
+          state.players[0].bonusApNextRound = Math.min(3, (state.players[0].bonusApNextRound || 0) + playerCubes);
+          if (mt.abilityId && !state.soloScenario.merchantUnlocked.includes(mt.abilityId)) {
+            state.soloScenario.merchantUnlocked.push(mt.abilityId);
+          }
+          addLog(state, '黃金時代', '#f5c563', `「${mt.name}」因${lbl}轉移填滿觸發黃金時代！下紀元 +${playerCubes} AP，並永久解鎖：${mt.abilityLabel}`);
+        }
+      }
+      state.pendingTransferCubes[k] = [];
+    }
+  }
   // Transfer Manufacture / Retrieve / Scavenge cubes to Trade Cards & trigger Golden Age!
   const goldenAges = [];
   const transferred = [];
@@ -631,6 +695,8 @@ function finishAfterWar(state) {
         const cardSources = {};
         const srcs = slot.cubeSources || [];
         slot.cubes.forEach((ownerSeat, ci) => {
+          // Solo opponent cubes fill the trade track but do not own player AP.
+          if (!state.players[ownerSeat]) return;
           const srcLabel = srcs[ci] || '貿易';
           cardReturned[ownerSeat] = (cardReturned[ownerSeat] || 0) + 1;
           cardSources[ownerSeat] = cardSources[ownerSeat] || {};
@@ -704,6 +770,84 @@ function finishAfterWar(state) {
 }
 
 function resolveGalacticPhase(state) {
+  if (state.soloScenario) {
+    const solo = state.soloScenario;
+    const p = state.players[0];
+    // Scenario 3: No War Phase
+    if (solo.id === 'interstellar_merchant') {
+      finishAfterWar(state);
+      return;
+    }
+    // Scenario 1: Outlaw Phase (Round 2+)
+    if (solo.id === 'jamaireh_great') {
+      if (state.round >= 2) {
+        const unprot = [];
+        state.systems.forEach((sys, si) => sys.planets.forEach((pl, pi) => {
+          if (pl.owner === 0 && !isProtected(state, pl)) unprot.push({ sysIdx: si, planetIdx: pi, sysCode: sys.code, planetType: pl.type });
+        }));
+        if (unprot.length > 0) {
+          state.pendingChoice = { type: 'outlaw_lose_planet', playerIdx: 0, resume: 'finishAfterWar' };
+          addLog(state, '法外之徒', '#fb7185', `第 ${state.round} 紀元法外之徒襲擊：請自選 1 顆未受保護星球放棄！`);
+          return;
+        }
+        addLog(state, '法外之徒', '#34d399', `第 ${state.round} 紀元法外之徒襲擊：我方星球皆受保護，安然無恙！`);
+      }
+      finishAfterWar(state);
+      return;
+    }
+    // Scenario 2: Pursuit Phase (starts Round 1!)
+    if (solo.id === 'new_home') {
+      const bot = solo.bot;
+      if (solo.playerPathIdx === solo.botPathIdx && bot.fleet > (p.fleet + p.power)) {
+        state.phase = 'finished';
+        state.winnerSummary = computeScoring(state);
+        solo.outcome = {
+          won: false,
+          reason: `追擊階段與人類同星，我方總戰力（艦隊 ${p.fleet}＋軍力 ${p.power}）低於人類艦隊（${bot.fleet}），被徹底擊潰！`,
+          checks: [{ label: '追擊階段守住星球', ok: false, detail: `${p.fleet + p.power} < ${bot.fleet}` }],
+        };
+        addLog(state, '追擊階段', '#fb7185', solo.outcome.reason);
+        return;
+      }
+      const keepLimit = Math.min(5, p.power + (hasTech(p, 'energy_shields') ? 2 : 0));
+      if (p.fleet > keepLimit) loseFleet(p, p.fleet - keepLimit);
+      addLog(state, '追擊階段', '#34d399', `第 ${state.round} 紀元追擊階段平安度過！`);
+      finishAfterWar(state);
+      return;
+    }
+    // Scenario 4 (Scythe) & Scenario 5 (Zephrion): 1v1 War vs Solo Bot (Round 2+)
+    if (state.round >= 2 && solo.bot) {
+      const bot = solo.bot;
+      const botPow = solo.id === 'menace_swarm' ? getScytheStrength(bot) : bot.power;
+      const pWins = p.fleet > bot.fleet || (p.fleet === bot.fleet && p.power > botPow);
+      const bWins = bot.fleet > p.fleet || (bot.fleet === p.fleet && botPow > p.power);
+      if (pWins) {
+        gainResources(p, { credits: 1, prestige: 1 });
+        if (solo.id === 'the_learner') gainResources(p, { research: 2 });
+        addLog(state, '戰爭階段', '#34d399', `我方成為霸主（艦隊 ${p.fleet} vs ${bot.fleet}）！獲得 +1 金幣、+1 聲望${solo.id === 'the_learner' ? '，及劇本額外 +2 發現' : ''}。`);
+        const targets = getConquerableTargets(state, 0);
+        if (targets.length > 0 || hasFaction(p, 'drorda')) {
+          state.phase = 'war_conquer';
+          state.activePlayerIdx = 0;
+          state.warConquerState = { winnerSeat: 0, targetsCount: targets.length };
+          return;
+        }
+      } else if (bWins) {
+        if (solo.id === 'menace_swarm') {
+          bot.prestige += 2;
+          addLog(state, '戰爭階段', '#fb7185', `鐮刀蟲群成為霸主（艦隊 ${bot.fleet} vs ${p.fleet}），獲得 +2 聲望（不佔領星球）。`);
+        } else {
+          addLog(state, '戰爭階段', '#fb7185', `澤弗翁成為霸主（艦隊 ${bot.fleet} vs ${p.fleet}）。`);
+        }
+      } else {
+        gainResources(p, { credits: 1, prestige: 1 });
+        addLog(state, '戰爭階段', '#f5c563', `雙方戰力平手（艦隊 ${p.fleet}、軍力 ${p.power}），我方獲得 +1 金幣、+1 聲望。`);
+      }
+      // Trim bot cruisers? In official solo scenarios bot keeps cruisers up to strength or max 9 (Scythe/Zephrion keep per rules)
+    }
+    finishAfterWar(state);
+    return;
+  }
   // War Phase from Round 2 onwards (Official rules: compare Fleet first, then Power)
   if (state.round >= 2) {
     const ranked = getWarRanking(state);
@@ -773,6 +917,12 @@ function advanceTurn(state, previousPlayerIdx, complete=false) {
   }
 
   if (state.phase === 'action') {
+    if (state.soloScenario && complete && !state.soloScenario._botRolledThisTurn) {
+      state.soloScenario._botRolledThisTurn = true;
+      if (triggerSoloBotAfterAction(state)) return;
+      if (state.phase === 'finished') return;
+    }
+    if (state.soloScenario) state.soloScenario._botRolledThisTurn = false;
     // Find next player in turnOrder who still has AP > 0
     const n = state.turnOrder.length;
     let found = false;
@@ -847,6 +997,15 @@ function applyCoreAction(state, action) {
     pl.conqueredBy = pIdx;
     p.conqueredCount = (p.conqueredCount || 0) + 1;
     acquiredPlanet(state,p,pl);
+    if (state.soloScenario?.id === 'new_home') {
+      const prevNode = state.soloScenario.path[state.soloScenario.playerPathIdx];
+      if (prevNode) {
+        const prevPl = state.systems[prevNode.sysIdx].planets[prevNode.planetIdx];
+        prevPl.owner = null; prevPl.level = 0;
+      }
+      state.soloScenario.playerPathIdx += 1;
+      if (checkSoloImmediateOutcome(state)) return { ok: true, toast: '🏆 抵達新家園！' };
+    }
     if(hasFaction(p,'gnox'))gainResources(p,{credits:3});
     const note = `⚔️ 霸主「${p.name}」派遣 1 艘戰艦佔領 ${prevOwner?.name||'空置星球'} 位於 ${sys.code} 的「${pType.name}」，原持有者失去控制權！`;
     addLog(state, p.name, p.colorHex, note);
@@ -1012,6 +1171,7 @@ function applyCoreAction(state, action) {
     if(hasFaction(p,'morosol')&&['volcanic','desert'].includes(pl.type))gainResources(p,{industry:1,research:1});
     if(hasFaction(p,'haiqarim')&&pl.type==='volcanic')gainResources(p,{fleet:1,relics:1});
     if(hasTech(p,'ai_complex'))gainResources(p,{industry:1,fleet:2});
+    if(hasTech(p,'ln_neo_construction'))gainResources(p,{research:3,industry:1});
     let extra = '';
 
 
@@ -1058,6 +1218,7 @@ function applyCoreAction(state, action) {
     if(tech.id==='ocean_ecology')gainResources(p,{prestige:ownedPlanets(state,p).filter(x=>['oceanic','verdant'].includes(x.type)).length});
     if(tech.id==='xenobiology')gainResources(p,{prestige:new Set(ownedPlanets(state,p).map(x=>x.type)).size});
     if(tech.id==='cloaking_cruiser')state.players.filter(r=>r.seat!==pIdx).forEach(r=>loseFleet(r,2));
+    if (tech.id === 'ln_synthetic_cloning') gainResources(p, { industry: p.techs.length });
     if(tech.id==='space_telescope')state.systems[0].anomalies.push(...[0,1].map(i=>({id:`private_${pIdx}_${i}`,privateSeat:pIdx,x:30+i*40,y:50,claimedBy:null,_hidden:JSON.parse(JSON.stringify(ANOMALY_POOL[Math.floor(Math.random()*ANOMALY_POOL.length)]))})));
     if(tech.id==='psionic_connection')gainResources(p,{prestige:action.psionicSpend||0});
     if(action.mastermind)gainResources(p,{fleet:2,research:1});
@@ -1179,6 +1340,9 @@ export function computeScoring(state) {
 
     // Celestial Senate extra alliance bonus
     let factionBonusPts = hasTech(p,'galactic_network')?counts.outposts+counts.starports*2:0;
+    if (hasTech(p, 'ln_planet_complex')) factionBonusPts += ownedPlanets(state, p).filter(pl => pl.type === 'barren').length;
+    if (hasTech(p, 'ln_supreme_data')) factionBonusPts += p.techs.length;
+    if (hasTech(p, 'ln_aggression_protocols')) factionBonusPts += p.fleet + state.systems.flatMap(s => s.planets).filter(pl => pl.conqueredBy === p.seat).length;
     if (hasEffect(p, 'prod_influence')) {
       factionBonusPts += p.alliance.length;
     }
@@ -1222,6 +1386,7 @@ export function getMajorIdeology(p){
  return null;
 }
 export function syncFactionStrength(state){for(const p of state.players){
+ if(state.soloScenario?.id==='jamaireh_great'&&p.seat===0)p.soloBonusFactions=getSoloExtraFactions(state,0);
  p.basePower??=p.power||0;
  p.deployedFleetCount=state.systems.flatMap(s=>s.planets).filter(pl=>pl.conqueredBy===p.seat).length;
  let bonus=0;
@@ -1230,14 +1395,14 @@ export function syncFactionStrength(state){for(const p of state.players){
  if(hasFaction(p,'mutant'))bonus+=Math.floor(new Set(ownedPlanets(state,p).map(pl=>pl.type)).size/2);
  p.factionPowerBonus=bonus;p.power=Math.min(12,p.basePower+bonus);
 }}
-function loseFleet(p,n){const loss=Math.min(p.fleet,n);p.fleet-=loss;if(loss>0&&hasFaction(p,'feimur-v5'))gainResources(p,{credits:2});return loss;}
+function loseFleet(p,n){const loss=Math.min(p.fleet,n);p.fleet-=loss;if(loss>0&&(hasFaction(p,'feimur-v5')||hasTech(p,'ln_recycling_protocols')))gainResources(p,{credits:2});return loss;}
 function acquiredPlanet(state,p,pl){
  if(pl.type==='oceanic'&&hasFaction(p,'mersoma'))gainResources(p,{influence:1});
  if(pl.type==='desert'&&hasFaction(p,'inaam'))gainResources(p,{relics:1});
 }
 export function isProtected(state,pl){
  if(pl.conqueredBy!=null)return true;
- if(pl.owner==null)return false;
+ if(pl.owner==null || pl.owner < 0)return false;
  const p=state.players[pl.owner];
  if(p.fleet>=getPlayerOutpostCounts(state,p.seat).total)return true;
  if(pl.level===2&&hasTech(p,'aegis_citadel'))return true;
@@ -1276,6 +1441,18 @@ function resolveFactionProduction(state){
   gainResources(p,changes[i]);
   if(Object.values(changes[i]).some(Boolean))addLog(state,p.name,p.colorHex,`生產結束派系能力：${formatBundle(changes[i])}`);
  });
+  if (state.soloScenario?.id === 'jamaireh_great') {
+    const p0 = state.players[0];
+    const gvp = state.systems.flatMap(s => s.planets).reduce((acc, pl) => acc + (pl.owner === 0 ? pl.level : 0), 0);
+    const bonus = gvp >= 8 ? { industry: 1, influence: 1, relics: 1, prestige: 2 }
+      : gvp >= 6 ? { industry: 1, influence: 1, relics: 1 }
+      : gvp >= 4 ? { industry: 1, influence: 1 }
+      : gvp >= 2 ? { industry: 1 } : null;
+    if (bonus) {
+      gainResources(p0, bonus);
+      addLog(state, '劇本獎勵', '#f5c563', `賈瑪雷赫星系分數 ${gvp} 分，生產額外獲得：${formatBundle(bonus)}。`);
+    }
+  }
  syncFactionStrength(state);
 }
 const EXCHANGES={
@@ -1297,6 +1474,10 @@ export function getFreeFactionActions(state,idx){
  for(const [id,e] of Object.entries(EXCHANGES))if((!e.faction||hasFaction(p,e.faction))&&canAfford(p,e.cost).ok&&Object.entries(e.gain).some(([k])=>p[k]<({credits:12,industry:12,fleet:5}[k]??Infinity)))actions.push({type:'free_exchange',playerIdx:idx,exchange:id,label:e.label,cost:e.cost,gain:e.gain});
  if(hasFaction(p,'ghusama')&&p.credits>=2){} // Black Market is an optional Trade rider, not a Free action.
  if(hasFaction(p,'scythe')&&p.fleet>=3)for(const t of getConquerableTargets(state,idx))actions.push({type:'swarm',playerIdx:idx,sysIdx:t.sysIdx,planetIdx:t.planetIdx,label:`群湧：付 3 戰艦佔領 ${t.sysCode} ${PLANET_TYPES[t.planetType].name}，得 1 金錢`});
+ if (state.soloScenario?.id === 'the_learner') {
+  if (hasTech(p, 'ln_mystic_energy') && p.relics >= 1) actions.push({ type: 'solo_learner_mystic', playerIdx: idx, label: '神秘能量：1 文物 → +1 金錢、+1 發現、+1 聲望' });
+  if (hasTech(p, 'ln_rail_cannon') && p.research >= 2 && state.soloScenario.bot.fleet >= 1) actions.push({ type: 'solo_learner_rail', playerIdx: idx, label: '磁軌砲：2 發現 → 澤弗翁失去 1 戰艦' });
+ }
  return actions;
 }
 export function getPendingFactionActions(state,idx){
@@ -1308,7 +1489,38 @@ export function getPendingFactionActions(state,idx){
  out.push({type:'nomadic_remove',playerIdx:idx,nomadSource:source,label:`遊牧：只收回 ${sys.code} ${PLANET_TYPES[pl.type].name} 的方塊，不執行額外行動`});
  for(const t of TECHS)for(const mode of ['standard','alt']){const a={type:'research',playerIdx:idx,techId:t.id,payMode:mode,nomadSource:source};if(checkResearch(state,idx,t.id,mode,a).ok)out.push({...a,label:`遊牧：收回 ${sys.code} ${PLANET_TYPES[pl.type].name} 方塊，研發 ${t.name}（${mode==='alt'?'發現':'金錢'}）`});}
  const a={type:'retrieve',playerIdx:idx,qty:1,nomadSource:source};if(checkRetrieve(state,idx,1,a).ok)out.push({...a,label:`遊牧：收回 ${sys.code} ${PLANET_TYPES[pl.type].name} 方塊，考古 1 文物`});
- }));return out;
+ }));
+ if (pending.type === 'swarm_die_mod') {
+  const outMod = [{ type: 'solo_swarm_die_resolve', playerIdx: 0, delta: 0, label: `維持原點數（${pending.roll} 點）` }];
+  if (pending.roll < 6) outMod.push({ type: 'solo_swarm_die_resolve', playerIdx: 0, delta: 1, label: `付 1 影響得 +1 戰艦，改為 ${pending.roll + 1} 點` });
+  if (pending.roll > 1) outMod.push({ type: 'solo_swarm_die_resolve', playerIdx: 0, delta: -1, label: `付 1 影響得 +1 戰艦，改為 ${pending.roll - 1} 點` });
+  return outMod;
+ }
+ if (pending.type === 'zephrion_colonize') {
+  const zOut = [];
+  state.systems.forEach((sys, si) => {
+   if (si > state.fleetPos) return;
+   sys.planets.forEach((pl, pi) => {
+    if (pl.owner === null && pl.conqueredBy == null) zOut.push({ type: 'solo_zephrion_colonize', playerIdx: 0, sysIdx: si, planetIdx: pi, label: `讓澤弗翁殖民 ${sys.code} ${PLANET_TYPES[pl.type].name}` });
+   });
+  });
+  return zOut.length ? zOut : [{ type: 'skip_faction_choice', playerIdx: 0, label: '無可殖民星球，繼續' }];
+ }
+ if (pending.type === 'outlaw_lose_planet') {
+  const oOut = [];
+  state.systems.forEach((sys, si) => sys.planets.forEach((pl, pi) => {
+   if (pl.owner === 0 && !isProtected(state, pl)) oOut.push({ type: 'solo_outlaw_lose_planet', playerIdx: 0, sysIdx: si, planetIdx: pi, label: `放棄 ${sys.code} ${PLANET_TYPES[pl.type].name}（${pl.level === 2 ? '星港' : '據點'}）` });
+  }));
+  return oOut.length ? oOut : [{ type: 'skip_faction_choice', playerIdx: 0, label: '無未受保護星球，繼續' }];
+ }
+ if (pending.type === 'swarm_clear_pick') {
+  const sOut = [{ type: 'skip_faction_choice', playerIdx: 0, label: '取消摧毀' }];
+  state.systems.forEach((sys, si) => sys.planets.forEach((pl, pi) => {
+   if (pl.owner === -1) sOut.push({ type: 'solo_swarm_clear_exec', playerIdx: 0, sysIdx: si, planetIdx: pi, label: `摧毀蟲群於 ${sys.code} ${PLANET_TYPES[pl.type].name} 的方塊` });
+  }));
+  return sOut;
+ }
+ return out;
 }
 export function getActionVariants(state,action){
  const p=state.players[action.playerIdx];if(!p)return [];
@@ -1364,6 +1576,130 @@ export function applyAction(state,action){
  syncFactionStrength(state);
  const error=validateOptions(state,action);if(error)return {ok:false,error};
  const pending=state.pendingChoice;
+ if (action.type.startsWith('solo_')) {
+  const solo = state.soloScenario;
+  if (!solo) return { ok: false, error: '目前非單人劇本模式。' };
+  if (action.type === 'solo_new_home_calm') {
+   if (p.influence < 1) return { ok: false, error: '影響力不足。' };
+   spendResources(p, { influence: 1 }); gainResources(p, { prestige: 1 });
+   solo.bot.aggressive = Math.max(1, solo.bot.aggressive - 1);
+   addLog(state, p.name, p.colorHex, '劇本自由行動：1 影響力 → +1 聲望、人類侵略等級 -1。');
+   checkSoloImmediateOutcome(state); syncFactionStrength(state); return { ok: true, toast: '+1 聲望、人類侵略 -1' };
+  }
+  if (action.type === 'solo_new_home_dash') {
+   const nextNode = solo.path[solo.playerPathIdx + 1];
+   if (p.research < 1 || !nextNode) return { ok: false, error: '發現不足或已達終點。' };
+   if (nextNode.sysIdx > getReachableMaxIndex(state, 0)) return { ok: false, error: '下一站超出航程。' };
+   spendResources(p, { research: 1 });
+   const prevNode = solo.path[solo.playerPathIdx];
+   if (prevNode) { const prevPl = state.systems[prevNode.sysIdx].planets[prevNode.planetIdx]; prevPl.owner = null; prevPl.level = 0; }
+   solo.playerPathIdx += 1;
+   const curPl = state.systems[nextNode.sysIdx].planets[nextNode.planetIdx];
+   curPl.owner = 0; curPl.level = 1;
+   solo.bot.aggressive = Math.min(5, solo.bot.aggressive + 1);
+   addLog(state, p.name, p.colorHex, `劇本自由行動：1 發現 → 推進至 ${nextNode.sysCode} ${PLANET_TYPES[nextNode.type].name}（不拿資源），人類侵略 +1。`);
+   checkSoloImmediateOutcome(state); syncFactionStrength(state); return { ok: true, toast: '已推進至下一顆星球！' };
+  }
+  if (action.type === 'solo_special_trade') {
+   if (state.phase !== 'action' || p.ap < 1 || state.pendingChoice) return { ok: false, error: '目前無法執行特殊貿易。' };
+   const mt = solo.merchantTrades?.[action.tradeIdx];
+   if (!mt || mt.completed) return { ok: false, error: '此貿易軌道已完成。' };
+   const slot = mt.slots[mt.filled];
+   const aff = canAfford(p, slot.cost);
+   if (!aff.ok) return { ok: false, error: aff.missing.join('；') };
+   p.ap -= 1; spendResources(p, slot.cost); gainResources(p, slot.gain);
+   mt.cubes.push('player'); mt.filled += 1;
+   let msg = `執行特殊貿易「${mt.name}」：付 ${formatBundle(slot.cost)} → 得 ${formatBundle(slot.gain)}`;
+   if (mt.filled >= mt.slots.length) {
+    mt.completed = true;
+    const retCubes = mt.cubes.filter(c => c === 'player').length;
+    p.bonusApNextRound = Math.min(3, (p.bonusApNextRound || 0) + retCubes);
+    if (mt.abilityId && !solo.merchantUnlocked.includes(mt.abilityId)) solo.merchantUnlocked.push(mt.abilityId);
+    msg += `（✨ 黃金時代！下紀元 +${retCubes} AP）`;
+   }
+   addLog(state, p.name, p.colorHex, msg);
+   advanceTurn(state, 0); syncFactionStrength(state); return { ok: true, toast: '特殊貿易完成' };
+  }
+  if (action.type === 'solo_merchant_harvest') {
+   if (solo.id !== 'interstellar_merchant' || state.phase !== 'production' || solo.merchantHarvestDoneRound === state.round) return {ok:false,error:'商會生產每輪只能在生產階段使用一次。'};
+   const owned = ownedPlanets(state, p);
+   const cost = { credits: owned.length * 2 };
+   const aff = canAfford(p, cost);
+   if (!owned.length || !aff.ok) return { ok: false, error: '金幣不足或尚無星球。' };
+   spendResources(p, cost);
+   for (const pl of owned) gainResources(p, pl.reward);
+   solo.merchantHarvestDoneRound = state.round;
+   addLog(state, p.name, p.colorHex, `商會生產能力：付 ${cost.credits} 金幣，再次領取全部 ${owned.length} 顆星球資源！`);
+   syncFactionStrength(state); return { ok: true, toast: '已再次領取全部星球資源！' };
+  }
+  if (action.type === 'solo_swarm_clear_planet') {
+   const str = getScytheStrength(solo.bot);
+   if (p.fleet < 2 * str || getBotOwnedPlanetsCount(state) < 1) return { ok: false, error: '戰艦不足或無蟲群星球。' };
+   state.pendingChoice = { type: 'swarm_clear_pick', playerIdx: 0, resume: pending?.type === 'afterAction' ? 'post' : 'stay' };
+   return { ok: true, toast: '請選擇要摧毀的蟲群星球' };
+  }
+  if (action.type === 'solo_swarm_clear_exec') {
+   const str = getScytheStrength(solo.bot);
+   const pl = state.systems[action.sysIdx]?.planets[action.planetIdx];
+   if (!pl || pl.owner !== -1 || p.fleet < 2 * str) return { ok: false, error: '目標或戰艦不足。' };
+   loseFleet(p, 2 * str); pl.owner = null; pl.level = 0; pl.botTag = null;
+   state.pendingChoice = pending?.resume === 'post' ? { type: 'afterAction', playerIdx: 0, resume: 'turn' } : null;
+   addLog(state, p.name, p.colorHex, `付 ${2 * str} 戰艦摧毀蟲群於 ${state.systems[action.sysIdx].code} ${PLANET_TYPES[pl.type].name} 的方塊！`);
+   syncFactionStrength(state); return { ok: true, toast: '已摧毀蟲群星球方塊！' };
+  }
+  if (action.type === 'solo_swarm_destroy_ships') {
+   if (p.fleet < 1 || solo.bot.fleet < 1) return { ok: false, error: '戰艦不足或蟲群無戰艦。' };
+   const dmg = solo.bot.evolution >= 4 ? 1 : 2;
+   loseFleet(p, 1); solo.bot.fleet = Math.max(0, solo.bot.fleet - dmg);
+   addLog(state, p.name, p.colorHex, `付 1 戰艦擊毀 ${dmg} 艘鐮刀蟲群戰艦（蟲群剩 ${solo.bot.fleet} 艘）。`);
+   syncFactionStrength(state); return { ok: true, toast: `擊毀 ${dmg} 艘蟲群戰艦！` };
+  }
+  if (action.type === 'solo_swarm_die_resolve') {
+   if (pending?.type !== 'swarm_die_mod') return { ok: false, error: '無待決蟲群骰。' };
+   const d = Number(action.delta) || 0;
+   if (d !== 0) {
+    if (p.influence < 1) return { ok: false, error: '影響力不足。' };
+    spendResources(p, { influence: 1 }); gainResources(p, { fleet: 1 });
+   }
+   const finalRoll = Math.max(1, Math.min(6, pending.roll + d));
+   state.pendingChoice = null;
+   resolveSwarmDie(state, finalRoll);
+   advanceTurn(state, 0, true);
+   syncFactionStrength(state); return { ok: true, toast: `蟲群擲骰結算（${finalRoll} 點）` };
+  }
+  if (action.type === 'solo_zephrion_colonize') {
+   if (pending?.type !== 'zephrion_colonize') return { ok: false, error: '無待選殖民目標。' };
+   const pl = state.systems[action.sysIdx]?.planets[action.planetIdx];
+   if (!pl || pl.owner !== null || pl.conqueredBy != null) return { ok: false, error: '此星球不可選擇。' };
+   pl.owner = -1; pl.level = 1; pl.botTag = 'zephrion';
+   state.pendingChoice = null;
+   addLog(state, '澤弗翁', '#38bdf8', `澤弗翁殖民了 ${state.systems[action.sysIdx].code} ${PLANET_TYPES[pl.type].name}。`);
+   advanceTurn(state, 0, true);
+   syncFactionStrength(state); return { ok: true, toast: '澤弗翁完成殖民' };
+  }
+  if (action.type === 'solo_outlaw_lose_planet') {
+   if (pending?.type !== 'outlaw_lose_planet') return { ok: false, error: '無待選放棄星球。' };
+   const pl = state.systems[action.sysIdx]?.planets[action.planetIdx];
+   if (!pl || pl.owner !== 0 || isProtected(state, pl)) return { ok: false, error: '此星球受保護或非我方星球。' };
+   pl.owner = -1; pl.level = 1; pl.botTag = 'outlaw';
+   state.pendingChoice = null;
+   addLog(state, '法外之徒', '#fb7185', `法外之徒奪走了 ${state.systems[action.sysIdx].code} ${PLANET_TYPES[pl.type].name}！`);
+   finishAfterWar(state);
+   syncFactionStrength(state); return { ok: true, toast: '法外之徒階段結束' };
+  }
+  if (action.type === 'solo_learner_mystic') {
+   if (!hasTech(p, 'ln_mystic_energy') || p.relics < 1) return { ok: false, error: '文物不足。' };
+   spendResources(p, { relics: 1 }); gainResources(p, { credits: 1, research: 1, prestige: 1 });
+   addLog(state, p.name, p.colorHex, '神秘能量：1 文物 → +1 金錢、+1 發現、+1 聲望。');
+   syncFactionStrength(state); return { ok: true, toast: '神秘能量兌換完成' };
+  }
+  if (action.type === 'solo_learner_rail') {
+   if (!hasTech(p, 'ln_rail_cannon') || p.research < 2 || solo.bot.fleet < 1) return { ok: false, error: '發現不足或澤弗翁無戰艦。' };
+   spendResources(p, { research: 2 }); solo.bot.fleet = Math.max(0, solo.bot.fleet - 1);
+   addLog(state, p.name, p.colorHex, `磁軌砲：2 發現 → 澤弗翁失去 1 戰艦（剩 ${solo.bot.fleet} 艘）。`);
+   syncFactionStrength(state); return { ok: true, toast: '磁軌砲擊毀 1 艘澤弗翁戰艦！' };
+  }
+ }
  if(pending && !(pending.type==='afterAction'&&['free_exchange','swarm','recruit_faction','support_faction','set_ideology'].includes(action.type)) && !['skip_faction_choice','surprise_conquer'].includes(action.type)&&!action.nomadSource)return {ok:false,error:'請先完成角色待選效果。'};
  if(action.type==='skip_faction_choice'||action.type==='surprise_conquer'){
   if(!pending||pending.playerIdx!==p.seat)return {ok:false,error:'沒有待選角色效果。'};
@@ -1387,4 +1723,178 @@ export function applyAction(state,action){
  if(result.ok&&pending?.type==='afterAction'&&state.pendingChoice?.type==='surprise')state.pendingChoice.resume='post';
  if(result.ok&&action.nomadSource){state.pendingChoice=null;advanceTurn(state,p.seat);}
  syncFactionStrength(state);return result;
+}
+
+
+// === Official 5 Solo Scenarios Runtime ===
+
+function checkSoloImmediateOutcome(state) {
+  if (!state.soloScenario || state.phase === 'finished') return false;
+  const out = evaluateSoloOutcome(state, false);
+  if (out) {
+    state.phase = 'finished';
+    state.pendingChoice = null;
+    state.winnerSummary = computeScoring(state);
+    state.soloScenario.outcome = out;
+    addLog(state, '劇本結算', out.won ? '#34d399' : '#fb7185', `${out.won ? '🏆 勝利' : '💥 失敗'}：${out.reason}`);
+    return true;
+  }
+  return false;
+}
+
+function advanceHumanBotPath(state, steps) {
+  const solo = state.soloScenario;
+  const oldNode = solo.path[solo.botPathIdx];
+  if (oldNode) state.systems[oldNode.sysIdx].planets[oldNode.planetIdx].sharedWithBot = false;
+  solo.botPathIdx = Math.min(solo.path.length - 1, solo.botPathIdx + steps);
+  const newNode = solo.path[solo.botPathIdx];
+  if (newNode) state.systems[newNode.sysIdx].planets[newNode.planetIdx].sharedWithBot = true;
+}
+
+function resolveSwarmDie(state, finalRoll) {
+  const solo = state.soloScenario;
+  const bot = solo.bot;
+  const roll = Math.max(1, Math.min(6, finalRoll));
+  let desc = '';
+  const doEvolve = () => {
+    bot.evolution += 1;
+    bot.power = getScytheStrength(bot);
+    if (bot.evolution >= 5) {
+      bot.fleet = Math.min(bot.maxFleet, bot.fleet + 2);
+      return `進化至 Lv.${bot.evolution}（+2 戰艦）`;
+    }
+    return `進化至 Lv.${bot.evolution}（軍力 ${bot.power}）`;
+  };
+  if (roll === 6) {
+    const ev = doEvolve();
+    bot.fleet = Math.min(bot.maxFleet, bot.fleet + 1);
+    desc = `骰出 6：蟲群${ev}並獲得 +1 戰艦`;
+  } else if (roll === 5) {
+    desc = `骰出 5：蟲群${doEvolve()}`;
+  } else if (roll === 4) {
+    bot.fleet = Math.min(bot.maxFleet, bot.fleet + 4);
+    desc = '骰出 4：蟲群獲得 +4 戰艦';
+  } else if (roll === 3) {
+    bot.fleet = Math.min(bot.maxFleet, bot.fleet + 1);
+    bot.prestige += 1;
+    desc = '骰出 3：蟲群獲得 +1 戰艦、+1 聲望';
+  } else if (roll === 2) {
+    bot.prestige += 1;
+    for (const sl of state.tradeSlots || []) {
+      if (!sl.isInfinite && sl.cubes.length < sl.capacity) sl.cubes.push(-1);
+    }
+    desc = '骰出 2：蟲群獲得 +1 聲望並封鎖全部貿易卡各 1 格';
+  } else {
+    let taken = 0;
+    for (const sys of state.systems) {
+      for (const pl of sys.planets) {
+        if ((pl.type === 'verdant' || pl.type === 'desert') && pl.owner !== -1 && pl.conqueredBy !== 0 && !isProtected(state, pl)) {
+          pl.owner = -1; pl.level = 1; pl.botTag = 'scythe';
+          taken++;
+        }
+      }
+    }
+    desc = `骰出 1：蟲群佔領全部未受保護的溫暖與沙漠星球（共 ${taken} 顆）`;
+  }
+  solo.lastDieRoll = desc;
+  addLog(state, '鐮刀蟲群', '#fb7185', desc);
+}
+
+function triggerSoloBotAfterAction(state) {
+  const solo = state.soloScenario;
+  if (!solo || !solo.bot || state.phase !== 'action') return false;
+  const p = state.players[0];
+  const bot = solo.bot;
+  const raw = Math.floor(Math.random() * 6) + 1;
+
+  if (solo.id === 'new_home') {
+    const mod = bot.aggressive - 3;
+    const roll = Math.max(1, Math.min(6, raw + mod));
+    let desc = '';
+    if (roll === 6) {
+      bot.fleet = Math.min(bot.maxFleet, bot.fleet + 2);
+      advanceHumanBotPath(state, 3);
+      bot.aggressive = Math.max(1, bot.aggressive - 2);
+      bot.prestige = Math.max(0, bot.prestige - 2);
+      desc = `原骰 ${raw}（修正後 ${roll}）：人類 +2 戰艦、推進 3 星球、侵略 -2、聲望 -2`;
+    } else if (roll === 5) {
+      bot.fleet = Math.min(bot.maxFleet, bot.fleet + 2);
+      advanceHumanBotPath(state, 1);
+      bot.aggressive = Math.max(1, bot.aggressive - 1);
+      bot.prestige = Math.max(0, bot.prestige - 1);
+      desc = `原骰 ${raw}（修正後 ${roll}）：人類 +2 戰艦、推進 1 星球、侵略 -1、聲望 -1`;
+    } else if (roll === 4) {
+      advanceHumanBotPath(state, 2);
+      desc = `原骰 ${raw}（修正後 ${roll}）：人類推進 2 星球`;
+    } else if (roll === 3) {
+      bot.prestige += 2;
+      desc = `原骰 ${raw}（修正後 ${roll}）：人類 +2 聲望`;
+    } else if (roll === 2) {
+      bot.prestige += 3;
+      bot.aggressive = Math.min(5, bot.aggressive + 1);
+      bot.fleet = Math.max(0, bot.fleet - 1);
+      desc = `原骰 ${raw}（修正後 ${roll}）：人類 +3 聲望、侵略 +1、失去 1 戰艦`;
+    } else {
+      bot.prestige += 4;
+      bot.aggressive = Math.min(5, bot.aggressive + 2);
+      bot.fleet = Math.max(0, bot.fleet - 1);
+      desc = `原骰 ${raw}（修正後 ${roll}）：人類 +4 聲望、侵略 +2、失去 1 戰艦`;
+    }
+    solo.lastDieRoll = desc;
+    addLog(state, '人類追擊', '#fb7185', desc);
+    checkSoloImmediateOutcome(state);
+    return false;
+  }
+
+  if (solo.id === 'menace_swarm') {
+    if (p.influence >= 1) {
+      state.pendingChoice = { type: 'swarm_die_mod', playerIdx: 0, roll: raw, resume: 'turn' };
+      addLog(state, '蟲群擲骰', '#fb7185', `鐮刀蟲群擲出 ${raw} 點（可花 1 影響換 +1 戰艦並將點數 ±1）。`);
+      return true;
+    }
+    resolveSwarmDie(state, raw);
+    return false;
+  }
+
+  if (solo.id === 'the_learner') {
+    if (raw === 6) {
+      bot.fleet = Math.min(bot.maxFleet, bot.fleet + 2);
+      solo.lastDieRoll = '骰出 6：澤弗翁 +2 戰艦';
+      addLog(state, '澤弗翁', '#38bdf8', solo.lastDieRoll);
+      return false;
+    }
+    if (raw === 5 || raw === 4) {
+      p.prestige = Math.max(0, p.prestige - 1);
+      const empty = [];
+      state.systems.forEach((sys, si) => {
+        if (si > state.fleetPos) return;
+        sys.planets.forEach((pl, pi) => { if (pl.owner === null && pl.conqueredBy == null) empty.push({ si, pi }); });
+      });
+      solo.lastDieRoll = `骰出 ${raw}：澤弗翁殖民並使我方失去 1 聲望`;
+      addLog(state, '澤弗翁', '#38bdf8', solo.lastDieRoll);
+      if (empty.length > 0) {
+        state.pendingChoice = { type: 'zephrion_colonize', playerIdx: 0, resume: 'turn' };
+        return true;
+      }
+      return false;
+    }
+    // Die 1 -> col 0, Die 2 -> col 1, Die 3 -> col 2
+    const col = raw - 1;
+    const colTechs = LEARNER_TECHS.filter(t => t.col === col).sort((a, b) => a.tier - b.tier);
+    const nextTech = colTechs.find(t => !(solo.zephrionTechs || []).includes(t.id));
+    if (nextTech) {
+      solo.zephrionTechs.push(nextTech.id);
+      if (nextTech.redEffect?.fleet) bot.fleet = Math.min(bot.maxFleet, bot.fleet + nextTech.redEffect.fleet);
+      if (nextTech.redEffect?.power) bot.power = Math.min(12, bot.power + nextTech.redEffect.power);
+      solo.lastDieRoll = `骰出 ${raw}：澤弗翁研發「${nextTech.name}」（${nextTech.redLabel}）`;
+      addLog(state, '澤弗翁', '#38bdf8', solo.lastDieRoll);
+    } else {
+      p.prestige = Math.max(0, p.prestige - 1);
+      solo.lastDieRoll = `骰出 ${raw}：該欄科技已滿，使我方失去 1 聲望`;
+      addLog(state, '澤弗翁', '#38bdf8', solo.lastDieRoll);
+    }
+    return false;
+  }
+
+  return false;
 }

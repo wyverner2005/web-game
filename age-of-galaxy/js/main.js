@@ -1,5 +1,5 @@
-import { renderCompactFactionAbilitiesHtml, renderCompactFactionSummaryHtml, compactTechCostNoteHtml } from './compact-abilities.js?v=v2-14';
-import { createArtWarmer } from './art-warmup.js?v=1';
+import { renderCompactFactionAbilitiesHtml, renderCompactFactionSummaryHtml, compactTechCostNoteHtml } from './compact-abilities.js?v=v3-1';
+import { createArtWarmer } from './art-warmup.js?v=v3-1';
 import {
   AI_DIFFICULTIES,
   FACTIONS,
@@ -19,7 +19,7 @@ import {
   iconImgHtml,
   ideologyImgHtml,
   annotateIconsHtml,
-} from './data.js?v=v2-14';
+} from './data.js?v=v3-1';
 import {
   setCloudStorage,
   defaultSetupConfig,
@@ -32,7 +32,7 @@ import {
   loadMatchHistory,
   recordMatchHistory,
   clearMatchHistory,
-} from './state.js?v=v2-14';
+} from './state.js?v=v3-1';
 import {
   getFactionById,
   getActionVariants,
@@ -54,9 +54,14 @@ import {
   checkNominate,
   getWarRanking,
   getConquerableTargets,
-} from './rules.js?v=v2-14';
-import { chooseAIAction } from './ai.js?v=v2-14';
-import { playTone, setSoundEnabled, toggleMusic, isMusicEnabled, onMusicStateChange } from './audio.js?v=epic-music-1';
+  startProductionPhase,
+} from './rules.js?v=v3-1';
+import {
+  LEARNER_TECHS,
+  createSoloScenarioState,
+} from './solo.js?v=v3-1';
+import { chooseAIAction } from './ai.js?v=v3-1';
+import { playTone, setSoundEnabled, toggleMusic, isMusicEnabled, onMusicStateChange } from './audio.js?v=v3-1';
 import {
   renderSetupScreen,
   renderGameBoard,
@@ -77,7 +82,7 @@ import {
   renderLogList,
   renderResourcePills,
   renderLiveStandingsTable,
-} from './ui.js?v=v2-14';
+} from './ui.js?v=v3-1';
 
 const warmArt = createArtWarmer(Image);
 const artByFaction = new Map(FACTIONS.map(faction => [faction.id, faction.art]));
@@ -279,6 +284,10 @@ function clearAITimer() {
   }
 }
 
+function isSoloDecisionPending() {
+  return !!state?.soloScenario && ['swarm_die_mod','zephrion_colonize','outlaw_lose_planet','swarm_clear_pick'].includes(state.pendingChoice?.type);
+}
+
 function executeAndRefresh(action, confirmed=false) {
   if(!cloudReady())return false;
   if(!confirmed && !state.players[action.playerIdx]?.isAI && ['colonize','upgrade','research','trade','retrieve','nominate'].includes(action.type)){
@@ -323,7 +332,7 @@ function executeAndRefresh(action, confirmed=false) {
   closeModals();
   if (res.toast) showToast(res.toast);
   renderApp();
-  if (!state.players[action.playerIdx]?.isAI && !['draft','finished'].includes(state.phase)) returnToActionCompass();
+  if (!state.players[action.playerIdx]?.isAI && !['draft','finished'].includes(state.phase) && !isSoloDecisionPending()) returnToActionCompass();
 
   // Enemy Recruit Spotlight: pause & show dramatic character reveal modal when AI recruits a faction!
   const actorP = state.players[action.playerIdx];
@@ -527,7 +536,7 @@ function openPlanetModal(sysIdx, planetIdx, navigation = {}) {
   const activeP = state.players[state.activePlayerIdx];
   const isHumanTurn = !activeP.isAI && state.pendingHandoffPlayerIdx === null && state.phase === 'action' && state.pendingHandoffPlayerIdx === null && !state.pendingChoice;
 
-  const owner = pl.owner !== null ? state.players[pl.owner] : null;
+  const owner = pl.owner === -1 ? { name: state.soloScenario?.bot?.name || '法外之徒' } : pl.owner !== null ? state.players[pl.owner] : null;
   const rows = [
     { label: '據點、星港與保護狀態', html:renderPlanetStatusHtml(state,pl,state.lastHumanViewerIdx>=0?state.lastHumanViewerIdx:activeP.seat) },
     { label: '星系位置', text: `${sys.code} ${sys.name} · ${pt.name}` },
@@ -1216,7 +1225,13 @@ function openTechTreeModal(seatIdx) {
   if (!p) return;
   const activeP = state.players[state.activePlayerIdx];
   const isMyActionTurn = !activeP.isAI && state.pendingHandoffPlayerIdx === null && activeP.seat === seatIdx && state.phase === 'action' && activeP.ap > 0;
-  const cols = [
+  const isLearner = state.soloScenario?.id === 'the_learner';
+  const zTechs = state.soloScenario?.zephrionTechs || [];
+  const cols = isLearner ? [
+    { short: '左欄（骰 1）', ids: ['ln_planet_complex', 'ln_neo_construction', 'ln_living_metal', 'ln_extremely_adaptive'] },
+    { short: '中欄（骰 2）', ids: ['ln_supreme_data', 'ln_mystic_energy', 'ln_synthetic_cloning', 'ln_recycling_protocols'] },
+    { short: '右欄（骰 3）', ids: ['ln_aggression_protocols', 'ln_rail_cannon', 'ln_ion_cannon', 'ln_quantum_physics'] },
+  ] : [
     { short: '殖民工程', ids: ['aegis_citadel', 'orbital_engineering', 'terraforming'] },
     { short: '航行探索', ids: ['quantum_archive', 'deep_scanner', 'warp_drive'] },
     { short: '星際軍工', ids: ['dyson_ring', 'galactic_charter', 'ion_cannons'] },
@@ -1229,8 +1244,9 @@ function openTechTreeModal(seatIdx) {
     const altChk = isMyActionTurn ? checkResearch(state, p.seat, t.id, 'alt') : { ok: false };
     const canDo = !owned && (stdChk.ok || altChk.ok);
     const statusCls = owned ? 'is-owned' : canDo ? 'is-ready' : 'is-locked';
-    const tierIcon = t.tier === 3 ? iconImgHtml('adv_tech', 15, '高階') : iconImgHtml('tech', 14, '基礎');
-    const costHtml = t.tier === 3
+    const tierIcon = t.advanced ? iconImgHtml('adv_tech', 15, '高階') : iconImgHtml('tech', 14, '基礎');
+    const zOwned = isLearner && zTechs.includes(t.id);
+    const costHtml = t.advanced
       ? `${iconImgHtml('credits', 13, '金幣')}${t.costCredits}＋${iconImgHtml('research', 13, '發現')}${t.costResearch} 或 ${iconImgHtml('research', 13, '發現')}${t.altResearch}`
       : `${iconImgHtml('credits', 13, '金幣')}${t.costCredits} 或 ${iconImgHtml('research', 13, '發現')}${t.altResearch}`;
 
@@ -1243,7 +1259,7 @@ function openTechTreeModal(seatIdx) {
           </span>
         </div>
         <div class="text-[11px] text-amber-200 flex items-center gap-1 flex-wrap">費用：${costHtml}</div>
-        <div class="text-xs text-slate-200 leading-relaxed flex-1">${annotateIconsHtml(t.effectText)}</div>
+        <div class="text-xs text-slate-200 leading-relaxed flex-1">${annotateIconsHtml(t.effectText)}</div>${isLearner ? `<div class="text-[10.5px] px-1.5 py-0.5 rounded border ${zOwned ? 'bg-rose-500/25 border-rose-400 text-rose-200 font-bold' : 'bg-slate-900 border-slate-700 text-slate-400'}">${zOwned ? '🔴 澤弗翁已研（駭客-3金）' : '紅格'}：${escapeGalleryHtml(t.redLabel || '')}</div>` : ''}
         ${!owned && isMyActionTurn && (stdChk.stdOk || altChk.ok) ? `
           <div class="flex flex-wrap gap-1 pt-1 mt-auto">
             ${stdChk.stdOk ? `<button type="button" data-tech-res="${t.id}:standard" class="btn-primary rounded-lg px-2 py-1 text-[11px] flex-1">研發（金幣）</button>` : ''}
@@ -1260,8 +1276,8 @@ function openTechTreeModal(seatIdx) {
     <div class="modal-card aog-large-modal selectable-text" role="dialog" aria-modal="true" aria-label="${escapeGalleryHtml(p.name)} 科技樹">
       <div class="aog-modal-header flex items-center justify-between gap-2 pb-2.5 border-b border-slate-700/70 shrink-0">
         <div>
-          <div class="text-xs text-cyan-300">由下往上解鎖（底排 T1 → 中排 T2 → 頂排 T3；頂排只需任一相連箭頭之中排科技）</div>
-          <h3 class="text-base font-black text-white m-0">⬡ ${escapeGalleryHtml(p.name)} · 星際科技樹（${p.techs.length}/${9+TECHS.filter(t=>t.factionId&&p.alliance.includes(t.factionId)).length}）</h3>
+          <div class="text-xs text-cyan-300">${isLearner ? '專屬12格科技板：T1 → T4；紅格標記澤弗翁已研發科技' : '由下往上解鎖（底排 T1 → 中排 T2 → 頂排 T3；頂排只需任一相連箭頭之中排科技）'}</div>
+          <h3 class="text-base font-black text-white m-0">⬡ ${escapeGalleryHtml(p.name)} · 星際科技樹（${p.techs.length}/${isLearner ? 12 : 9+TECHS.filter(t=>t.factionId&&p.alliance.includes(t.factionId)).length}）</h3>
         </div>
         <button id="btn-close-tech-modal" type="button" class="btn-secondary rounded-lg px-3 py-1.5 text-xs">✕ 關閉</button>
       </div>
@@ -1269,12 +1285,22 @@ function openTechTreeModal(seatIdx) {
         <div class="grid grid-cols-3 gap-2 text-center text-xs font-bold text-cyan-300">
           ${cols.map(c => `<div class="rounded-lg bg-slate-900 border border-slate-700/70 py-1">${c.short}</div>`).join('')}
         </div>
-        <div class="tech-modal-grid">${cols.map(c => renderBigCell(c.ids[0])).join('')}</div>
-        <div class="aog-tech-diag-row text-sm"><span>↑ ↖</span><span>↗ ↑ ↖</span><span>↗ ↑</span></div>
-        <div class="tech-modal-grid">${cols.map(c => renderBigCell(c.ids[1])).join('')}</div>
-        <div class="aog-tech-arrow-row text-sm"><span>▲</span><span>▲</span><span>▲</span></div>
-        <div class="tech-modal-grid">${cols.map(c => renderBigCell(c.ids[2])).join('')}</div>
-        <h4 class="text-cyan-200 font-bold">已入盟派系的專屬科技（每項須另花 1 AP 與研發資源）</h4><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${TECHS.filter(t=>t.factionId&&p.alliance.includes(t.factionId)).map(t=>renderBigCell(t.id)).join('')||'<p class="text-sm text-slate-300">目前聯盟沒有專屬科技。</p>'}</div>
+        ${isLearner ? `
+          <div class="tech-modal-grid">${cols.map(c => renderBigCell(c.ids[0])).join('')}</div>
+          <div class="aog-tech-arrow-row text-sm"><span>▲</span><span>▲</span><span>▲</span></div>
+          <div class="tech-modal-grid">${cols.map(c => renderBigCell(c.ids[1])).join('')}</div>
+          <div class="aog-tech-arrow-row text-sm"><span>▲</span><span>▲</span><span>▲</span></div>
+          <div class="tech-modal-grid">${cols.map(c => renderBigCell(c.ids[2])).join('')}</div>
+          <div class="aog-tech-arrow-row text-sm"><span>▲</span><span>▲</span><span>▲</span></div>
+          <div class="tech-modal-grid">${cols.map(c => renderBigCell(c.ids[3])).join('')}</div>
+        ` : `
+          <div class="tech-modal-grid">${cols.map(c => renderBigCell(c.ids[0])).join('')}</div>
+          <div class="aog-tech-diag-row text-sm"><span>↑ ↖</span><span>↗ ↑ ↖</span><span>↗ ↑</span></div>
+          <div class="tech-modal-grid">${cols.map(c => renderBigCell(c.ids[1])).join('')}</div>
+          <div class="aog-tech-arrow-row text-sm"><span>▲</span><span>▲</span><span>▲</span></div>
+          <div class="tech-modal-grid">${cols.map(c => renderBigCell(c.ids[2])).join('')}</div>
+        `}
+        ${isLearner ? '' : `<h4 class="text-cyan-200 font-bold">已入盟派系的專屬科技（每項須另花 1 AP 與研發資源）</h4><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${TECHS.filter(t=>t.factionId&&p.alliance.includes(t.factionId)).map(t=>renderBigCell(t.id)).join('')||'<p class="text-sm text-slate-300">目前聯盟沒有專屬科技。</p>'}</div>`}
       </div>
     </div>
   `;
@@ -1804,6 +1830,13 @@ function openOfficialChoices() {
     };
     const next = confirmations[state.phase];
     if (state.phase==='production' && p.hand.length) actions.push({label:'🃏 查看手牌（行動階段可招募）',run:()=>openFactionGalleryModal('all',p.seat,{onBack:openOfficialChoices,backLabel:'返回生產階段'})});
+    if (state.phase==='production' && state.soloScenario?.id==='interstellar_merchant' && state.soloScenario.merchantHarvestDoneRound !== state.round) {
+      const ownedCnt = state.systems.flatMap(s => s.planets).filter(pl => pl.owner === 0).length;
+      if (ownedCnt > 0 && p.credits >= ownedCnt * 2) {
+        actions.push({label:`💰 商會生產：付 ${ownedCnt * 2} 金幣再領全部 ${ownedCnt} 顆星球資源`, run:()=>executeAndRefresh({type:'solo_merchant_harvest',playerIdx:0})});
+      }
+    }
+
     if (state.phase==='war_conquer') {
       for (const t of getConquerableTargets(state,p.seat)) actions.push({label:`佔領 ${t.sysCode} ${PLANET_TYPES[t.planetType].name}（付 1 戰艦）`,run:()=>executeAndRefresh({type:'war_conquer',playerIdx:p.seat,sysIdx:t.sysIdx,planetIdx:t.planetIdx})});
       actions.push({label:'放棄佔領，確認戰爭結果',primary:true,run:()=>executeAndRefresh({type:'war_skip',playerIdx:p.seat})});
@@ -1928,6 +1961,19 @@ function renderApp() {
         renderApp();
       },
       onSeatDiff: (idx, diff) => { setupConfig.seats[idx].difficulty = diff; },
+      onStartSoloScenario: (scenarioId) => {
+        if (!cloudReady()) return;
+        uiState.mulliganSelection = [];
+        playTone('confirm');
+        state = createSoloScenarioState(scenarioId, setupConfig.seats[0]?.name || '指揮官一號');
+        warmMatchArt(state);
+        uiState.inspectedSeat = 0;
+        startProductionPhase(state);
+        saveState(state);
+        renderApp();
+        window.scrollTo({top:0,behavior:'auto'});
+        showToast(`🎯 單人劇本「${state.soloScenario.name}」開始！`);
+      },
       onStart: () => {
         if(!cloudReady())return;
         uiState.mulliganSelection = [];
@@ -1984,7 +2030,23 @@ function renderApp() {
       state = null;
       renderApp();
     },
+    onSoloAction: (act) => {
+      executeAndRefresh({ type: `solo_${act}`, playerIdx: 0 });
+    },
+    onSoloTrade: (tradeIdx) => {
+      executeAndRefresh({ type: 'solo_special_trade', playerIdx: 0, tradeIdx });
+    },
     onRematch: () => {
+      if (state?.soloScenario) {
+        const scId = state.soloScenario.id;
+        playTone('confirm');
+        state = createSoloScenarioState(scId, setupConfig.seats[0]?.name || '指揮官一號');
+        startProductionPhase(state);
+        saveState(state);
+        renderApp();
+        window.scrollTo({top:0,behavior:'auto'});
+        return;
+      }
       uiState.mulliganSelection = [];
       clearAITimer();
       state = createMatchState(setupConfig);
@@ -1997,6 +2059,7 @@ function renderApp() {
   });
 
 
+  if (isSoloDecisionPending()) openOfficialChoices();
   syncCompassHeight();
   renderHandoffOverlay(handoffEl, state, () => {
     if (!state) return;
@@ -2097,9 +2160,12 @@ function init() {
   });
 
   renderApp();
+  if (state?.pendingChoice && ['swarm_die_mod', 'zephrion_colonize', 'outlaw_lose_planet', 'swarm_clear_pick'].includes(state.pendingChoice.type)) {
+    openOfficialChoices();
+  }
   scheduleAIIfNeeded();
   warmHomeArt();
-  void import('../../shared/cloud-panel.mjs?v=2').then(({createCloudPanel})=>{
+  void import('../../shared/cloud-panel.mjs?v=v3-1').then(({createCloudPanel})=>{
     cloudPanel=createCloudPanel({game:'age-of-galaxy',title:'銀河開拓史',saveKey:'age_of_galaxy_official_save_v2',historyKey:'astral_frontier_history_v1',historyLimit:30,
       validateCheckpoint:raw=>{try{const p=JSON.parse(raw);return p.version===1&&Array.isArray(p.players)&&p.players.length>=2&&Array.isArray(p.systems)&&Array.isArray(p.activeContracts);}catch{return false;}},
       isHome:()=>!state,onBlocked:clearAITimer,onChange:type=>{

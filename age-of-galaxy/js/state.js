@@ -7,7 +7,7 @@ import {
   SYSTEM_TEMPLATES,
   TRADE_CONTRACTS,
   ANOMALY_POOL,
-} from './data.js?v=v2-14';
+} from './data.js?v=v3-1';
 
 export const SAVE_KEY = 'age_of_galaxy_official_save_v2';
 export const PREFS_KEY = 'astral_frontier_prefs_v1';
@@ -217,7 +217,7 @@ export function loadState() {
       return null;
     }
     const validContractIds = new Set(TRADE_CONTRACTS.map(c => c.id));
-    if (!Array.isArray(parsed.activeContracts) || parsed.activeContracts.some(cid => !validContractIds.has(cid))) {
+    if (!parsed.soloScenario && (!Array.isArray(parsed.activeContracts) || parsed.activeContracts.some(cid => !validContractIds.has(cid)))) {
       return null;
     }
     return parsed;
