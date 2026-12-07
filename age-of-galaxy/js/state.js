@@ -7,7 +7,7 @@ import {
   SYSTEM_TEMPLATES,
   TRADE_CONTRACTS,
   ANOMALY_POOL,
-} from './data.js?v=v2-13';
+} from './data.js?v=v2-14';
 
 export const SAVE_KEY = 'age_of_galaxy_official_save_v2';
 export const PREFS_KEY = 'astral_frontier_prefs_v1';
@@ -27,9 +27,9 @@ export function defaultSetupConfig() {
     seatCount: 2,
     seats: [
       { name: '指揮官一號', type: 'human', difficulty: 'standard' },
-      { name: '星環 AI-2', type: 'ai', difficulty: 'standard' },
+      { name: '星環 AI-2', type: 'ai', difficulty: 'expert' },
       { name: '星環 AI-3', type: 'ai', difficulty: 'expert' },
-      { name: '星環 AI-4', type: 'ai', difficulty: 'easy' },
+      { name: '星環 AI-4', type: 'ai', difficulty: 'expert' },
     ],
   };
 }

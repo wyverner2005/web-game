@@ -1,4 +1,4 @@
-import { OFFICIAL_FACTIONS, UNIQUE_TECHS } from './official.js?v=v2-13';
+import { OFFICIAL_FACTIONS, UNIQUE_TECHS } from './official.js?v=v2-14';
 // Original game data and procedural SVG artwork for 《星環開拓紀》 (Astral Frontier)
 
 export const SEAT_COLORS = [
@@ -11,7 +11,7 @@ export const SEAT_COLORS = [
 export const AI_DIFFICULTIES = {
   easy: { id: 'easy', name: '新手', desc: '傾向直覺擴張，較少針對對手卡位' },
   standard: { id: 'standard', name: '標準', desc: '均衡發展產能、科技與星球據點，會留意高分目標' },
-  expert: { id: 'expert', name: '專家', desc: '精密計算終局分數與陣營協同，積極搶奪對手目標星系' },
+  expert: { id: 'expert', name: '困難', desc: '精密計算終局分數與陣營協同，積極搶奪對手目標星系' },
 };
 
 export const RESOURCE_META = {

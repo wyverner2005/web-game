@@ -1,4 +1,4 @@
-import { renderCompactFactionAbilitiesHtml } from './compact-abilities.js?v=v2-13';
+import { renderCompactFactionAbilitiesHtml } from './compact-abilities.js?v=v2-14';
 import {
   SEAT_COLORS,
   AI_DIFFICULTIES,
@@ -22,7 +22,7 @@ import {
   renderOfficialFactionCardHtml,
   COVER_HERO_PATH,
   ideologyImgHtml,
-} from './data.js?v=v2-13';
+} from './data.js?v=v2-14';
 import {
   getFactionById,
   getTechById,
@@ -45,7 +45,7 @@ import {
   getWarRanking,
   getConquerableTargets,
   isProtected,
-} from './rules.js?v=v2-13';
+} from './rules.js?v=v2-14';
 
 function esc(str) {
   return String(str ?? '')
@@ -282,7 +282,7 @@ export function renderAllianceAbilitiesOverviewHtml(state, viewerIdx, scope = 'a
 }
 
 export function renderWarProtectionOverviewHtml(state, viewerIdx) {
-  const rules='<div class="rounded-lg bg-slate-950/75 border border-slate-700 p-2 mb-2"><strong class="text-cyan-200">重要概念 · 保護星球（第一版）</strong><p>手邊戰艦數 ≥ 自己的「據點＋星港」總數時，這些星球全部受保護。未達此數量時，星港須有「行星護盾」才受保護；派系或專屬科技提供的保護另計。戰艦已佔領的星球不會再被佔領。</p><p class="text-amber-200">⚠ 未受保護仍須符合霸主、航程及支付戰艦等佔領條件。</p></div>';
+  const rules='<details data-war-protection-rules class="rounded-lg bg-slate-950/75 border border-slate-700 p-2 mb-2"><summary class="text-cyan-200 cursor-pointer">重要概念 · 保護星球（第一版） ▾</summary><p>手邊戰艦數 ≥ 自己的「據點＋星港」總數時，這些星球全部受保護。未達此數量時，星港須有「行星護盾」才受保護；派系或專屬科技提供的保護另計。戰艦已佔領的星球不會再被佔領。</p><p class="text-amber-200">⚠ 未受保護仍須符合霸主、航程及支付戰艦等佔領條件。</p></details>';
   return rules+state.players.map(player=>{
     const planets=state.systems.filter(sys=>sys.revealed).flatMap(sys=>sys.planets.map((pl,pi)=>({sys,pl,pi}))).filter(({pl})=>(pl.conqueredBy??pl.owner)===player.seat);
     const exposed=planets.filter(({pl})=>!isProtected(state,pl)).length;
@@ -307,8 +307,8 @@ export function getEnemyActivityRows(state,viewerIdx) {
   </div>`).join('');
   return [
     {label:'對手資源',html:publicResources},
-    {label:'本紀元敵方動態',html:state.log.filter(l=>l.round===state.round&&others.some(p=>p.name===l.actor)).slice(0,12).map(l=>`<p class="mb-2"><strong>${esc(l.actor)}</strong>：${annotateIconsHtml(l.text)}</p>`).join('')||'本紀元尚無敵方行動。'},
     {label:'戰力預覽',html:getWarRanking(state).map((p,i)=>`<p class="mb-1">#${i+1} ${esc(p.name)} · ${iconImgHtml('fleet',15,'艦隊')} ${p.fleet} · ${iconImgHtml('power',15,'軍力')} ${p.power}</p>`).join('')+renderWarProtectionOverviewHtml(state,viewerIdx)},
+    {label:'本紀元敵方動態',html:state.log.filter(l=>l.round===state.round&&others.some(p=>p.name===l.actor)).slice(0,12).map(l=>`<p class="mb-2"><strong>${esc(l.actor)}</strong>：${annotateIconsHtml(l.text)}</p>`).join('')||'本紀元尚無敵方行動。'},
     {label:'對手已公開的角色與科技',html:publicPlayers},
     {label:'已招募角色能力',html:renderAllianceAbilitiesOverviewHtml(state,viewerIdx,'opponents')},
     {label:'敵我星球控制',html:renderPlanetControlOverviewHtml(state,viewerIdx)}
@@ -998,7 +998,7 @@ export function renderGameBoard(container, state, uiState, handlers) {
           </span>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
-          <button type="button" data-inspect-resource="prestige" class="vp-total-badge cursor-pointer" title="點此放大檢視 0–19 聲望軌圖板">
+          <button type="button" data-inspect-resource="prestige" class="vp-total-badge cursor-pointer" title="查看即時戰績與聲望軌">
             ${iconImgHtml("prestige", 15, "聲望")} <span>聲望</span> <strong class="tabular-nums text-sm">${viewerP.prestige}</strong>
           </button>
           <button type="button" data-inspect-resource="ap" class="px-2 py-1 rounded-lg bg-amber-400/20 border border-amber-400/60 text-xs font-black text-amber-200 cursor-pointer">
@@ -1030,7 +1030,7 @@ export function renderGameBoard(container, state, uiState, handlers) {
             </span>
           </div>
           <div class="flex items-center gap-1.5 mb-2">
-            <button type="button" data-inspect-resource="prestige" class="vp-total-badge flex-1 justify-center cursor-pointer active:scale-95 transition" title="點此放大檢視 0–19 聲望軌圖板">
+            <button type="button" data-inspect-resource="prestige" class="vp-total-badge flex-1 justify-center cursor-pointer active:scale-95 transition" title="查看即時戰績與聲望軌">
               ${iconImgHtml("prestige", 15, "聲望")} <span>聲望</span> <strong class="tabular-nums text-sm">${viewerP.prestige}</strong>
             </button>
             <button type="button" data-inspect-resource="ap" class="px-2.5 py-1 rounded-lg bg-amber-400/20 border border-amber-400/60 text-xs font-black text-amber-200 shrink-0 cursor-pointer hover:border-amber-300">
@@ -1046,7 +1046,7 @@ export function renderGameBoard(container, state, uiState, handlers) {
             <button type="button" data-dock-open="opponents" class="hud-dock-btn">👥 敵方動態</button>
             <button type="button" data-dock-open="trade" class="hud-dock-btn">🤝 貿易合約</button>
             <button type="button" data-dock-open="congress" class="hud-dock-btn">🏛️ 議會提名</button>
-            <button type="button" data-dock-open="scores" class="hud-dock-btn">📊 即時戰績</button>
+            <button type="button" data-dock-open="abilities" class="hud-dock-btn">🃏 使用能力</button>
             <button type="button" data-dock-open="log" class="hud-dock-btn">📜 遊玩紀錄</button>
           </div>
           <div id="action-compass" class="action-compass-entry mt-2" aria-label="${getPhaseLabel(state)}固定入口">
@@ -1111,14 +1111,14 @@ export function renderGameBoard(container, state, uiState, handlers) {
         <!-- Mobile-only Collapsible Player Panel (Factions / Tech / Standings) -->
         <details id="section-mobile-tabs" class="compact-only panel rounded-xl p-2.5" ${uiState.mobilePanelOpen ? 'open' : ''}>
           <summary class="cursor-pointer list-none flex items-center justify-between gap-2">
-            <span class="text-xs font-extrabold text-amber-300">🃏 角色卡（手牌 ${viewerP.hand.length}）／⬡ 科技樹（${viewerP.techs.length}/${9 + TECHS.filter(t => t.factionId && viewerP.alliance.includes(t.factionId)).length}）／戰績</span>
+            <span class="text-xs font-extrabold text-amber-300">🃏 角色卡（手牌 ${viewerP.hand.length}）／⬡ 科技樹（${viewerP.techs.length}/${9 + TECHS.filter(t => t.factionId && viewerP.alliance.includes(t.factionId)).length}）</span>
             <span class="text-xs text-slate-300">展開／收合 ▾</span>
           </summary>
           <div class="mt-2.5">
             <div class="flex gap-1.5 mb-3">
               <button type="button" data-mobile-tab="factions" class="flex-1 py-1.5 rounded-lg text-xs font-extrabold ${mTab === 'factions' ? 'btn-primary' : 'btn-secondary'}">陣營（${viewerP.alliance.length}/3）</button>
               <button type="button" data-mobile-tab="tech" class="flex-1 py-1.5 rounded-lg text-xs font-extrabold ${mTab === 'tech' ? 'btn-primary' : 'btn-secondary'}">科技（${viewerP.techs.length}/${9 + TECHS.filter(t => t.factionId && viewerP.alliance.includes(t.factionId)).length}）</button>
-              <button type="button" data-mobile-tab="scores" class="flex-1 py-1.5 rounded-lg text-xs font-extrabold ${mTab === 'scores' ? 'btn-primary' : 'btn-secondary'}">即時戰績</button>
+              <button type="button" data-dock-open="abilities" class="flex-1 btn-secondary py-1.5 rounded-lg text-xs font-extrabold">🃏 使用能力</button>
             </div>
             ${mTab === 'factions'
               ? `<h3 class="text-xs font-black text-cyan-200 mb-2">我方已招募角色能力</h3>${renderAllianceAbilitiesOverviewHtml(state, viewerIdx, 'self')}${renderPlayerFactionsBlock(state, viewerP, showViewerPrivateHand, isActiveHuman)}`
@@ -1142,7 +1142,7 @@ export function renderGameBoard(container, state, uiState, handlers) {
       <aside class="wide-only col-sticky flex flex-col gap-2">
         <section class="panel rounded-xl p-2.5 flex flex-col gap-2">
           <div class="flex items-center justify-between gap-1">
-            <button type="button" data-inspect-resource="prestige" class="inline-flex items-center gap-1 text-xs font-extrabold text-purple-300 bg-transparent border-0 p-0 cursor-pointer" title="點此放大檢視官方 0–19 聲望軌">
+            <button type="button" data-inspect-resource="prestige" class="inline-flex items-center gap-1 text-xs font-extrabold text-purple-300 bg-transparent border-0 p-0 cursor-pointer" title="查看即時戰績與聲望軌">
               ${iconImgHtml('prestige', 14, '聲望')} 聲望軌
             </button>
             <div class="flex items-center gap-0.5 text-[10px] font-bold">
@@ -1175,13 +1175,7 @@ export function renderGameBoard(container, state, uiState, handlers) {
           <button type="button" data-open-war-modal class="btn-secondary w-full rounded-lg px-3 py-2 text-xs">⚔️ 戰爭規則與戰力詳解</button>
         </details>
 
-        <details open class="panel rounded-xl p-2.5">
-          <summary class="cursor-pointer list-none flex items-center justify-between">
-            <span class="text-xs font-extrabold text-amber-300">▾ 即時戰績摘要</span>
-            <span class="text-[10px] text-slate-400">展開／收合</span>
-          </summary>
-          <div class="mt-2">${renderLiveStandingsTable(state)}</div>
-        </details>
+        <button type="button" data-dock-open="abilities" class="btn-secondary rounded-xl px-3 py-2 text-xs font-black">🃏 使用能力</button>
 
         <details class="panel rounded-xl p-2.5">
           <summary class="cursor-pointer list-none flex items-center justify-between">

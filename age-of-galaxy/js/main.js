@@ -1,4 +1,4 @@
-import { renderCompactFactionAbilitiesHtml, renderCompactFactionSummaryHtml, compactTechCostNoteHtml } from './compact-abilities.js?v=v2-13';
+import { renderCompactFactionAbilitiesHtml, renderCompactFactionSummaryHtml, compactTechCostNoteHtml } from './compact-abilities.js?v=v2-14';
 import { createArtWarmer } from './art-warmup.js?v=1';
 import {
   AI_DIFFICULTIES,
@@ -19,7 +19,7 @@ import {
   iconImgHtml,
   ideologyImgHtml,
   annotateIconsHtml,
-} from './data.js?v=v2-13';
+} from './data.js?v=v2-14';
 import {
   setCloudStorage,
   defaultSetupConfig,
@@ -32,7 +32,7 @@ import {
   loadMatchHistory,
   recordMatchHistory,
   clearMatchHistory,
-} from './state.js?v=v2-13';
+} from './state.js?v=v2-14';
 import {
   getFactionById,
   getActionVariants,
@@ -54,8 +54,8 @@ import {
   checkNominate,
   getWarRanking,
   getConquerableTargets,
-} from './rules.js?v=v2-13';
-import { chooseAIAction } from './ai.js?v=v2-13';
+} from './rules.js?v=v2-14';
+import { chooseAIAction } from './ai.js?v=v2-14';
 import { playTone, setSoundEnabled, toggleMusic, isMusicEnabled, onMusicStateChange } from './audio.js?v=epic-music-1';
 import {
   renderSetupScreen,
@@ -77,7 +77,7 @@ import {
   renderLogList,
   renderResourcePills,
   renderLiveStandingsTable,
-} from './ui.js?v=v2-13';
+} from './ui.js?v=v2-14';
 
 const warmArt = createArtWarmer(Image);
 const artByFaction = new Map(FACTIONS.map(faction => [faction.id, faction.art]));
@@ -441,7 +441,7 @@ function openResourceDetailModal(resKey) {
     rows.unshift({ label: '官方 0–12 金幣／產能軌（對照實體個人圖板）', html: track0to12Html });
     rows.push({ label: '整備階段運作', text: '每紀元開始時，依目前「產能」數值領取等量「金幣」（每輪領完後產能下降 1 格，最低 0）。' });
   } else if (resKey === 'prestige') {
-    rows.unshift({ label: '官方 0–19 聲望軌（對照實體公共圖板）', html: prestigeBoardHtml });
+    rows.unshift({ label: '即時戰績', html: renderLiveStandingsTable(state) }, { label: '官方 0–19 聲望軌（對照實體公共圖板）', html: prestigeBoardHtml });
     rows.push(
       { label: '勝利點數：基本計分', text: '每 1 聲望＝1 勝利點數；每個殖民據點＝1 分；每個已發展星港＝2 分；每件文物＝1 分。已佔領標記本身不計基本星球分，高階科技也不直接計基本分。' },
       { label: '主流意識形態：額外計分', html: `<div class="space-y-2">${Object.values(IDEOLOGIES).map(ideo => `<div class="flex items-start gap-2">${ideologyImgHtml(ideo.id, 22)}<span><strong>${ideo.name}</strong>：${ideo.scoringText}${['diplomacy','explore'].includes(ideo.id) ? '（向下取整）' : ''}</span></div>`).join('')}</div>` },
@@ -1480,14 +1480,10 @@ function handleDockOpen(kind) {
     jumpToSectionWithFx(kind === 'actions' ? 'nine-action-board' : 'section-trade-board');
     return;
   }
-  if (kind === 'scores') {
-    renderDetailModal(document.getElementById('detail-modal'), {
-      title: '即時戰績',
-      subtitle: '與大螢幕相同的公開盤面估分',
-      rows: [{ label: '所有玩家', html: renderLiveStandingsTable(state) }],
-      actions: [],
-      onClose: closeModals,
-    });
+  if (kind === 'scores') { openResourceDetailModal('prestige'); return; }
+  if (kind === 'abilities') {
+    if (!showPrivate) { showToast('交接期間無法查看私人手牌。'); return; }
+    openFactionGalleryModal(isActiveHuman ? 'all' : 'hand', viewerIdx, { onBack: closeModals, backLabel: '返回盤面' });
     return;
   }
   if (kind === 'mycards') {
@@ -1895,7 +1891,7 @@ function renderApp() {
         if (code === '1v1') {
           setupConfig.seatCount = 2;
           setupConfig.seats[0] = { name: '指揮官一號', type: 'human', difficulty: 'standard' };
-          setupConfig.seats[1] = { name: '星環 AI-2', type: 'ai', difficulty: 'standard' };
+          setupConfig.seats[1] = { name: '星環 AI-2', type: 'ai', difficulty: 'expert' };
         } else if (code === '2h') {
           setupConfig.seatCount = 2;
           setupConfig.seats[0] = { name: '指揮官一號', type: 'human', difficulty: 'standard' };
@@ -1903,14 +1899,14 @@ function renderApp() {
         } else if (code === '1v3') {
           setupConfig.seatCount = 4;
           setupConfig.seats[0] = { name: '指揮官一號', type: 'human', difficulty: 'standard' };
-          setupConfig.seats[1] = { name: '獵戶 AI-2', type: 'ai', difficulty: 'easy' };
-          setupConfig.seats[2] = { name: '天琴 AI-3', type: 'ai', difficulty: 'standard' };
+          setupConfig.seats[1] = { name: '獵戶 AI-2', type: 'ai', difficulty: 'expert' };
+          setupConfig.seats[2] = { name: '天琴 AI-3', type: 'ai', difficulty: 'expert' };
           setupConfig.seats[3] = { name: '天龍 AI-4', type: 'ai', difficulty: 'expert' };
         } else if (code === '2v2') {
           setupConfig.seatCount = 4;
           setupConfig.seats[0] = { name: '指揮官一號', type: 'human', difficulty: 'standard' };
           setupConfig.seats[1] = { name: '指揮官二號', type: 'human', difficulty: 'standard' };
-          setupConfig.seats[2] = { name: '天琴 AI-3', type: 'ai', difficulty: 'standard' };
+          setupConfig.seats[2] = { name: '天琴 AI-3', type: 'ai', difficulty: 'expert' };
           setupConfig.seats[3] = { name: '天龍 AI-4', type: 'ai', difficulty: 'expert' };
         } else if (code === '4h') {
           setupConfig.seatCount = 4;

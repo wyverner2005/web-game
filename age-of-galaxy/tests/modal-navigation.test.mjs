@@ -279,7 +279,7 @@ assert(overview.includes('水穹護盾')&&overview.includes('能量護盾'));
 assert(overview.includes('已研發')&&overview.includes('未研發'));
 assert(!overview.includes('離子砲'),'hidden enemy hand must not contribute abilities');
 run("handleDockOpen('mycards')");assert(modal.innerHTML.includes('我方已招募角色能力'));assert(modal.innerHTML.includes('水穹護盾'));assert(!modal.innerHTML.includes('能量護盾'));
-const rows=run('getEnemyActivityRows(state,0)');assert.deepEqual(Array.from(rows.slice(0,5),r=>r.label),['對手資源','本紀元敵方動態','戰力預覽','對手已公開的角色與科技','已招募角色能力']);assert(!rows[4].html.includes('水穹護盾'));assert(rows[4].html.includes('能量護盾'));
+const rows=run('getEnemyActivityRows(state,0)');assert.deepEqual(Array.from(rows.slice(0,5),r=>r.label),['對手資源','戰力預覽','本紀元敵方動態','對手已公開的角色與科技','已招募角色能力']);assert(!rows[4].html.includes('水穹護盾'));assert(rows[4].html.includes('能量護盾'));
 run("handleDockOpen('opponents')");assert(modal.innerHTML.includes('已招募角色能力'));assert(!modal.innerHTML.includes('水穹護盾'));
 const overviewCard=modal.querySelectorAll('[data-inspect-faction]').find(n=>n.dataset.inspectFaction==='alliance:1:psykrio');overviewCard.click();assert(modal.innerHTML.includes('能量護盾'));modal.querySelector('#btn-back-detail-modal').click();assert(modal.innerHTML.includes('已招募角色能力'));
 run('renderGameBoard(board,state,uiState,handlers)');assert(board.innerHTML.includes('我方已招募角色能力'));assert(board.innerHTML.includes('水穹護盾'));
@@ -311,3 +311,20 @@ modal.querySelectorAll('[data-war-planet]')[0].click();assert(modal.innerHTML.in
 scope.match.players[0].fleet=2;protection=run('renderWarProtectionOverviewHtml(state,0)');assert(protection.includes('已保護 2 顆'));assert(!protection.includes('未保護 2 顆'));
 run("handleDockOpen('opponents')");assert.equal(modal.querySelectorAll('[data-war-planet]').length,3);modal.querySelectorAll('[data-war-planet]')[0].click();modal.querySelector('#btn-back-detail-modal').click();assert(modal.innerHTML.includes('敵方動態'));
 console.log('PASS: war protection counts, first-edition shield rules, hidden information, retirement limits and planet detail return');
+
+// HUD shortcuts share the score modal and preserve the private-hand boundary.
+setMatch();scope.match.phase='action';scope.match.players[0].hand=['legarchaea','human'];
+run("handleDockOpen('abilities')");
+assert.equal(modal.querySelectorAll('[data-gallery-faction]').length,2);
+assert(modal.innerHTML.includes('水生作物'));
+run("openResourceDetailModal('prestige')");
+assert(modal.innerHTML.includes('即時戰績')&&modal.innerHTML.includes('官方聲望軌'));
+assert(modal.innerHTML.includes('<table'));
+const beforePrivate=modal.innerHTML;scope.match.pendingHandoffPlayerIdx=1;
+run("handleDockOpen('abilities')");assert.equal(modal.innerHTML,beforePrivate,'handoff must not expose abilities or hand');
+const defaultAi=defaultSetupConfig().seats.filter(p=>p.type==='ai');
+assert(defaultAi.length&&defaultAi.every(p=>p.difficulty==='expert'));
+const protectionHtml=run('renderWarProtectionOverviewHtml(state,0)');
+const ruleTag=protectionHtml.match(/<details[^>]*data-war-protection-rules[^>]*>/)?.[0];
+assert(ruleTag&&!/\bopen\b/.test(ruleTag),'protection explanation starts collapsed');
+console.log('PASS: prestige includes live standings, ability shortcut/private boundary, collapsed protection rules and hard AI defaults');

@@ -1,4 +1,4 @@
-import { TECHS, PLANET_TYPES, RESOURCE_META, iconImgHtml, planetSvg, formatBundleHtml } from './data.js?v=v2-13';
+import { TECHS, PLANET_TYPES, RESOURCE_META, iconImgHtml, planetSvg, formatBundleHtml } from './data.js?v=v2-14';
 
 // Display summaries only. Full card text and all rule calculations remain in the official data.
 export const COMPACT_ABILITIES = {
