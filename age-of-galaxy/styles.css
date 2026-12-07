@@ -2502,36 +2502,154 @@ body.layout-wide.in-match { overflow-y:visible; }
   }
 }
 
-@media (max-width: 520px) {
+@media (max-width: 640px) {
+  body:not(.in-match) .app-container {
+    padding: 0.3rem 0.5rem 0.35rem;
+  }
+  .setup-shell {
+    padding: 0.1rem 0 0.25rem;
+    gap: 0.52rem;
+  }
+  .setup-hero {
+    border-radius: 0.85rem;
+  }
   .setup-hero img {
-    height: 146px;
-    max-height: 146px;
+    height: 108px;
+    max-height: 108px;
+  }
+  .setup-hero-overlay {
+    padding: 0.62rem 0.85rem;
+  }
+  .setup-hero-eyebrow {
+    font-size: 0.56rem;
+    letter-spacing: 0.16em;
+  }
+  .setup-hero-title {
+    margin-top: 0.12rem;
+    font-size: 1.15rem;
+  }
+  .setup-hero-sub {
+    margin-top: 0.12rem;
+    font-size: 0.69rem;
+  }
+  .setup-card {
+    border-radius: 0.85rem;
   }
   .setup-card:not(.setup-solo-collapse) {
-    padding: 0.95rem 1rem;
+    padding: 0.72rem 0.82rem;
   }
-  .setup-solo-summary,
-  .setup-solo-item {
-    padding-left: 1rem;
-    padding-right: 1rem;
+  .setup-resume {
+    padding: 0.58rem 0.78rem;
+    gap: 0.55rem;
+  }
+  .setup-resume-meta {
+    font-size: 0.75rem;
+  }
+  .setup-btn-sm {
+    padding: 0.34rem 0.72rem;
+    font-size: 0.74rem;
+  }
+  .setup-ghost-btn {
+    padding: 0.32rem 0.58rem;
+    font-size: 0.72rem;
+  }
+  .setup-card-head {
+    margin-bottom: 0.55rem;
+  }
+  .setup-section-title {
+    font-size: 0.88rem;
+  }
+  .setup-seg-btn {
+    padding: 0.25rem 0.58rem;
+    font-size: 0.72rem;
   }
   .setup-seat-row {
+    gap: 0.4rem;
+    padding: 0.42rem 0.55rem;
+  }
+  .setup-seat-identity {
+    gap: 0.4rem;
+  }
+  .setup-seat-input {
+    padding: 0.22rem 0.32rem;
+    font-size: 0.82rem;
+  }
+  .setup-seat-controls {
+    gap: 0.32rem;
+  }
+  .setup-type-btn {
+    padding: 0.24rem 0.46rem;
+    font-size: 0.7rem;
+  }
+  .setup-diff-select {
+    width: 4.1rem;
+    padding: 0.2rem 0.25rem;
+  }
+  .setup-seat-tag {
+    width: 4.1rem;
+    font-size: 0.68rem;
+  }
+  .setup-cta-wrap {
+    margin-top: 0.6rem;
+  }
+  .setup-start-btn {
+    padding: 0.62rem 1rem;
+    font-size: 0.9rem;
+    border-radius: 0.68rem;
+  }
+  .setup-utility-bar {
+    margin-top: 0.52rem;
+    padding-top: 0.46rem;
+    gap: 0.2rem 0.38rem;
+  }
+  .setup-link-btn {
+    font-size: 0.72rem;
+    padding: 0.1rem 0.18rem;
+  }
+  .setup-solo-summary {
+    padding: 0.68rem 0.82rem;
+    gap: 0.55rem;
+  }
+  .setup-solo-subtitle {
+    margin-top: 0.14rem;
+    font-size: 0.69rem;
+  }
+  .setup-solo-item {
+    padding: 0.65rem 0.82rem;
+  }
+  .setup-cloud-slot .game-cloud-panel {
+    border-radius: 0.85rem;
+    padding: 0.62rem 0.82rem;
+    font-size: 0.72rem;
+    line-height: 1.4;
+  }
+  .setup-cloud-slot .game-cloud-panel h3 {
+    font-size: 0.78rem;
+    margin-bottom: 0.16rem;
+  }
+  .setup-cloud-slot .game-cloud-panel p {
+    margin: 0.12rem 0;
+  }
+  .setup-cloud-slot .game-cloud-panel button {
+    padding: 0.28rem 0.58rem;
+    font-size: 0.7rem;
+    margin: 0.25rem 0.3rem 0 0;
+  }
+  .app-footer {
+    padding: 0.18rem 0.5rem max(0.32rem, env(safe-area-inset-bottom));
+    font-size: 0.68rem;
+  }
+}
+
+@media (max-width: 350px) {
+  .setup-seat-row {
     flex-wrap: wrap;
-    gap: 0.45rem;
-    padding: 0.6rem 0.65rem;
   }
   .setup-seat-identity {
     flex: 1 1 100%;
   }
   .setup-seat-controls {
     width: 100%;
-    justify-content: flex-end;
-  }
-  .setup-resume {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .setup-resume-actions {
     justify-content: flex-end;
   }
 }
