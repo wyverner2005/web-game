@@ -435,5 +435,7 @@ import('https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js').then(async 
 document.querySelectorAll('#font-size-ctrl button[data-fs]').forEach(function(b){b.addEventListener('click',function(){setTimeout(function(){window.gwentSyncPush();},50);});});
 })();
 </script>
+<button type="button" id="gwent-home-btn" title="回首頁" style="position:fixed;top:10px;left:10px;z-index:9999;background:rgba(20,16,12,.85);border:1px solid #6b5a3e;border-radius:999px;color:#e8dcc0;font-size:15px;padding:6px 12px;cursor:pointer;opacity:.85">🏠 首頁</button>
+<script>document.getElementById('gwent-home-btn').addEventListener('click',function(){location.href=location.pathname;});</script>
 </body>
 </html>
