@@ -208,431 +208,431 @@ window.GWENT_DATA = (function () {
     0: {
       id: 0, nameZh: "神秘精靈", nameEn: "Mysterious Elf", deck: "neutral", type: "unit",
       row: "close", strength: 0, hero: true, abilities: ["spy"],
-      img: "assets/cards/neutral_mysterious_elf.webp",
+      img: "assets/cards/thumb/neutral_mysterious_elf.webp",
       noteZh: "0 戰力英雄間諜，送給對手完全不加分卻能白抽 2 張牌，且無法被對手誘餌回收。"
     },
     1: {
       id: 1, nameZh: "誘餌", nameEn: "Decoy", deck: "special", type: "special",
       row: "special", strength: 0, hero: false, abilities: ["decoy"],
-      img: "assets/cards/special_decoy.webp",
+      img: "assets/cards/thumb/special_decoy.webp",
       noteZh: "可收回對手打過來的間諜、重複利用醫護或灼燒單位，也能在對手即將讓局時拖回合。"
     },
     2: {
       id: 2, nameZh: "刺骨冰霜", nameEn: "Biting Frost", deck: "weather", type: "weather",
       row: "weather", strength: 0, hero: false, abilities: ["frost"], weatherType: "frost",
-      img: "assets/cards/weather_frost.webp"
+      img: "assets/cards/thumb/weather_frost.webp"
     },
     3: {
       id: 3, nameZh: "希里", nameEn: "Cirilla Fiona Elen Riannon", deck: "neutral", type: "unit",
       row: "close", strength: 15, hero: true, abilities: ["muster"], musterTarget: "roach",
-      img: "assets/cards/neutral_ciri.webp",
+      img: "assets/cards/thumb/neutral_ciri.webp",
       noteZh: "15 戰力強力英雄；若牌庫或手牌中有「蘿蔔」，會一併集結上場。"
     },
     4: {
       id: 4, nameZh: "晴空萬里", nameEn: "Clear Weather", deck: "weather", type: "weather",
       row: "weather", strength: 0, hero: false, abilities: ["clear"], weatherType: "clear",
-      img: "assets/cards/weather_clear.webp"
+      img: "assets/cards/thumb/weather_clear.webp"
     },
     5: {
       id: 5, nameZh: "指揮號角", nameEn: "Commander's Horn", deck: "special", type: "special",
       row: "special", strength: 0, hero: false, abilities: ["horn"],
-      img: "assets/cards/special_horn.webp"
+      img: "assets/cards/thumb/special_horn.webp"
     },
     6: {
       id: 6, nameZh: "丹德里恩", nameEn: "Dandelion", deck: "neutral", type: "unit",
       row: "close", strength: 2, hero: false, abilities: ["unit_horn"],
-      img: "assets/cards/neutral_dandelion.webp"
+      img: "assets/cards/thumb/neutral_dandelion.webp"
     },
     8: {
       id: 8, nameZh: "利維亞的傑洛特", nameEn: "Geralt of Rivia", deck: "neutral", type: "unit",
       row: "close", strength: 15, hero: true, abilities: ["muster"], musterTarget: "roach",
-      img: "assets/cards/neutral_geralt.webp",
+      img: "assets/cards/thumb/neutral_geralt.webp",
       noteZh: "15 戰力強力英雄；若牌庫或手牌中有「蘿蔔」，會一併集結上場。"
     },
     9: {
       id: 9, nameZh: "蔽日濃霧", nameEn: "Impenetrable Fog", deck: "weather", type: "weather",
       row: "weather", strength: 0, hero: false, abilities: ["fog"], weatherType: "fog",
-      img: "assets/cards/weather_fog.webp"
+      img: "assets/cards/thumb/weather_fog.webp"
     },
     10: {
       id: 10, nameZh: "灼燒", nameEn: "Scorch", deck: "special", type: "special",
       row: "special", strength: 0, hero: false, abilities: ["scorch"],
-      img: "assets/cards/special_scorch.webp",
+      img: "assets/cards/thumb/special_scorch.webp",
       noteZh: "注意：會同時計算我方單位！若我方非英雄單位是全場最高，也會一併被燒毀。"
     },
     11: {
       id: 11, nameZh: "傾盆大雨", nameEn: "Torrential Rain", deck: "weather", type: "weather",
       row: "weather", strength: 0, hero: false, abilities: ["rain"], weatherType: "rain",
-      img: "assets/cards/weather_rain.webp"
+      img: "assets/cards/thumb/weather_rain.webp"
     },
     12: {
       id: 12, nameZh: "特莉絲・梅莉葛德", nameEn: "Triss Merigold", deck: "neutral", type: "unit",
       row: "close", strength: 7, hero: true, abilities: [],
-      img: "assets/cards/neutral_triss.webp"
+      img: "assets/cards/thumb/neutral_triss.webp"
     },
     14: {
       id: 14, nameZh: "維倫特瑞坦梅斯", nameEn: "Villentretenmerth", deck: "neutral", type: "unit",
       row: "close", strength: 7, hero: false, abilities: ["scorch_c"],
-      img: "assets/cards/neutral_villen.webp"
+      img: "assets/cards/thumb/neutral_villen.webp"
     },
     15: {
       id: 15, nameZh: "溫格堡的葉奈法", nameEn: "Yennefer of Vengerberg", deck: "neutral", type: "unit",
       row: "ranged", strength: 7, hero: true, abilities: ["medic"],
-      img: "assets/cards/neutral_yennefer.webp"
+      img: "assets/cards/thumb/neutral_yennefer.webp"
     },
     17: {
       id: 17, nameZh: "歐吉爾德・伊佛瑞克", nameEn: "Olgierd von Everec", deck: "neutral", type: "unit",
       row: "agile", strength: 6, hero: false, abilities: ["morale"],
-      img: "assets/cards/neutral_olgierd.webp"
+      img: "assets/cards/thumb/neutral_olgierd.webp"
     },
     18: {
       id: 18, nameZh: "剛特・歐迪姆", nameEn: "Gaunter O'Dimm", deck: "neutral", type: "unit",
       row: "siege", strength: 2, hero: false, abilities: ["muster"], musterTarget: "gaunter_darkness",
-      img: "assets/cards/neutral_gaunter_odimm.webp",
+      img: "assets/cards/thumb/neutral_gaunter_odimm.webp",
       noteZh: "打出時召喚牌庫與手牌中所有「剛特・歐迪姆：黑暗」至遠程列。"
     },
     19: {
       id: 19, nameZh: "剛特・歐迪姆：黑暗", nameEn: "Gaunter O'Dimm - Darkness", deck: "neutral", type: "unit",
       row: "ranged", strength: 4, hero: false, abilities: ["muster"], musterTag: "gaunter_darkness", musterTarget: "gaunter_darkness",
-      img: "assets/cards/neutral_gaunter_odimm_darkness.webp",
+      img: "assets/cards/thumb/neutral_gaunter_odimm_darkness.webp",
       noteZh: "打出時召喚牌庫與手牌中其他所有「剛特・歐迪姆：黑暗」（不會反召本體）。"
     },
     20: {
       id: 20, nameZh: "乳牛", nameEn: "Cow", deck: "neutral", type: "unit",
       row: "ranged", strength: 0, hero: false, abilities: ["avenger"],
-      img: "assets/cards/neutral_cow.webp"
+      img: "assets/cards/thumb/neutral_cow.webp"
     },
     21: {
       id: 21, nameZh: "牛魔王護衛隊", nameEn: "Bovine Defense Force", deck: "neutral", type: "unit",
       row: "close", strength: 8, hero: false, abilities: [], isToken: true,
-      img: "assets/cards/neutral_chort.webp",
+      img: "assets/cards/thumb/neutral_chort.webp",
       noteZh: "由「乳牛」復仇者能力召喚的 8 戰力衍生物；離開戰場時會直接消散，不會進入墓地或被誘餌回收。"
     },
     24: {
       id: 24, nameZh: "弗爾泰斯特・攻城大師", nameEn: "Foltest - The Siegemaster", deck: "realms", type: "leader",
       row: "leader", strength: 0, hero: false, abilities: ["foltest_siegemaster"],
-      img: "assets/cards/realms_foltest_copper.webp"
+      img: "assets/cards/thumb/realms_foltest_copper.webp"
     },
     27: {
       id: 27, nameZh: "弩砲", nameEn: "Ballista", deck: "realms", type: "unit",
       row: "siege", strength: 6, hero: false, abilities: [],
-      img: "assets/cards/realms_ballista.webp"
+      img: "assets/cards/thumb/realms_ballista.webp"
     },
     28: {
       id: 28, nameZh: "藍衣鐵衛突擊隊", nameEn: "Blue Stripes Commando", deck: "realms", type: "unit",
       row: "close", strength: 4, hero: false, abilities: ["bond"], bondGroup: "blue_stripes",
-      img: "assets/cards/realms_blue_stripes.webp"
+      img: "assets/cards/thumb/realms_blue_stripes.webp"
     },
     29: {
       id: 29, nameZh: "投石車", nameEn: "Catapult", deck: "realms", type: "unit",
       row: "siege", strength: 8, hero: false, abilities: ["bond"], bondGroup: "catapult",
-      img: "assets/cards/realms_catapult_1.webp"
+      img: "assets/cards/thumb/realms_catapult_1.webp"
     },
     30: {
       id: 30, nameZh: "克林弗德獵龍人", nameEn: "Crinfrid Reavers Dragon Hunter", deck: "realms", type: "unit",
       row: "ranged", strength: 5, hero: false, abilities: ["bond"], bondGroup: "crinfrid",
-      img: "assets/cards/realms_crinfrid.webp"
+      img: "assets/cards/thumb/realms_crinfrid.webp"
     },
     32: {
       id: 32, nameZh: "褐旗軍醫官", nameEn: "Dun Banner Medic", deck: "realms", type: "unit",
       row: "siege", strength: 5, hero: false, abilities: ["medic"],
-      img: "assets/cards/realms_banner_nurse.webp"
+      img: "assets/cards/thumb/realms_banner_nurse.webp"
     },
     33: {
       id: 33, nameZh: "伊斯特拉德・蒂森", nameEn: "Esterad Thyssen", deck: "realms", type: "unit",
       row: "close", strength: 10, hero: true, abilities: [],
-      img: "assets/cards/realms_esterad.webp"
+      img: "assets/cards/thumb/realms_esterad.webp"
     },
     34: {
       id: 34, nameZh: "約翰・納塔利斯", nameEn: "John Natalis", deck: "realms", type: "unit",
       row: "close", strength: 10, hero: true, abilities: [],
-      img: "assets/cards/realms_natalis.webp"
+      img: "assets/cards/thumb/realms_natalis.webp"
     },
     39: {
       id: 39, nameZh: "菲麗芭・艾哈特", nameEn: "Philippa Eilhart", deck: "realms", type: "unit",
       row: "ranged", strength: 10, hero: true, abilities: [],
-      img: "assets/cards/realms_philippa.webp"
+      img: "assets/cards/thumb/realms_philippa.webp"
     },
     41: {
       id: 41, nameZh: "史坦尼斯王子", nameEn: "Prince Stennis", deck: "realms", type: "unit",
       row: "close", strength: 5, hero: false, abilities: ["spy"],
-      img: "assets/cards/realms_stennis.webp"
+      img: "assets/cards/thumb/realms_stennis.webp"
     },
     45: {
       id: 45, nameZh: "攻城塔", nameEn: "Siege Tower", deck: "realms", type: "unit",
       row: "siege", strength: 6, hero: false, abilities: [],
-      img: "assets/cards/realms_siege_tower.webp"
+      img: "assets/cards/thumb/realms_siege_tower.webp"
     },
     47: {
       id: 47, nameZh: "西吉斯蒙德・迪科斯徹", nameEn: "Sigismund Dijkstra", deck: "realms", type: "unit",
       row: "close", strength: 4, hero: false, abilities: ["spy"],
-      img: "assets/cards/realms_dijkstra.webp"
+      img: "assets/cards/thumb/realms_dijkstra.webp"
     },
     49: {
       id: 49, nameZh: "薩勒", nameEn: "Thaler", deck: "realms", type: "unit",
       row: "siege", strength: 1, hero: false, abilities: ["spy"],
-      img: "assets/cards/realms_thaler.webp"
+      img: "assets/cards/thumb/realms_thaler.webp"
     },
     51: {
       id: 51, nameZh: "弗農・羅契", nameEn: "Vernon Roche", deck: "realms", type: "unit",
       row: "close", strength: 10, hero: true, abilities: [],
-      img: "assets/cards/realms_vernon.webp"
+      img: "assets/cards/thumb/realms_vernon.webp"
     },
     54: {
       id: 54, nameZh: "巨型投石機", nameEn: "Trebuchet", deck: "realms", type: "unit",
       row: "siege", strength: 6, hero: false, abilities: [],
-      img: "assets/cards/realms_trebuchet.webp"
+      img: "assets/cards/thumb/realms_trebuchet.webp"
     },
     55: {
       id: 55, nameZh: "巨型投石機", nameEn: "Trebuchet", deck: "realms", type: "unit",
       row: "siege", strength: 6, hero: false, abilities: [],
-      img: "assets/cards/realms_trebuchet_1.webp"
+      img: "assets/cards/thumb/realms_trebuchet_1.webp"
     },
     59: {
       id: 59, nameZh: "恩希爾・無情者", nameEn: "Emhyr var Emreis - The Relentless", deck: "nilfgaard", type: "leader",
       row: "leader", strength: 0, hero: false, abilities: ["emhyr_relentless"],
-      img: "assets/cards/nilfgaard_emhyr_gold.webp"
+      img: "assets/cards/thumb/nilfgaard_emhyr_gold.webp"
     },
     63: {
       id: 63, nameZh: "黑步兵弓箭手", nameEn: "Black Infantry Archer", deck: "nilfgaard", type: "unit",
       row: "ranged", strength: 10, hero: false, abilities: [],
-      img: "assets/cards/nilfgaard_black_archer.webp"
+      img: "assets/cards/thumb/nilfgaard_black_archer.webp"
     },
     64: {
       id: 64, nameZh: "黑步兵弓箭手", nameEn: "Black Infantry Archer", deck: "nilfgaard", type: "unit",
       row: "ranged", strength: 10, hero: false, abilities: [],
-      img: "assets/cards/nilfgaard_black_archer_1.webp"
+      img: "assets/cards/thumb/nilfgaard_black_archer_1.webp"
     },
     67: {
       id: 67, nameZh: "艾托利亞輔助弓手", nameEn: "Etolian Auxiliary Archers", deck: "nilfgaard", type: "unit",
       row: "ranged", strength: 1, hero: false, abilities: ["medic"],
-      img: "assets/cards/nilfgaard_archer_support.webp"
+      img: "assets/cards/thumb/nilfgaard_archer_support.webp"
     },
     68: {
       id: 68, nameZh: "艾托利亞輔助弓手", nameEn: "Etolian Auxiliary Archers", deck: "nilfgaard", type: "unit",
       row: "ranged", strength: 1, hero: false, abilities: ["medic"],
-      img: "assets/cards/nilfgaard_archer_support_1.webp"
+      img: "assets/cards/thumb/nilfgaard_archer_support_1.webp"
     },
     70: {
       id: 70, nameZh: "重型瑟瑞卡尼亞火蠍弩", nameEn: "Heavy Zerrikanian Fire Scorpion", deck: "nilfgaard", type: "unit",
       row: "siege", strength: 10, hero: false, abilities: [],
-      img: "assets/cards/nilfgaard_heavy_zerri.webp"
+      img: "assets/cards/thumb/nilfgaard_heavy_zerri.webp"
     },
     71: {
       id: 71, nameZh: "帝國旅衛隊", nameEn: "Impera Brigade Guard", deck: "nilfgaard", type: "unit",
       row: "close", strength: 3, hero: false, abilities: ["bond"], bondGroup: "impera_brigade",
-      img: "assets/cards/nilfgaard_imperal_brigade.webp"
+      img: "assets/cards/thumb/nilfgaard_imperal_brigade.webp"
     },
     73: {
       id: 73, nameZh: "門諾・寇赫倫", nameEn: "Menno Coehoorn", deck: "nilfgaard", type: "unit",
       row: "close", strength: 10, hero: true, abilities: ["medic"],
-      img: "assets/cards/nilfgaard_menno.webp"
+      img: "assets/cards/thumb/nilfgaard_menno.webp"
     },
     75: {
       id: 75, nameZh: "莫爾凡・符里斯", nameEn: "Morvran Voorhis", deck: "nilfgaard", type: "unit",
       row: "siege", strength: 10, hero: true, abilities: [],
-      img: "assets/cards/nilfgaard_moorvran.webp"
+      img: "assets/cards/thumb/nilfgaard_moorvran.webp"
     },
     81: {
       id: 81, nameZh: "希拉德・費茲－奧斯特倫", nameEn: "Shilard Fitz-Oesterlen", deck: "nilfgaard", type: "unit",
       row: "close", strength: 7, hero: false, abilities: ["spy"],
-      img: "assets/cards/nilfgaard_shilard.webp"
+      img: "assets/cards/thumb/nilfgaard_shilard.webp"
     },
     83: {
       id: 83, nameZh: "攻城技師", nameEn: "Siege Technician", deck: "nilfgaard", type: "unit",
       row: "siege", strength: 0, hero: false, abilities: ["medic"],
-      img: "assets/cards/nilfgaard_siege_support.webp"
+      img: "assets/cards/thumb/nilfgaard_siege_support.webp"
     },
     84: {
       id: 84, nameZh: "史蒂芬・史凱倫", nameEn: "Stefan Skellen", deck: "nilfgaard", type: "unit",
       row: "close", strength: 9, hero: false, abilities: ["spy"],
-      img: "assets/cards/nilfgaard_stefan.webp"
+      img: "assets/cards/thumb/nilfgaard_stefan.webp"
     },
     88: {
       id: 88, nameZh: "瓦提爾・德・李道克斯", nameEn: "Vattier de Rideaux", deck: "nilfgaard", type: "unit",
       row: "close", strength: 4, hero: false, abilities: ["spy"],
-      img: "assets/cards/nilfgaard_vattier.webp"
+      img: "assets/cards/thumb/nilfgaard_vattier.webp"
     },
     90: {
       id: 90, nameZh: "年輕特使", nameEn: "Young Emissary", deck: "nilfgaard", type: "unit",
       row: "close", strength: 5, hero: false, abilities: ["bond"], bondGroup: "young_emissary",
-      img: "assets/cards/nilfgaard_young_emissary.webp"
+      img: "assets/cards/thumb/nilfgaard_young_emissary.webp"
     },
     91: {
       id: 91, nameZh: "年輕特使", nameEn: "Young Emissary", deck: "nilfgaard", type: "unit",
       row: "close", strength: 5, hero: false, abilities: ["bond"], bondGroup: "young_emissary",
-      img: "assets/cards/nilfgaard_young_emissary_1.webp"
+      img: "assets/cards/thumb/nilfgaard_young_emissary_1.webp"
     },
     93: {
       id: 93, nameZh: "艾瑞汀・狂獵指揮官", nameEn: "Eredin - Commander of the Red Riders", deck: "monsters", type: "leader",
       row: "leader", strength: 0, hero: false, abilities: ["eredin_commander"],
-      img: "assets/cards/monsters_eredin_silver.webp"
+      img: "assets/cards/thumb/monsters_eredin_silver.webp"
     },
     98: {
       id: 98, nameZh: "蟹蜘蛛", nameEn: "Arachas", deck: "monsters", type: "unit",
       row: "close", strength: 4, hero: false, abilities: ["muster"], musterTag: "arachas", musterTarget: "arachas",
-      img: "assets/cards/monsters_arachas.webp"
+      img: "assets/cards/thumb/monsters_arachas.webp"
     },
     99: {
       id: 99, nameZh: "蟹蜘蛛", nameEn: "Arachas", deck: "monsters", type: "unit",
       row: "close", strength: 4, hero: false, abilities: ["muster"], musterTag: "arachas", musterTarget: "arachas",
-      img: "assets/cards/monsters_arachas_1.webp"
+      img: "assets/cards/thumb/monsters_arachas_1.webp"
     },
     100: {
       id: 100, nameZh: "蟹蜘蛛", nameEn: "Arachas", deck: "monsters", type: "unit",
       row: "close", strength: 4, hero: false, abilities: ["muster"], musterTag: "arachas", musterTarget: "arachas",
-      img: "assets/cards/monsters_arachas_2.webp"
+      img: "assets/cards/thumb/monsters_arachas_2.webp"
     },
     101: {
       id: 101, nameZh: "蟹蜘蛛巨獸", nameEn: "Arachas - Behemoth", deck: "monsters", type: "unit",
       row: "siege", strength: 6, hero: false, abilities: ["muster"], musterTarget: "arachas",
-      img: "assets/cards/monsters_arachas_behemoth.webp",
+      img: "assets/cards/thumb/monsters_arachas_behemoth.webp",
       noteZh: "打出時召喚牌庫與手牌中所有「蟹蜘蛛」至近戰列。"
     },
     102: {
       id: 102, nameZh: "屍嬰", nameEn: "Botchling", deck: "monsters", type: "unit",
       row: "close", strength: 4, hero: false, abilities: [],
-      img: "assets/cards/monsters_poroniec.webp"
+      img: "assets/cards/thumb/monsters_poroniec.webp"
     },
     105: {
       id: 105, nameZh: "老巫嫗：煮婆", nameEn: "Crone - Brewess", deck: "monsters", type: "unit",
       row: "close", strength: 6, hero: false, abilities: ["muster"], musterTag: "crone", musterTarget: "crone",
-      img: "assets/cards/monsters_witch_velen.webp"
+      img: "assets/cards/thumb/monsters_witch_velen.webp"
     },
     106: {
       id: 106, nameZh: "老巫嫗：織婆", nameEn: "Crone - Weavess", deck: "monsters", type: "unit",
       row: "close", strength: 6, hero: false, abilities: ["muster"], musterTag: "crone", musterTarget: "crone",
-      img: "assets/cards/monsters_witch_velen_1.webp"
+      img: "assets/cards/thumb/monsters_witch_velen_1.webp"
     },
     107: {
       id: 107, nameZh: "老巫嫗：呢喃婆", nameEn: "Crone - Whispess", deck: "monsters", type: "unit",
       row: "close", strength: 6, hero: false, abilities: ["muster"], musterTag: "crone", musterTarget: "crone",
-      img: "assets/cards/monsters_witch_velen_2.webp"
+      img: "assets/cards/thumb/monsters_witch_velen_2.webp"
     },
     124: {
       id: 124, nameZh: "伊勒瑞斯", nameEn: "Imlerith", deck: "monsters", type: "unit",
       row: "close", strength: 10, hero: true, abilities: [],
-      img: "assets/cards/monsters_imlerith.webp"
+      img: "assets/cards/thumb/monsters_imlerith.webp"
     },
     125: {
       id: 125, nameZh: "巨章魚怪", nameEn: "Kayran", deck: "monsters", type: "unit",
       row: "agile", strength: 8, hero: true, abilities: ["morale"],
-      img: "assets/cards/monsters_kayran.webp"
+      img: "assets/cards/thumb/monsters_kayran.webp"
     },
     127: {
       id: 127, nameZh: "孽鬼", nameEn: "Nekker", deck: "monsters", type: "unit",
       row: "close", strength: 2, hero: false, abilities: ["muster"], musterTag: "nekker", musterTarget: "nekker",
-      img: "assets/cards/monsters_nekker.webp"
+      img: "assets/cards/thumb/monsters_nekker.webp"
     },
     128: {
       id: 128, nameZh: "孽鬼", nameEn: "Nekker", deck: "monsters", type: "unit",
       row: "close", strength: 2, hero: false, abilities: ["muster"], musterTag: "nekker", musterTarget: "nekker",
-      img: "assets/cards/monsters_nekker_1.webp"
+      img: "assets/cards/thumb/monsters_nekker_1.webp"
     },
     129: {
       id: 129, nameZh: "孽鬼", nameEn: "Nekker", deck: "monsters", type: "unit",
       row: "close", strength: 2, hero: false, abilities: ["muster"], musterTag: "nekker", musterTarget: "nekker",
-      img: "assets/cards/monsters_nekker_2.webp"
+      img: "assets/cards/thumb/monsters_nekker_2.webp"
     },
     131: {
       id: 131, nameZh: "吸血鬼：布魯克薩", nameEn: "Vampire - Bruxa", deck: "monsters", type: "unit",
       row: "close", strength: 4, hero: false, abilities: ["muster"], musterTag: "vampire", musterTarget: "vampire",
-      img: "assets/cards/monsters_bruxa.webp"
+      img: "assets/cards/thumb/monsters_bruxa.webp"
     },
     132: {
       id: 132, nameZh: "吸血鬼：血魔", nameEn: "Vampire - Ekimmara", deck: "monsters", type: "unit",
       row: "close", strength: 4, hero: false, abilities: ["muster"], musterTag: "vampire", musterTarget: "vampire",
-      img: "assets/cards/monsters_ekkima.webp"
+      img: "assets/cards/thumb/monsters_ekkima.webp"
     },
     133: {
       id: 133, nameZh: "吸血鬼：蝠翼魔", nameEn: "Vampire - Fleder", deck: "monsters", type: "unit",
       row: "close", strength: 4, hero: false, abilities: ["muster"], musterTag: "vampire", musterTarget: "vampire",
-      img: "assets/cards/monsters_fleder.webp"
+      img: "assets/cards/thumb/monsters_fleder.webp"
     },
     134: {
       id: 134, nameZh: "吸血鬼：加爾凱因", nameEn: "Vampire - Garkain", deck: "monsters", type: "unit",
       row: "close", strength: 4, hero: false, abilities: ["muster"], musterTag: "vampire", musterTarget: "vampire",
-      img: "assets/cards/monsters_garkain.webp"
+      img: "assets/cards/thumb/monsters_garkain.webp"
     },
     135: {
       id: 135, nameZh: "吸血鬼：卡塔坎", nameEn: "Vampire - Katakan", deck: "monsters", type: "unit",
       row: "close", strength: 5, hero: false, abilities: ["muster"], musterTag: "vampire", musterTarget: "vampire",
-      img: "assets/cards/monsters_katakan.webp"
+      img: "assets/cards/thumb/monsters_katakan.webp"
     },
     138: {
       id: 138, nameZh: "巨蟾王子", nameEn: "Toad", deck: "monsters", type: "unit",
       row: "ranged", strength: 7, hero: false, abilities: ["scorch_r"],
-      img: "assets/cards/monsters_toad.webp"
+      img: "assets/cards/thumb/monsters_toad.webp"
     },
     143: {
       id: 143, nameZh: "法蘭西絲卡・艾恩・希迪的希望", nameEn: "Francesca Findabair - Hope of the Aen Seidhe", deck: "scoiatael", type: "leader",
       row: "leader", strength: 0, hero: false, abilities: ["francesca_hope"],
-      img: "assets/cards/scoiatael_francesca_hope_of_the_aen_seidhe.webp"
+      img: "assets/cards/thumb/scoiatael_francesca_hope_of_the_aen_seidhe.webp"
     },
     148: {
       id: 148, nameZh: "多爾・布雷坦納斥候", nameEn: "Dol Blathanna Scout", deck: "scoiatael", type: "unit",
       row: "agile", strength: 6, hero: false, abilities: [],
-      img: "assets/cards/scoiatael_dol_infantry.webp"
+      img: "assets/cards/thumb/scoiatael_dol_infantry.webp"
     },
     149: {
       id: 149, nameZh: "多爾・布雷坦納斥候", nameEn: "Dol Blathanna Scout", deck: "scoiatael", type: "unit",
       row: "agile", strength: 6, hero: false, abilities: [],
-      img: "assets/cards/scoiatael_dol_infantry_1.webp"
+      img: "assets/cards/thumb/scoiatael_dol_infantry_1.webp"
     },
     150: {
       id: 150, nameZh: "多爾・布雷坦納斥候", nameEn: "Dol Blathanna Scout", deck: "scoiatael", type: "unit",
       row: "agile", strength: 6, hero: false, abilities: [],
-      img: "assets/cards/scoiatael_dol_infantry_2.webp"
+      img: "assets/cards/thumb/scoiatael_dol_infantry_2.webp"
     },
     158: {
       id: 158, nameZh: "菲拉凡德雷", nameEn: "Filavandrel aen Fidhail", deck: "scoiatael", type: "unit",
       row: "agile", strength: 6, hero: false, abilities: [],
-      img: "assets/cards/scoiatael_filavandrel.webp"
+      img: "assets/cards/thumb/scoiatael_filavandrel.webp"
     },
     159: {
       id: 159, nameZh: "哈維卡治療師", nameEn: "Havekar Healer", deck: "scoiatael", type: "unit",
       row: "ranged", strength: 0, hero: false, abilities: ["medic"],
-      img: "assets/cards/scoiatael_havekar_nurse.webp"
+      img: "assets/cards/thumb/scoiatael_havekar_nurse.webp"
     },
     160: {
       id: 160, nameZh: "哈維卡治療師", nameEn: "Havekar Healer", deck: "scoiatael", type: "unit",
       row: "ranged", strength: 0, hero: false, abilities: ["medic"],
-      img: "assets/cards/scoiatael_havekar_nurse_1.webp"
+      img: "assets/cards/thumb/scoiatael_havekar_nurse_1.webp"
     },
     162: {
       id: 162, nameZh: "哈維卡走私者", nameEn: "Havekar Smuggler", deck: "scoiatael", type: "unit",
       row: "close", strength: 5, hero: false, abilities: ["muster"], musterTag: "havekar_smuggler", musterTarget: "havekar_smuggler",
-      img: "assets/cards/scoiatael_havekar_support.webp"
+      img: "assets/cards/thumb/scoiatael_havekar_support.webp"
     },
     163: {
       id: 163, nameZh: "哈維卡走私者", nameEn: "Havekar Smuggler", deck: "scoiatael", type: "unit",
       row: "close", strength: 5, hero: false, abilities: ["muster"], musterTag: "havekar_smuggler", musterTarget: "havekar_smuggler",
-      img: "assets/cards/scoiatael_havekar_support_1.webp"
+      img: "assets/cards/thumb/scoiatael_havekar_support_1.webp"
     },
     164: {
       id: 164, nameZh: "哈維卡走私者", nameEn: "Havekar Smuggler", deck: "scoiatael", type: "unit",
       row: "close", strength: 5, hero: false, abilities: ["muster"], musterTag: "havekar_smuggler", musterTarget: "havekar_smuggler",
-      img: "assets/cards/scoiatael_havekar_support_2.webp"
+      img: "assets/cards/thumb/scoiatael_havekar_support_2.webp"
     },
     167: {
       id: 167, nameZh: "伊森格林", nameEn: "Isengrim Faoiltiarna", deck: "scoiatael", type: "unit",
       row: "close", strength: 10, hero: true, abilities: ["morale"],
-      img: "assets/cards/scoiatael_isengrim.webp"
+      img: "assets/cards/thumb/scoiatael_isengrim.webp"
     },
     173: {
       id: 173, nameZh: "米爾瓦", nameEn: "Milva", deck: "scoiatael", type: "unit",
       row: "ranged", strength: 10, hero: false, abilities: ["morale"],
-      img: "assets/cards/scoiatael_milva.webp"
+      img: "assets/cards/thumb/scoiatael_milva.webp"
     },
     213: {
       id: 213, nameZh: "席魯", nameEn: "Schirru", deck: "scoiatael", type: "unit",
       row: "siege", strength: 8, hero: false, abilities: ["scorch_s"],
-      img: "assets/cards/scoiatael_schirru.webp"
+      img: "assets/cards/thumb/scoiatael_schirru.webp"
     },
     214: {
       id: 214, nameZh: "蘿蔔", nameEn: "Roach", deck: "neutral", type: "unit",
       row: "close", strength: 3, hero: false, abilities: [], musterTag: "roach",
-      img: "assets/cards/neutral_roach.webp",
+      img: "assets/cards/thumb/neutral_roach.webp",
       noteZh: "當打出「傑洛特」或「希里」時，會自動從牌庫或手牌集結到近戰列。"
     }
   };
@@ -687,6 +687,26 @@ window.GWENT_DATA = (function () {
     }
   };
 
+
+  function getCardThumb(cardDef) {
+    if (!cardDef || !cardDef.img) return "";
+    return cardDef.imgThumb || cardDef.img;
+  }
+
+  function getCardFull(cardDef) {
+    if (!cardDef || !cardDef.img) return "";
+    if (cardDef.imgFull) return cardDef.imgFull;
+    return cardDef.img.replace("assets/cards/thumb/", "assets/cards/full/");
+  }
+
+  Object.keys(CARDS).forEach(function (k) {
+    var c = CARDS[k];
+    if (c && c.img) {
+      c.imgThumb = c.img;
+      c.imgFull = c.img.replace("assets/cards/thumb/", "assets/cards/full/");
+    }
+  });
+
   function getCardDef(cardId) {
     return CARDS[cardId] || null;
   }
@@ -722,6 +742,8 @@ window.GWENT_DATA = (function () {
     PREMADE_DECKS,
     getCardDef,
     getAbilityListForCard,
-    getPrimaryAbilityIcon
+    getPrimaryAbilityIcon,
+    getCardThumb,
+    getCardFull
   };
 })();

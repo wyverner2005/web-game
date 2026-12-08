@@ -4,23 +4,58 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>昆特牌 Gwent — 巫師 3 經典實體版</title>
-  <meta name="description" content="巫師 3 經典昆特牌（Witcher 3 Gwent）純靜態網頁版：四大陣營預組牌組、三段難度 AI、完整原版規則、手機直式優先介面。">
+  <meta name="description" content="巫師 3 經典昆特牌（Witcher 3 Gwent）純靜態網頁版：四大陣營預組牌組、三段難度 AI、完整原版規則、手機一屏鎖定介面。">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet"></noscript>
   <link rel="stylesheet" href="css/style.css">
 <script src="js/assets-data.js"></script></head>
-<body>
+<body data-font-scale="1">
+  <script>
+    (function(){
+      try{
+        var raw=localStorage.getItem('gwent_font_scale');
+        var v=raw==='0.9'?'0.9':(raw==='1.15'||raw==='1.25')?'1.15':'1';
+        document.body.setAttribute('data-font-scale',v);
+      }catch(e){}
+    })();
+  </script>
+
   <div id="app" class="app-root">
+    <!-- ========== TOP UTILITY TOOLBAR (in normal flow, never overlaps) ========== -->
+    <header id="top-toolbar" class="top-toolbar" role="banner">
+      <div class="toolbar-left">
+        <div class="fs-group" id="font-size-ctrl" role="group" aria-label="字體大小">
+          <button type="button" class="tb-btn fs-btn" data-fs="0.9" aria-label="縮小字體">A-</button>
+          <button type="button" class="tb-btn fs-btn" data-fs="1" aria-label="標準字體">A</button>
+          <button type="button" class="tb-btn fs-btn" data-fs="1.15" aria-label="放大字體">A+</button>
+        </div>
+        <button type="button" id="gwent-sync-btn" class="tb-btn tb-sync" title="Firebase 登入同步">
+          <span class="sync-dot" aria-hidden="true"></span>
+          <span id="sync-btn-label">同步</span>
+        </button>
+      </div>
+
+      <div class="toolbar-right">
+        <button type="button" id="btn-open-log" class="tb-btn tb-game-only hidden">紀錄</button>
+        <button type="button" id="btn-open-rules" class="tb-btn">規則</button>
+        <button type="button" id="gwent-home-btn" class="tb-btn tb-home" title="返回首頁">首頁</button>
+      </div>
+    </header>
+
+    <!-- Non-blocking toast for sync / quick status -->
+    <div id="app-toast" class="app-toast hidden" role="status" aria-live="polite"></div>
+
     <!-- ========== SETUP SCREEN ========== -->
     <section id="setup-screen" class="setup-screen">
       <div class="setup-shell">
         <header class="setup-header">
           <div class="setup-emblem-row">
-            <img src="assets/icons/deck_shield_realms.webp" alt="北方領域" class="mini-shield">
-            <img src="assets/icons/deck_shield_nilfgaard.webp" alt="尼弗迦德" class="mini-shield">
-            <img src="assets/icons/deck_shield_scoiatael.webp" alt="松鼠黨" class="mini-shield">
-            <img src="assets/icons/deck_shield_monsters.webp" alt="怪物" class="mini-shield">
+            <img src="assets/icons/deck_shield_realms.webp" alt="北方領域" class="mini-shield" width="32" height="36" decoding="async">
+            <img src="assets/icons/deck_shield_nilfgaard.webp" alt="尼弗迦德" class="mini-shield" width="32" height="36" decoding="async">
+            <img src="assets/icons/deck_shield_scoiatael.webp" alt="松鼠黨" class="mini-shield" width="32" height="36" decoding="async">
+            <img src="assets/icons/deck_shield_monsters.webp" alt="怪物" class="mini-shield" width="32" height="36" decoding="async">
           </div>
           <h1 class="setup-title">昆特牌 GWENT</h1>
           <p class="setup-subtitle">巫師 3 經典規則・單人對戰 AI</p>
@@ -51,36 +86,36 @@
       </div>
     </section>
 
-    <!-- ========== GAME SCREEN ========== -->
+    <!-- ========== GAME SCREEN (100dvh locked on mobile, 2-col on desktop >=980px) ========== -->
     <section id="game-screen" class="game-screen hidden">
       <div class="game-layout">
         <main class="board-column">
-          <!-- Opponent HUD -->
+          <!-- Opponent HUD (44px) -->
           <header id="ai-hud" class="hud-bar hud-ai">
             <div class="hud-identity">
-              <img id="ai-shield" class="hud-shield" src="assets/icons/deck_shield_nilfgaard.webp" alt="">
+              <img id="ai-shield" class="hud-shield" data-src="assets/icons/deck_shield_nilfgaard.webp" alt="" width="26" height="30" loading="lazy" decoding="async">
               <div class="hud-meta">
                 <div class="hud-name-line">
                   <span id="ai-faction-name" class="hud-faction">尼弗迦德帝國</span>
                   <span id="ai-diff-tag" class="diff-badge">普通 AI</span>
-                  <span id="ai-passed-badge" class="passed-pill hidden">已放棄</span>
+                  <span id="ai-passed-badge" class="passed-pill hidden">已讓</span>
                 </div>
                 <div class="hud-counters">
                   <span class="counter-chip" title="剩餘手牌">
-                    <img src="assets/icons/icon_card_count.webp" alt="" class="chip-icon">
+                    <img data-src="assets/icons/icon_card_count.webp" alt="" class="chip-icon" width="12" height="15" loading="lazy" decoding="async">
                     <strong id="ai-hand-count">10</strong>
                   </span>
-                  <span class="counter-chip" title="牌庫剩餘">牌庫 <strong id="ai-deck-count">28</strong></span>
+                  <span class="counter-chip" title="牌庫剩餘">牌<strong id="ai-deck-count">28</strong></span>
                   <button type="button" id="btn-ai-grave" class="counter-btn" title="查看對手墓地">
-                    墓地 <strong id="ai-grave-count">0</strong>
+                    墓<strong id="ai-grave-count">0</strong>
                   </button>
                 </div>
               </div>
             </div>
 
             <div class="hud-right">
-              <button type="button" id="btn-ai-leader" class="leader-mini" title="檢視對手領袖">
-                <img id="ai-leader-img" src="" alt="對手領袖">
+              <button type="button" id="btn-ai-leader" class="leader-mini leader-ai" title="檢視對手領袖">
+                <img id="ai-leader-img" alt="對手領袖" width="180" height="259" loading="lazy" decoding="async">
                 <span id="ai-leader-tag" class="leader-mini-tag">領袖</span>
               </button>
               <div class="gems-and-score">
@@ -95,7 +130,7 @@
             <div class="battle-row" data-side="ai" data-row="siege">
               <div class="row-sidebar">
                 <div class="row-score" id="score-ai-siege">0</div>
-                <img class="row-type-icon" src="assets/icons/card_row_siege.webp" alt="攻城">
+                <img class="row-type-icon" data-src="assets/icons/card_row_siege.webp" alt="攻城" width="18" height="18" loading="lazy" decoding="async">
                 <div class="row-horn-slot" id="horn-ai-siege" title="攻城列號角"></div>
               </div>
               <div class="row-lane" id="lane-ai-siege"></div>
@@ -105,7 +140,7 @@
             <div class="battle-row" data-side="ai" data-row="ranged">
               <div class="row-sidebar">
                 <div class="row-score" id="score-ai-ranged">0</div>
-                <img class="row-type-icon" src="assets/icons/card_row_ranged.webp" alt="遠程">
+                <img class="row-type-icon" data-src="assets/icons/card_row_ranged.webp" alt="遠程" width="18" height="18" loading="lazy" decoding="async">
                 <div class="row-horn-slot" id="horn-ai-ranged" title="遠程列號角"></div>
               </div>
               <div class="row-lane" id="lane-ai-ranged"></div>
@@ -115,7 +150,7 @@
             <div class="battle-row" data-side="ai" data-row="close">
               <div class="row-sidebar">
                 <div class="row-score" id="score-ai-close">0</div>
-                <img class="row-type-icon" src="assets/icons/card_row_close.webp" alt="近戰">
+                <img class="row-type-icon" data-src="assets/icons/card_row_close.webp" alt="近戰" width="18" height="18" loading="lazy" decoding="async">
                 <div class="row-horn-slot" id="horn-ai-close" title="近戰列號角"></div>
               </div>
               <div class="row-lane" id="lane-ai-close"></div>
@@ -123,26 +158,16 @@
             </div>
           </div>
 
-          <!-- Center Weather / Round / Turn Strip -->
+          <!-- Center Weather / Round / Turn Strip (26px) -->
           <div class="center-strip">
             <div id="weather-strip" class="weather-strip" aria-label="進行中天氣"></div>
-
             <div class="turn-center">
               <span id="round-pill" class="round-pill">第 1 局</span>
               <span id="turn-status" class="turn-status">你的回合</span>
             </div>
-
-            <div class="center-tools">
-              <button type="button" id="btn-open-log" class="tool-btn">紀錄</button>
-              <button type="button" id="btn-open-rules" class="tool-btn">規則</button>
-              <button type="button" id="btn-back-setup" class="tool-btn">選單</button>
-            </div>
-          </div>
-
-          <!-- Targeting Guide Banner (shown when picking agile row / horn row / decoy target) -->
-          <div id="target-guide-bar" class="target-guide-bar hidden">
-            <span id="target-guide-text" class="target-guide-text"></span>
-            <button type="button" id="btn-cancel-target" class="btn-cancel-sm">取消</button>
+            <button type="button" id="live-ticker-chip" class="ticker-chip" title="點擊展開戰況紀錄">
+              <span id="live-ticker-text" class="ticker-text">準備開戰…</span>
+            </button>
           </div>
 
           <!-- Player 3 Rows (Close -> Ranged -> Siege) -->
@@ -150,7 +175,7 @@
             <div class="battle-row" data-side="player" data-row="close">
               <div class="row-sidebar">
                 <div class="row-score" id="score-player-close">0</div>
-                <img class="row-type-icon" src="assets/icons/card_row_close.webp" alt="近戰">
+                <img class="row-type-icon" data-src="assets/icons/card_row_close.webp" alt="近戰" width="18" height="18" loading="lazy" decoding="async">
                 <div class="row-horn-slot" id="horn-player-close" title="近戰列號角"></div>
               </div>
               <div class="row-lane" id="lane-player-close"></div>
@@ -160,7 +185,7 @@
             <div class="battle-row" data-side="player" data-row="ranged">
               <div class="row-sidebar">
                 <div class="row-score" id="score-player-ranged">0</div>
-                <img class="row-type-icon" src="assets/icons/card_row_ranged.webp" alt="遠程">
+                <img class="row-type-icon" data-src="assets/icons/card_row_ranged.webp" alt="遠程" width="18" height="18" loading="lazy" decoding="async">
                 <div class="row-horn-slot" id="horn-player-ranged" title="遠程列號角"></div>
               </div>
               <div class="row-lane" id="lane-player-ranged"></div>
@@ -170,7 +195,7 @@
             <div class="battle-row" data-side="player" data-row="siege">
               <div class="row-sidebar">
                 <div class="row-score" id="score-player-siege">0</div>
-                <img class="row-type-icon" src="assets/icons/card_row_siege.webp" alt="攻城">
+                <img class="row-type-icon" data-src="assets/icons/card_row_siege.webp" alt="攻城" width="18" height="18" loading="lazy" decoding="async">
                 <div class="row-horn-slot" id="horn-player-siege" title="攻城列號角"></div>
               </div>
               <div class="row-lane" id="lane-player-siege"></div>
@@ -178,29 +203,23 @@
             </div>
           </div>
 
-          <!-- Latest Log Live Ticker (tap to open full log on mobile) -->
-          <button type="button" id="live-ticker" class="live-ticker" title="點擊展開完整戰況紀錄">
-            <span class="ticker-tag">戰況</span>
-            <span id="live-ticker-text" class="ticker-text">準備開戰…</span>
-          </button>
-
-          <!-- Player HUD & Action Dock -->
+          <!-- Player HUD & Pass Dock (54px; Pass 62x44 thumb zone) -->
           <div id="player-hud" class="hud-bar hud-player">
             <div class="hud-identity">
-              <img id="player-shield" class="hud-shield" src="assets/icons/deck_shield_realms.webp" alt="">
+              <img id="player-shield" class="hud-shield" data-src="assets/icons/deck_shield_realms.webp" alt="" width="28" height="32" loading="lazy" decoding="async">
               <div class="hud-meta">
                 <div class="hud-name-line">
                   <span id="player-faction-name" class="hud-faction">北方領域</span>
-                  <span id="player-passed-badge" class="passed-pill hidden">已放棄</span>
+                  <span id="player-passed-badge" class="passed-pill hidden">已讓</span>
                 </div>
                 <div class="hud-counters">
                   <span class="counter-chip" title="剩餘手牌">
-                    <img src="assets/icons/icon_card_count.webp" alt="" class="chip-icon">
+                    <img data-src="assets/icons/icon_card_count.webp" alt="" class="chip-icon" width="12" height="15" loading="lazy" decoding="async">
                     <strong id="player-hand-count">10</strong>
                   </span>
-                  <span class="counter-chip" title="牌庫剩餘">牌庫 <strong id="player-deck-count">31</strong></span>
+                  <span class="counter-chip" title="牌庫剩餘">牌<strong id="player-deck-count">31</strong></span>
                   <button type="button" id="btn-player-grave" class="counter-btn" title="查看我方墓地">
-                    墓地 <strong id="player-grave-count">0</strong>
+                    墓<strong id="player-grave-count">0</strong>
                   </button>
                 </div>
               </div>
@@ -211,15 +230,18 @@
                 <div id="player-gems" class="gem-pair" aria-label="我方勝局寶石"></div>
                 <div id="player-total-score" class="total-score-orb">0</div>
               </div>
-              <button type="button" id="btn-player-leader" class="leader-mini leader-playable" title="領袖能力">
-                <img id="player-leader-img" src="" alt="我方領袖">
+              <button type="button" id="btn-player-leader" class="leader-mini leader-player leader-playable" title="領袖能力">
+                <img id="player-leader-img" alt="我方領袖" width="180" height="259" loading="lazy" decoding="async">
                 <span id="player-leader-tag" class="leader-mini-tag">領袖</span>
               </button>
               <button type="button" id="btn-pass" class="btn-pass">放棄<br>本局</button>
             </div>
           </div>
 
-          <!-- Selected Hand Card Quick Action Bar -->
+          <!-- Player Hand Tray (128px mobile / 156px centered desktop) -->
+          <div id="player-hand" class="hand-tray" aria-label="你的手牌"></div>
+
+          <!-- Floating Docked Selected Hand Action Bar (zero layout shift!) -->
           <div id="hand-action-bar" class="hand-action-bar hidden">
             <div class="hand-action-info">
               <strong id="sel-card-name"></strong>
@@ -227,16 +249,19 @@
             </div>
             <div class="hand-action-btns">
               <button type="button" id="btn-play-selected" class="btn-play-card">打出此牌</button>
-              <button type="button" id="btn-inspect-selected" class="btn-inspect-card">大圖說明</button>
+              <button type="button" id="btn-inspect-selected" class="btn-inspect-card">大圖</button>
               <button type="button" id="btn-clear-selected" class="btn-icon-close" aria-label="取消選取">✕</button>
             </div>
           </div>
 
-          <!-- Player Hand Tray -->
-          <div id="player-hand" class="hand-tray" aria-label="你的手牌"></div>
+          <!-- Floating Docked Targeting Guide Banner (zero layout shift!) -->
+          <div id="target-guide-bar" class="target-guide-bar hidden">
+            <span id="target-guide-text" class="target-guide-text"></span>
+            <button type="button" id="btn-cancel-target" class="btn-cancel-sm">取消</button>
+          </div>
         </main>
 
-        <!-- Desktop Docked Log Sidebar (hidden on mobile; mobile uses drawer modal) -->
+        <!-- Desktop Docked Log Sidebar (>=980px, 300px wide) -->
         <aside id="desktop-log-panel" class="desktop-log-panel">
           <div class="log-panel-head">
             <h3>戰況與能力紀錄</h3>
@@ -255,7 +280,7 @@
         <div class="modal-head">
           <div>
             <h2 class="modal-title">開局換牌（Mulligan）</h2>
-            <p class="modal-sub">點擊想要換回牌庫重抽的手牌，最多可換 2 張；點擊右上 <strong>?</strong> 可查看大圖與說明。</p>
+            <p class="modal-sub">點擊想換回牌庫重抽的手牌（最多 2 張）；點右上 <strong>?</strong> 可大圖左右滑動檢視。</p>
           </div>
           <span id="mulligan-counter" class="mulligan-badge">剩餘 2 次</span>
         </div>
@@ -292,15 +317,20 @@
       </div>
     </div>
 
-    <!-- Big Card Inspector Modal -->
-    <div id="inspect-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <!-- Big Card Inspector Carousel Modal (Scroll-Snap Swipe + Peek + Desktop Arrows) -->
+    <div id="inspect-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="卡牌大圖檢視">
       <div class="modal-panel modal-inspect">
-        <button type="button" id="btn-close-inspect" class="inspect-close" aria-label="關閉">✕</button>
-        <div class="inspect-card-frame" id="inspect-card-frame">
-          <img id="inspect-img" src="" alt="" class="inspect-art">
-          <div id="inspect-power-badge" class="inspect-power-badge"></div>
-          <img id="inspect-row-icon" src="" alt="" class="inspect-row-icon hidden">
+        <div class="inspect-top-bar">
+          <span id="inspect-counter" class="inspect-counter">1 / 1</span>
+          <button type="button" id="btn-close-inspect" class="inspect-close" aria-label="關閉">✕</button>
         </div>
+
+        <div class="inspect-carousel-wrap">
+          <button type="button" id="inspect-prev" class="inspect-nav-btn prev hidden" aria-label="上一張卡">‹</button>
+          <div id="inspect-track" class="inspect-track" tabindex="0"></div>
+          <button type="button" id="inspect-next" class="inspect-nav-btn next hidden" aria-label="下一張卡">›</button>
+        </div>
+
         <div class="inspect-details">
           <h2 id="inspect-name-zh" class="inspect-name-zh"></h2>
           <p id="inspect-name-en" class="inspect-name-en"></p>
@@ -391,51 +421,7 @@
     </div>
   </div>
 
-  <script src="data/gwent-data.js"></script>
-  <script src="js/engine.js"></script>
-  <script src="js/ai.js"></script>
-  <script src="js/ui.js"></script>
-<div id="font-size-ctrl" style="position:fixed;bottom:10px;right:10px;opacity:.75;transform-origin:bottom right;z-index:9999;display:flex;gap:4px;background:rgba(20,16,12,.85);border:1px solid #6b5a3e;border-radius:999px;padding:4px">
-<button type="button" data-fs="1" style="background:none;border:none;color:#e8dcc0;font-size:13px;padding:4px 8px;cursor:pointer">A-</button>
-<button type="button" data-fs="1.125" style="background:none;border:none;color:#e8dcc0;font-size:15px;padding:4px 8px;cursor:pointer">A</button>
-<button type="button" id="gwent-sync-btn" title="跨裝置同步" style="background:none;border:none;color:#e8dcc0;font-size:14px;padding:4px 8px;cursor:pointer">🔁</button>
-<button type="button" data-fs="1.25" style="background:none;border:none;color:#e8dcc0;font-size:17px;padding:4px 8px;cursor:pointer">A+</button>
-</div>
-<script>
-(function(){var KEY='gwent_font_scale';function apply(v){document.body.style.zoom=v;var c=document.getElementById('font-size-ctrl');if(c)c.style.transform='scale('+(1/parseFloat(v))+')';localStorage.setItem(KEY,v);
-document.querySelectorAll('#font-size-ctrl button').forEach(function(b){b.style.background=(b.dataset.fs==String(v))?'#6b5a3e':'none';b.style.borderRadius='999px';});}
-document.querySelectorAll('#font-size-ctrl button').forEach(function(b){b.addEventListener('click',function(){apply(b.dataset.fs);});});
-apply(localStorage.getItem(KEY)||'1');
-window.gwentSyncPush=function(){};
-import('https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js').then(async function(appMod){
-  var authMod=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js');
-  var fsMod=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js');
-  var app=appMod.initializeApp({
-  "apiKey": "AIzaSyA8_Wk-3NerdBL0s7pYtuAT3pXIe30BHAg",
-  "authDomain": "web-app-885cf.firebaseapp.com",
-  "projectId": "web-app-885cf",
-  "storageBucket": "web-app-885cf.firebasestorage.app",
-  "messagingSenderId": "440715285538",
-  "appId": "1:440715285538:web:ff86f34d3e200c504c267b",
-  "measurementId": "G-ZQ3CD1TYNB"
-},'gwent');
-  var auth=authMod.getAuth(app); var db=fsMod.getFirestore(app); var ref=null;
-  authMod.onAuthStateChanged(auth,function(user){
-    var btn=document.getElementById('gwent-sync-btn');
-    if(user){ref=fsMod.doc(db,'duelAccounts',user.uid,'state','gwent-settings');btn.title='Firebase 已登入：'+(user.email||'');
-      fsMod.onSnapshot(ref,function(snap){var d=snap.data();if(d&&d.fontScale)apply(d.fontScale);},function(e){btn.title='Firebase 同步失敗：'+e.code;});
-    }else{ref=null;btn.title='Firebase 登入同步';}
-  });
-  window.gwentSyncPush=function(){if(ref)fsMod.setDoc(ref,{fontScale:localStorage.getItem(KEY)||'1',updatedAt:fsMod.serverTimestamp()},{merge:true}).catch(function(){});};
-  document.getElementById('gwent-sync-btn').addEventListener('click',function(){
-    if(auth.currentUser){window.gwentSyncPush();alert('Firebase 已登入，設定已同步');}
-    else authMod.signInWithPopup(auth,new authMod.GoogleAuthProvider()).catch(function(e){alert('Firebase 登入失敗：'+e.code);});
-  });
-}).catch(function(){});
-document.querySelectorAll('#font-size-ctrl button[data-fs]').forEach(function(b){b.addEventListener('click',function(){setTimeout(function(){window.gwentSyncPush();},50);});});
-})();
-</script>
-<button type="button" id="gwent-home-btn" title="回首頁" style="position:fixed;top:10px;left:10px;z-index:9999;background:rgba(20,16,12,.85);border:1px solid #6b5a3e;border-radius:999px;color:#e8dcc0;font-size:15px;padding:6px 12px;cursor:pointer;opacity:.85">🏠 首頁</button>
-<script>document.getElementById('gwent-home-btn').addEventListener('click',function(){location.href=location.pathname;});</script>
+  <script defer src="data/gwent-data.js"></script>
+  <script defer src="js/ui.js"></script>
 </body>
 </html>
