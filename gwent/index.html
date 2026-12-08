@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>昆特牌 Gwent — 巫師 3 經典實體版</title>
+  <meta name="description" content="巫師 3 經典昆特牌（Witcher 3 Gwent）純靜態網頁版：四大陣營預組牌組、三段難度 AI、完整原版規則、手機直式優先介面。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+<script src="js/assets-data.js"></script></head>
+<body>
+  <div id="app" class="app-root">
+    <!-- ========== SETUP SCREEN ========== -->
+    <section id="setup-screen" class="setup-screen">
+      <div class="setup-shell">
+        <header class="setup-header">
+          <div class="setup-emblem-row">
+            <img src="assets/icons/deck_shield_realms.webp" alt="北方領域" class="mini-shield">
+            <img src="assets/icons/deck_shield_nilfgaard.webp" alt="尼弗迦德" class="mini-shield">
+            <img src="assets/icons/deck_shield_scoiatael.webp" alt="松鼠黨" class="mini-shield">
+            <img src="assets/icons/deck_shield_monsters.webp" alt="怪物" class="mini-shield">
+          </div>
+          <h1 class="setup-title">昆特牌 GWENT</h1>
+          <p class="setup-subtitle">巫師 3 經典規則・單人對戰 AI</p>
+        </header>
+
+        <div class="setup-section">
+          <div class="setup-section-head">
+            <h2 class="setup-label">1. 選擇你的陣營</h2>
+            <button type="button" id="btn-preview-deck" class="btn-ghost-sm">檢視預組牌表</button>
+          </div>
+          <div id="player-faction-grid" class="faction-grid"></div>
+        </div>
+
+        <div class="setup-section">
+          <h2 class="setup-label">2. 選擇 AI 對手陣營</h2>
+          <div id="ai-faction-pills" class="pill-row"></div>
+        </div>
+
+        <div class="setup-section">
+          <h2 class="setup-label">3. 選擇 AI 難度</h2>
+          <div id="difficulty-pills" class="diff-grid"></div>
+        </div>
+
+        <div class="setup-actions">
+          <button type="button" id="btn-start-match" class="btn-primary-lg">開始對決</button>
+          <button type="button" id="btn-open-rules-setup" class="btn-secondary">昆特牌規則說明</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== GAME SCREEN ========== -->
+    <section id="game-screen" class="game-screen hidden">
+      <div class="game-layout">
+        <main class="board-column">
+          <!-- Opponent HUD -->
+          <header id="ai-hud" class="hud-bar hud-ai">
+            <div class="hud-identity">
+              <img id="ai-shield" class="hud-shield" src="assets/icons/deck_shield_nilfgaard.webp" alt="">
+              <div class="hud-meta">
+                <div class="hud-name-line">
+                  <span id="ai-faction-name" class="hud-faction">尼弗迦德帝國</span>
+                  <span id="ai-diff-tag" class="diff-badge">普通 AI</span>
+                  <span id="ai-passed-badge" class="passed-pill hidden">已放棄</span>
+                </div>
+                <div class="hud-counters">
+                  <span class="counter-chip" title="剩餘手牌">
+                    <img src="assets/icons/icon_card_count.webp" alt="" class="chip-icon">
+                    <strong id="ai-hand-count">10</strong>
+                  </span>
+                  <span class="counter-chip" title="牌庫剩餘">牌庫 <strong id="ai-deck-count">28</strong></span>
+                  <button type="button" id="btn-ai-grave" class="counter-btn" title="查看對手墓地">
+                    墓地 <strong id="ai-grave-count">0</strong>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="hud-right">
+              <button type="button" id="btn-ai-leader" class="leader-mini" title="檢視對手領袖">
+                <img id="ai-leader-img" src="" alt="對手領袖">
+                <span id="ai-leader-tag" class="leader-mini-tag">領袖</span>
+              </button>
+              <div class="gems-and-score">
+                <div id="ai-gems" class="gem-pair" aria-label="對手勝局寶石"></div>
+                <div id="ai-total-score" class="total-score-orb">0</div>
+              </div>
+            </div>
+          </header>
+
+          <!-- Opponent 3 Rows (Siege -> Ranged -> Close) -->
+          <div class="half-board half-ai">
+            <div class="battle-row" data-side="ai" data-row="siege">
+              <div class="row-sidebar">
+                <div class="row-score" id="score-ai-siege">0</div>
+                <img class="row-type-icon" src="assets/icons/card_row_siege.webp" alt="攻城">
+                <div class="row-horn-slot" id="horn-ai-siege" title="攻城列號角"></div>
+              </div>
+              <div class="row-lane" id="lane-ai-siege"></div>
+              <div class="row-weather-overlay hidden" id="weather-ov-ai-siege"></div>
+            </div>
+
+            <div class="battle-row" data-side="ai" data-row="ranged">
+              <div class="row-sidebar">
+                <div class="row-score" id="score-ai-ranged">0</div>
+                <img class="row-type-icon" src="assets/icons/card_row_ranged.webp" alt="遠程">
+                <div class="row-horn-slot" id="horn-ai-ranged" title="遠程列號角"></div>
+              </div>
+              <div class="row-lane" id="lane-ai-ranged"></div>
+              <div class="row-weather-overlay hidden" id="weather-ov-ai-ranged"></div>
+            </div>
+
+            <div class="battle-row" data-side="ai" data-row="close">
+              <div class="row-sidebar">
+                <div class="row-score" id="score-ai-close">0</div>
+                <img class="row-type-icon" src="assets/icons/card_row_close.webp" alt="近戰">
+                <div class="row-horn-slot" id="horn-ai-close" title="近戰列號角"></div>
+              </div>
+              <div class="row-lane" id="lane-ai-close"></div>
+              <div class="row-weather-overlay hidden" id="weather-ov-ai-close"></div>
+            </div>
+          </div>
+
+          <!-- Center Weather / Round / Turn Strip -->
+          <div class="center-strip">
+            <div id="weather-strip" class="weather-strip" aria-label="進行中天氣"></div>
+
+            <div class="turn-center">
+              <span id="round-pill" class="round-pill">第 1 局</span>
+              <span id="turn-status" class="turn-status">你的回合</span>
+            </div>
+
+            <div class="center-tools">
+              <button type="button" id="btn-open-log" class="tool-btn">紀錄</button>
+              <button type="button" id="btn-open-rules" class="tool-btn">規則</button>
+              <button type="button" id="btn-back-setup" class="tool-btn">選單</button>
+            </div>
+          </div>
+
+          <!-- Targeting Guide Banner (shown when picking agile row / horn row / decoy target) -->
+          <div id="target-guide-bar" class="target-guide-bar hidden">
+            <span id="target-guide-text" class="target-guide-text"></span>
+            <button type="button" id="btn-cancel-target" class="btn-cancel-sm">取消</button>
+          </div>
+
+          <!-- Player 3 Rows (Close -> Ranged -> Siege) -->
+          <div class="half-board half-player">
+            <div class="battle-row" data-side="player" data-row="close">
+              <div class="row-sidebar">
+                <div class="row-score" id="score-player-close">0</div>
+                <img class="row-type-icon" src="assets/icons/card_row_close.webp" alt="近戰">
+                <div class="row-horn-slot" id="horn-player-close" title="近戰列號角"></div>
+              </div>
+              <div class="row-lane" id="lane-player-close"></div>
+              <div class="row-weather-overlay hidden" id="weather-ov-player-close"></div>
+            </div>
+
+            <div class="battle-row" data-side="player" data-row="ranged">
+              <div class="row-sidebar">
+                <div class="row-score" id="score-player-ranged">0</div>
+                <img class="row-type-icon" src="assets/icons/card_row_ranged.webp" alt="遠程">
+                <div class="row-horn-slot" id="horn-player-ranged" title="遠程列號角"></div>
+              </div>
+              <div class="row-lane" id="lane-player-ranged"></div>
+              <div class="row-weather-overlay hidden" id="weather-ov-player-ranged"></div>
+            </div>
+
+            <div class="battle-row" data-side="player" data-row="siege">
+              <div class="row-sidebar">
+                <div class="row-score" id="score-player-siege">0</div>
+                <img class="row-type-icon" src="assets/icons/card_row_siege.webp" alt="攻城">
+                <div class="row-horn-slot" id="horn-player-siege" title="攻城列號角"></div>
+              </div>
+              <div class="row-lane" id="lane-player-siege"></div>
+              <div class="row-weather-overlay hidden" id="weather-ov-player-siege"></div>
+            </div>
+          </div>
+
+          <!-- Latest Log Live Ticker (tap to open full log on mobile) -->
+          <button type="button" id="live-ticker" class="live-ticker" title="點擊展開完整戰況紀錄">
+            <span class="ticker-tag">戰況</span>
+            <span id="live-ticker-text" class="ticker-text">準備開戰…</span>
+          </button>
+
+          <!-- Player HUD & Action Dock -->
+          <div id="player-hud" class="hud-bar hud-player">
+            <div class="hud-identity">
+              <img id="player-shield" class="hud-shield" src="assets/icons/deck_shield_realms.webp" alt="">
+              <div class="hud-meta">
+                <div class="hud-name-line">
+                  <span id="player-faction-name" class="hud-faction">北方領域</span>
+                  <span id="player-passed-badge" class="passed-pill hidden">已放棄</span>
+                </div>
+                <div class="hud-counters">
+                  <span class="counter-chip" title="剩餘手牌">
+                    <img src="assets/icons/icon_card_count.webp" alt="" class="chip-icon">
+                    <strong id="player-hand-count">10</strong>
+                  </span>
+                  <span class="counter-chip" title="牌庫剩餘">牌庫 <strong id="player-deck-count">31</strong></span>
+                  <button type="button" id="btn-player-grave" class="counter-btn" title="查看我方墓地">
+                    墓地 <strong id="player-grave-count">0</strong>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="hud-right">
+              <div class="gems-and-score">
+                <div id="player-gems" class="gem-pair" aria-label="我方勝局寶石"></div>
+                <div id="player-total-score" class="total-score-orb">0</div>
+              </div>
+              <button type="button" id="btn-player-leader" class="leader-mini leader-playable" title="領袖能力">
+                <img id="player-leader-img" src="" alt="我方領袖">
+                <span id="player-leader-tag" class="leader-mini-tag">領袖</span>
+              </button>
+              <button type="button" id="btn-pass" class="btn-pass">放棄<br>本局</button>
+            </div>
+          </div>
+
+          <!-- Selected Hand Card Quick Action Bar -->
+          <div id="hand-action-bar" class="hand-action-bar hidden">
+            <div class="hand-action-info">
+              <strong id="sel-card-name"></strong>
+              <span id="sel-card-summary"></span>
+            </div>
+            <div class="hand-action-btns">
+              <button type="button" id="btn-play-selected" class="btn-play-card">打出此牌</button>
+              <button type="button" id="btn-inspect-selected" class="btn-inspect-card">大圖說明</button>
+              <button type="button" id="btn-clear-selected" class="btn-icon-close" aria-label="取消選取">✕</button>
+            </div>
+          </div>
+
+          <!-- Player Hand Tray -->
+          <div id="player-hand" class="hand-tray" aria-label="你的手牌"></div>
+        </main>
+
+        <!-- Desktop Docked Log Sidebar (hidden on mobile; mobile uses drawer modal) -->
+        <aside id="desktop-log-panel" class="desktop-log-panel">
+          <div class="log-panel-head">
+            <h3>戰況與能力紀錄</h3>
+            <span id="desktop-round-info" class="log-round-meta">第 1 局</span>
+          </div>
+          <div id="desktop-log-list" class="log-list"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ========== MODALS & OVERLAYS ========== -->
+
+    <!-- Mulligan Modal -->
+    <div id="mulligan-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-panel modal-wide">
+        <div class="modal-head">
+          <div>
+            <h2 class="modal-title">開局換牌（Mulligan）</h2>
+            <p class="modal-sub">點擊想要換回牌庫重抽的手牌，最多可換 2 張；點擊右上 <strong>?</strong> 可查看大圖與說明。</p>
+          </div>
+          <span id="mulligan-counter" class="mulligan-badge">剩餘 2 次</span>
+        </div>
+        <div id="mulligan-grid" class="card-picker-grid"></div>
+        <div class="modal-foot">
+          <button type="button" id="btn-finish-mulligan" class="btn-primary-lg">完成換牌・開始對決</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scoia'tael First Turn Choice Modal -->
+    <div id="scoiatael-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-panel modal-sm">
+        <h2 class="modal-title">松鼠黨特性：決定先攻</h2>
+        <p class="modal-sub">你可以決定第 1 局由哪一方先出牌。在昆特牌中，後手往往能掌握較多讓局資訊優勢。</p>
+        <div class="choice-stack">
+          <button type="button" id="btn-go-first" class="btn-primary-lg">我方先手出牌</button>
+          <button type="button" id="btn-go-second" class="btn-secondary-lg">讓 AI 先手出牌</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card Picker Modal (Medic / Emhyr / Graveyard Viewer / Deck Preview) -->
+    <div id="picker-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-panel modal-wide">
+        <div class="modal-head">
+          <div>
+            <h2 id="picker-title" class="modal-title">選擇卡牌</h2>
+            <p id="picker-sub" class="modal-sub"></p>
+          </div>
+          <button type="button" id="btn-close-picker" class="btn-icon-close" aria-label="關閉">✕</button>
+        </div>
+        <div id="picker-grid" class="card-picker-grid"></div>
+      </div>
+    </div>
+
+    <!-- Big Card Inspector Modal -->
+    <div id="inspect-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-panel modal-inspect">
+        <button type="button" id="btn-close-inspect" class="inspect-close" aria-label="關閉">✕</button>
+        <div class="inspect-card-frame" id="inspect-card-frame">
+          <img id="inspect-img" src="" alt="" class="inspect-art">
+          <div id="inspect-power-badge" class="inspect-power-badge"></div>
+          <img id="inspect-row-icon" src="" alt="" class="inspect-row-icon hidden">
+        </div>
+        <div class="inspect-details">
+          <h2 id="inspect-name-zh" class="inspect-name-zh"></h2>
+          <p id="inspect-name-en" class="inspect-name-en"></p>
+          <div id="inspect-tags" class="inspect-tags"></div>
+          <div id="inspect-abilities" class="inspect-abilities"></div>
+          <p id="inspect-note" class="inspect-note hidden"></p>
+          <div id="inspect-actions" class="inspect-actions"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mobile Log Drawer Modal -->
+    <div id="log-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-panel modal-sheet">
+        <div class="modal-head">
+          <h2 class="modal-title">戰況與能力觸發紀錄</h2>
+          <button type="button" id="btn-close-log" class="btn-icon-close" aria-label="關閉">✕</button>
+        </div>
+        <div id="mobile-log-list" class="log-list"></div>
+      </div>
+    </div>
+
+    <!-- Rules Reference Modal -->
+    <div id="rules-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-panel modal-wide">
+        <div class="modal-head">
+          <h2 class="modal-title">巫師 3 昆特牌核心規則</h2>
+          <button type="button" id="btn-close-rules" class="btn-icon-close" aria-label="關閉">✕</button>
+        </div>
+        <div class="rules-content">
+          <h3>勝敗與回合</h3>
+          <ul>
+            <li><strong>三戰兩勝</strong>：雙方各有 2 顆紅寶石，輸掉一局失去 1 顆，先耗盡寶石者落敗。</li>
+            <li><strong>資源有限</strong>：開局抽 10 張牌（最多可換 2 張），之後<strong>不會每局自動補牌</strong>，必須妥善分配三局戰力與 Pass 時機！</li>
+            <li><strong>放棄本局（Pass）</strong>：雙方都放棄後結算總戰力；已放棄的一方本局不可再行動。</li>
+          </ul>
+          <h3>戰力計算順序</h3>
+          <p>非英雄單位依序套用：<strong>天氣（降至 1）→ 緊密連結（同名 ×N）→ 士氣提升（+1）→ 指揮號角（×2，每列不疊加）</strong>。<strong>英雄牌</strong>免疫所有加減效果與特殊牌。</p>
+          <h3>四大陣營特性</h3>
+          <ul>
+            <li><strong>北方領域</strong>：每贏得一局，額外從牌庫抽 1 張牌。</li>
+            <li><strong>尼弗迦德</strong>：任何平手局判我方獲勝（雙方同陣營除外）。</li>
+            <li><strong>怪物</strong>：每局結束後隨機保留 1 張非英雄單位進入下一局。</li>
+            <li><strong>松鼠黨</strong>：開局由我方決定哪一方先手（雙方同陣營則擲幣）。</li>
+          </ul>
+          <h3>常見卡牌能力</h3>
+          <ul>
+            <li><strong>間諜</strong>：放至對手戰列並抽 2 張牌。</li>
+            <li><strong>醫護</strong>：從我方墓地復活 1 張非英雄單位立即上場。</li>
+            <li><strong>集結</strong>：從牌庫與手牌直接召喚所有同系列夥伴。</li>
+            <li><strong>緊密連結</strong>：同列同名單位戰力乘以張數。</li>
+            <li><strong>士氣提升</strong>：同列其他非英雄單位 +1 戰力。</li>
+            <li><strong>灼燒</strong>：摧毀全場（或敵方單列滿 10 時該列）戰力最高的非英雄單位。</li>
+            <li><strong>誘餌</strong>：將我方場上 1 張非英雄單位收回手牌。</li>
+            <li><strong>指揮號角</strong>：該列所有非英雄單位戰力加倍（領袖號角與丹德里恩同理，每列最多 ×2）。</li>
+            <li><strong>敏捷</strong>：可自由選擇近戰列或遠程列上陣。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Round End Banner Modal -->
+    <div id="round-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-panel modal-banner">
+        <h2 id="round-banner-title" class="banner-title">第 1 局勝利！</h2>
+        <p id="round-banner-sub" class="banner-sub"></p>
+        <div id="round-banner-gems" class="banner-gems-row"></div>
+        <button type="button" id="btn-next-round" class="btn-primary-lg">進入下一局</button>
+      </div>
+    </div>
+
+    <!-- Match End Modal -->
+    <div id="match-end-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-panel modal-banner">
+        <h2 id="match-end-title" class="banner-title">勝利！</h2>
+        <p id="match-end-sub" class="banner-sub"></p>
+        <table class="round-table">
+          <thead>
+            <tr><th>局數</th><th>你</th><th>AI</th><th>結果</th></tr>
+          </thead>
+          <tbody id="match-end-tbody"></tbody>
+        </table>
+        <div class="choice-stack">
+          <button type="button" id="btn-rematch" class="btn-primary-lg">原陣容再戰一局</button>
+          <button type="button" id="btn-return-setup" class="btn-secondary-lg">返回選擇陣營</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="data/gwent-data.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/ui.js"></script>
+</body>
+</html>
