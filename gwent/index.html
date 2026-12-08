@@ -31,7 +31,7 @@
           <button type="button" class="tb-btn fs-btn" data-fs="1" aria-label="標準字體">A</button>
           <button type="button" class="tb-btn fs-btn" data-fs="1.15" aria-label="放大字體">A+</button>
         </div>
-        <button type="button" id="gwent-sync-btn" class="tb-btn tb-sync" title="Firebase 登入同步">
+        <button type="button" id="gwent-sync-btn" class="tb-btn tb-sync hidden" style="display:none" title="Firebase 登入同步">
           <span class="sync-dot" aria-hidden="true"></span>
           <span id="sync-btn-label">同步</span>
         </button>
@@ -60,6 +60,16 @@
           <h1 class="setup-title">昆特牌 GWENT</h1>
           <p class="setup-subtitle">巫師 3 經典規則・單人對戰 AI</p>
         </header>
+
+        <div class="setup-section" style="border:1px solid #6b5a3e;border-radius:16px;padding:16px;background:rgba(28,20,14,.85)">
+          <h2 class="setup-label" style="color:#f0ca7a">雲端同步</h2>
+          <p id="cloud-status" style="margin:8px 0 14px">尚未登入</p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button type="button" id="cloud-login-btn" class="btn-secondary">Google 登入</button>
+            <button type="button" id="cloud-resync-btn" class="btn-secondary hidden">重新同步</button>
+            <button type="button" id="cloud-logout-btn" class="btn-secondary hidden">登出</button>
+          </div>
+        </div>
 
         <div class="setup-section">
           <div class="setup-section-head">

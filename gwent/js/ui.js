@@ -166,6 +166,15 @@
     }
   }
 
+
+  function updateCloudPanel(user) {
+    const st = $("cloud-status"); if (!st) return;
+    st.textContent = user ? `${user.email || user.displayName || ""}・已同步` : "尚未登入";
+    $("cloud-login-btn").classList.toggle("hidden", !!user);
+    $("cloud-resync-btn").classList.toggle("hidden", !user);
+    $("cloud-logout-btn").classList.toggle("hidden", !user);
+  }
+
   window.gwentSyncPush = function () {
     if (firebaseApi && firebaseApi.push) {
       firebaseApi.push();
@@ -200,7 +209,7 @@
         if (user) {
           try { localStorage.setItem(AUTH_HINT_KEY, "1"); } catch (e) {}
           ref = fsMod.doc(db, "duelAccounts", user.uid, "state", "gwent-settings");
-          updateSyncButtonUI("synced", `Firebase 已登入：${user.email || user.displayName || ""}`);
+          updateSyncButtonUI("synced", `Firebase 已登入：${user.email || user.displayName || ""}`); updateCloudPanel(user);
           fsMod.onSnapshot(
             ref,
             snap => {
@@ -216,14 +225,15 @@
         } else {
           try { localStorage.removeItem(AUTH_HINT_KEY); } catch (e) {}
           ref = null;
-          updateSyncButtonUI("idle", "Firebase 登入同步");
+          updateSyncButtonUI("idle", "Firebase 登入同步"); updateCloudPanel(null);
         }
       });
 
       firebaseApi = {
         auth,
         push,
-        signIn: () => authMod.signInWithPopup(auth, new authMod.GoogleAuthProvider())
+        signIn: () => authMod.signInWithPopup(auth, new authMod.GoogleAuthProvider()),
+        signOut: () => authMod.signOut(auth)
       };
       return firebaseApi;
     })().catch(err => {
@@ -1397,6 +1407,12 @@
     });
 
     // Top Toolbar: Firebase Sync
+
+    $("cloud-login-btn").addEventListener("click", () => $("gwent-sync-btn").click());
+    $("cloud-resync-btn").addEventListener("click", () => $("gwent-sync-btn").click());
+    $("cloud-logout-btn").addEventListener("click", async () => {
+      try { const api = await ensureFirebaseSync(); await api.signOut(); showToast("已登出雲端同步"); } catch (e) {}
+    });
     $("gwent-sync-btn").addEventListener("click", async () => {
       try {
         const api = await ensureFirebaseSync();
