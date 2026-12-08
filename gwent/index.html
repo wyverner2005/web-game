@@ -406,13 +406,33 @@
 document.querySelectorAll('#font-size-ctrl button').forEach(function(b){b.style.background=(b.dataset.fs==String(v))?'#6b5a3e':'none';b.style.borderRadius='999px';});}
 document.querySelectorAll('#font-size-ctrl button').forEach(function(b){b.addEventListener('click',function(){apply(b.dataset.fs);});});
 apply(localStorage.getItem(KEY)||'1');
-var SYNC_URL='https://rs-stock-proxy.wyverner2005.workers.dev/gwent/state';
-function token(){return localStorage.getItem('rs_sync_token_v1')||'';}
-function pull(){var t=token();if(!t)return;fetch(SYNC_URL,{headers:{'Authorization':'Bearer '+t},cache:'no-store'}).then(function(r){return r.json();}).then(function(d){if(d.state&&d.state.fontScale)apply(d.state.fontScale);}).catch(function(){});}
-function push(){var t=token();if(!t)return;fetch(SYNC_URL,{method:'PUT',headers:{'Authorization':'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify({state:{fontScale:localStorage.getItem(KEY)||'1'},baseUpdatedAt:Date.now()})}).catch(function(){});}
-document.querySelectorAll('#font-size-ctrl button[data-fs]').forEach(function(b){b.addEventListener('click',function(){setTimeout(push,50);});});
-document.getElementById('gwent-sync-btn').addEventListener('click',function(){var t=prompt('輸入同步密碼（與 RS 掃圖頁同一組）',token());if(t){localStorage.setItem('rs_sync_token_v1',t);pull();}});
-pull();document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')pull();});
+window.gwentSyncPush=function(){};
+import('https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js').then(async function(appMod){
+  var authMod=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js');
+  var fsMod=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js');
+  var app=appMod.initializeApp({
+  "apiKey": "AIzaSyA8_Wk-3NerdBL0s7pYtuAT3pXIe30BHAg",
+  "authDomain": "web-app-885cf.firebaseapp.com",
+  "projectId": "web-app-885cf",
+  "storageBucket": "web-app-885cf.firebasestorage.app",
+  "messagingSenderId": "440715285538",
+  "appId": "1:440715285538:web:ff86f34d3e200c504c267b",
+  "measurementId": "G-ZQ3CD1TYNB"
+},'gwent');
+  var auth=authMod.getAuth(app); var db=fsMod.getFirestore(app); var ref=null;
+  authMod.onAuthStateChanged(auth,function(user){
+    var btn=document.getElementById('gwent-sync-btn');
+    if(user){ref=fsMod.doc(db,'duelAccounts',user.uid,'state','gwent-settings');btn.title='Firebase 已登入：'+(user.email||'');
+      fsMod.onSnapshot(ref,function(snap){var d=snap.data();if(d&&d.fontScale)apply(d.fontScale);},function(e){btn.title='Firebase 同步失敗：'+e.code;});
+    }else{ref=null;btn.title='Firebase 登入同步';}
+  });
+  window.gwentSyncPush=function(){if(ref)fsMod.setDoc(ref,{fontScale:localStorage.getItem(KEY)||'1',updatedAt:fsMod.serverTimestamp()},{merge:true}).catch(function(){});};
+  document.getElementById('gwent-sync-btn').addEventListener('click',function(){
+    if(auth.currentUser){window.gwentSyncPush();alert('Firebase 已登入，設定已同步');}
+    else authMod.signInWithPopup(auth,new authMod.GoogleAuthProvider()).catch(function(e){alert('Firebase 登入失敗：'+e.code);});
+  });
+}).catch(function(){});
+document.querySelectorAll('#font-size-ctrl button[data-fs]').forEach(function(b){b.addEventListener('click',function(){setTimeout(function(){window.gwentSyncPush();},50);});});
 })();
 </script>
 </body>
