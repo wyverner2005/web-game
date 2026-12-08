@@ -191,16 +191,16 @@ window.GwentEffects = (function () {
 
   function getDeckOriginRect(side) {
     if (side === "player") {
-      return getRect("#desktop-player-deck") || getRect("#player-deck-count") || getHandOriginRect("player");
+      return getRect("#right-player-deck") || getRect("#desktop-player-deck") || getRect("#player-deck-count") || getHandOriginRect("player");
     }
-    return getRect("#desktop-ai-deck") || getRect("#ai-deck-count") || getHandOriginRect("ai");
+    return getRect("#right-ai-deck") || getRect("#desktop-ai-deck") || getRect("#ai-deck-count") || getHandOriginRect("ai");
   }
 
   function getGraveOriginRect(side) {
     if (side === "player") {
-      return getRect("#desktop-player-grave") || getRect("#btn-player-grave") || getHandOriginRect("player");
+      return getRect("#right-player-grave") || getRect("#desktop-player-grave") || getRect("#btn-player-grave") || getHandOriginRect("player");
     }
-    return getRect("#desktop-ai-grave") || getRect("#btn-ai-grave") || getHandOriginRect("ai");
+    return getRect("#right-ai-grave") || getRect("#desktop-ai-grave") || getRect("#btn-ai-grave") || getHandOriginRect("ai");
   }
 
   // ---- Particle Burst Helper ----
@@ -915,6 +915,29 @@ window.GwentEffects = (function () {
     return getSettings();
   }
 
+  function showTurnBanner(side, text) {
+    if (isOff() || !prefs.cardAnimations) return;
+    const overlay = getOverlay();
+    if (!overlay) return;
+    // Remove any previous turn ribbon so banners never stack
+    overlay.querySelectorAll(".fx-turn-ribbon").forEach(el => removeNode(el));
+
+    const el = document.createElement("div");
+    el.className = `fx-turn-ribbon ${side === "ai" ? "is-ai" : "is-player"}`;
+    el.innerHTML = `
+      <svg class="fx-wolf-crest" viewBox="0 0 64 64" aria-hidden="true">
+        <circle cx="32" cy="32" r="29" fill="#171610" stroke="#B49A62" stroke-width="2.5"/>
+        <path d="M18 14 L24 25 L32 22 L40 25 L46 14 L48 30 L52 36 L44 42 L39 50 L32 54 L25 50 L20 42 L12 36 L16 30 Z"
+              fill="#302A20" stroke="#DFC68B" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M23 32 L28 34 L25 36 Z M41 32 L36 34 L39 36 Z" fill="#DFC68B"/>
+        <path d="M28 43 L32 46 L36 43" fill="none" stroke="#B49A62" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <span class="fx-turn-ribbon-text">${escapeText(text || (side === "player" ? "你的回合" : "對手回合"))}</span>
+    `;
+    overlay.appendChild(el);
+    trackNode(el, Math.round(920 * speedScale()) + 60);
+  }
+
   function init() {
     syncBodyAttributes();
     initWeatherCanvas();
@@ -935,6 +958,7 @@ window.GwentEffects = (function () {
     playEvents,
     showAiCardShowcase,
     showCinematicBanner,
+    showTurnBanner,
     skipAll,
     cleanupTempNodes,
     speedScale,

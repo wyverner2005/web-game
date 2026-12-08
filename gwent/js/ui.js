@@ -1,14 +1,17 @@
 "use strict";
 
 /**
- * GWENT v2.0 — 戰場重生 Battlefield Reborn UI Controller
- * Connects GwentEngine, GwentAI, GwentEvents, GwentEffects, and GwentAudio.
+ * GWENT v2.1 — Classic Battlefield UI Controller
+ * Witcher 3 Classic Tabletop (12% | 80% | 8%), Shared Parchment Quick Info,
+ * 5x2 Large-Screen Mulligan, Near-Fullscreen Horizontal Big Inspector,
+ * Lightweight Hover Preview (zero row DOM rebuilds), and Strict Inspect vs Play Separation.
  */
 (function () {
   const DATA = window.GWENT_DATA;
   const EVT = window.GwentEvents;
   const AUDIO = window.GwentAudio;
   const FX = window.GwentEffects;
+  const QI = window.GwentQuickInfo;
 
   const FACTION_ORDER = ["realms", "nilfgaard", "scoiatael", "monsters"];
   const DIFF_OPTIONS = [
@@ -42,19 +45,26 @@
   let state = null;
   let selectedHandUid = null;
   let hoveredHandUid = null;
-  let fullHandSort = "power"; // 'power' | 'row' | 'ability'
+  let trayHandSort = "power"; // 'power' | 'row' | 'ability'
+  let fullHandSort = "power";
   let mulliganSelectedUid = null;
   let lastMulliganNewUid = null;
+  let isMulliganSwapping = false; // Section 11.1 operation lock!
   let pickerSelectedUid = null;
-  let currentPickerMode = null; // 'medic' | 'emhyr' | 'grave' | 'deck'
+  let currentPickerMode = null;
   let isBusy = false;
   let aiTurnTimer = null;
   let gameIconsHydrated = false;
-  let matchScriptsPromise = null;
   let draggingUid = null;
+  let lastBannerTurnKey = "";
 
-  // Carousel inspector state
-  let inspectSession = { items: [], index: 0, groupLabel: "", restoreScroll: null };
+  // Carousel inspector state with full context restoration (Section 11.5)
+  let inspectSession = {
+    items: [],
+    index: 0,
+    groupLabel: "",
+    restore: null
+  };
   let inspectScrollRaf = null;
   let inspectProgrammaticUntil = 0;
 
@@ -66,6 +76,7 @@
   const $ = id => document.getElementById(id);
   const getE = () => window.GwentEngine;
   const getAI = () => window.GwentAI;
+  const isDesktop = () => window.innerWidth >= 1024;
 
   function escapeHtml(str) {
     return String(str)
@@ -92,7 +103,12 @@
     }, durationMs || 2400);
   }
 
-  // ==================== INJECT CSS ASSETS FROM GWENT_ASSETS ====================
+  // ==================== ASSETS HYDRATION ====================
+  function resolveAsset(path) {
+    const assets = window.GWENT_ASSETS;
+    return (assets && assets[path]) ? assets[path] : path;
+  }
+
   function hydrateCssAssets() {
     const assets = window.GWENT_ASSETS;
     if (!assets) return;
@@ -111,22 +127,59 @@
     }
     document.querySelectorAll("#setup-screen img[data-src]").forEach(img => {
       const k = img.dataset.src;
-      if (k && !img.getAttribute("src")) {
-        img.src = assets[k] || k;
-      }
+      if (k && !img.getAttribute("src")) img.src = resolveAsset(k);
     });
   }
 
   function hydrateGameIcons() {
     if (gameIconsHydrated) return;
     gameIconsHydrated = true;
-    const assets = window.GWENT_ASSETS || {};
     document.querySelectorAll("#game-screen img[data-src]").forEach(img => {
       const k = img.dataset.src;
-      if (k && !img.getAttribute("src")) {
-        img.src = assets[k] || k;
-      }
+      if (k && !img.getAttribute("src")) img.src = resolveAsset(k);
     });
+  }
+
+  // ==================== FULLSCREEN & LOG DRAWER ====================
+  function updateFullscreenButton() {
+    const btn = $("btn-fullscreen");
+    if (!btn) return;
+    const supported = !!(document.documentElement.requestFullscreen || document.fullscreenEnabled);
+    if (!supported) {
+      btn.classList.add("hidden");
+      return;
+    }
+    const isFs = !!document.fullscreenElement;
+    btn.textContent = isFs ? "🗗 退出全螢幕" : "⛶ 全螢幕";
+    btn.title = isFs ? "退出全螢幕模式" : "切換全螢幕模式";
+  }
+
+  function toggleFullscreen() {
+    if (!document.fullscreenElement) {
+      if (document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(() => {
+          showToast("瀏覽器限制全螢幕切換");
+        });
+      }
+    } else if (document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    }
+  }
+
+  function openLogDrawer() {
+    if (QI) QI.hide(true);
+    $("log-drawer-backdrop").classList.remove("hidden");
+    $("log-drawer").classList.remove("hidden");
+  }
+
+  function closeLogDrawer() {
+    $("log-drawer-backdrop").classList.add("hidden");
+    $("log-drawer").classList.add("hidden");
+  }
+
+  function toggleLogDrawer() {
+    if ($("log-drawer").classList.contains("hidden")) openLogDrawer();
+    else closeLogDrawer();
   }
 
   // ==================== SETUP PREFS & MATCH AUTO-SAVE ====================
@@ -188,49 +241,7 @@
   }
 
   function clearSavedMatch() {
-    try {
-      localStorage.removeItem(SAVED_MATCH_KEY);
-    } catch (e) {}
-  }
-
-  // ==================== LAZY ENGINE + AI SCRIPT LOADER ====================
-  function loadScriptOnce(src) {
-    return new Promise((resolve, reject) => {
-      const existing = document.querySelector(`script[src="${src}"]`);
-      if (existing) {
-        if (existing.dataset.loaded === "1") {
-          resolve();
-          return;
-        }
-        existing.addEventListener("load", () => resolve(), { once: true });
-        existing.addEventListener("error", () => reject(new Error(`Failed to load ${src}`)), { once: true });
-        return;
-      }
-      const s = document.createElement("script");
-      s.src = src;
-      s.defer = true;
-      s.onload = () => {
-        s.dataset.loaded = "1";
-        resolve();
-      };
-      s.onerror = () => reject(new Error(`Failed to load ${src}`));
-      document.body.appendChild(s);
-    });
-  }
-
-  function ensureMatchScripts() {
-    if (window.GwentEngine && window.GwentAI) {
-      return Promise.resolve();
-    }
-    if (!matchScriptsPromise) {
-      matchScriptsPromise = loadScriptOnce("js/engine.js")
-        .then(() => loadScriptOnce("js/ai.js"))
-        .catch(err => {
-          matchScriptsPromise = null;
-          throw err;
-        });
-    }
-    return matchScriptsPromise;
+    try { localStorage.removeItem(SAVED_MATCH_KEY); } catch (e) {}
   }
 
   // ==================== FONT SCALE & FIREBASE SYNC ====================
@@ -253,9 +264,7 @@
     const opts = options || {};
     const v = normalizeFontScale(rawValue);
     document.body.setAttribute("data-font-scale", v);
-    try {
-      localStorage.setItem(FONT_SCALE_KEY, v);
-    } catch (e) {}
+    try { localStorage.setItem(FONT_SCALE_KEY, v); } catch (e) {}
 
     document.querySelectorAll("#font-size-ctrl .fs-btn").forEach(btn => {
       btn.classList.toggle("active", btn.dataset.fs === v);
@@ -264,9 +273,7 @@
       btn.classList.toggle("active", btn.dataset.fsOpt === v);
     });
 
-    if (opts.push) {
-      window.gwentSyncPush();
-    }
+    if (opts.push) window.gwentSyncPush();
   }
 
   function updateSyncButtonUI(status, titleText) {
@@ -276,9 +283,7 @@
     btn.classList.toggle("is-synced", status === "synced");
     btn.classList.toggle("is-error", status === "error");
     if (titleText) btn.title = titleText;
-    if (label) {
-      label.textContent = status === "synced" ? "已同步" : "同步";
-    }
+    if (label) label.textContent = status === "synced" ? "已同步" : "同步";
   }
 
   function updateCloudPanel(user) {
@@ -291,9 +296,7 @@
   }
 
   window.gwentSyncPush = function () {
-    if (firebaseApi && firebaseApi.push) {
-      firebaseApi.push();
-    }
+    if (firebaseApi && firebaseApi.push) firebaseApi.push();
   };
 
   function ensureFirebaseSync() {
@@ -342,13 +345,9 @@
                 AUDIO.updateSettings(d.audio);
                 updateMuteButtonIcon();
               }
-              if (d.fx && FX) {
-                FX.updateSettings(d.fx);
-              }
+              if (d.fx && FX) FX.updateSettings(d.fx);
             },
-            err => {
-              updateSyncButtonUI("error", `Firebase 同步失敗：${err.code || "error"}`);
-            }
+            err => updateSyncButtonUI("error", `Firebase 同步失敗：${err.code || "error"}`)
           );
         } else {
           try { localStorage.removeItem(AUTH_HINT_KEY); } catch (e) {}
@@ -376,18 +375,13 @@
 
   function scheduleIdleFirebaseReconnect() {
     let shouldReconnect = false;
-    try {
-      shouldReconnect = localStorage.getItem(AUTH_HINT_KEY) === "1";
-    } catch (e) {}
+    try { shouldReconnect = localStorage.getItem(AUTH_HINT_KEY) === "1"; } catch (e) {}
     if (!shouldReconnect) return;
     const trigger = () => { ensureFirebaseSync().catch(() => {}); };
     window.addEventListener("load", () => {
       setTimeout(() => {
-        if ("requestIdleCallback" in window) {
-          window.requestIdleCallback(trigger, { timeout: 2000 });
-        } else {
-          trigger();
-        }
+        if ("requestIdleCallback" in window) window.requestIdleCallback(trigger, { timeout: 2000 });
+        else trigger();
       }, 1800);
     }, { once: true });
   }
@@ -402,11 +396,7 @@
 
   function updateBgmMood() {
     if (!AUDIO) return;
-    if (!state || $("setup-screen") && !$("setup-screen").classList.contains("hidden")) {
-      AUDIO.setMood("tavern");
-      return;
-    }
-    if (state.phase === "match_end") {
+    if (!state || !$("setup-screen").classList.contains("hidden") || state.phase === "match_end") {
       AUDIO.setMood("tavern");
       return;
     }
@@ -425,6 +415,7 @@
 
   function enterMatchView() {
     hydrateGameIcons();
+    if (QI) QI.hide(true);
     document.documentElement.classList.add("in-match");
     document.body.classList.add("in-match");
     $("setup-screen").classList.add("hidden");
@@ -436,16 +427,20 @@
 
   function returnToSetup() {
     clearAiTimer();
-    if (FX) FX.skipAll();
-    if (FX) FX.setActiveWeather({ frost: false, fog: false, rain: false });
-    if (state && state.phase !== "match_end") {
-      saveMatchSnapshot();
+    closeLogDrawer();
+    if (QI) QI.hide(true);
+    if (FX) {
+      FX.skipAll();
+      FX.setActiveWeather({ frost: false, fog: false, rain: false });
     }
+    if (state && state.phase !== "match_end") saveMatchSnapshot();
     isBusy = false;
+    isMulliganSwapping = false;
     selectedHandUid = null;
     hoveredHandUid = null;
     mulliganSelectedUid = null;
     pickerSelectedUid = null;
+    lastBannerTurnKey = "";
 
     [
       "mulligan-modal", "scoiatael-modal", "pass-modal", "full-hand-modal",
@@ -469,7 +464,6 @@
 
   // ==================== SETUP SCREEN ====================
   function renderSetupScreen() {
-    // Check saved unfinished match
     const saved = loadSavedMatch();
     const resumeCard = $("resume-match-card");
     if (saved && saved.state) {
@@ -493,7 +487,7 @@
       return `
         <button type="button" class="faction-card ${isSel ? "selected" : ""}" data-player-faction="${fid}">
           <div class="faction-card-top">
-            <img src="${f.shield}" alt="${f.nameZh}" class="faction-card-shield" width="36" height="40" decoding="async">
+            <img src="${resolveAsset(f.shield)}" alt="${f.nameZh}" class="faction-card-shield" width="36" height="40" decoding="async">
             <div>
               <div class="faction-card-zh">${f.nameZh}</div>
               <div class="faction-card-en">${f.nameEn}</div>
@@ -515,6 +509,7 @@
     grid.querySelectorAll("[data-player-faction]").forEach(btn => {
       btn.addEventListener("click", () => {
         if (AUDIO) AUDIO.playSfx("select");
+        if (QI) QI.hide(true);
         setupPlayerFaction = btn.dataset.playerFaction;
         saveSetupPrefs();
         renderSetupScreen();
@@ -533,7 +528,7 @@
     );
     aiPills.innerHTML = aiChoices.map(c => `
       <button type="button" class="choice-pill ${setupAiFaction === c.id ? "selected" : ""}" data-ai-faction="${c.id}">
-        ${c.shield ? `<img src="${c.shield}" alt="" width="18" height="20" decoding="async">` : "🎲"}
+        ${c.shield ? `<img src="${resolveAsset(c.shield)}" alt="" width="18" height="20" decoding="async">` : "🎲"}
         <span>${c.nameZh}</span>
       </button>
     `).join("");
@@ -583,9 +578,9 @@
       return { def, count };
     });
     entries.sort((a, b) => {
-      if (a.def.hero !== b.def.hero) return a.def.hero ? -1 : 1;
       if (a.def.type !== b.def.type) return a.def.type === "unit" ? -1 : 1;
-      return (b.def.strength || 0) - (a.def.strength || 0);
+      if ((b.def.strength || 0) !== (a.def.strength || 0)) return (b.def.strength || 0) - (a.def.strength || 0);
+      return a.def.hero === b.def.hero ? 0 : (a.def.hero ? -1 : 1);
     });
 
     const items = [{ def: leaderDef, count: 1, isLeader: true }].concat(entries);
@@ -593,7 +588,7 @@
 
     box.innerHTML = `
       <div class="brief-head">
-        <div class="brief-title">${f.nameZh}・預組牌組一覽（點擊任意卡放大檢視）</div>
+        <div class="brief-title">${f.nameZh}・預組牌組一覽（懸停或點擊即時看能力）</div>
         <div class="brief-stats">共 ${total} 張（單位 ${units}｜英雄 ${heroes}｜特殊／天氣 ${total - units}）</div>
       </div>
       <div class="brief-deck-strip">
@@ -608,14 +603,30 @@
     `;
 
     box.querySelectorAll("[data-brief-idx]").forEach(btn => {
-      btn.addEventListener("click", () => {
+      const idx = Number(btn.dataset.briefIdx);
+      const def = items[idx].def;
+      const openBig = () => openInspector(groupItems, idx, `${f.nameZh}預組牌組`);
+
+      btn.addEventListener("mouseenter", () => {
+        if (isDesktop() && QI) QI.show(btn, { def, onInspect: openBig }, { pin: false });
+      });
+      btn.addEventListener("mouseleave", () => {
+        if (isDesktop() && QI) QI.scheduleHide();
+      });
+      btn.addEventListener("click", ev => {
+        ev.stopPropagation();
         if (AUDIO) AUDIO.playSfx("select");
-        openInspector(groupItems, Number(btn.dataset.briefIdx), `${f.nameZh}預組牌組`);
+        if (QI) {
+          QI.show(btn, { def, onInspect: openBig }, { pin: true, force: true });
+        } else {
+          openBig();
+        }
       });
     });
   }
 
   function openDeckPreview(factionId) {
+    if (QI) QI.hide(true);
     const f = DATA.FACTIONS[factionId];
     const deckDef = DATA.PREMADE_DECKS[factionId];
     const leaderDef = DATA.getCardDef(deckDef.leaderId);
@@ -630,17 +641,15 @@
     });
 
     entries.sort((a, b) => {
-      if (a.def.type !== b.def.type) {
-        const order = { unit: 0, special: 1, weather: 2 };
-        return (order[a.def.type] ?? 9) - (order[b.def.type] ?? 9);
-      }
-      if (a.def.hero !== b.def.hero) return a.def.hero ? -1 : 1;
-      return (b.def.strength || 0) - (a.def.strength || 0);
+      const order = { unit: 0, special: 1, weather: 2 };
+      if (a.def.type !== b.def.type) return (order[a.def.type] ?? 9) - (order[b.def.type] ?? 9);
+      if ((b.def.strength || 0) !== (a.def.strength || 0)) return (b.def.strength || 0) - (a.def.strength || 0);
+      return a.def.hero === b.def.hero ? 0 : (a.def.hero ? -1 : 1);
     });
 
     currentPickerMode = "deck";
     $("picker-title").textContent = `${f.nameZh}・完整預組牌表`;
-    $("picker-sub").textContent = `領袖：${leaderDef.nameZh}｜共 ${total} 張（單位 ${units} 張、特殊與天氣 ${total - units} 張）— 點擊卡牌檢視大圖與中文能力。`;
+    $("picker-sub").textContent = `領袖：${leaderDef.nameZh}｜共 ${total} 張（單位 ${units} 張、特殊與天氣 ${total - units} 張）— 懸停或點擊檢視能力。`;
     $("btn-close-picker").classList.remove("hidden");
     $("picker-confirm-bar").classList.add("hidden");
 
@@ -650,9 +659,7 @@
 
     grid.innerHTML = items.map((item, idx) => {
       const d = item.def;
-      const strBadge = d.type === "unit"
-        ? `<span class="card-str-pill ${d.hero ? "hero" : ""}">${d.strength}</span>`
-        : "";
+      const strBadge = d.type === "unit" ? `<span class="card-str-pill ${d.hero ? "hero" : ""}">${d.strength}</span>` : "";
       const rowLabel = item.isLeader ? "領袖" : (DATA.ROWS[d.row] ? DATA.ROWS[d.row].shortZh : "");
       return `
         <div class="picker-card ${d.hero ? "is-hero" : ""}" data-preview-idx="${idx}">
@@ -669,9 +676,21 @@
     }).join("");
 
     grid.querySelectorAll("[data-preview-idx]").forEach(el => {
-      el.addEventListener("click", () => {
+      const idx = Number(el.dataset.previewIdx);
+      const def = items[idx].def;
+      const openBig = () => openInspector(groupItems, idx, `${f.nameZh}牌表`);
+
+      el.addEventListener("mouseenter", () => {
+        if (isDesktop() && QI) QI.show(el, { def, onInspect: openBig }, { pin: false });
+      });
+      el.addEventListener("mouseleave", () => {
+        if (isDesktop() && QI) QI.scheduleHide();
+      });
+      el.addEventListener("click", ev => {
+        ev.stopPropagation();
         if (AUDIO) AUDIO.playSfx("select");
-        openInspector(groupItems, Number(el.dataset.previewIdx), `${f.nameZh}牌表`);
+        if (QI) QI.show(el, { def, onInspect: openBig }, { pin: true, force: true });
+        else openBig();
       });
     });
 
@@ -679,26 +698,24 @@
   }
 
   // ==================== START & RESUME MATCH ====================
-  async function startNewMatch(pFac, aFacChoice, diff) {
-    const startBtn = $("btn-start-match");
-    if (startBtn) startBtn.disabled = true;
-    try {
-      await ensureMatchScripts();
-    } catch (err) {
-      if (startBtn) startBtn.disabled = false;
-      showToast("遊戲引擎載入失敗，請重試");
+  function startNewMatch(pFac, aFacChoice, diff) {
+    const E = getE();
+    if (!E) {
+      showToast("遊戲引擎尚未載入，請重新整理頁面");
       return;
     }
-    if (startBtn) startBtn.disabled = false;
 
-    const E = getE();
     clearAiTimer();
+    closeLogDrawer();
+    if (QI) QI.hide(true);
     if (FX) FX.skipAll();
     isBusy = false;
+    isMulliganSwapping = false;
     selectedHandUid = null;
     hoveredHandUid = null;
     mulliganSelectedUid = null;
     lastMulliganNewUid = null;
+    lastBannerTurnKey = "";
 
     let actualAiFac = aFacChoice;
     if (actualAiFac === "random") {
@@ -716,28 +733,27 @@
 
     if (FX) FX.setActiveWeather({ frost: false, fog: false, rain: false });
     renderBoard();
-    renderMulliganModal();
+    openMulliganModal();
   }
 
-  async function resumeSavedMatch() {
+  function resumeSavedMatch() {
+    const E = getE();
     const saved = loadSavedMatch();
-    if (!saved || !saved.state) {
+    if (!E || !saved || !saved.state) {
       showToast("找不到可繼續的存檔");
       renderSetupScreen();
       return;
     }
-    try {
-      await ensureMatchScripts();
-    } catch (err) {
-      showToast("遊戲引擎載入失敗，請重試");
-      return;
-    }
-    const E = getE();
+
     clearAiTimer();
+    closeLogDrawer();
+    if (QI) QI.hide(true);
     isBusy = false;
+    isMulliganSwapping = false;
     selectedHandUid = null;
     hoveredHandUid = null;
     mulliganSelectedUid = null;
+    lastBannerTurnKey = "";
 
     state = saved.state;
     state._eventQueue = [];
@@ -754,29 +770,32 @@
 
     if (state.phase === "mulligan") {
       renderBoard();
-      renderMulliganModal();
+      openMulliganModal();
     } else {
       afterStateChange({ skipFx: true });
     }
     showToast("已恢復上次的未完成對戰");
   }
 
-  // ==================== MULLIGAN (CLICK TO INSPECT FIRST -> EXPLICIT SWAP) ====================
-  function renderMulliganModal() {
+  // ==================== MULLIGAN (5x2 DESKTOP + NO DOM REBUILD ON SELECT + SWAP LOCK) ====================
+  function openMulliganModal() {
     if (!state || state.phase !== "mulligan") {
       $("mulligan-modal").classList.add("hidden");
       return;
     }
-
-    $("mulligan-modal").classList.remove("hidden");
-    $("mulligan-counter").textContent =
-      state.mulliganLeft > 0 ? `剩餘 ${state.mulliganLeft} 次` : "換牌次數已用完";
-
     const hand = state.players.player.hand;
-    if (mulliganSelectedUid && !hand.some(c => c.uid === mulliganSelectedUid)) {
-      mulliganSelectedUid = null;
+    if (!mulliganSelectedUid || !hand.some(c => c.uid === mulliganSelectedUid)) {
+      mulliganSelectedUid = hand[0] ? hand[0].uid : null;
     }
+    $("mulligan-modal").classList.remove("hidden");
+    renderMulliganGrid();
+    updateMulliganSelectionUI();
+  }
 
+  // Only called when hand actually changes (open or after swap) — NEVER on card click selection! (Section 11.2)
+  function renderMulliganGrid() {
+    if (!state || state.phase !== "mulligan") return;
+    const hand = state.players.player.hand;
     const grid = $("mulligan-grid");
     const groupItems = hand.map(card => ({
       def: DATA.getCardDef(card.cardId),
@@ -785,7 +804,6 @@
 
     grid.innerHTML = hand.map(card => {
       const def = DATA.getCardDef(card.cardId);
-      const isSel = card.uid === mulliganSelectedUid;
       const isNew = card.uid === lastMulliganNewUid;
       const strBadge = def.type === "unit"
         ? `<span class="card-str-pill ${def.hero ? "hero" : ""}">${def.strength}</span>`
@@ -793,7 +811,7 @@
       const rowLabel = DATA.ROWS[def.row] ? DATA.ROWS[def.row].shortZh : "";
       const abNames = def.abilities.map(a => (DATA.ABILITIES[a] ? DATA.ABILITIES[a].nameZh : "")).filter(Boolean).join("・");
       return `
-        <div class="picker-card ${def.hero ? "is-hero" : ""} ${isSel ? "is-selected" : ""} ${isNew ? "fx-mulligan-in" : ""}" data-mulligan-uid="${card.uid}">
+        <button type="button" class="picker-card ${def.hero ? "is-hero" : ""} ${isNew ? "fx-mulligan-in" : ""}" data-mulligan-uid="${card.uid}">
           <div class="picker-card-art-wrap">
             <img class="art" src="${DATA.getCardThumb(def)}" alt="${escapeHtml(def.nameZh)}" width="180" height="259" loading="lazy" decoding="async">
             ${strBadge}
@@ -802,65 +820,164 @@
             <div class="picker-card-name">${escapeHtml(def.nameZh)}</div>
             <div class="picker-card-meta">${rowLabel}${abNames ? `・${abNames}` : ""}</div>
           </div>
-        </div>
+        </button>
       `;
     }).join("");
 
     grid.querySelectorAll("[data-mulligan-uid]").forEach((el, idx) => {
+      const uid = el.dataset.mulliganUid;
+      const def = DATA.getCardDef(hand[idx].cardId);
+
+      el.addEventListener("mouseenter", () => {
+        if (isDesktop() && !isMulliganSwapping && QI) {
+          QI.show(el, {
+            def,
+            onInspect: () => openInspector(groupItems, idx, "開局手牌")
+          }, { pin: false });
+        }
+      });
+      el.addEventListener("mouseleave", () => {
+        if (isDesktop() && QI) QI.scheduleHide();
+      });
       el.addEventListener("click", () => {
+        if (isMulliganSwapping) return;
         if (AUDIO) AUDIO.playSfx("select");
-        mulliganSelectedUid = el.dataset.mulliganUid;
+        if (QI) QI.hide(true);
+        mulliganSelectedUid = uid;
         lastMulliganNewUid = null;
-        renderMulliganModal();
+        // Update selection in-place WITHOUT rebuilding DOM (preserves dblclick & focus!)
+        updateMulliganSelectionUI();
       });
       el.addEventListener("dblclick", () => {
+        if (isMulliganSwapping) return;
+        if (QI) QI.hide(true);
         openInspector(groupItems, idx, "開局手牌");
       });
     });
+  }
 
-    const selBar = $("mulligan-selected-bar");
+  function updateMulliganSelectionUI() {
+    if (!state || state.phase !== "mulligan") return;
+    const hand = state.players.player.hand;
+
+    $("mulligan-counter").textContent =
+      state.mulliganLeft > 0 ? `剩餘 ${state.mulliganLeft} 次` : "換牌次數已用完";
+
+    const finishBtn = $("btn-finish-mulligan");
+    if (finishBtn) finishBtn.disabled = isMulliganSwapping;
+
+    // Toggle .is-selected in-place without touching DOM structure
+    $("mulligan-grid").querySelectorAll("[data-mulligan-uid]").forEach(el => {
+      el.classList.toggle("is-selected", el.dataset.mulliganUid === mulliganSelectedUid);
+      el.disabled = isMulliganSwapping;
+    });
+
     const selCard = mulliganSelectedUid ? hand.find(c => c.uid === mulliganSelectedUid) : null;
+    const canSwap = !isMulliganSwapping && state.mulliganLeft > 0 && state.players.player.deck.length > 0;
+    const swapLabel = state.mulliganLeft > 0 ? `交換此牌（剩 ${state.mulliganLeft} 次）` : "已達換牌上限";
+
+    // Desktop right parchment detail pane
+    const dEmpty = $("mulligan-detail-empty");
+    const dContent = $("mulligan-detail-content");
     if (selCard) {
       const def = DATA.getCardDef(selCard.cardId);
-      const abs = DATA.getAbilityListForCard(def).map(a => `${a.nameZh}：${a.descZh}`).join("｜");
+      const rowInfo = DATA.ROWS[def.row];
+      const abList = DATA.getAbilityListForCard(def);
+
+      dEmpty.classList.add("hidden");
+      dContent.classList.remove("hidden");
+
+      $("mul-detail-art").src = DATA.getCardThumb(def);
+      $("mul-detail-art").alt = def.nameZh;
+      const strEl = $("mul-detail-str");
+      if (def.type === "unit") {
+        strEl.classList.remove("hidden");
+        strEl.className = `card-str-pill ${def.hero ? "hero" : ""}`;
+        strEl.textContent = def.strength;
+      } else {
+        strEl.classList.add("hidden");
+      }
+
+      $("mul-detail-name").textContent = def.nameZh;
+      $("mul-detail-meta").textContent = `${rowInfo ? rowInfo.nameZh : ""}${def.type === "unit" ? `｜基礎戰力 ${def.strength}` : ""}${def.hero ? "｜英雄" : ""}`;
+
+      $("mul-detail-abilities").innerHTML = abList.length
+        ? abList.map(ab => `
+            <div class="qi-ab-row">
+              <img src="${resolveAsset(ab.icon)}" alt="" class="qi-ab-icon" width="20" height="20" decoding="async">
+              <div class="qi-ab-text"><span class="qi-keyword">${escapeHtml(ab.nameZh)}</span>：${escapeHtml(ab.descZh)}</div>
+            </div>
+          `).join("")
+        : `<div class="qi-ab-plain">一般單位，提供 ${def.strength} 點基礎戰力，無額外特殊能力。</div>`;
+
+      if (def.noteZh) {
+        $("mul-detail-abilities").innerHTML += `<div class="inspect-note">${escapeHtml(def.noteZh)}</div>`;
+      }
+
+      $("btn-mulligan-swap-desk").disabled = !canSwap;
+      $("btn-mulligan-swap-desk").textContent = swapLabel;
+      $("btn-mulligan-inspect-desk").disabled = isMulliganSwapping;
+
+      // Mobile selected bar
+      const absText = abList.map(a => `${a.nameZh}：${a.descZh}`).join("｜");
       $("mulligan-sel-name").textContent = `${def.nameZh}${def.type === "unit" ? `（戰力 ${def.strength}）` : ""}`;
-      $("mulligan-sel-desc").textContent = abs || `${DATA.ROWS[def.row] ? DATA.ROWS[def.row].nameZh : ""}・無特殊能力`;
-      $("btn-mulligan-swap").disabled = state.mulliganLeft <= 0 || state.players.player.deck.length === 0;
-      $("btn-mulligan-swap").textContent = state.mulliganLeft > 0 ? `交換此牌（剩 ${state.mulliganLeft} 次）` : "已達換牌上限";
-      selBar.classList.remove("hidden");
+      $("mulligan-sel-desc").textContent = absText || `${rowInfo ? rowInfo.nameZh : ""}・無特殊能力`;
+      $("btn-mulligan-swap").disabled = !canSwap;
+      $("btn-mulligan-swap").textContent = swapLabel;
+      $("mulligan-selected-bar").classList.remove("hidden");
     } else {
-      selBar.classList.add("hidden");
+      dEmpty.classList.remove("hidden");
+      dContent.classList.add("hidden");
+      $("mulligan-selected-bar").classList.add("hidden");
     }
   }
 
+  // Section 11.1: Strict operation lock + state/animation separation!
   function performMulliganSwapByUid(uid) {
     const E = getE();
-    if (!state || state.phase !== "mulligan" || state.mulliganLeft <= 0 || !uid) return;
+    if (!state || state.phase !== "mulligan" || state.mulliganLeft <= 0 || !uid || isMulliganSwapping) return;
+
+    isMulliganSwapping = true;
+    if (QI) QI.hide(true);
+    updateMulliganSelectionUI(); // immediately locks buttons
+
+    // Commit engine state deterministically NOW (never depend on setTimeout for game state!)
+    const drawn = E.mulliganSwap(state, "player", uid);
+    E.drainEvents(state);
+    if (!drawn) {
+      isMulliganSwapping = false;
+      updateMulliganSelectionUI();
+      return;
+    }
+
+    saveMatchSnapshot();
+    if (AUDIO) AUDIO.playSfx("draw");
+
     const cardEl = document.querySelector(`[data-mulligan-uid="${uid}"]`);
-    const doSwap = () => {
-      const drawn = E.mulliganSwap(state, "player", uid);
-      E.drainEvents(state); // handled directly with flip animation
-      if (drawn) {
-        if (AUDIO) AUDIO.playSfx("draw");
-        lastMulliganNewUid = drawn.uid;
-        mulliganSelectedUid = drawn.uid;
-        saveMatchSnapshot();
-        renderMulliganModal();
-        renderBoard();
+    const finishAnim = () => {
+      lastMulliganNewUid = drawn.uid;
+      mulliganSelectedUid = drawn.uid;
+      isMulliganSwapping = false;
+      if (state && state.phase === "mulligan") {
+        renderMulliganGrid();
+        updateMulliganSelectionUI();
       }
+      renderBoard();
     };
+
     if (cardEl && FX && !FX.isOff()) {
       cardEl.classList.add("fx-mulligan-out");
-      setTimeout(doSwap, Math.round(210 * FX.speedScale()));
+      setTimeout(finishAnim, Math.round(200 * FX.speedScale()));
     } else {
-      doSwap();
+      finishAnim();
     }
   }
 
   function finishMulliganAndProceed() {
     const E = getE();
     const AI = getAI();
-    if (!state || state.phase !== "mulligan") return;
+    if (!state || state.phase !== "mulligan" || isMulliganSwapping) return;
+    if (QI) QI.hide(true);
     mulliganSelectedUid = null;
     lastMulliganNewUid = null;
     $("mulligan-modal").classList.add("hidden");
@@ -886,7 +1003,6 @@
         if (aa !== ab) return aa.localeCompare(ab);
         return (db.strength || 0) - (da.strength || 0);
       }
-      // Default: 'power' (descending strength first, hero as tiebreaker)
       const typeOrder = { unit: 0, special: 1, weather: 2 };
       if (typeOrder[da.type] !== typeOrder[db.type]) {
         return typeOrder[da.type] - typeOrder[db.type];
@@ -899,17 +1015,17 @@
     });
   }
 
-  // ==================== IMMEDIATE SELECTION & TARGET ANALYSIS ====================
+  // ==================== TARGET & PREVIEW CONTEXT ====================
   function getActivePreviewContext() {
     const E = getE();
     if (!state || !E) return null;
 
-    // Committed pending agile revive takes top priority!
     if (state.pendingAction && state.pendingAction.type === "agile_revive" && state.pendingAction.side === "player") {
       const card = state.pendingAction.card;
       const def = DATA.getCardDef(card.cardId);
       return {
         mode: "agile_revive",
+        isLocked: true,
         card,
         def,
         canPlayNow: true,
@@ -928,20 +1044,19 @@
     if (!card) return null;
 
     const def = DATA.getCardDef(card.cardId);
-    const isPlayerTurn = state.phase === "playing" && state.activeSide === "player" && !state.players.player.passed && !state.pendingAction;
+    const isPlayerTurn = state.phase === "playing" && state.activeSide === "player" && !state.players.player.passed && !state.pendingAction && !isBusy;
     const playCheck = isPlayerTurn ? E.canPlayCard(state, "player", card) : { ok: false, reason: "目前非你的回合" };
     const preview = E.previewPlayCard(state, "player", card.uid);
 
     const validRows = [];
     const validUnits = new Set();
     const scorchTargets = new Set();
-    const rowBadges = {}; // key: `${side}:${rowKey}` -> { text, cls }
+    const rowBadges = {};
 
     if (preview && preview.scorchTargets) {
       preview.scorchTargets.forEach(t => scorchTargets.add(t.uid));
     }
 
-    // Highlight valid placement / affected rows immediately!
     if (playCheck.ok) {
       if (def.type === "unit") {
         const isSpy = def.abilities.includes("spy");
@@ -951,7 +1066,7 @@
             validRows.push({ side: "player", rowKey: rk });
             if (preview && preview.rowPreviews && preview.rowPreviews[rk]) {
               const d = preview.rowPreviews[rk].myDelta;
-              rowBadges[`player:${rk}`] = { text: `${formatSigned(d)}`, cls: d > 0 ? "is-pos" : (d < 0 ? "is-neg" : "is-neutral") };
+              rowBadges[`player:${rk}`] = { text: formatSigned(d), cls: d > 0 ? "is-pos" : (d < 0 ? "is-neg" : "is-neutral") };
             }
           });
         } else {
@@ -959,7 +1074,7 @@
           if (preview) {
             const d = isSpy ? preview.oppDelta : preview.myDelta;
             rowBadges[`${tSide}:${def.row}`] = {
-              text: isSpy ? `敵 ${formatSigned(d)}・抽2` : `${formatSigned(d)}`,
+              text: isSpy ? `敵 ${formatSigned(d)}・抽2` : formatSigned(d),
               cls: isSpy ? "is-neutral" : (d > 0 ? "is-pos" : (d < 0 ? "is-neg" : "is-neutral"))
             };
           }
@@ -1018,12 +1133,127 @@
     };
   }
 
+  // ==================== LIGHTWEIGHT PREVIEW HIGHLIGHT UPDATE (Section 11.3: ZERO ROW REBUILDS!) ====================
+  function applyPreviewHighlights(ctx) {
+    const E = getE();
+    if (!state || !E) return;
+
+    const predMyDelta = ctx && ctx.preview && ctx.preview.ok ? ctx.preview.myDelta : 0;
+    const predOppDelta = ctx && ctx.preview && ctx.preview.ok ? ctx.preview.oppDelta : 0;
+
+    renderDeltaBadge($("ai-score-delta"), predOppDelta);
+    renderDeltaBadge($("desktop-ai-score-delta"), predOppDelta);
+    renderDeltaBadge($("player-score-delta"), predMyDelta);
+    renderDeltaBadge($("desktop-player-score-delta"), predMyDelta);
+
+    const hasRowTargeting = !!(ctx && ctx.canPlayNow && ctx.validRows && ctx.validRows.length > 0);
+    const hasUnitTargeting = !!(ctx && ctx.canPlayNow && ctx.validUnits && ctx.validUnits.size > 0);
+    const validRowSet = new Set((ctx && ctx.validRows ? ctx.validRows : []).map(r => `${r.side}:${r.rowKey}`));
+    const showDeployCue = hasRowTargeting && (ctx.isLocked || ctx.isPending);
+    const showDecoyCue = hasUnitTargeting && ctx.isLocked;
+
+    // Targeting status pill & cancel button in hand bar
+    const statusPill = $("targeting-status-pill");
+    const cancelSelBtn = $("btn-cancel-selection");
+    if (statusPill) {
+      if (ctx && ctx.isPending && ctx.mode === "agile_revive") {
+        statusPill.textContent = "復活部署：點擊我方發光的近戰或遠程列";
+        statusPill.classList.remove("hidden");
+      } else if (showDecoyCue) {
+        statusPill.textContent = "誘餌目標模式：請點擊發光的我方場上單位回收";
+        statusPill.classList.remove("hidden");
+      } else if (showDeployCue) {
+        statusPill.textContent = "出牌模式：點擊發光戰列空白處即可出牌（點擊場上既有卡僅檢視）";
+        statusPill.classList.remove("hidden");
+      } else {
+        statusPill.classList.add("hidden");
+      }
+    }
+    if (cancelSelBtn) {
+      cancelSelBtn.classList.toggle("hidden", !selectedHandUid || !!(ctx && ctx.isPending));
+    }
+
+    // Update row classes & badges in-place (ZERO innerHTML rebuild on lanes!)
+    for (const side of ["ai", "player"]) {
+      for (const rk of E.ROW_KEYS) {
+        const key = `${side}:${rk}`;
+        const rowContainer = document.querySelector(`.battle-row[data-side="${side}"][data-row="${rk}"]`);
+        if (!rowContainer) continue;
+
+        const isValidRow = hasRowTargeting && validRowSet.has(key);
+        const isDimmedRow = (hasRowTargeting && !isValidRow) || (hasUnitTargeting && side === "ai");
+
+        rowContainer.classList.toggle("target-valid", isValidRow);
+        rowContainer.classList.toggle("target-dimmed", isDimmedRow);
+
+        const oldBadge = rowContainer.querySelector(".row-preview-badge");
+        if (oldBadge) oldBadge.remove();
+        if (ctx && ctx.rowBadges && ctx.rowBadges[key]) {
+          const b = document.createElement("span");
+          b.className = `row-preview-badge ${ctx.rowBadges[key].cls}`;
+          b.textContent = ctx.rowBadges[key].text;
+          rowContainer.appendChild(b);
+        }
+
+        const oldHint = rowContainer.querySelector(".row-deploy-hint");
+        if (oldHint) oldHint.remove();
+        if (isValidRow && showDeployCue) {
+          const h = document.createElement("span");
+          h.className = "row-deploy-hint";
+          h.textContent = ctx.def && ctx.def.type === "special" && ctx.def.abilities.includes("horn")
+            ? "點擊此列吹響號角"
+            : "點擊此列部署";
+          rowContainer.appendChild(h);
+        }
+
+        // Update existing board cards' target/scorch classes in-place!
+        const lane = $(`lane-${side}-${rk}`);
+        if (!lane) continue;
+        lane.querySelectorAll(".board-card").forEach(btn => {
+          const uid = btn.dataset.boardUid;
+          const isTargetUnit = hasUnitTargeting && side === "player" && ctx.validUnits.has(uid);
+          const isDimmedUnit = hasUnitTargeting && !isTargetUnit;
+          const isScorchVictim = !!(ctx && ctx.scorchTargets && ctx.scorchTargets.has(uid));
+
+          btn.classList.toggle("target-card", isTargetUnit);
+          btn.classList.toggle("target-dimmed", isDimmedUnit);
+          btn.classList.toggle("scorch-preview-target", isScorchVictim);
+
+          const oldScorchTag = btn.querySelector(".scorch-target-tag");
+          if (isScorchVictim && !oldScorchTag) {
+            const tag = document.createElement("span");
+            tag.className = "scorch-target-tag";
+            tag.textContent = "🔥將摧毀";
+            btn.appendChild(tag);
+          } else if (!isScorchVictim && oldScorchTag) {
+            oldScorchTag.remove();
+          }
+
+          const oldDecoyTag = btn.querySelector(".decoy-target-tag");
+          if (isTargetUnit && showDecoyCue && !oldDecoyTag) {
+            const tag = document.createElement("span");
+            tag.className = "decoy-target-tag";
+            tag.textContent = "點擊回收";
+            btn.appendChild(tag);
+          } else if ((!isTargetUnit || !showDecoyCue) && oldDecoyTag) {
+            oldDecoyTag.remove();
+          }
+        });
+      }
+    }
+
+    // Also update hand card .selected class in-place without rebuilding tray
+    $("player-hand").querySelectorAll(".hand-card").forEach(btn => {
+      btn.classList.toggle("selected", btn.dataset.handUid === selectedHandUid);
+    });
+  }
+
   // ==================== BOARD RENDERING ====================
   function renderGems(containerEl, count) {
     if (!containerEl) return;
     let html = "";
     for (let i = 0; i < 2; i++) {
-      const src = i < count ? "assets/icons/icon_gem_on.webp" : "assets/icons/icon_gem_off.webp";
+      const src = resolveAsset(i < count ? "assets/icons/icon_gem_on.webp" : "assets/icons/icon_gem_off.webp");
       html += `<img class="gem-icon" src="${src}" alt="${i < count ? "保有寶石" : "已失寶石"}" width="16" height="16" decoding="async">`;
     }
     containerEl.innerHTML = html;
@@ -1042,6 +1272,18 @@
     el.textContent = formatSigned(delta);
   }
 
+  function renderGravePileVisual(containerId, countId, graveArr) {
+    const box = $(containerId);
+    const countEl = $(countId);
+    if (countEl) countEl.textContent = graveArr.length;
+    if (!box) return;
+    const topCard = graveArr.length > 0 ? graveArr[graveArr.length - 1] : null;
+    const topDef = topCard ? DATA.getCardDef(topCard.cardId) : null;
+    box.innerHTML = topDef
+      ? `<img src="${DATA.getCardThumb(topDef)}" alt="${escapeHtml(topDef.nameZh)}" width="120" height="172" decoding="async"><span class="pile-count-badge" id="${countId}">${graveArr.length}</span>`
+      : `<span class="grave-empty-glyph">墓</span><span class="pile-count-badge" id="${countId}">0</span>`;
+  }
+
   function renderBoard() {
     const E = getE();
     if (!state || !E) return;
@@ -1055,19 +1297,13 @@
     const diffMeta = DIFF_OPTIONS.find(d => d.id === state.difficulty);
     const diffZh = `${diffMeta ? diffMeta.nameZh : "普通"} AI`;
 
-    if (selectedHandUid && !p.hand.some(c => c.uid === selectedHandUid)) {
-      selectedHandUid = null;
-    }
-    if (hoveredHandUid && !p.hand.some(c => c.uid === hoveredHandUid)) {
-      hoveredHandUid = null;
-    }
+    if (selectedHandUid && !p.hand.some(c => c.uid === selectedHandUid)) selectedHandUid = null;
+    if (hoveredHandUid && !p.hand.some(c => c.uid === hoveredHandUid)) hoveredHandUid = null;
 
     const ctx = getActivePreviewContext();
-    const predMyDelta = ctx && ctx.preview && ctx.preview.ok ? ctx.preview.myDelta : 0;
-    const predOppDelta = ctx && ctx.preview && ctx.preview.ok ? ctx.preview.oppDelta : 0;
 
-    // --- Mobile Opponent HUD ---
-    $("ai-shield").src = aFac.shield;
+    // --- Mobile HUD ---
+    $("ai-shield").src = resolveAsset(aFac.shield);
     $("ai-faction-name").textContent = aFac.nameZh;
     $("ai-diff-tag").textContent = diffZh;
     $("ai-hand-count").textContent = a.hand.length;
@@ -1078,15 +1314,13 @@
     $("ai-passed-badge").classList.toggle("hidden", !a.passed);
     $("ai-hud").classList.toggle("active-turn", state.phase === "playing" && state.activeSide === "ai");
     renderGems($("ai-gems"), a.gems);
-    renderDeltaBadge($("ai-score-delta"), predOppDelta);
 
     const aLeaderDef = DATA.getCardDef(a.leaderId);
     $("ai-leader-img").src = DATA.getCardThumb(aLeaderDef);
     $("btn-ai-leader").classList.toggle("used", a.leaderUsed);
     $("ai-leader-tag").textContent = a.leaderUsed ? "已用" : "領袖";
 
-    // --- Mobile Player HUD ---
-    $("player-shield").src = pFac.shield;
+    $("player-shield").src = resolveAsset(pFac.shield);
     $("player-faction-name").textContent = pFac.nameZh;
     $("player-hand-count").textContent = p.hand.length;
     $("player-deck-count").textContent = p.deck.length;
@@ -1096,7 +1330,6 @@
     $("player-passed-badge").classList.toggle("hidden", !p.passed);
     $("player-hud").classList.toggle("active-turn", state.phase === "playing" && state.activeSide === "player");
     renderGems($("player-gems"), p.gems);
-    renderDeltaBadge($("player-score-delta"), predMyDelta);
 
     const pLeaderDef = DATA.getCardDef(p.leaderId);
     const leaderCheck = E.canUseLeader(state, "player");
@@ -1108,8 +1341,8 @@
     $("btn-player-leader").classList.toggle("ready-glow", leaderReadyNow);
     $("player-leader-tag").textContent = p.leaderUsed ? "已用" : (leaderReadyNow ? "可發動" : "領袖");
 
-    // --- Desktop Left Column ---
-    $("desktop-ai-shield").src = aFac.shield;
+    // --- Desktop Left Column (~12%) ---
+    $("desktop-ai-shield").src = resolveAsset(aFac.shield);
     $("desktop-ai-faction").textContent = aFac.nameZh;
     $("desktop-ai-diff").textContent = diffZh;
     $("desktop-ai-passed").classList.toggle("hidden", !a.passed);
@@ -1117,13 +1350,10 @@
     renderGems($("desktop-ai-gems"), a.gems);
     $("desktop-ai-score").textContent = aTotal;
     $("desktop-ai-score").classList.toggle("leading", aTotal > pTotal);
-    renderDeltaBadge($("desktop-ai-score-delta"), predOppDelta);
     $("desktop-ai-leader-img").src = DATA.getCardThumb(aLeaderDef);
     $("desktop-btn-ai-leader").classList.toggle("used", a.leaderUsed);
-    $("desktop-ai-leader-tag").textContent = a.leaderUsed ? "已使用" : "對手領袖";
+    $("desktop-ai-leader-tag").textContent = a.leaderUsed ? "已用" : "領袖";
     $("desktop-ai-hand").textContent = a.hand.length;
-    $("desktop-ai-deck").textContent = a.deck.length;
-    $("desktop-ai-grave").textContent = a.grave.length;
 
     $("desktop-left-round").textContent = `第 ${state.round} 局`;
     const diffVal = pTotal - aTotal;
@@ -1131,22 +1361,19 @@
       diffVal > 0 ? `領先 +${diffVal}` : diffVal < 0 ? `落後 ${diffVal}` : "戰力平手";
     $("desktop-left-diff-pill").style.color = diffVal > 0 ? "#9ED1A6" : diffVal < 0 ? "#E8968E" : "#E4D4AF";
 
-    $("desktop-player-shield").src = pFac.shield;
+    $("desktop-player-shield").src = resolveAsset(pFac.shield);
     $("desktop-player-faction").textContent = pFac.nameZh;
-    $("desktop-player-perk-mini").textContent = `特性：${pFac.perkTitleZh}`;
+    $("desktop-player-perk-mini").textContent = pFac.perkTitleZh;
     $("desktop-player-passed").classList.toggle("hidden", !p.passed);
     $("desktop-player-panel").classList.toggle("active-turn", state.phase === "playing" && state.activeSide === "player");
     renderGems($("desktop-player-gems"), p.gems);
     $("desktop-player-score").textContent = pTotal;
     $("desktop-player-score").classList.toggle("leading", pTotal > aTotal);
-    renderDeltaBadge($("desktop-player-score-delta"), predMyDelta);
     $("desktop-player-leader-img").src = DATA.getCardThumb(pLeaderDef);
     $("desktop-btn-player-leader").classList.toggle("used", p.leaderUsed);
     $("desktop-btn-player-leader").classList.toggle("ready-glow", leaderReadyNow);
-    $("desktop-player-leader-tag").textContent = p.leaderUsed ? "已使用" : (leaderReadyNow ? "可發動" : "領袖");
+    $("desktop-player-leader-tag").textContent = p.leaderUsed ? "已用" : (leaderReadyNow ? "可發動" : "領袖");
     $("desktop-player-hand").textContent = p.hand.length;
-    $("desktop-player-deck").textContent = p.deck.length;
-    $("desktop-player-grave").textContent = p.grave.length;
 
     const dLeaderBtn = $("desktop-btn-leader-use");
     dLeaderBtn.disabled = !leaderReadyNow;
@@ -1159,7 +1386,16 @@
       : `領袖：${leaderCheck.reason || "目前無法發動"}`;
     $("desktop-btn-pass").disabled = !canAct;
 
-    // --- Center Strip ---
+    // --- Desktop Right Column (~8%: Decks & Graveyards) ---
+    $("right-ai-deck-img").src = resolveAsset(aFac.cardBack);
+    $("desktop-ai-deck").textContent = a.deck.length;
+    renderGravePileVisual("right-ai-grave-visual", "desktop-ai-grave", a.grave);
+
+    $("right-player-deck-img").src = resolveAsset(pFac.cardBack);
+    $("desktop-player-deck").textContent = p.deck.length;
+    renderGravePileVisual("right-player-grave-visual", "desktop-player-grave", p.grave);
+
+    // --- Center Battleline Strip ---
     $("round-pill").textContent = `第 ${state.round} 局`;
     $("desktop-round-info").textContent = `第 ${state.round} 局`;
     const turnEl = $("turn-status");
@@ -1186,10 +1422,10 @@
     }
 
     renderWeatherStrip();
-    renderAllRows(ctx);
+    renderAllRows();
     renderHand();
+    applyPreviewHighlights(ctx);
     renderMobileSelectionAndBottomBar(ctx, leaderReadyNow, canAct);
-    renderDesktopRightInspector(ctx);
     renderLogs();
   }
 
@@ -1208,25 +1444,32 @@
     const groupItems = active.map(w => ({ def: DATA.getCardDef(w.card.cardId) }));
     strip.innerHTML = active.map((w, idx) => `
       <button type="button" class="weather-badge ${w.key}" data-weather-idx="${idx}">
-        <img src="${w.icon}" alt="" width="12" height="12" decoding="async">
+        <img src="${resolveAsset(w.icon)}" alt="" width="13" height="13" decoding="async">
         <span>${w.label}</span>
       </button>
     `).join("");
 
     strip.querySelectorAll("[data-weather-idx]").forEach(btn => {
-      btn.addEventListener("click", () => {
+      const idx = Number(btn.dataset.weatherIdx);
+      const def = groupItems[idx].def;
+      const openBig = () => openInspector(groupItems, idx, "進行中天氣");
+      btn.addEventListener("mouseenter", () => {
+        if (isDesktop() && QI) QI.show(btn, { def, state, onInspect: openBig }, { pin: false });
+      });
+      btn.addEventListener("mouseleave", () => {
+        if (isDesktop() && QI) QI.scheduleHide();
+      });
+      btn.addEventListener("click", ev => {
+        ev.stopPropagation();
         if (AUDIO) AUDIO.playSfx("select");
-        openInspector(groupItems, Number(btn.dataset.weatherIdx), "進行中天氣");
+        if (QI) QI.show(btn, { def, state, onInspect: openBig }, { pin: true, force: true });
+        else openBig();
       });
     });
   }
 
-  function renderAllRows(ctx) {
+  function renderAllRows() {
     const E = getE();
-    const hasRowTargeting = !!(ctx && ctx.canPlayNow && ctx.validRows && ctx.validRows.length > 0);
-    const hasUnitTargeting = !!(ctx && ctx.canPlayNow && ctx.validUnits && ctx.validUnits.size > 0);
-    const validRowSet = new Set((ctx && ctx.validRows ? ctx.validRows : []).map(r => `${r.side}:${r.rowKey}`));
-
     for (const side of ["ai", "player"]) {
       for (const rk of E.ROW_KEYS) {
         const row = state.players[side].rows[rk];
@@ -1237,7 +1480,7 @@
         const hornActive = E.getRowHornActive(state, side, rk);
         hornEl.classList.toggle("active", hornActive);
         hornEl.innerHTML = (row.hornCard || row.leaderHorn || hornActive)
-          ? `<img src="assets/icons/card_ability_horn.webp" alt="號角生效" width="13" height="13" decoding="async">`
+          ? `<img src="${resolveAsset("assets/icons/card_ability_horn.webp")}" alt="號角生效" width="14" height="14" decoding="async">`
           : "";
 
         const ov = $(`weather-ov-${side}-${rk}`);
@@ -1252,30 +1495,16 @@
         } else if (rk === "siege" && state.weather.rain) ov.classList.add("rain");
         else ov.classList.add("hidden");
 
-        const key = `${side}:${rk}`;
-        const isValidRow = hasRowTargeting && validRowSet.has(key);
-        const isDimmedRow = (hasRowTargeting && !isValidRow) || (hasUnitTargeting && side === "ai");
-        rowContainer.classList.toggle("target-valid", isValidRow);
-        rowContainer.classList.toggle("target-dimmed", isDimmedRow);
-
-        // Update or remove row preview delta badge
-        const oldBadge = rowContainer.querySelector(".row-preview-badge");
-        if (oldBadge) oldBadge.remove();
-        if (ctx && ctx.rowBadges && ctx.rowBadges[key]) {
-          const b = document.createElement("span");
-          b.className = `row-preview-badge ${ctx.rowBadges[key].cls}`;
-          b.textContent = ctx.rowBadges[key].text;
-          rowContainer.appendChild(b);
-        }
-
         const lane = $(`lane-${side}-${rk}`);
         const prevScroll = lane.scrollLeft;
+
+        // Dynamic card density so crowded rows stay readable (Section 4)
+        lane.classList.toggle("density-tight", row.cards.length >= 9 && row.cards.length < 13);
+        lane.classList.toggle("density-crowded", row.cards.length >= 13);
+
         lane.innerHTML = row.cards.map((card, idx) => {
           const def = DATA.getCardDef(card.cardId);
           const eff = E.getCardEffectiveStrength(state, side, rk, card);
-          const isTargetUnit = hasUnitTargeting && side === "player" && ctx.validUnits.has(card.uid);
-          const isDimmedUnit = hasUnitTargeting && !isTargetUnit;
-          const isScorchVictim = !!(ctx && ctx.scorchTargets && ctx.scorchTargets.has(card.uid));
 
           let pillClass = "";
           if (def.hero) pillClass = "hero";
@@ -1286,7 +1515,7 @@
 
           return `
             <button type="button"
-              class="board-card ${def.hero ? "is-hero" : ""} ${card.isDecoy ? "is-decoy" : ""} ${isTargetUnit ? "target-card" : ""} ${isDimmedUnit ? "target-dimmed" : ""} ${isScorchVictim ? "scorch-preview-target" : ""}"
+              class="board-card ${def.hero ? "is-hero" : ""} ${card.isDecoy ? "is-decoy" : ""}"
               data-board-side="${side}"
               data-board-row="${rk}"
               data-board-uid="${card.uid}"
@@ -1294,52 +1523,90 @@
               title="${escapeHtml(def.nameZh)}">
               <img class="board-card-img" src="${DATA.getCardThumb(def)}" alt="${escapeHtml(def.nameZh)}" width="180" height="259" loading="lazy" decoding="async">
               ${card.isDecoy ? "" : `<span class="card-str-pill ${pillClass}">${eff}</span>`}
-              ${abIcon ? `<img class="card-ab-dot" src="${abIcon}" alt="" width="16" height="16" decoding="async">` : ""}
-              ${isScorchVictim ? `<span class="scorch-target-tag">🔥將摧毀</span>` : ""}
+              ${abIcon ? `<img class="card-ab-dot" src="${resolveAsset(abIcon)}" alt="" width="17" height="17" decoding="async">` : ""}
             </button>
           `;
         }).join("");
         lane.scrollLeft = prevScroll;
 
+        // Bind strict inspect vs Decoy target play on each board card (Section 7 & 11.4!)
         lane.querySelectorAll(".board-card").forEach(btn => {
-          btn.addEventListener("click", ev => {
-            const uid = btn.dataset.boardUid;
-            const bSide = btn.dataset.boardSide;
-            const bRow = btn.dataset.boardRow;
-            const bIdx = Number(btn.dataset.boardIdx);
+          const uid = btn.dataset.boardUid;
+          const bSide = btn.dataset.boardSide;
+          const bRow = btn.dataset.boardRow;
+          const bIdx = Number(btn.dataset.boardIdx);
+          const cardObj = row.cards[bIdx];
+          const def = DATA.getCardDef(cardObj.cardId);
+          const eff = E.getCardEffectiveStrength(state, bSide, bRow, cardObj);
 
-            // Immediate Decoy play on clicking a highlighted target unit!
-            if (hasUnitTargeting && bSide === "player" && ctx.validUnits.has(uid) && ctx.isLocked) {
-              ev.stopPropagation();
-              executePlayerCardPlay(ctx.card.uid, { decoyTargetUid: uid });
-              return;
-            }
-
-            // If a card is locked-selected and this row is a valid play row, let the row click handle immediate play!
-            if (hasRowTargeting && validRowSet.has(`${bSide}:${bRow}`) && (ctx.isLocked || ctx.isPending)) {
-              return;
-            }
-
-            // Otherwise, inspect board cards in Unified Inspector (never commits play!)
-            ev.stopPropagation();
-            if (AUDIO) AUDIO.playSfx("select");
+          const openBigForRow = () => {
             const rowCards = state.players[bSide].rows[bRow].cards;
             const groupItems = rowCards.map(c => {
               const d = DATA.getCardDef(c.cardId);
-              const eff = E.getCardEffectiveStrength(state, bSide, bRow, c);
-              return { def: d, effectiveStrength: c.isDecoy ? null : eff, isDecoy: !!c.isDecoy };
+              const eVal = E.getCardEffectiveStrength(state, bSide, bRow, c);
+              return { def: d, effectiveStrength: c.isDecoy ? null : eVal, isDecoy: !!c.isDecoy };
             });
             const sideZh = bSide === "player" ? "我方" : "對手";
             const rowZh = DATA.ROWS[bRow] ? DATA.ROWS[bRow].nameZh : "";
             openInspector(groupItems, bIdx, `${sideZh}${rowZh}`);
+          };
+
+          btn.addEventListener("mouseenter", () => {
+            if (!isDesktop() || !QI || draggingUid) return;
+            QI.show(btn, {
+              def,
+              state,
+              side: bSide,
+              rowKey: bRow,
+              cardObj,
+              effectiveStrength: cardObj.isDecoy ? null : eff,
+              isDecoy: !!cardObj.isDecoy,
+              onInspect: openBigForRow
+            }, { pin: false });
           });
 
-          // Allow dropping Decoy card directly onto a highlighted unit on desktop!
+          btn.addEventListener("mouseleave", () => {
+            if (isDesktop() && QI) QI.scheduleHide();
+          });
+
+          btn.addEventListener("click", ev => {
+            // ALWAYS stopPropagation so clicking an existing board card NEVER accidentally deploys a selected unit onto the row! (Section 11.4)
+            ev.stopPropagation();
+
+            // ONLY commit a play when explicitly in Decoy target-selection mode & clicking a legal target unit
+            const ctxNow = getActivePreviewContext();
+            if (ctxNow && ctxNow.isLocked && ctxNow.canPlayNow &&
+                ctxNow.def && ctxNow.def.abilities.includes("decoy") &&
+                bSide === "player" && ctxNow.validUnits.has(uid)) {
+              if (QI) QI.hide(true);
+              executePlayerCardPlay(ctxNow.card.uid, { decoyTargetUid: uid });
+              return;
+            }
+
+            // Otherwise: strictly inspect via shared Card Quick Info!
+            if (AUDIO) AUDIO.playSfx("select");
+            if (QI) {
+              QI.show(btn, {
+                def,
+                state,
+                side: bSide,
+                rowKey: bRow,
+                cardObj,
+                effectiveStrength: cardObj.isDecoy ? null : eff,
+                isDecoy: !!cardObj.isDecoy,
+                onInspect: openBigForRow
+              }, { pin: true, force: true });
+            } else {
+              openBigForRow();
+            }
+          });
+
+          // Desktop drag-and-drop Decoy directly onto legal unit
           btn.addEventListener("dragover", ev => {
             if (!draggingUid) return;
             const dCard = state.players.player.hand.find(c => c.uid === draggingUid);
             const dDef = dCard && DATA.getCardDef(dCard.cardId);
-            if (dDef && dDef.abilities.includes("decoy") && btn.dataset.boardSide === "player" && ctx && ctx.validUnits.has(btn.dataset.boardUid)) {
+            if (dDef && dDef.abilities.includes("decoy") && bSide === "player" && E.getDecoyTargets(state, "player").some(t => t.card.uid === uid)) {
               ev.preventDefault();
             }
           });
@@ -1347,12 +1614,13 @@
             if (!draggingUid) return;
             const dCard = state.players.player.hand.find(c => c.uid === draggingUid);
             const dDef = dCard && DATA.getCardDef(dCard.cardId);
-            if (dDef && dDef.abilities.includes("decoy") && btn.dataset.boardSide === "player" && ctx && ctx.validUnits.has(btn.dataset.boardUid)) {
+            if (dDef && dDef.abilities.includes("decoy") && bSide === "player" && E.getDecoyTargets(state, "player").some(t => t.card.uid === uid)) {
               ev.preventDefault();
               ev.stopPropagation();
               const playUid = draggingUid;
               draggingUid = null;
-              executePlayerCardPlay(playUid, { decoyTargetUid: btn.dataset.boardUid });
+              if (QI) QI.hide(true);
+              executePlayerCardPlay(playUid, { decoyTargetUid: uid });
             }
           });
         });
@@ -1360,7 +1628,58 @@
     }
   }
 
-  // ==================== PLAYER HAND TRAY (PRESERVES SCROLL + DRAG + SWIPE SAFE) ====================
+  // ==================== PLAYER HAND TRAY (FULL WIDTH + SORTING + ZERO-REBUILD HOVER) ====================
+  function showHandQuickInfo(anchorEl, card, pin) {
+    if (!QI || !state || !card) return;
+    const E = getE();
+    const def = DATA.getCardDef(card.cardId);
+    const isPlayerTurn = state.phase === "playing" && state.activeSide === "player" && !state.players.player.passed && !state.pendingAction && !isBusy;
+    const check = isPlayerTurn ? E.canPlayCard(state, "player", card) : { ok: false, reason: "目前非你的回合" };
+    const preview = E.previewPlayCard(state, "player", card.uid);
+
+    const needsTarget = def.row === "agile" || def.abilities.includes("decoy") || (def.type === "special" && def.abilities.includes("horn"));
+    let actionLabel = null;
+    let actionDisabled = false;
+
+    if (pin && state.phase === "playing") {
+      if (!isPlayerTurn) {
+        actionLabel = "等待對手行動";
+        actionDisabled = true;
+      } else if (!check.ok) {
+        actionLabel = "目前無法打出";
+        actionDisabled = true;
+      } else if (needsTarget) {
+        actionLabel = def.row === "agile" ? "請點擊發光戰列部署" : def.abilities.includes("decoy") ? "請點擊發光單位回收" : "請點擊發光戰列施放";
+        actionDisabled = true;
+      } else {
+        actionLabel = "打出此牌";
+        actionDisabled = false;
+      }
+    }
+
+    QI.show(anchorEl, {
+      def,
+      state,
+      preview,
+      actionLabel,
+      actionDisabled,
+      onAction: () => {
+        if (!actionDisabled) {
+          QI.hide(true);
+          triggerPlaySelectedCard(card.uid);
+        }
+      },
+      onInspect: () => openHandInspector(card.uid),
+      onClose: () => {
+        if (selectedHandUid === card.uid) {
+          selectedHandUid = null;
+          applyPreviewHighlights(getActivePreviewContext());
+          renderMobileSelectionAndBottomBar(getActivePreviewContext(), getE().canUseLeader(state, "player").ok && isPlayerTurn, isPlayerTurn);
+        }
+      }
+    }, { pin, force: pin });
+  }
+
   function renderHand() {
     const E = getE();
     const tray = $("player-hand");
@@ -1368,16 +1687,21 @@
     const isPlayerTurn = state.phase === "playing" && state.activeSide === "player" && !p.passed && !state.pendingAction && !isBusy;
 
     $("hand-tray-count").textContent = p.hand.length;
+    document.querySelectorAll("[data-tray-sort]").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.traySort === trayHandSort);
+    });
 
-    // Preserve scroll position across selection re-renders!
     const prevScrollLeft = tray.scrollLeft;
 
     if (p.hand.length === 0) {
+      tray.classList.remove("is-crowded");
       tray.innerHTML = `<div class="hand-empty-msg">手牌已出盡</div>`;
       return;
     }
 
-    const sorted = sortHandCards(p.hand, "power");
+    tray.classList.toggle("is-crowded", p.hand.length >= 12);
+
+    const sorted = sortHandCards(p.hand, trayHandSort);
     tray.innerHTML = sorted.map(card => {
       const def = DATA.getCardDef(card.cardId);
       const isSel = card.uid === selectedHandUid;
@@ -1395,18 +1719,18 @@
           draggable="${isPlayerTurn && playCheck.ok ? "true" : "false"}">
           <img class="hand-card-img" src="${DATA.getCardThumb(def)}" alt="${escapeHtml(def.nameZh)}" width="180" height="259" loading="lazy" decoding="async">
           ${strHtml}
-          ${rowInfo ? `<img class="hand-card-row" src="${rowInfo.icon}" alt="${rowInfo.shortZh}" width="17" height="17" decoding="async">` : ""}
-          ${abIcon ? `<img class="hand-card-ab" src="${abIcon}" alt="" width="17" height="17" decoding="async">` : ""}
+          ${rowInfo ? `<img class="hand-card-row" src="${resolveAsset(rowInfo.icon)}" alt="${rowInfo.shortZh}" width="18" height="18" decoding="async">` : ""}
+          ${abIcon ? `<img class="hand-card-ab" src="${resolveAsset(abIcon)}" alt="" width="18" height="18" decoding="async">` : ""}
           <div class="hand-card-name">${escapeHtml(def.nameZh)}</div>
         </button>
       `;
     }).join("");
 
-    // Restore scrollLeft immediately (zero jump!)
     tray.scrollLeft = prevScrollLeft;
 
     tray.querySelectorAll(".hand-card").forEach(btn => {
       const uid = btn.dataset.handUid;
+      const cardObj = p.hand.find(c => c.uid === uid);
       let ptrDownX = 0;
       let ptrDownY = 0;
       let movedTooMuch = false;
@@ -1422,33 +1746,47 @@
         }
       });
 
-      btn.addEventListener("click", () => {
-        if (movedTooMuch || isBusy) return;
+      btn.addEventListener("click", ev => {
+        ev.stopPropagation();
+        if (movedTooMuch || isBusy || !cardObj) return;
         if (AUDIO) AUDIO.playSfx("select");
         if (selectedHandUid === uid) {
           selectedHandUid = null;
+          if (QI) QI.hide(true);
         } else {
           selectedHandUid = uid;
+          if (isDesktop()) {
+            showHandQuickInfo(btn, cardObj, true);
+          } else {
+            // On mobile, inline strip + bottom bar show summary & play; Quick Info can also open cleanly without obscuring hand
+            if (QI) QI.hide(true);
+          }
         }
-        renderBoard();
+        const ctx = getActivePreviewContext();
+        applyPreviewHighlights(ctx);
+        const leaderReadyNow = isPlayerTurn && E.canUseLeader(state, "player").ok;
+        renderMobileSelectionAndBottomBar(ctx, leaderReadyNow, isPlayerTurn);
       });
 
-      // Desktop hover preview when no card is locked-selected
+      // Desktop Hover: Strictly Read-Only Quick Info + Lightweight Highlights (ZERO row rebuilds! Section 11.3)
       btn.addEventListener("mouseenter", () => {
-        if (window.innerWidth >= 1024 && !selectedHandUid && !isBusy) {
+        if (!isDesktop() || isBusy || draggingUid || !cardObj) return;
+        if (!selectedHandUid) {
           hoveredHandUid = uid;
-          const ctx = getActivePreviewContext();
-          renderAllRows(ctx);
-          renderDesktopRightInspector(ctx);
+          applyPreviewHighlights(getActivePreviewContext());
+          showHandQuickInfo(btn, cardObj, false);
+        } else if (!QI.isPinned()) {
+          showHandQuickInfo(btn, cardObj, false);
         }
       });
+
       btn.addEventListener("mouseleave", () => {
-        if (window.innerWidth >= 1024 && !selectedHandUid && hoveredHandUid === uid) {
+        if (!isDesktop()) return;
+        if (!selectedHandUid && hoveredHandUid === uid) {
           hoveredHandUid = null;
-          const ctx = getActivePreviewContext();
-          renderAllRows(ctx);
-          renderDesktopRightInspector(ctx);
+          applyPreviewHighlights(getActivePreviewContext());
         }
+        if (QI) QI.scheduleHide();
       });
 
       // Desktop Drag-and-Drop to Play
@@ -1457,6 +1795,7 @@
           ev.preventDefault();
           return;
         }
+        if (QI) QI.hide(true);
         draggingUid = uid;
         selectedHandUid = uid;
         btn.classList.add("dragging");
@@ -1464,9 +1803,7 @@
           ev.dataTransfer.effectAllowed = "move";
           ev.dataTransfer.setData("text/plain", uid);
         }
-        const ctx = getActivePreviewContext();
-        renderAllRows(ctx);
-        renderDesktopRightInspector(ctx);
+        applyPreviewHighlights(getActivePreviewContext());
       });
       btn.addEventListener("dragend", () => {
         draggingUid = null;
@@ -1476,7 +1813,7 @@
     });
   }
 
-  // ==================== MOBILE SELECTION STRIP & FIXED BOTTOM ACTION BAR ====================
+  // ==================== MOBILE SELECTION STRIP & FIXED BOTTOM BAR ====================
   function renderMobileSelectionAndBottomBar(ctx, leaderReadyNow, canAct) {
     const strip = $("selection-info-strip");
     const primaryBtn = $("btn-mobile-primary");
@@ -1486,21 +1823,10 @@
     const leaderSub = $("mobile-leader-sub");
     const passBtn = $("btn-mobile-pass");
 
-    // Leader button
     leaderBtn.disabled = !state || state.phase !== "playing";
     leaderBtn.classList.toggle("is-ready", leaderReadyNow);
-    if (state.players.player.leaderUsed) {
-      leaderSub.textContent = "已使用";
-    } else if (leaderReadyNow) {
-      leaderSub.textContent = "可發動";
-    } else {
-      leaderSub.textContent = "檢視詳情";
-    }
-
-    // Pass button
+    leaderSub.textContent = state.players.player.leaderUsed ? "已使用" : (leaderReadyNow ? "可發動" : "檢視詳情");
     passBtn.disabled = !canAct;
-
-    // Selection strip & center primary button
     primaryBtn.classList.remove("is-targeting");
 
     if (state.pendingAction && state.pendingAction.side === "player") {
@@ -1510,7 +1836,7 @@
         $("sel-card-name").textContent = `復活：${def.nameZh}`;
         $("sel-power-preview").textContent = "選戰列";
         $("sel-power-preview").className = "sel-power-preview";
-        $("sel-card-summary").textContent = "請直接點擊我方發光的「近戰列」或「遠程列」完成部署";
+        $("sel-card-summary").textContent = "請直接點擊我方發光的「近戰列」或「遠程列」部署";
         $("btn-clear-selected").classList.add("hidden");
         primaryBtn.disabled = true;
         primaryBtn.classList.add("is-targeting");
@@ -1543,11 +1869,10 @@
       strip.classList.add("hidden");
       primaryBtn.disabled = true;
       primaryLabel.textContent = "請選擇手牌";
-      primarySub.textContent = "選牌即看效果與戰列";
+      primarySub.textContent = "點牌即預覽效果";
       return;
     }
 
-    // Selected card active!
     const def = ctx.def;
     const prev = ctx.preview;
     const abs = DATA.getAbilityListForCard(def).map(a => a.nameZh).join("・");
@@ -1603,137 +1928,12 @@
     }
   }
 
-  // ==================== DESKTOP RIGHT CARD INSPECTOR & PREDICTION ====================
-  function buildPredictionHtml(prev, def) {
-    if (!prev) return "";
-    if (!prev.ok) {
-      return `<div class="pred-neg">無法打出：${escapeHtml(prev.reason || "")}</div>`;
-    }
-
-    const myCls = prev.myDelta > 0 ? "pred-pos" : prev.myDelta < 0 ? "pred-neg" : "";
-    const oppCls = prev.oppDelta < 0 ? "pred-pos" : prev.oppDelta > 0 ? "pred-neg" : "";
-    const diffDelta = prev.diffAfter - prev.diffBefore;
-    const diffCls = diffDelta > 0 ? "pred-pos" : diffDelta < 0 ? "pred-neg" : "";
-
-    let extraHtml = "";
-    if (prev.scorchTargets && prev.scorchTargets.length > 0) {
-      const names = prev.scorchTargets.map(t => {
-        const d = DATA.getCardDef(t.cardId);
-        return `${t.side === "player" ? "我方" : "敵方"}「${d ? d.nameZh : ""}」(${t.str})`;
-      });
-      extraHtml += `<div class="pred-note pred-neg">🔥 預計摧毀：${escapeHtml(names.join("、"))}</div>`;
-    }
-    if (def && def.abilities.includes("medic") && state) {
-      const rev = getE().getRevivableUnits(state, "player");
-      if (rev.length > 0) {
-        const list = rev.slice(0, 5).map(c => `${DATA.getCardDef(c.cardId).nameZh}(${DATA.getCardDef(c.cardId).strength})`).join("、");
-        extraHtml += `<div class="pred-note">✚ 可復活單位：${escapeHtml(list)}${rev.length > 5 ? ` 等 ${rev.length} 張` : ""}</div>`;
-      }
-    }
-    if (prev.notes && prev.notes.length) {
-      extraHtml += prev.notes.map(n => `<div class="pred-note">• ${escapeHtml(n)}</div>`).join("");
-    }
-
-    return `
-      <div class="pred-grid">
-        <div class="pred-line">
-          <span>我方戰力</span>
-          <span class="${myCls}">${prev.myBefore} → ${prev.myAfter} (${formatSigned(prev.myDelta)})</span>
-        </div>
-        <div class="pred-line">
-          <span>敵方戰力</span>
-          <span class="${oppCls}">${prev.oppBefore} → ${prev.oppAfter} (${formatSigned(prev.oppDelta)})</span>
-        </div>
-        <div class="pred-diff-row">
-          <span>雙方戰力差</span>
-          <span class="${diffCls}">${formatSigned(prev.diffBefore)} → ${formatSigned(prev.diffAfter)}</span>
-        </div>
-      </div>
-      ${extraHtml}
-    `;
-  }
-
-  function renderDesktopRightInspector(ctx) {
-    const emptyEl = $("desktop-card-empty");
-    const detailEl = $("desktop-card-detail");
-    const bigBtn = $("desktop-btn-inspect-big");
-    if (!emptyEl || !detailEl) return;
-
-    if (!ctx || !ctx.def) {
-      emptyEl.classList.remove("hidden");
-      detailEl.classList.add("hidden");
-      bigBtn.classList.add("hidden");
-      return;
-    }
-
-    const def = ctx.def;
-    emptyEl.classList.add("hidden");
-    detailEl.classList.remove("hidden");
-    bigBtn.classList.remove("hidden");
-
-    $("dc-art-frame").classList.toggle("is-hero", !!def.hero);
-    $("dc-art").src = DATA.getCardThumb(def);
-    $("dc-art").alt = def.nameZh;
-
-    const badge = $("dc-str-badge");
-    if (def.type === "unit") {
-      badge.classList.remove("hidden");
-      badge.className = `card-str-pill ${def.hero ? "hero" : ""}`;
-      badge.textContent = def.strength;
-    } else {
-      badge.classList.add("hidden");
-    }
-
-    $("dc-name-zh").textContent = def.nameZh;
-    $("dc-name-en").textContent = def.nameEn;
-
-    const tags = [];
-    if (DATA.FACTIONS[def.deck]) tags.push(DATA.FACTIONS[def.deck].nameZh);
-    else if (def.deck === "neutral") tags.push("中立");
-    if (DATA.ROWS[def.row]) tags.push(DATA.ROWS[def.row].nameZh);
-    if (def.hero) tags.push("英雄免疫");
-    $("dc-tags").innerHTML = tags.map(t => `<span class="dc-tag">${escapeHtml(t)}</span>`).join("");
-
-    const abList = DATA.getAbilityListForCard(def);
-    $("dc-abilities").innerHTML = abList.length
-      ? abList.map(a => `<div class="dc-ab-line"><strong>${escapeHtml(a.nameZh)}：</strong>${escapeHtml(a.descZh)}</div>`).join("")
-      : `<div class="dc-ab-line">一般單位，提供 ${def.strength} 點基礎戰力。</div>`;
-
-    $("dc-prediction").innerHTML = buildPredictionHtml(ctx.preview, def);
-
-    const playBtn = $("desktop-btn-play-card");
-    const cancelBtn = $("desktop-btn-cancel-card");
-
-    if (ctx.isPending) {
-      playBtn.disabled = true;
-      playBtn.textContent = "請點擊左側發光的近戰／遠程列";
-      cancelBtn.classList.add("hidden");
-    } else {
-      cancelBtn.classList.toggle("hidden", !selectedHandUid);
-      if (!ctx.canPlayNow) {
-        playBtn.disabled = true;
-        playBtn.textContent = ctx.reason || "目前無法打出";
-      } else if (def.row === "agile") {
-        playBtn.disabled = true;
-        playBtn.textContent = "請點擊發光的近戰或遠程列";
-      } else if (def.abilities.includes("decoy")) {
-        playBtn.disabled = true;
-        playBtn.textContent = "請點擊發光的我方場上單位";
-      } else if (def.type === "special" && def.abilities.includes("horn")) {
-        playBtn.disabled = true;
-        playBtn.textContent = "請點擊發光的我方戰列";
-      } else {
-        playBtn.disabled = false;
-        playBtn.textContent = "打出此牌";
-      }
-    }
-  }
-
   // ==================== LOGS & AI LATEST ACTION ====================
   function renderLogs() {
     if (!state) return;
     const latest = state.log[0];
     $("live-ticker-text").textContent = latest ? latest.text : "準備開戰…";
+    if ($("log-count-badge")) $("log-count-badge").textContent = `${state.log.length} 筆`;
 
     const html = state.log.map(entry => `
       <div class="log-item type-${entry.type}">
@@ -1744,8 +1944,32 @@
     $("desktop-log-list").innerHTML = html;
     $("mobile-log-list").innerHTML = html;
 
-    // Render AI latest action clickable highlight
     const aiAct = state.lastAiAction;
+    const rightSlot = $("right-ai-latest");
+
+    if (rightSlot) {
+      if (!aiAct || aiAct.type === "pass" || !DATA.getCardDef(aiAct.cardId)) {
+        rightSlot.classList.add("hidden");
+      } else {
+        const def = DATA.getCardDef(aiAct.cardId);
+        rightSlot.classList.remove("hidden");
+        rightSlot.innerHTML = `<img src="${DATA.getCardThumb(def)}" alt="${escapeHtml(def.nameZh)}" width="46" height="66" decoding="async"><span>AI：${escapeHtml(def.nameZh)}</span>`;
+        const openBig = () => openInspector([{ def }], 0, "AI 已打出卡牌");
+        rightSlot.onmouseenter = () => {
+          if (isDesktop() && QI) QI.show(rightSlot, { def, state, onInspect: openBig }, { pin: false });
+        };
+        rightSlot.onmouseleave = () => {
+          if (isDesktop() && QI) QI.scheduleHide();
+        };
+        rightSlot.onclick = ev => {
+          ev.stopPropagation();
+          if (AUDIO) AUDIO.playSfx("select");
+          if (QI) QI.show(rightSlot, { def, state, onInspect: openBig }, { pin: true, force: true });
+          else openBig();
+        };
+      }
+    }
+
     ["desktop-ai-latest", "mobile-ai-latest"].forEach(id => {
       const box = $(id);
       if (!box) return;
@@ -1759,10 +1983,7 @@
         box.onclick = null;
       } else {
         const def = DATA.getCardDef(aiAct.cardId);
-        if (!def) {
-          box.classList.add("hidden");
-          return;
-        }
+        if (!def) { box.classList.add("hidden"); return; }
         const abs = DATA.getAbilityListForCard(def).map(a => a.nameZh).join("・");
         box.innerHTML = `
           <img class="ai-latest-thumb" src="${DATA.getCardThumb(def)}" alt="">
@@ -1771,7 +1992,8 @@
             ${escapeHtml(def.nameZh)}${def.type === "unit" ? `（戰力 ${def.strength}）` : ""}${abs ? `・${escapeHtml(abs)}` : ""}
           </div>
         `;
-        box.onclick = () => {
+        box.onclick = ev => {
+          ev.stopPropagation();
           if (AUDIO) AUDIO.playSfx("select");
           openInspector([{ def }], 0, "AI 已打出卡牌");
         };
@@ -1792,15 +2014,14 @@
     }
 
     const def = DATA.getCardDef(card.cardId);
-    // For target-requiring cards, selecting the card ALREADY puts board in immediate targeting state!
     if ((def.type === "unit" && def.row === "agile") ||
         (def.type === "special" && def.abilities.includes("horn")) ||
         def.abilities.includes("decoy")) {
       selectedHandUid = uid;
-      renderBoard();
+      applyPreviewHighlights(getActivePreviewContext());
       showToast(
         def.row === "agile" ? "請直接點擊發光的近戰列或遠程列" :
-        def.abilities.includes("decoy") ? "請直接點擊發光的我方場上單位" :
+        def.abilities.includes("decoy") ? "誘餌目標模式：請點擊發光的我方場上單位" :
         "請直接點擊發光的我方戰列"
       );
       return;
@@ -1813,6 +2034,7 @@
     const E = getE();
     if (!state || !E || isBusy) return;
     isBusy = true;
+    if (QI) QI.hide(true);
     const savedRects = FX ? FX.captureBoardRects() : null;
 
     selectedHandUid = null;
@@ -1832,6 +2054,7 @@
   // ==================== FULL HAND EXPAND MODAL ====================
   function openFullHandModal() {
     if (!state) return;
+    if (QI) QI.hide(true);
     if (AUDIO) AUDIO.playSfx("select");
     renderFullHandModal();
     $("full-hand-modal").classList.remove("hidden");
@@ -1839,6 +2062,7 @@
 
   function renderFullHandModal() {
     if (!state) return;
+    const E = getE();
     const hand = state.players.player.hand;
     $("full-hand-total").textContent = hand.length;
 
@@ -1853,16 +2077,12 @@
       return;
     }
 
-    const groupItems = sorted.map(c => ({
-      def: DATA.getCardDef(c.cardId),
-      handUid: c.uid
-    }));
+    const groupItems = sorted.map(c => ({ def: DATA.getCardDef(c.cardId), handUid: c.uid }));
+    const isPlayerTurn = state.phase === "playing" && state.activeSide === "player" && !state.players.player.passed && !state.pendingAction && !isBusy;
 
     grid.innerHTML = sorted.map((card, idx) => {
       const def = DATA.getCardDef(card.cardId);
-      const strBadge = def.type === "unit"
-        ? `<span class="card-str-pill ${def.hero ? "hero" : ""}">${def.strength}</span>`
-        : "";
+      const strBadge = def.type === "unit" ? `<span class="card-str-pill ${def.hero ? "hero" : ""}">${def.strength}</span>` : "";
       const rowLabel = DATA.ROWS[def.row] ? DATA.ROWS[def.row].shortZh : "";
       const abNames = def.abilities.map(a => (DATA.ABILITIES[a] ? DATA.ABILITIES[a].nameZh : "")).filter(Boolean).join("・");
       return `
@@ -1880,39 +2100,130 @@
     }).join("");
 
     grid.querySelectorAll("[data-fh-idx]").forEach(el => {
-      el.addEventListener("click", () => {
+      const idx = Number(el.dataset.fhIdx);
+      const card = sorted[idx];
+      const def = DATA.getCardDef(card.cardId);
+      const openBig = () => openInspector(groupItems, idx, "全部手牌");
+
+      el.addEventListener("mouseenter", () => {
+        if (isDesktop() && QI) {
+          QI.show(el, {
+            def,
+            state,
+            preview: E.previewPlayCard(state, "player", card.uid),
+            onInspect: openBig
+          }, { pin: false });
+        }
+      });
+      el.addEventListener("mouseleave", () => {
+        if (isDesktop() && QI) QI.scheduleHide();
+      });
+      el.addEventListener("click", ev => {
+        ev.stopPropagation();
         if (AUDIO) AUDIO.playSfx("select");
-        openInspector(groupItems, Number(el.dataset.fhIdx), "全部手牌");
+        const check = isPlayerTurn ? E.canPlayCard(state, "player", card) : { ok: false };
+        const needsTarget = def.row === "agile" || def.abilities.includes("decoy") || (def.type === "special" && def.abilities.includes("horn"));
+        if (QI) {
+          QI.show(el, {
+            def,
+            state,
+            preview: E.previewPlayCard(state, "player", card.uid),
+            actionLabel: isPlayerTurn && check.ok ? (needsTarget ? "選取並指定目標" : "打出此牌") : null,
+            onAction: () => {
+              QI.hide(true);
+              $("full-hand-modal").classList.add("hidden");
+              triggerPlaySelectedCard(card.uid);
+            },
+            onInspect: openBig
+          }, { pin: true, force: true });
+        } else {
+          openBig();
+        }
       });
     });
   }
 
-  // ==================== UNIFIED CARD INSPECTOR CAROUSEL ====================
+  // ==================== NEAR-FULLSCREEN HORIZONTAL BIG CARD INSPECTOR (SECTION 8 & 11.5) ====================
+  function buildPredictionHtml(prev, def) {
+    if (!prev) return "";
+    if (!prev.ok) return `<div class="pred-neg">無法打出：${escapeHtml(prev.reason || "")}</div>`;
+
+    const myCls = prev.myDelta > 0 ? "pred-pos" : prev.myDelta < 0 ? "pred-neg" : "";
+    const oppCls = prev.oppDelta < 0 ? "pred-pos" : prev.oppDelta > 0 ? "pred-neg" : "";
+    const diffDelta = prev.diffAfter - prev.diffBefore;
+    const diffCls = diffDelta > 0 ? "pred-pos" : diffDelta < 0 ? "pred-neg" : "";
+
+    let extraHtml = "";
+    if (prev.scorchTargets && prev.scorchTargets.length > 0) {
+      const names = prev.scorchTargets.map(t => {
+        const d = DATA.getCardDef(t.cardId);
+        return `${t.side === "player" ? "我方" : "敵方"}「${d ? d.nameZh : ""}」(${t.str})`;
+      });
+      extraHtml += `<div class="pred-neg" style="margin-top:4px;font-size:12px">🔥 預計摧毀：${escapeHtml(names.join("、"))}</div>`;
+    }
+    if (def && def.abilities.includes("medic") && state) {
+      const rev = getE().getRevivableUnits(state, "player");
+      if (rev.length > 0) {
+        const list = rev.slice(0, 5).map(c => `${DATA.getCardDef(c.cardId).nameZh}(${DATA.getCardDef(c.cardId).strength})`).join("、");
+        extraHtml += `<div style="margin-top:4px;font-size:12px;color:#B6A686">✚ 可復活單位：${escapeHtml(list)}${rev.length > 5 ? ` 等 ${rev.length} 張` : ""}</div>`;
+      }
+    }
+    if (prev.notes && prev.notes.length) {
+      extraHtml += prev.notes.map(n => `<div style="margin-top:3px;font-size:11.5px;color:#B6A686">• ${escapeHtml(n)}</div>`).join("");
+    }
+
+    return `
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <span>我方戰力：<strong class="${myCls}">${prev.myBefore} → ${prev.myAfter} (${formatSigned(prev.myDelta)})</strong></span>
+        <span>敵方戰力：<strong class="${oppCls}">${prev.oppBefore} → ${prev.oppAfter} (${formatSigned(prev.oppDelta)})</strong></span>
+      </div>
+      <div style="margin-top:4px;padding-top:4px;border-top:1px solid rgba(180,154,98,0.25)">
+        雙方戰力差：<strong class="${diffCls}">${formatSigned(prev.diffBefore)} → ${formatSigned(prev.diffAfter)}</strong>
+      </div>
+      ${extraHtml}
+    `;
+  }
+
   function openHandInspector(targetHandUid) {
     if (!state) return;
-    const sorted = sortHandCards(state.players.player.hand, "power");
-    const items = sorted.map(card => ({
-      def: DATA.getCardDef(card.cardId),
-      handUid: card.uid
-    }));
+    const sorted = sortHandCards(state.players.player.hand, trayHandSort);
+    const items = sorted.map(card => ({ def: DATA.getCardDef(card.cardId), handUid: card.uid }));
     const idx = Math.max(0, sorted.findIndex(c => c.uid === targetHandUid));
     openInspector(items, idx, "我方手牌");
   }
 
+  function captureActiveModalScroll() {
+    const modalIds = ["mulligan-modal", "full-hand-modal", "picker-modal", "log-modal"];
+    for (const id of modalIds) {
+      const m = $(id);
+      if (m && !m.classList.contains("hidden")) {
+        const panel = m.querySelector(".modal-panel");
+        if (panel) return { el: panel, scrollTop: panel.scrollTop, scrollLeft: panel.scrollLeft };
+      }
+    }
+    return null;
+  }
+
   function openInspector(itemsOrSingle, startIndex, groupLabel) {
+    if (QI) QI.hide(true);
     const items = Array.isArray(itemsOrSingle) ? itemsOrSingle : [itemsOrSingle];
     const valid = items.filter(it => it && it.def);
     if (valid.length === 0) return;
 
     const handTray = $("player-hand");
     const clampedStart = Math.max(0, Math.min(startIndex || 0, valid.length - 1));
+
+    // Section 11.5: Save ALL origin scroll positions, selection state, and focus!
     inspectSession = {
       items: valid,
       index: clampedStart,
       groupLabel: groupLabel || "",
-      restoreScroll: {
+      restore: {
         windowY: window.scrollY,
-        handLeft: handTray ? handTray.scrollLeft : 0
+        handLeft: handTray ? handTray.scrollLeft : 0,
+        modalScroll: captureActiveModalScroll(),
+        selectedHandUid,
+        focusedEl: document.activeElement
       }
     };
 
@@ -1933,7 +2244,7 @@
       }
 
       const rowIconHtml = rowInfo && rowInfo.icon
-        ? `<img class="inspect-row-icon" src="${rowInfo.icon}" alt="${rowInfo.shortZh}" width="32" height="32" decoding="async">`
+        ? `<img class="inspect-row-icon" src="${resolveAsset(rowInfo.icon)}" alt="${rowInfo.shortZh}" width="34" height="34" decoding="async">`
         : "";
 
       const loadAttr = Math.abs(idx - clampedStart) <= 1 ? "eager" : "lazy";
@@ -1951,9 +2262,7 @@
     track.querySelectorAll(".inspect-slide").forEach(slide => {
       slide.addEventListener("click", () => {
         const idx = Number(slide.dataset.slideIdx);
-        if (idx !== inspectSession.index) {
-          goToInspectIndex(idx, true);
-        }
+        if (idx !== inspectSession.index) goToInspectIndex(idx, true);
       });
     });
 
@@ -1970,11 +2279,23 @@
     });
   }
 
+  // Section 11.5: Restore scroll containers, selection, and focus on close!
   function closeInspector() {
     $("inspect-modal").classList.add("hidden");
-    if (inspectSession.restoreScroll) {
-      const handTray = $("player-hand");
-      if (handTray) handTray.scrollLeft = inspectSession.restoreScroll.handLeft;
+    const r = inspectSession.restore;
+    if (!r) return;
+
+    const handTray = $("player-hand");
+    if (handTray) handTray.scrollLeft = r.handLeft;
+    if (r.modalScroll && r.modalScroll.el) {
+      r.modalScroll.el.scrollTop = r.modalScroll.scrollTop;
+      r.modalScroll.el.scrollLeft = r.modalScroll.scrollLeft;
+    }
+    if (!document.body.classList.contains("in-match")) {
+      window.scrollTo(0, r.windowY);
+    }
+    if (r.focusedEl && typeof r.focusedEl.focus === "function" && document.contains(r.focusedEl)) {
+      try { r.focusedEl.focus({ preventScroll: true }); } catch (e) {}
     }
   }
 
@@ -2055,19 +2376,15 @@
     if (def.hero) tags.push("英雄免疫");
     $("inspect-tags").innerHTML = tags.map(t => `<span class="inspect-tag">${escapeHtml(t)}</span>`).join("");
 
-    // Context-aware power prediction inside inspector!
     const predEl = $("inspect-prediction");
     if (item.handUid && state && E && state.phase === "playing") {
-      const prev = E.previewPlayCard(state, "player", item.handUid);
-      predEl.innerHTML = buildPredictionHtml(prev, def);
+      predEl.innerHTML = buildPredictionHtml(E.previewPlayCard(state, "player", item.handUid), def);
       predEl.classList.remove("hidden");
     } else if (item.isPlayerLeader && state && E && state.phase === "playing") {
-      const prev = E.previewActivateLeader(state, "player");
-      predEl.innerHTML = buildPredictionHtml(prev, def);
+      predEl.innerHTML = buildPredictionHtml(E.previewActivateLeader(state, "player"), def);
       predEl.classList.remove("hidden");
     } else if (item.pendingMedicUid && state && E) {
-      const prev = E.previewMedicChoice(state, "player", item.pendingMedicUid);
-      predEl.innerHTML = buildPredictionHtml(prev, def);
+      predEl.innerHTML = buildPredictionHtml(E.previewMedicChoice(state, "player", item.pendingMedicUid), def);
       predEl.classList.remove("hidden");
     } else {
       predEl.classList.add("hidden");
@@ -2080,13 +2397,37 @@
     } else {
       abBox.innerHTML = abList.map(ab => `
         <div class="inspect-ab-item">
-          <img src="${ab.icon}" alt="" width="24" height="24" decoding="async">
+          <img src="${resolveAsset(ab.icon)}" alt="" width="24" height="24" decoding="async">
           <div>
             <strong>${escapeHtml(ab.nameZh)}</strong>
             <p>${escapeHtml(ab.descZh)}</p>
           </div>
         </div>
       `).join("");
+    }
+
+    // Right Column: Standalone Keyword Explanation Cards (Section 8!)
+    const kwCol = $("inspect-keywords-col");
+    const kwList = $("inspect-keywords-list");
+    if (kwList && kwCol) {
+      if (abList.length === 0) {
+        kwList.innerHTML = `
+          <div class="keyword-box">
+            <div class="keyword-box-head">${rowInfo ? `<img src="${resolveAsset(rowInfo.icon)}" alt="">` : ""}<span>${escapeHtml(rowInfo ? rowInfo.nameZh : "基礎規則")}</span></div>
+            <div class="keyword-box-body">此卡為純基礎戰力單位，會受對應戰列的天氣、士氣提升與指揮號角影響。</div>
+          </div>
+        `;
+      } else {
+        kwList.innerHTML = abList.map(ab => `
+          <div class="keyword-box">
+            <div class="keyword-box-head">
+              <img src="${resolveAsset(ab.icon)}" alt="" width="18" height="18" decoding="async">
+              <span>${escapeHtml(ab.nameZh)}</span>
+            </div>
+            <div class="keyword-box-body">${escapeHtml(ab.descZh)}</div>
+          </div>
+        `).join("");
+      }
     }
 
     const noteEl = $("inspect-note");
@@ -2097,7 +2438,6 @@
       noteEl.classList.add("hidden");
     }
 
-    // Context-aware action buttons (separated cleanly from viewing!)
     const actBox = $("inspect-actions");
     actBox.innerHTML = "";
 
@@ -2124,7 +2464,7 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "btn-primary-lg";
-      btn.disabled = state.mulliganLeft <= 0 || state.players.player.deck.length === 0;
+      btn.disabled = isMulliganSwapping || state.mulliganLeft <= 0 || state.players.player.deck.length === 0;
       btn.textContent = state.mulliganLeft > 0 ? `交換此牌（剩餘 ${state.mulliganLeft} 次）` : "換牌次數已用完";
       btn.addEventListener("click", () => {
         closeInspector();
@@ -2186,7 +2526,43 @@
     });
   }
 
-  // ==================== LEADER ACTIVATION ====================
+  // ==================== LEADER QUICK INFO & ACTIVATION ====================
+  function showLeaderQuickInfo(anchorEl, side, pin) {
+    if (!state || !QI) return;
+    const E = getE();
+    const def = DATA.getCardDef(state.players[side].leaderId);
+    const isPlayer = side === "player";
+    const isTurn = state.phase === "playing" && state.activeSide === "player" && !state.pendingAction && !isBusy;
+    const check = isPlayer && E ? E.canUseLeader(state, "player") : { ok: false };
+    const preview = isPlayer && E ? E.previewActivateLeader(state, "player") : null;
+    const openBig = () => openInspector([{ def, isPlayerLeader: isPlayer }], 0, isPlayer ? "我方領袖" : "對手領袖");
+
+    let actionLabel = null;
+    let actionDisabled = false;
+    if (isPlayer && pin && state.phase === "playing") {
+      if (state.players.player.leaderUsed) { actionLabel = "領袖能力已使用"; actionDisabled = true; }
+      else if (!isTurn) { actionLabel = "需於你的回合發動"; actionDisabled = true; }
+      else if (!check.ok) { actionLabel = check.reason || "目前無法發動"; actionDisabled = true; }
+      else { actionLabel = "發動領袖能力"; actionDisabled = false; }
+    }
+
+    QI.show(anchorEl, {
+      def,
+      state,
+      side,
+      preview,
+      actionLabel,
+      actionDisabled,
+      onAction: () => {
+        if (!actionDisabled) {
+          QI.hide(true);
+          activatePlayerLeader();
+        }
+      },
+      onInspect: openBig
+    }, { pin, force: pin });
+  }
+
   function activatePlayerLeader() {
     const E = getE();
     if (!state || !E || isBusy || state.phase !== "playing" || state.activeSide !== "player" || state.pendingAction) return;
@@ -2196,6 +2572,7 @@
       return;
     }
     isBusy = true;
+    if (QI) QI.hide(true);
     const savedRects = FX ? FX.captureBoardRects() : null;
     selectedHandUid = null;
     hoveredHandUid = null;
@@ -2203,15 +2580,16 @@
     afterStateChange({ savedRects });
   }
 
-  // ==================== GRAVEYARD & PENDING PICKERS (MEDIC / EMHYR) ====================
+  // ==================== GRAVEYARD & PENDING PICKERS ====================
   function openGraveViewer(side) {
     if (!state) return;
+    if (QI) QI.hide(true);
     if (AUDIO) AUDIO.playSfx("select");
     currentPickerMode = "grave";
     const grave = state.players[side].grave;
     const label = side === "player" ? "我方墓地" : "對手墓地";
     $("picker-title").textContent = side === "player" ? "我方墓地" : "AI 對手墓地";
-    $("picker-sub").textContent = grave.length ? `共 ${grave.length} 張牌，點擊可大圖左右滑動檢視。` : "墓地目前為空。";
+    $("picker-sub").textContent = grave.length ? `共 ${grave.length} 張牌，懸停或點擊即時顯示能力與大圖。` : "墓地目前為空。";
     $("btn-close-picker").classList.remove("hidden");
     $("picker-confirm-bar").classList.add("hidden");
 
@@ -2224,9 +2602,7 @@
 
       grid.innerHTML = reversed.map((card, idx) => {
         const def = DATA.getCardDef(card.cardId);
-        const strBadge = def.type === "unit"
-          ? `<span class="card-str-pill ${def.hero ? "hero" : ""}">${def.strength}</span>`
-          : "";
+        const strBadge = def.type === "unit" ? `<span class="card-str-pill ${def.hero ? "hero" : ""}">${def.strength}</span>` : "";
         return `
           <div class="picker-card ${def.hero ? "is-hero" : ""}" data-grave-idx="${idx}">
             <div class="picker-card-art-wrap">
@@ -2242,9 +2618,20 @@
       }).join("");
 
       grid.querySelectorAll("[data-grave-idx]").forEach(el => {
-        el.addEventListener("click", () => {
+        const idx = Number(el.dataset.graveIdx);
+        const def = groupItems[idx].def;
+        const openBig = () => openInspector(groupItems, idx, label);
+        el.addEventListener("mouseenter", () => {
+          if (isDesktop() && QI) QI.show(el, { def, onInspect: openBig }, { pin: false });
+        });
+        el.addEventListener("mouseleave", () => {
+          if (isDesktop() && QI) QI.scheduleHide();
+        });
+        el.addEventListener("click", ev => {
+          ev.stopPropagation();
           if (AUDIO) AUDIO.playSfx("select");
-          openInspector(groupItems, Number(el.dataset.graveIdx), label);
+          if (QI) QI.show(el, { def, onInspect: openBig }, { pin: true, force: true });
+          else openBig();
         });
       });
     }
@@ -2255,6 +2642,7 @@
     const E = getE();
     const pa = state.pendingAction;
     if (!pa) return;
+    if (QI) QI.hide(true);
 
     if (pa.type === "agile_revive") {
       renderBoard();
@@ -2270,8 +2658,8 @@
 
     $("picker-title").textContent = isMedic ? "醫護能力：選擇復活單位" : "恩希爾・無情者：掠奪對手墓地";
     $("picker-sub").textContent = isMedic
-      ? "點擊卡牌可檢視戰力收益，再按下「復活此單位」立即上場（不可取消已打出的醫護）。"
-      : "點擊卡牌可檢視詳情，再按下「掠奪此單位」加入我方手牌。";
+      ? "懸停或點擊卡牌即可查看能力與預計戰力收益，再按「復活此單位」立即上場。"
+      : "懸停或點擊卡牌檢視詳情，再按「掠奪此單位」加入手牌。";
     $("btn-close-picker").classList.add("hidden");
 
     const grid = $("picker-grid");
@@ -2287,9 +2675,7 @@
       let deltaTag = "";
       if (isMedic) {
         const prev = E.previewMedicChoice(state, "player", card.uid);
-        if (prev && prev.ok) {
-          deltaTag = `（${formatSigned(prev.myDelta)}）`;
-        }
+        if (prev && prev.ok) deltaTag = `（${formatSigned(prev.myDelta)}）`;
       }
       return `
         <div class="picker-card ${isSel ? "is-selected" : ""}" data-pick-uid="${card.uid}">
@@ -2305,10 +2691,27 @@
       `;
     }).join("");
 
-    grid.querySelectorAll("[data-pick-uid]").forEach(el => {
+    grid.querySelectorAll("[data-pick-uid]").forEach((el, idx) => {
+      const uid = el.dataset.pickUid;
+      const def = DATA.getCardDef(pa.candidates[idx].cardId);
+      const openBig = () => openInspector(groupItems, idx, isMedic ? "可復活單位" : "對手墓地");
+
+      el.addEventListener("mouseenter", () => {
+        if (isDesktop() && QI) {
+          QI.show(el, {
+            def,
+            state,
+            preview: isMedic ? E.previewMedicChoice(state, "player", uid) : null,
+            onInspect: openBig
+          }, { pin: false });
+        }
+      });
+      el.addEventListener("mouseleave", () => {
+        if (isDesktop() && QI) QI.scheduleHide();
+      });
       el.addEventListener("click", () => {
         if (AUDIO) AUDIO.playSfx("select");
-        pickerSelectedUid = el.dataset.pickUid;
+        pickerSelectedUid = uid;
         openPendingActionUI();
       });
     });
@@ -2344,6 +2747,7 @@
     const E = getE();
     if (!state || !state.pendingAction || !uid) return;
     isBusy = true;
+    if (QI) QI.hide(true);
     const savedRects = FX ? FX.captureBoardRects() : null;
     pickerSelectedUid = null;
     $("picker-modal").classList.add("hidden");
@@ -2355,6 +2759,7 @@
   function openPassConfirmModal() {
     const E = getE();
     if (!state || !E || isBusy || state.phase !== "playing" || state.activeSide !== "player" || state.pendingAction) return;
+    if (QI) QI.hide(true);
     if (AUDIO) AUDIO.playSfx("select");
 
     const pScore = E.getTotalScore(state, "player");
@@ -2385,7 +2790,7 @@
     afterStateChange();
   }
 
-  // ==================== STATE FLOW, EVENT DISPATCH & AI LOOP ====================
+  // ==================== STATE FLOW, WOLF TURN RIBBON & AI LOOP ====================
   async function afterStateChange(opts = {}) {
     const E = getE();
     const AI = getAI();
@@ -2397,11 +2802,8 @@
     }
 
     const events = E.drainEvents(state);
-    if (EVT && events.length > 0) {
-      EVT.emitBatch(events);
-    }
+    if (EVT && events.length > 0) EVT.emitBatch(events);
 
-    // Sync weather overlay state immediately
     if (FX) {
       FX.setActiveWeather({
         frost: !!state.weather.frost,
@@ -2414,7 +2816,6 @@
     renderBoard();
     updateBgmMood();
 
-    // Play visual & audio effects driven by committed engine events
     if (!opts.skipFx && FX && events.length > 0) {
       await FX.playEvents(events, {
         savedRects: opts.savedRects || null,
@@ -2425,7 +2826,6 @@
       });
     }
 
-    // Check if user returned to setup mid-animation
     if (!state || $("game-screen").classList.contains("hidden")) {
       isBusy = false;
       return;
@@ -2455,15 +2855,23 @@
       return;
     }
 
+    // Witcher 3 non-blocking Wolf-medallion Turn Ribbon when turn switches!
+    if (state.phase === "playing" && !opts.skipFx && FX && typeof FX.showTurnBanner === "function") {
+      const turnKey = `${state.round}:${state.activeSide}:${state.players.player.hand.length}:${state.players.ai.hand.length}`;
+      if (turnKey !== lastBannerTurnKey) {
+        lastBannerTurnKey = turnKey;
+        FX.showTurnBanner(state.activeSide, state.activeSide === "player" ? "你的回合" : "對手回合");
+      }
+    }
+
     if (state.phase === "playing" && state.activeSide === "ai") {
-      const thinkDelay = FX ? Math.round(540 * FX.speedScale()) : 320;
+      const thinkDelay = FX ? Math.round(520 * FX.speedScale()) : 300;
       aiTurnTimer = setTimeout(async () => {
         aiTurnTimer = null;
         if (!state || state.phase !== "playing" || state.activeSide !== "ai" || $("game-screen").classList.contains("hidden")) return;
         isBusy = true;
         renderBoard();
 
-        // Decide AI action first so we can showcase the card cleanly before committing effects
         const chosen = AI.chooseAction(state);
         if (chosen && chosen.type === "card" && chosen.def && FX && !FX.isOff()) {
           await FX.showAiCardShowcase(chosen.def);
@@ -2495,6 +2903,7 @@
 
   // ==================== ROUND END & MATCH END MODALS ====================
   function showRoundEndModal() {
+    if (QI) QI.hide(true);
     const b = state.lastBanner || { title: "本局結束", subtitle: "" };
     const sum = state.lastRoundSummary;
 
@@ -2535,14 +2944,13 @@
   }
 
   function showMatchEndModal() {
+    if (QI) QI.hide(true);
     const b = state.lastBanner || { title: "對決結束", subtitle: "" };
     const pFac = DATA.FACTIONS[state.players.player.factionId];
     const aFac = DATA.FACTIONS[state.players.ai.factionId];
-
-    const crestBox = $("match-end-crest");
     const winFac = state.winner === "ai" ? aFac : pFac;
-    crestBox.innerHTML = `<img src="${winFac.shield}" alt="${winFac.nameZh}">`;
 
+    $("match-end-crest").innerHTML = `<img src="${resolveAsset(winFac.shield)}" alt="${winFac.nameZh}">`;
     $("match-end-title").textContent = b.title;
     $("match-end-sub").textContent =
       state.winner === "player"
@@ -2551,8 +2959,7 @@
         ? `【${aFac.nameZh}】在這場對決中技高一籌，調整讓局節奏再戰一次吧！`
         : "雙方勢均力敵，最終以平局收場！";
 
-    const tbody = $("match-end-tbody");
-    tbody.innerHTML = state.roundHistory.map(r => {
+    $("match-end-tbody").innerHTML = state.roundHistory.map(r => {
       const resLabel = r.winner === "player" ? "你勝" : r.winner === "ai" ? "AI 勝" : "平手";
       return `<tr><td>第 ${r.round} 局</td><td>${r.playerScore}</td><td>${r.aiScore}</td><td>${resLabel}</td></tr>`;
     }).join("");
@@ -2566,6 +2973,7 @@
 
   // ==================== SETTINGS MODAL ====================
   function openSettingsModal() {
+    if (QI) QI.hide(true);
     const a = AUDIO ? AUDIO.getSettings() : { bgmEnabled: true, bgmVolume: 0.42, sfxEnabled: true, sfxVolume: 0.72 };
     const f = FX ? FX.getSettings() : { weatherAnimations: true, cardAnimations: true, abilityEffects: true, speed: "normal", quality: "high" };
 
@@ -2597,6 +3005,31 @@
 
   // ==================== EVENT BINDINGS ====================
   function bindEvents() {
+    // Clicking empty background closes pinned Quick Info
+    document.addEventListener("click", () => {
+      if (QI && QI.isPinned()) QI.hide(true);
+    });
+    window.addEventListener("resize", () => {
+      if (QI) QI.reposition();
+      if (state && !state.matchOver) {
+        const isPlayerTurn = state.phase === "playing" && state.activeTurn === "player" && !aiBusy && !state.pendingAction;
+        const leaderReadyNow = getE().canUseLeader(state, "player").ok && isPlayerTurn;
+        renderMobileSelectionAndBottomBar(getActivePreviewContext(), leaderReadyNow, isPlayerTurn);
+      }
+    });
+
+    // Fullscreen button
+    $("btn-fullscreen").addEventListener("click", toggleFullscreen);
+    document.addEventListener("fullscreenchange", () => {
+      updateFullscreenButton();
+      if (QI) QI.reposition();
+    });
+
+    // Battle Log Side Drawer
+    $("btn-toggle-log-drawer").addEventListener("click", toggleLogDrawer);
+    $("btn-close-log-drawer").addEventListener("click", closeLogDrawer);
+    $("log-drawer-backdrop").addEventListener("click", closeLogDrawer);
+
     // Font size desktop toolbar
     document.querySelectorAll("#font-size-ctrl .fs-btn").forEach(btn => {
       btn.addEventListener("click", () => applyFontScale(btn.dataset.fs, { push: true }));
@@ -2614,7 +3047,7 @@
       showToast(muted ? "已恢復背景音樂與音效" : "已靜音");
     });
 
-    // Settings open/close
+    // Settings open/close & live controls
     $("btn-open-settings").addEventListener("click", openSettingsModal);
     $("btn-open-settings-setup").addEventListener("click", openSettingsModal);
     $("btn-close-settings").addEventListener("click", () => $("settings-modal").classList.add("hidden"));
@@ -2623,7 +3056,6 @@
       window.gwentSyncPush();
     });
 
-    // Settings live controls
     $("set-bgm-enabled").addEventListener("change", ev => {
       if (AUDIO) AUDIO.updateSettings({ bgmEnabled: ev.target.checked });
       updateMuteButtonIcon();
@@ -2686,8 +3118,7 @@
           showToast("Firebase 登入成功，已啟用跨裝置同步");
         }
       } catch (e) {
-        const code = e && e.code ? e.code : "無法連線";
-        showToast(`Firebase 同步失敗：${code}`);
+        showToast(`Firebase 同步失敗：${e && e.code ? e.code : "無法連線"}`);
       }
     });
 
@@ -2695,31 +3126,15 @@
     $("gwent-home-btn").addEventListener("click", returnToSetup);
     $("btn-tools-menu").addEventListener("click", () => $("tools-modal").classList.remove("hidden"));
     $("btn-close-tools").addEventListener("click", () => $("tools-modal").classList.add("hidden"));
-    $("tool-expand-hand").addEventListener("click", () => {
-      $("tools-modal").classList.add("hidden");
-      openFullHandModal();
-    });
-    $("tool-open-log").addEventListener("click", () => {
-      $("tools-modal").classList.add("hidden");
-      $("log-modal").classList.remove("hidden");
-    });
-    $("tool-open-settings").addEventListener("click", () => {
-      $("tools-modal").classList.add("hidden");
-      openSettingsModal();
-    });
-    $("tool-open-rules").addEventListener("click", () => {
-      $("tools-modal").classList.add("hidden");
-      $("rules-modal").classList.remove("hidden");
-    });
-    $("tool-return-home").addEventListener("click", () => {
-      $("tools-modal").classList.add("hidden");
-      returnToSetup();
-    });
+    $("tool-expand-hand").addEventListener("click", () => { $("tools-modal").classList.add("hidden"); openFullHandModal(); });
+    $("tool-open-log").addEventListener("click", () => { $("tools-modal").classList.add("hidden"); $("log-modal").classList.remove("hidden"); });
+    $("tool-open-settings").addEventListener("click", () => { $("tools-modal").classList.add("hidden"); openSettingsModal(); });
+    $("tool-open-rules").addEventListener("click", () => { $("tools-modal").classList.add("hidden"); $("rules-modal").classList.remove("hidden"); });
+    $("tool-return-home").addEventListener("click", () => { $("tools-modal").classList.add("hidden"); returnToSetup(); });
 
     // Setup Screen
     $("btn-preview-deck").addEventListener("click", () => openDeckPreview(setupPlayerFaction));
     $("btn-open-rules-setup").addEventListener("click", () => $("rules-modal").classList.remove("hidden"));
-    $("btn-start-match").addEventListener("pointerenter", () => { ensureMatchScripts().catch(() => {}); }, { once: true });
     $("btn-start-match").addEventListener("click", () => {
       if (AUDIO) AUDIO.unlock();
       startNewMatch(setupPlayerFaction, setupAiFaction, setupDifficulty);
@@ -2734,17 +3149,18 @@
       showToast("已清除未完成存檔");
     });
 
-    // Mulligan
-    $("btn-mulligan-swap").addEventListener("click", () => {
-      if (mulliganSelectedUid) performMulliganSwapByUid(mulliganSelectedUid);
-    });
-    $("btn-mulligan-inspect").addEventListener("click", () => {
-      if (!state || !mulliganSelectedUid) return;
+    // Mulligan buttons (mobile + desktop right pane)
+    const inspectMulliganCurrent = () => {
+      if (!state || !mulliganSelectedUid || isMulliganSwapping) return;
       const hand = state.players.player.hand;
       const groupItems = hand.map(c => ({ def: DATA.getCardDef(c.cardId), mulliganUid: c.uid }));
       const idx = Math.max(0, hand.findIndex(c => c.uid === mulliganSelectedUid));
       openInspector(groupItems, idx, "開局手牌");
-    });
+    };
+    $("btn-mulligan-swap").addEventListener("click", () => { if (mulliganSelectedUid) performMulliganSwapByUid(mulliganSelectedUid); });
+    $("btn-mulligan-swap-desk").addEventListener("click", () => { if (mulliganSelectedUid) performMulliganSwapByUid(mulliganSelectedUid); });
+    $("btn-mulligan-inspect").addEventListener("click", inspectMulliganCurrent);
+    $("btn-mulligan-inspect-desk").addEventListener("click", inspectMulliganCurrent);
     $("btn-finish-mulligan").addEventListener("click", finishMulliganAndProceed);
 
     // Scoia'tael first-turn choice
@@ -2759,7 +3175,7 @@
       afterStateChange();
     });
 
-    // Battlefield Row Clicks & Drag-and-Drop (Immediate placement!)
+    // Battlefield Row Clicks & Drag-and-Drop (Clean open-row deployment, never triggered by board-card clicks!)
     document.querySelectorAll(".battle-row").forEach(rowEl => {
       const side = rowEl.dataset.side;
       const rk = rowEl.dataset.row;
@@ -2768,10 +3184,10 @@
         if (!state || isBusy) return;
         const E = getE();
 
-        // Pending agile revive row choice
         if (state.pendingAction && state.pendingAction.type === "agile_revive" && state.pendingAction.side === "player") {
           if (side === "player" && (rk === "close" || rk === "ranged")) {
             isBusy = true;
+            if (QI) QI.hide(true);
             const savedRects = FX ? FX.captureBoardRects() : null;
             E.resolvePendingAction(state, { rowKey: rk });
             afterStateChange({ savedRects });
@@ -2779,7 +3195,6 @@
           return;
         }
 
-        // Immediate card play by clicking highlighted legal row!
         if (!selectedHandUid || state.phase !== "playing" || state.activeSide !== "player" || state.pendingAction) return;
         const card = state.players.player.hand.find(c => c.uid === selectedHandUid);
         if (!card) return;
@@ -2843,35 +3258,48 @@
         if (def.type === "unit") {
           const expectedSide = def.abilities.includes("spy") ? "ai" : "player";
           if (side === expectedSide) {
-            if (def.row === "agile" && (rk === "close" || rk === "ranged")) {
-              executePlayerCardPlay(uid, { targetRow: rk });
-            } else if (def.row === rk) {
-              executePlayerCardPlay(uid, {});
-            }
+            if (def.row === "agile" && (rk === "close" || rk === "ranged")) executePlayerCardPlay(uid, { targetRow: rk });
+            else if (def.row === rk) executePlayerCardPlay(uid, {});
           }
         } else if (def.type === "special" && def.abilities.includes("horn") && side === "player") {
-          if (E.getValidHornRows(state, "player").includes(rk)) {
-            executePlayerCardPlay(uid, { targetRow: rk });
-          }
+          if (E.getValidHornRows(state, "player").includes(rk)) executePlayerCardPlay(uid, { targetRow: rk });
         } else if (def.type === "weather" || (def.type === "special" && def.abilities.includes("scorch"))) {
           executePlayerCardPlay(uid, {});
         }
       });
     });
 
-    // Selection Strip & Mobile Bottom Bar
+    // Hand inline sort & cancel selection
+    document.querySelectorAll("[data-tray-sort]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (AUDIO) AUDIO.playSfx("select");
+        trayHandSort = btn.dataset.traySort;
+        renderHand();
+      });
+    });
+    $("btn-cancel-selection").addEventListener("click", ev => {
+      ev.stopPropagation();
+      selectedHandUid = null;
+      hoveredHandUid = null;
+      if (QI) QI.hide(true);
+      applyPreviewHighlights(getActivePreviewContext());
+    });
+
+    // Mobile Selection Strip & Fixed Bottom Bar
     $("btn-inspect-selected").addEventListener("click", () => {
       if (selectedHandUid && state) openHandInspector(selectedHandUid);
     });
     $("btn-clear-selected").addEventListener("click", () => {
       selectedHandUid = null;
+      if (QI) QI.hide(true);
       renderBoard();
     });
 
-    $("btn-mobile-leader").addEventListener("click", () => {
+    $("btn-mobile-leader").addEventListener("click", ev => {
+      ev.stopPropagation();
       if (!state) return;
       if (AUDIO) AUDIO.playSfx("select");
-      openInspector([{ def: DATA.getCardDef(state.players.player.leaderId), isPlayerLeader: true }], 0, "我方領袖");
+      showLeaderQuickInfo($("btn-mobile-leader"), "player", true);
     });
     $("btn-mobile-primary").addEventListener("click", () => {
       if (!state || isBusy) return;
@@ -2883,32 +3311,44 @@
     });
     $("btn-mobile-pass").addEventListener("click", openPassConfirmModal);
 
-    // Desktop Left & Right Controls
-    $("desktop-btn-leader-use").addEventListener("click", () => {
+    // Desktop Left Controls (Leader + Pass)
+    $("desktop-btn-leader-use").addEventListener("click", ev => {
+      ev.stopPropagation();
       if (!state) return;
-      openInspector([{ def: DATA.getCardDef(state.players.player.leaderId), isPlayerLeader: true }], 0, "我方領袖");
+      if (AUDIO) AUDIO.playSfx("select");
+      showLeaderQuickInfo($("desktop-btn-player-leader"), "player", true);
     });
     $("desktop-btn-pass").addEventListener("click", openPassConfirmModal);
-    $("desktop-btn-play-card").addEventListener("click", () => {
-      if (selectedHandUid) triggerPlaySelectedCard(selectedHandUid);
-    });
-    $("desktop-btn-cancel-card").addEventListener("click", () => {
-      selectedHandUid = null;
-      hoveredHandUid = null;
-      renderBoard();
-    });
-    $("desktop-btn-inspect-big").addEventListener("click", () => {
-      const uid = selectedHandUid || hoveredHandUid;
-      if (uid && state) openHandInspector(uid);
-    });
-    $("dc-art-frame").addEventListener("click", () => {
-      const uid = selectedHandUid || hoveredHandUid;
-      if (uid && state) openHandInspector(uid);
+
+    // Leaders Hover + Click -> Unified Quick Info!
+    [
+      { id: "desktop-btn-player-leader", side: "player" },
+      { id: "btn-player-leader", side: "player" },
+      { id: "desktop-btn-ai-leader", side: "ai" },
+      { id: "btn-ai-leader", side: "ai" }
+    ].forEach(({ id, side }) => {
+      const el = $(id);
+      if (!el) return;
+      el.addEventListener("mouseenter", () => {
+        if (isDesktop() && state) showLeaderQuickInfo(el, side, false);
+      });
+      el.addEventListener("mouseleave", () => {
+        if (isDesktop() && QI) QI.scheduleHide();
+      });
+      el.addEventListener("click", ev => {
+        ev.stopPropagation();
+        if (!state) return;
+        if (AUDIO) AUDIO.playSfx("select");
+        showLeaderQuickInfo(el, side, true);
+      });
     });
 
     // Expand All Hand
     $("btn-expand-hand").addEventListener("click", openFullHandModal);
-    $("btn-close-full-hand").addEventListener("click", () => $("full-hand-modal").classList.add("hidden"));
+    $("btn-close-full-hand").addEventListener("click", () => {
+      if (QI) QI.hide(true);
+      $("full-hand-modal").classList.add("hidden");
+    });
     document.querySelectorAll("[data-hand-sort]").forEach(btn => {
       btn.addEventListener("click", () => {
         fullHandSort = btn.dataset.handSort;
@@ -2916,27 +3356,32 @@
       });
     });
 
-    // Leaders (Mobile & Desktop)
-    const openPlayerLeader = () => {
-      if (!state) return;
-      if (AUDIO) AUDIO.playSfx("select");
-      openInspector([{ def: DATA.getCardDef(state.players.player.leaderId), isPlayerLeader: true }], 0, "我方領袖");
-    };
-    const openAiLeader = () => {
-      if (!state) return;
-      if (AUDIO) AUDIO.playSfx("select");
-      openInspector([{ def: DATA.getCardDef(state.players.ai.leaderId), isPlayerLeader: false }], 0, "對手領袖");
-    };
-    $("btn-player-leader").addEventListener("click", openPlayerLeader);
-    $("desktop-btn-player-leader").addEventListener("click", openPlayerLeader);
-    $("btn-ai-leader").addEventListener("click", openAiLeader);
-    $("desktop-btn-ai-leader").addEventListener("click", openAiLeader);
-
-    // Graveyards (Mobile & Desktop)
+    // Graveyards (Mobile HUD + Desktop Right Column)
     $("btn-player-grave").addEventListener("click", () => openGraveViewer("player"));
-    $("desktop-btn-player-grave").addEventListener("click", () => openGraveViewer("player"));
+    $("right-player-grave").addEventListener("click", () => openGraveViewer("player"));
     $("btn-ai-grave").addEventListener("click", () => openGraveViewer("ai"));
-    $("desktop-btn-ai-grave").addEventListener("click", () => openGraveViewer("ai"));
+    $("right-ai-grave").addEventListener("click", () => openGraveViewer("ai"));
+
+    // Right column graveyard hover Quick Info for top card!
+    [
+      { id: "right-player-grave", side: "player" },
+      { id: "right-ai-grave", side: "ai" }
+    ].forEach(({ id, side }) => {
+      const el = $(id);
+      if (!el) return;
+      el.addEventListener("mouseenter", () => {
+        if (!isDesktop() || !state || !QI) return;
+        const g = state.players[side].grave;
+        if (g.length === 0) return;
+        const topDef = DATA.getCardDef(g[g.length - 1].cardId);
+        if (topDef) {
+          QI.show(el, { def: topDef, onInspect: () => openGraveViewer(side) }, { pin: false });
+        }
+      });
+      el.addEventListener("mouseleave", () => {
+        if (isDesktop() && QI) QI.scheduleHide();
+      });
+    });
 
     // Picker confirm (Medic / Emhyr)
     $("btn-picker-confirm").addEventListener("click", () => {
@@ -2949,60 +3394,56 @@
     $("btn-pass-continue").addEventListener("click", () => $("pass-modal").classList.add("hidden"));
     $("btn-pass-confirm").addEventListener("click", confirmPassTurn);
 
-    // Carousel navigation
+    // Big Inspector Carousel navigation
     $("inspect-track").addEventListener("scroll", handleInspectTrackScroll, { passive: true });
     $("inspect-prev").addEventListener("click", () => goToInspectIndex(inspectSession.index - 1, true));
     $("inspect-next").addEventListener("click", () => goToInspectIndex(inspectSession.index + 1, true));
     $("btn-close-inspect").addEventListener("click", closeInspector);
+    $("btn-back-inspect").addEventListener("click", closeInspector);
 
-    // Keyboard shortcuts
+    // Keyboard navigation & Escape
     document.addEventListener("keydown", ev => {
       if (!$("inspect-modal").classList.contains("hidden")) {
-        if (ev.key === "ArrowLeft") {
-          ev.preventDefault();
-          goToInspectIndex(inspectSession.index - 1, true);
-        } else if (ev.key === "ArrowRight") {
-          ev.preventDefault();
-          goToInspectIndex(inspectSession.index + 1, true);
-        } else if (ev.key === "Escape") {
-          ev.preventDefault();
-          closeInspector();
-        }
+        if (ev.key === "ArrowLeft") { ev.preventDefault(); goToInspectIndex(inspectSession.index - 1, true); }
+        else if (ev.key === "ArrowRight") { ev.preventDefault(); goToInspectIndex(inspectSession.index + 1, true); }
+        else if (ev.key === "Escape") { ev.preventDefault(); closeInspector(); }
         return;
       }
       if (ev.key === "Escape") {
-        if (!$("pass-modal").classList.contains("hidden")) {
-          $("pass-modal").classList.add("hidden");
-        } else if (!$("full-hand-modal").classList.contains("hidden")) {
-          $("full-hand-modal").classList.add("hidden");
-        } else if (!$("settings-modal").classList.contains("hidden")) {
-          $("settings-modal").classList.add("hidden");
-        } else if (!$("tools-modal").classList.contains("hidden")) {
-          $("tools-modal").classList.add("hidden");
-        } else if (!$("rules-modal").classList.contains("hidden")) {
-          $("rules-modal").classList.add("hidden");
-        } else if (!$("log-modal").classList.contains("hidden")) {
-          $("log-modal").classList.add("hidden");
-        } else if (!$("picker-modal").classList.contains("hidden") && !$("btn-close-picker").classList.contains("hidden")) {
-          $("picker-modal").classList.add("hidden");
-        } else if (selectedHandUid) {
+        if (QI && QI.isVisible()) { QI.hide(true); return; }
+        if (!$("log-drawer").classList.contains("hidden")) { closeLogDrawer(); return; }
+        if (!$("pass-modal").classList.contains("hidden")) $("pass-modal").classList.add("hidden");
+        else if (!$("full-hand-modal").classList.contains("hidden")) $("full-hand-modal").classList.add("hidden");
+        else if (!$("settings-modal").classList.contains("hidden")) $("settings-modal").classList.add("hidden");
+        else if (!$("tools-modal").classList.contains("hidden")) $("tools-modal").classList.add("hidden");
+        else if (!$("rules-modal").classList.contains("hidden")) $("rules-modal").classList.add("hidden");
+        else if (!$("log-modal").classList.contains("hidden")) $("log-modal").classList.add("hidden");
+        else if (!$("picker-modal").classList.contains("hidden") && !$("btn-close-picker").classList.contains("hidden")) $("picker-modal").classList.add("hidden");
+        else if (selectedHandUid) {
           selectedHandUid = null;
-          renderBoard();
+          applyPreviewHighlights(getActivePreviewContext());
         }
       }
     });
 
     // Logs, Rules, Backdrop Close
     $("btn-open-log").addEventListener("click", () => $("log-modal").classList.remove("hidden"));
-    $("live-ticker-chip").addEventListener("click", () => $("log-modal").classList.remove("hidden"));
+    $("live-ticker-chip").addEventListener("click", () => {
+      if (isDesktop()) toggleLogDrawer();
+      else $("log-modal").classList.remove("hidden");
+    });
     $("btn-close-log").addEventListener("click", () => $("log-modal").classList.add("hidden"));
     $("btn-open-rules").addEventListener("click", () => $("rules-modal").classList.remove("hidden"));
     $("btn-close-rules").addEventListener("click", () => $("rules-modal").classList.add("hidden"));
-    $("btn-close-picker").addEventListener("click", () => $("picker-modal").classList.add("hidden"));
+    $("btn-close-picker").addEventListener("click", () => {
+      if (QI) QI.hide(true);
+      $("picker-modal").classList.add("hidden");
+    });
 
     ["inspect-modal", "log-modal", "rules-modal", "pass-modal", "full-hand-modal", "settings-modal", "tools-modal"].forEach(id => {
       $(id).addEventListener("click", ev => {
         if (ev.target.id === id) {
+          if (QI) QI.hide(true);
           if (id === "inspect-modal") closeInspector();
           else $(id).classList.add("hidden");
         }
@@ -3010,6 +3451,7 @@
     });
     $("picker-modal").addEventListener("click", ev => {
       if (ev.target.id === "picker-modal" && !$("btn-close-picker").classList.contains("hidden")) {
+        if (QI) QI.hide(true);
         $("picker-modal").classList.add("hidden");
       }
     });
@@ -3039,6 +3481,7 @@
   if (FX) FX.init();
   applyFontScale(getCurrentFontScale(), { push: false });
   updateMuteButtonIcon();
+  updateFullscreenButton();
   renderSetupScreen();
   bindEvents();
   scheduleIdleFirebaseReconnect();
