@@ -395,5 +395,16 @@
   <script src="js/engine.js"></script>
   <script src="js/ai.js"></script>
   <script src="js/ui.js"></script>
+<div id="font-size-ctrl" style="position:fixed;top:10px;right:10px;z-index:9999;display:flex;gap:4px;background:rgba(20,16,12,.85);border:1px solid #6b5a3e;border-radius:999px;padding:4px">
+<button type="button" data-fs="1" style="background:none;border:none;color:#e8dcc0;font-size:13px;padding:4px 8px;cursor:pointer">A-</button>
+<button type="button" data-fs="1.125" style="background:none;border:none;color:#e8dcc0;font-size:15px;padding:4px 8px;cursor:pointer">A</button>
+<button type="button" data-fs="1.25" style="background:none;border:none;color:#e8dcc0;font-size:17px;padding:4px 8px;cursor:pointer">A+</button>
+</div>
+<script>
+(function(){var KEY='gwent_font_scale';function apply(v){document.body.style.zoom=v;localStorage.setItem(KEY,v);
+document.querySelectorAll('#font-size-ctrl button').forEach(function(b){b.style.background=(b.dataset.fs==String(v))?'#6b5a3e':'none';b.style.borderRadius='999px';});}
+document.querySelectorAll('#font-size-ctrl button').forEach(function(b){b.addEventListener('click',function(){apply(b.dataset.fs);});});
+apply(localStorage.getItem(KEY)||'1');})();
+</script>
 </body>
 </html>
