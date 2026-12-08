@@ -12,6 +12,43 @@ window.GwentEngine = (function () {
     return `${prefix}_${uidCounter++}`;
   }
 
+  function syncUidCounterFromState(state) {
+    if (!state || !state.players) return;
+    let maxNum = uidCounter;
+    const scanUid = u => {
+      if (typeof u !== "string") return;
+      const m = u.match(/_(\d+)$/);
+      if (m) {
+        const n = Number(m[1]);
+        if (n >= maxNum) maxNum = n + 1;
+      }
+    };
+    for (const s of ["player", "ai"]) {
+      const p = state.players[s];
+      if (!p) continue;
+      (p.deck || []).forEach(c => scanUid(c.uid));
+      (p.hand || []).forEach(c => scanUid(c.uid));
+      (p.grave || []).forEach(c => scanUid(c.uid));
+      if (p.rows) {
+        for (const rk of ROW_KEYS) {
+          const r = p.rows[rk];
+          if (!r) continue;
+          (r.cards || []).forEach(c => scanUid(c.uid));
+          if (r.hornCard) scanUid(r.hornCard.uid);
+        }
+      }
+    }
+    if (state.weather) {
+      for (const wt of ["frost", "fog", "rain"]) {
+        if (state.weather[wt]) scanUid(state.weather[wt].uid);
+      }
+    }
+    if (state.log) {
+      state.log.forEach(l => scanUid(l.id));
+    }
+    uidCounter = Math.max(uidCounter, maxNum);
+  }
+
   function shuffle(arr) {
     const a = arr.slice();
     for (let i = a.length - 1; i > 0; i--) {
@@ -27,6 +64,72 @@ window.GwentEngine = (function () {
 
   function sideNameZh(side) {
     return side === "player" ? "你" : "AI 對手";
+  }
+
+  // ---- Engine Event Queue (No-op during simulation!) ----
+  function pushEvent(state, type, payload) {
+    if (!state || state._isSimulation) return;
+    if (!Array.isArray(state._eventQueue)) {
+      state._eventQueue = [];
+    }
+    state._eventQueue.push({ type, payload: payload || {} });
+  }
+
+  function drainEvents(state) {
+    if (!state || !Array.isArray(state._eventQueue) || state._eventQueue.length === 0) {
+      return [];
+    }
+    const out = state._eventQueue.slice();
+    state._eventQueue.length = 0;
+    return out;
+  }
+
+  function snapshotScores(state) {
+    return {
+      player: {
+        total: getTotalScore(state, "player"),
+        close: getRowScore(state, "player", "close"),
+        ranged: getRowScore(state, "player", "ranged"),
+        siege: getRowScore(state, "player", "siege")
+      },
+      ai: {
+        total: getTotalScore(state, "ai"),
+        close: getRowScore(state, "ai", "close"),
+        ranged: getRowScore(state, "ai", "ranged"),
+        siege: getRowScore(state, "ai", "siege")
+      }
+    };
+  }
+
+  function emitScoreDiffIfChanged(state, beforeSnap) {
+    if (!state || state._isSimulation || !beforeSnap) return;
+    const afterSnap = snapshotScores(state);
+    const changedRows = [];
+    for (const s of ["player", "ai"]) {
+      for (const rk of ROW_KEYS) {
+        const diff = afterSnap[s][rk] - beforeSnap[s][rk];
+        if (diff !== 0) {
+          changedRows.push({
+            side: s,
+            rowKey: rk,
+            before: beforeSnap[s][rk],
+            after: afterSnap[s][rk],
+            delta: diff
+          });
+        }
+      }
+    }
+    const pDelta = afterSnap.player.total - beforeSnap.player.total;
+    const aDelta = afterSnap.ai.total - beforeSnap.ai.total;
+    if (pDelta !== 0 || aDelta !== 0 || changedRows.length > 0) {
+      pushEvent(state, "SCORE_CHANGED", {
+        before: beforeSnap,
+        after: afterSnap,
+        playerDelta: pDelta,
+        aiDelta: aDelta,
+        changedRows
+      });
+    }
   }
 
   function createCardInstance(cardId, owner) {
@@ -76,6 +179,7 @@ window.GwentEngine = (function () {
   }
 
   function addLog(state, type, text, side = null) {
+    if (state._isSimulation) return;
     state.log.unshift({
       id: nextUid("log"),
       round: state.round,
@@ -111,13 +215,16 @@ window.GwentEngine = (function () {
       roundHistory: [],
       winner: null, // 'player' | 'ai' | 'draw'
       lastBanner: null,
-      log: []
+      lastRoundSummary: null,
+      lastAiAction: null,
+      log: [],
+      _eventQueue: []
     };
 
     // Draw 10 starting cards each
     for (let i = 0; i < 10; i++) {
-      drawOne(state, "player");
-      drawOne(state, "ai");
+      drawOne(state, "player", { silent: true });
+      drawOne(state, "ai", { silent: true });
     }
 
     addLog(
@@ -129,12 +236,20 @@ window.GwentEngine = (function () {
     return state;
   }
 
-  function drawOne(state, side) {
+  function drawOne(state, side, opts = {}) {
     const p = state.players[side];
     if (p.deck.length === 0) return null;
     const card = p.deck.pop();
     card.controller = side;
     p.hand.push(card);
+    if (!opts.silent) {
+      pushEvent(state, "CARD_DRAWN", {
+        side,
+        cardUid: card.uid,
+        cardId: card.cardId,
+        reason: opts.reason || "draw"
+      });
+    }
     return card;
   }
 
@@ -158,6 +273,14 @@ window.GwentEngine = (function () {
       const oldDef = DATA.getCardDef(removed.cardId);
       const newDef = DATA.getCardDef(drawn.cardId);
       addLog(state, "play", `換牌：將「${oldDef.nameZh}」放回牌庫，抽到「${newDef.nameZh}」。`, "player");
+      pushEvent(state, "MULLIGAN_SWAPPED", {
+        side: "player",
+        index: idx,
+        removedUid: removed.uid,
+        removedCardId: removed.cardId,
+        drawnUid: drawn.uid,
+        drawnCardId: drawn.cardId
+      });
     }
     return drawn;
   }
@@ -173,10 +296,14 @@ window.GwentEngine = (function () {
     if (pFac === "scoiatael" && aFac !== "scoiatael") {
       state.phase = "choose_first";
       addLog(state, "faction", "松鼠黨陣營特性觸發：由你決定本場由哪一方先手！", "player");
+      pushEvent(state, "ABILITY_TRIGGERED", {
+        ability: "faction_scoiatael",
+        side: "player",
+        factionId: "scoiatael"
+      });
       return;
     }
     if (aFac === "scoiatael" && pFac !== "scoiatael") {
-      // AI chooses who goes first: in Gwent going second is strong! Hard/Normal usually lets opponent go first.
       const aiGoesFirst = state.difficulty === "easy" ? Math.random() < 0.5 : false;
       const starter = aiGoesFirst ? "ai" : "player";
       addLog(
@@ -185,6 +312,12 @@ window.GwentEngine = (function () {
         `松鼠黨陣營特性觸發：AI 決定由【${starter === "player" ? "你" : "AI"}】先手出牌。`,
         "ai"
       );
+      pushEvent(state, "ABILITY_TRIGGERED", {
+        ability: "faction_scoiatael",
+        side: "ai",
+        factionId: "scoiatael",
+        starter
+      });
       startRound1WithStarter(state, starter);
       return;
     }
@@ -202,6 +335,11 @@ window.GwentEngine = (function () {
       title: "第 1 局開始",
       subtitle: starter === "player" ? "輪到你先攻" : "由 AI 對手先攻"
     };
+    pushEvent(state, "ROUND_STARTED", {
+      round: 1,
+      starter,
+      factionTriggers: []
+    });
   }
 
   // ---- Power Calculation (Exact Witcher 3 order) ----
@@ -407,7 +545,7 @@ window.GwentEngine = (function () {
   function canUseLeader(state, side) {
     const p = state.players[side];
     if (p.leaderUsed) return { ok: false, reason: "本場已使用過領袖能力" };
-    if (p.passed) return { ok: false, reason: "本局已放棄" };
+    if (p.passed) return { ok: false, reason: "本局已結束出牌" };
     const leaderDef = DATA.getCardDef(p.leaderId);
     const ab = leaderDef.abilities[0];
 
@@ -437,7 +575,7 @@ window.GwentEngine = (function () {
   }
 
   // ---- Card Destruction & Avenger Helper ----
-  function removeUnitFromRow(state, side, rowKey, uid, isMidRound) {
+  function removeUnitFromRow(state, side, rowKey, uid, isMidRound, reason = "destroyed") {
     const row = state.players[side].rows[rowKey];
     const idx = row.cards.findIndex(c => c.uid === uid);
     if (idx === -1) return null;
@@ -446,6 +584,23 @@ window.GwentEngine = (function () {
 
     if (!def.isToken) {
       state.players[side].grave.push(card);
+    }
+
+    if (reason === "scorch") {
+      pushEvent(state, "CARD_DESTROYED", {
+        side,
+        rowKey,
+        cardUid: card.uid,
+        cardId: card.cardId,
+        reason: "scorch"
+      });
+    } else if (reason === "discard") {
+      pushEvent(state, "CARD_DISCARDED", {
+        side,
+        rowKey,
+        cardUid: card.uid,
+        cardId: card.cardId
+      });
     }
 
     if (def.abilities.includes("avenger")) {
@@ -467,10 +622,18 @@ window.GwentEngine = (function () {
       `復仇者觸發！【${sideNameZh(side)}】的「乳牛」召來「牛魔王護衛隊」（近戰 8）上陣！`,
       side
     );
+    pushEvent(state, "ABILITY_TRIGGERED", {
+      ability: "avenger",
+      side,
+      targetSide: side,
+      rowKey: "close",
+      spawnedUid: bdf.uid,
+      cardId: 21
+    });
   }
 
   // ---- Scorch Implementations ----
-  function executeGlobalScorch(state, actingSide) {
+  function findGlobalScorchCandidates(state) {
     let maxStr = -1;
     const candidates = [];
     for (const s of ["player", "ai"]) {
@@ -490,17 +653,61 @@ window.GwentEngine = (function () {
         }
       }
     }
+    return candidates;
+  }
 
+  function findRowScorchCandidates(state, actingSide, targetRowKey) {
+    const opp = otherSide(actingSide);
+    const rowScore = getRowScore(state, opp, targetRowKey);
+    if (rowScore < 10) return [];
+
+    let maxStr = -1;
+    const candidates = [];
+    for (const c of state.players[opp].rows[targetRowKey].cards) {
+      if (c.isDecoy) continue;
+      const def = DATA.getCardDef(c.cardId);
+      if (!def || def.type !== "unit" || def.hero) continue;
+      const str = getCardEffectiveStrength(state, opp, targetRowKey, c);
+      if (str > maxStr) {
+        maxStr = str;
+        candidates.length = 0;
+        candidates.push({ side: opp, rowKey: targetRowKey, card: c, str });
+      } else if (str === maxStr) {
+        candidates.push({ side: opp, rowKey: targetRowKey, card: c, str });
+      }
+    }
+    return candidates;
+  }
+
+  function executeGlobalScorch(state, actingSide) {
+    const candidates = findGlobalScorchCandidates(state);
     if (candidates.length === 0) {
       addLog(state, "scorch", `灼燒生效，但場上沒有可被摧毀的非英雄單位。`, actingSide);
+      pushEvent(state, "ABILITY_TRIGGERED", {
+        ability: "scorch",
+        side: actingSide,
+        targets: []
+      });
       return [];
     }
+
+    pushEvent(state, "ABILITY_TRIGGERED", {
+      ability: "scorch",
+      side: actingSide,
+      targets: candidates.map(it => ({
+        side: it.side,
+        rowKey: it.rowKey,
+        cardUid: it.card.uid,
+        cardId: it.card.cardId,
+        str: it.str
+      }))
+    });
 
     const destroyedNames = [];
     for (const item of candidates) {
       const def = DATA.getCardDef(item.card.cardId);
       destroyedNames.push(`${sideNameZh(item.side)}的「${def.nameZh}」(${item.str})`);
-      removeUnitFromRow(state, item.side, item.rowKey, item.card.uid, true);
+      removeUnitFromRow(state, item.side, item.rowKey, item.card.uid, true, "scorch");
     }
     addLog(state, "scorch", `灼燒摧毀全場最高非英雄單位：${destroyedNames.join("、")}！`, actingSide);
     return candidates;
@@ -519,22 +726,7 @@ window.GwentEngine = (function () {
       return [];
     }
 
-    let maxStr = -1;
-    const candidates = [];
-    for (const c of state.players[opp].rows[targetRowKey].cards) {
-      if (c.isDecoy) continue;
-      const def = DATA.getCardDef(c.cardId);
-      if (!def || def.type !== "unit" || def.hero) continue;
-      const str = getCardEffectiveStrength(state, opp, targetRowKey, c);
-      if (str > maxStr) {
-        maxStr = str;
-        candidates.length = 0;
-        candidates.push({ side: opp, rowKey: targetRowKey, card: c, str });
-      } else if (str === maxStr) {
-        candidates.push({ side: opp, rowKey: targetRowKey, card: c, str });
-      }
-    }
-
+    const candidates = findRowScorchCandidates(state, actingSide, targetRowKey);
     if (candidates.length === 0) {
       addLog(
         state,
@@ -545,11 +737,24 @@ window.GwentEngine = (function () {
       return [];
     }
 
+    pushEvent(state, "ABILITY_TRIGGERED", {
+      ability: "scorch",
+      side: actingSide,
+      rowKey: targetRowKey,
+      targets: candidates.map(it => ({
+        side: it.side,
+        rowKey: it.rowKey,
+        cardUid: it.card.uid,
+        cardId: it.card.cardId,
+        str: it.str
+      }))
+    });
+
     const destroyedNames = [];
     for (const item of candidates) {
       const def = DATA.getCardDef(item.card.cardId);
       destroyedNames.push(`「${def.nameZh}」(${item.str})`);
-      removeUnitFromRow(state, opp, targetRowKey, item.card.uid, true);
+      removeUnitFromRow(state, opp, targetRowKey, item.card.uid, true, "scorch");
     }
     addLog(
       state,
@@ -591,19 +796,43 @@ window.GwentEngine = (function () {
       }
     }
 
+    const beforeSnap = !state._isSimulation ? snapshotScores(state) : null;
+
     // Remove card from hand
     p.hand.splice(handIdx, 1);
 
+    if (side === "ai" && !state._isSimulation) {
+      state.lastAiAction = {
+        type: "card",
+        cardId: card.cardId,
+        round: state.round,
+        targetRow: options.targetRow || (def.row === "agile" ? "close" : def.row)
+      };
+    }
+
     // 1. Weather cards
     if (def.type === "weather") {
+      pushEvent(state, "CARD_PLAYED", {
+        side,
+        targetSide: side,
+        rowKey: def.weatherType === "clear" ? null : WEATHER_ROW_MAP[def.weatherType],
+        cardUid: card.uid,
+        cardId: card.cardId,
+        cardType: "weather",
+        weatherType: def.weatherType,
+        hero: false
+      });
+
       if (def.weatherType === "clear") {
         const cleared = [];
+        const clearedKeys = [];
         for (const wt of ["frost", "fog", "rain"]) {
           if (state.weather[wt]) {
             const wc = state.weather[wt];
             state.players[wc.controller].grave.push(wc);
             state.weather[wt] = null;
             cleared.push(WEATHER_NAMES_ZH[wt]);
+            clearedKeys.push(wt);
           }
         }
         p.grave.push(card);
@@ -613,10 +842,16 @@ window.GwentEngine = (function () {
           `【${sideNameZh(side)}】打出「晴空萬里」${cleared.length ? `，清除了 ${cleared.join("、")}` : "（場上目前無惡劣天氣）"}。`,
           side
         );
+        pushEvent(state, "WEATHER_CHANGED", {
+          side,
+          action: "clear",
+          weatherType: "clear",
+          cleared: clearedKeys,
+          activeWeather: { frost: false, fog: false, rain: false }
+        });
       } else {
         const wt = def.weatherType;
         if (state.weather[wt]) {
-          // Discard previous duplicate weather card
           const prev = state.weather[wt];
           state.players[prev.controller].grave.push(prev);
         }
@@ -627,7 +862,19 @@ window.GwentEngine = (function () {
           `【${sideNameZh(side)}】打出天氣牌「${def.nameZh}」，雙方${ROW_NAMES_ZH[WEATHER_ROW_MAP[wt]]}非英雄單位戰力降至 1！`,
           side
         );
+        pushEvent(state, "WEATHER_CHANGED", {
+          side,
+          action: "apply",
+          weatherType: wt,
+          rowKey: WEATHER_ROW_MAP[wt],
+          activeWeather: {
+            frost: !!state.weather.frost,
+            fog: !!state.weather.fog,
+            rain: !!state.weather.rain
+          }
+        });
       }
+      emitScoreDiffIfChanged(state, beforeSnap);
       endTurn(state, side);
       return { ok: true };
     }
@@ -651,6 +898,24 @@ window.GwentEngine = (function () {
           `【${sideNameZh(side)}】打出「誘餌」，將${ROW_NAMES_ZH[hit.rowKey]}的「${tDef.nameZh}」收回手牌！`,
           side
         );
+        pushEvent(state, "CARD_PLAYED", {
+          side,
+          targetSide: side,
+          rowKey: hit.rowKey,
+          cardUid: card.uid,
+          cardId: card.cardId,
+          cardType: "special",
+          hero: false
+        });
+        pushEvent(state, "ABILITY_TRIGGERED", {
+          ability: "decoy",
+          side,
+          rowKey: hit.rowKey,
+          decoyUid: card.uid,
+          returnedUid: hit.card.uid,
+          returnedCardId: hit.card.cardId
+        });
+        emitScoreDiffIfChanged(state, beforeSnap);
         endTurn(state, side);
         return { ok: true };
       }
@@ -664,14 +929,46 @@ window.GwentEngine = (function () {
           `【${sideNameZh(side)}】在${ROW_NAMES_ZH[rk]}吹響「指揮號角」，該列非英雄單位戰力加倍！`,
           side
         );
+        pushEvent(state, "CARD_PLAYED", {
+          side,
+          targetSide: side,
+          rowKey: rk,
+          cardUid: card.uid,
+          cardId: card.cardId,
+          cardType: "special",
+          hero: false
+        });
+        pushEvent(state, "ABILITY_TRIGGERED", {
+          ability: "horn",
+          side,
+          targetSide: side,
+          rowKey: rk,
+          cardUid: card.uid
+        });
+        emitScoreDiffIfChanged(state, beforeSnap);
         endTurn(state, side);
         return { ok: true };
       }
 
       if (def.abilities.includes("scorch")) {
         addLog(state, "play", `【${sideNameZh(side)}】打出特殊牌「灼燒」！`, side);
+        pushEvent(state, "CARD_PLAYED", {
+          side,
+          targetSide: side,
+          rowKey: null,
+          cardUid: card.uid,
+          cardId: card.cardId,
+          cardType: "special",
+          hero: false
+        });
         executeGlobalScorch(state, side);
         p.grave.push(card);
+        pushEvent(state, "CARD_DISCARDED", {
+          side,
+          cardUid: card.uid,
+          cardId: card.cardId
+        });
+        emitScoreDiffIfChanged(state, beforeSnap);
         endTurn(state, side);
         return { ok: true };
       }
@@ -679,6 +976,7 @@ window.GwentEngine = (function () {
 
     // 3. Unit cards
     const needsPending = deployUnitToBoard(state, side, card, options.targetRow, options, false);
+    emitScoreDiffIfChanged(state, beforeSnap);
     if (!needsPending) {
       endTurn(state, side);
     }
@@ -695,6 +993,41 @@ window.GwentEngine = (function () {
     card.controller = targetSide;
     state.players[targetSide].rows[rowKey].cards.push(card);
 
+    pushEvent(state, "CARD_PLAYED", {
+      side: actingSide,
+      targetSide,
+      rowKey,
+      cardUid: card.uid,
+      cardId: card.cardId,
+      cardType: "unit",
+      hero: !!def.hero,
+      isRevive,
+      isSpy,
+      isAgile: def.row === "agile"
+    });
+
+    if (def.hero) {
+      pushEvent(state, "ABILITY_TRIGGERED", {
+        ability: "hero",
+        side: actingSide,
+        targetSide,
+        rowKey,
+        cardUid: card.uid,
+        cardId: card.cardId
+      });
+    }
+
+    if (def.row === "agile") {
+      pushEvent(state, "ABILITY_TRIGGERED", {
+        ability: "agile",
+        side: actingSide,
+        targetSide,
+        rowKey,
+        cardUid: card.uid,
+        cardId: card.cardId
+      });
+    }
+
     if (isRevive) {
       addLog(
         state,
@@ -702,6 +1035,14 @@ window.GwentEngine = (function () {
         `醫護復活！【${sideNameZh(actingSide)}】將「${def.nameZh}」（${def.strength}）復活部署至${isSpy ? "對手" : "我方"}${ROW_NAMES_ZH[rowKey]}！`,
         actingSide
       );
+      pushEvent(state, "ABILITY_TRIGGERED", {
+        ability: "medic",
+        side: actingSide,
+        targetSide,
+        rowKey,
+        revivedUid: card.uid,
+        cardId: card.cardId
+      });
     } else {
       addLog(
         state,
@@ -713,45 +1054,83 @@ window.GwentEngine = (function () {
 
     // Ability: Spy -> actingSide draws 2 cards
     if (isSpy) {
-      const d1 = drawOne(state, actingSide);
-      const d2 = drawOne(state, actingSide);
-      const count = (d1 ? 1 : 0) + (d2 ? 1 : 0);
+      const drawnCards = [];
+      if (!options._skipHiddenDraws) {
+        const d1 = drawOne(state, actingSide, { reason: "spy" });
+        const d2 = drawOne(state, actingSide, { reason: "spy" });
+        if (d1) drawnCards.push(d1.uid);
+        if (d2) drawnCards.push(d2.uid);
+      }
+      const count = drawnCards.length;
       addLog(
         state,
         "ability",
         `間諜觸發！「${def.nameZh}」潛入對手陣地，【${sideNameZh(actingSide)}】抽了 ${count} 張牌！`,
         actingSide
       );
+      pushEvent(state, "ABILITY_TRIGGERED", {
+        ability: "spy",
+        side: actingSide,
+        targetSide,
+        rowKey,
+        cardUid: card.uid,
+        cardId: card.cardId,
+        drawnCount: count,
+        drawnUids: drawnCards
+      });
     }
 
     // Ability: Tight Bond notification
     if (def.abilities.includes("bond") && def.bondGroup) {
-      const sameCount = state.players[targetSide].rows[rowKey].cards.filter(c => {
+      const bondedCards = state.players[targetSide].rows[rowKey].cards.filter(c => {
         if (c.isDecoy) return false;
         const d = DATA.getCardDef(c.cardId);
         return d && d.bondGroup === def.bondGroup;
-      }).length;
-      if (sameCount >= 2) {
+      });
+      if (bondedCards.length >= 2) {
         addLog(
           state,
           "ability",
-          `緊密連結觸發！同列共有 ${sameCount} 張「${def.nameZh}」，戰力 ×${sameCount}！`,
+          `緊密連結觸發！同列共有 ${bondedCards.length} 張「${def.nameZh}」，戰力 ×${bondedCards.length}！`,
           actingSide
         );
+        pushEvent(state, "ABILITY_TRIGGERED", {
+          ability: "bond",
+          side: actingSide,
+          targetSide,
+          rowKey,
+          bondGroup: def.bondGroup,
+          cardUids: bondedCards.map(c => c.uid),
+          multiplier: bondedCards.length
+        });
       }
     }
 
     // Ability: Morale Boost notification
     if (def.abilities.includes("morale")) {
       addLog(state, "ability", `士氣提升！「${def.nameZh}」為同列其他非英雄單位 +1 戰力。`, actingSide);
+      pushEvent(state, "ABILITY_TRIGGERED", {
+        ability: "morale",
+        side: actingSide,
+        targetSide,
+        rowKey,
+        cardUid: card.uid
+      });
     }
 
     // Ability: Unit Horn (Dandelion) notification
     if (def.abilities.includes("unit_horn")) {
       addLog(state, "ability", `指揮號角！「${def.nameZh}」使同列其他非英雄單位戰力加倍！`, actingSide);
+      pushEvent(state, "ABILITY_TRIGGERED", {
+        ability: "horn",
+        side: actingSide,
+        targetSide,
+        rowKey,
+        cardUid: card.uid
+      });
     }
 
-    // Ability: Muster -> pull matching cards from deck AND hand
+    // Ability: Muster -> pull matching cards from hand AND (unless preview forbids hidden deck peek) deck
     if (def.abilities.includes("muster") && def.musterTarget) {
       const p = state.players[actingSide];
       const pulled = [];
@@ -762,27 +1141,37 @@ window.GwentEngine = (function () {
         const cDef = DATA.getCardDef(c.cardId);
         if (cDef && cDef.musterTag === def.musterTarget) {
           p.hand.splice(i, 1);
-          pulled.push(c);
+          pulled.push({ card: c, source: "hand" });
         }
       }
-      // From deck
-      for (let i = p.deck.length - 1; i >= 0; i--) {
-        const c = p.deck[i];
-        const cDef = DATA.getCardDef(c.cardId);
-        if (cDef && cDef.musterTag === def.musterTarget) {
-          p.deck.splice(i, 1);
-          pulled.push(c);
+      // From deck (skip during UI player-facing preview so hidden deck contents are not leaked!)
+      if (!options._skipHiddenDeckMuster) {
+        for (let i = p.deck.length - 1; i >= 0; i--) {
+          const c = p.deck[i];
+          const cDef = DATA.getCardDef(c.cardId);
+          if (cDef && cDef.musterTag === def.musterTarget) {
+            p.deck.splice(i, 1);
+            pulled.push({ card: c, source: "deck" });
+          }
         }
       }
 
       if (pulled.length > 0) {
         const names = [];
-        for (const mCard of pulled) {
+        const summonedMeta = [];
+        for (const item of pulled) {
+          const mCard = item.card;
           const mDef = DATA.getCardDef(mCard.cardId);
           const mRow = mDef.row === "agile" ? "close" : mDef.row;
           mCard.controller = actingSide;
           p.rows[mRow].cards.push(mCard);
           names.push(`「${mDef.nameZh}」`);
+          summonedMeta.push({
+            cardUid: mCard.uid,
+            cardId: mCard.cardId,
+            rowKey: mRow,
+            source: item.source
+          });
         }
         addLog(
           state,
@@ -790,6 +1179,14 @@ window.GwentEngine = (function () {
           `集結觸發！「${def.nameZh}」從牌庫與手牌召出 ${pulled.length} 張夥伴：${names.join("、")}！`,
           actingSide
         );
+        pushEvent(state, "ABILITY_TRIGGERED", {
+          ability: "muster",
+          side: actingSide,
+          targetSide: actingSide,
+          rowKey,
+          sourceUid: card.uid,
+          summoned: summonedMeta
+        });
       }
     }
 
@@ -842,6 +1239,8 @@ window.GwentEngine = (function () {
     const pa = state.pendingAction;
     if (!pa) return { ok: false };
 
+    const beforeSnap = !state._isSimulation ? snapshotScores(state) : null;
+
     if (pa.type === "medic") {
       const p = state.players[pa.side];
       const gIdx = p.grave.findIndex(c => c.uid === payload.uid);
@@ -860,6 +1259,7 @@ window.GwentEngine = (function () {
       }
 
       const chained = deployUnitToBoard(state, pa.side, chosen, def.row, {}, true);
+      emitScoreDiffIfChanged(state, beforeSnap);
       if (!chained) {
         endTurn(state, pa.side);
       }
@@ -872,6 +1272,7 @@ window.GwentEngine = (function () {
       const side = pa.side;
       state.pendingAction = null;
       const chained = deployUnitToBoard(state, side, card, rk, {}, true);
+      emitScoreDiffIfChanged(state, beforeSnap);
       if (!chained) {
         endTurn(state, side);
       }
@@ -893,6 +1294,12 @@ window.GwentEngine = (function () {
         `【${sideNameZh(pa.side)}】發動領袖「恩希爾・無情者」，從對手墓地掠奪「${sDef.nameZh}」加入手牌！`,
         pa.side
       );
+      pushEvent(state, "CARD_DRAWN", {
+        side: pa.side,
+        cardUid: stolen.uid,
+        cardId: stolen.cardId,
+        reason: "emhyr"
+      });
       state.pendingAction = null;
       endTurn(state, pa.side);
       return { ok: true, pending: false };
@@ -909,10 +1316,26 @@ window.GwentEngine = (function () {
     const check = canUseLeader(state, side);
     if (!check.ok) return check;
 
+    const beforeSnap = !state._isSimulation ? snapshotScores(state) : null;
     const p = state.players[side];
     const leaderDef = DATA.getCardDef(p.leaderId);
     const ab = leaderDef.abilities[0];
     p.leaderUsed = true;
+
+    if (side === "ai" && !state._isSimulation) {
+      state.lastAiAction = {
+        type: "leader",
+        cardId: p.leaderId,
+        round: state.round
+      };
+    }
+
+    pushEvent(state, "LEADER_ACTIVATED", {
+      side,
+      factionId: p.factionId,
+      leaderId: p.leaderId,
+      ability: ab
+    });
 
     if (ab === "foltest_siegemaster") {
       p.rows.siege.leaderHorn = true;
@@ -922,6 +1345,14 @@ window.GwentEngine = (function () {
         `【${sideNameZh(side)}】發動領袖「${leaderDef.nameZh}」，我方攻城列所有非英雄單位戰力加倍！`,
         side
       );
+      pushEvent(state, "ABILITY_TRIGGERED", {
+        ability: "horn",
+        side,
+        targetSide: side,
+        rowKey: "siege",
+        fromLeader: true
+      });
+      emitScoreDiffIfChanged(state, beforeSnap);
       endTurn(state, side);
       return { ok: true, pending: false };
     }
@@ -934,6 +1365,14 @@ window.GwentEngine = (function () {
         `【${sideNameZh(side)}】發動領袖「${leaderDef.nameZh}」，我方近戰列所有非英雄單位戰力加倍！`,
         side
       );
+      pushEvent(state, "ABILITY_TRIGGERED", {
+        ability: "horn",
+        side,
+        targetSide: side,
+        rowKey: "close",
+        fromLeader: true
+      });
+      emitScoreDiffIfChanged(state, beforeSnap);
       endTurn(state, side);
       return { ok: true, pending: false };
     }
@@ -954,6 +1393,14 @@ window.GwentEngine = (function () {
         `【${sideNameZh(side)}】發動領袖「${leaderDef.nameZh}」，移動了 ${moves.length} 張敏捷單位，總戰力 +${gain}！`,
         side
       );
+      pushEvent(state, "ABILITY_TRIGGERED", {
+        ability: "agile",
+        side,
+        targetSide: side,
+        moves: moves.map(m => ({ cardUid: m.card.uid, from: m.from, to: m.to })),
+        gain
+      });
+      emitScoreDiffIfChanged(state, beforeSnap);
       endTurn(state, side);
       return { ok: true, pending: false };
     }
@@ -986,6 +1433,12 @@ window.GwentEngine = (function () {
             `【${sideNameZh(side)}】發動領袖「${leaderDef.nameZh}」，從對手墓地掠奪「${sDef.nameZh}」加入手牌！`,
             side
           );
+          pushEvent(state, "CARD_DRAWN", {
+            side,
+            cardUid: pick.uid,
+            cardId: pick.cardId,
+            reason: "emhyr"
+          });
         }
         endTurn(state, side);
         return { ok: true, pending: false };
@@ -1003,14 +1456,29 @@ window.GwentEngine = (function () {
 
     p.passed = true;
     state.lastPassedSide = side;
+
+    if (side === "ai" && !state._isSimulation) {
+      state.lastAiAction = {
+        type: "pass",
+        round: state.round,
+        isAuto
+      };
+    }
+
     addLog(
       state,
       "pass",
       isAuto
-        ? `【${sideNameZh(side)}】已無可出的牌，系統自動放棄本局。`
-        : `【${sideNameZh(side)}】選擇放棄本局（Pass）。`,
+        ? `【${sideNameZh(side)}】已無可出的牌，系統自動結束出牌（Pass）。`
+        : `【${sideNameZh(side)}】選擇結束出牌（Pass）。`,
       side
     );
+
+    pushEvent(state, "TURN_PASSED", {
+      side,
+      isAuto,
+      round: state.round
+    });
 
     if (state.players.player.passed && state.players.ai.passed) {
       resolveRoundEnd(state);
@@ -1028,7 +1496,6 @@ window.GwentEngine = (function () {
       state.activeSide = opp;
       checkAutoPass(state, opp);
     } else {
-      // Opponent already passed, actingSide keeps playing unless out of moves
       state.activeSide = actingSide;
       checkAutoPass(state, actingSide);
     }
@@ -1049,9 +1516,12 @@ window.GwentEngine = (function () {
     const aScore = getTotalScore(state, "ai");
     const pFac = state.players.player.factionId;
     const aFac = state.players.ai.factionId;
+    const pGemsBefore = state.players.player.gems;
+    const aGemsBefore = state.players.ai.gems;
 
     let roundWinner = "draw";
     let note = "";
+    let nilfgaardTieWin = null;
 
     if (pScore > aScore) {
       roundWinner = "player";
@@ -1061,10 +1531,12 @@ window.GwentEngine = (function () {
       // Tie! Check Nilfgaard perk
       if (pFac === "nilfgaard" && aFac !== "nilfgaard") {
         roundWinner = "player";
-        note = "（尼弗迦德陣營特性：平局判勝！）";
+        nilfgaardTieWin = "player";
+        note = "（尼弗迦德陣營特性：平局判我方獲勝！）";
       } else if (aFac === "nilfgaard" && pFac !== "nilfgaard") {
         roundWinner = "ai";
-        note = "（尼弗迦德陣營特性：平局判勝！）";
+        nilfgaardTieWin = "ai";
+        note = "（尼弗迦德陣營特性：平局判 AI 獲勝！）";
       } else {
         roundWinner = "draw";
       }
@@ -1079,6 +1551,63 @@ window.GwentEngine = (function () {
       state.players.ai.gems -= 1;
     }
 
+    const pGemsAfter = state.players.player.gems;
+    const aGemsAfter = state.players.ai.gems;
+
+    // Preview upcoming faction effects for clear round-end presentation (without mutating yet!)
+    const factionEffects = [];
+    if (nilfgaardTieWin) {
+      factionEffects.push({
+        factionId: "nilfgaard",
+        side: nilfgaardTieWin,
+        text: nilfgaardTieWin === "player"
+          ? "尼弗迦德「平局制勝」：雙方戰力相同，判你贏得本局！"
+          : "尼弗迦德「平局制勝」：雙方戰力相同，判 AI 贏得本局！"
+      });
+    }
+    if (pGemsAfter > 0 && aGemsAfter > 0) {
+      if (roundWinner === "player" && pFac === "realms" && state.players.player.deck.length > 0) {
+        factionEffects.push({
+          factionId: "realms",
+          side: "player",
+          text: "北方領域「勝局補牌」：進入下一局時，你將額外抽 1 張牌。"
+        });
+      } else if (roundWinner === "ai" && aFac === "realms" && state.players.ai.deck.length > 0) {
+        factionEffects.push({
+          factionId: "realms",
+          side: "ai",
+          text: "北方領域「勝局補牌」：進入下一局時，AI 將額外抽 1 張牌。"
+        });
+      }
+      for (const s of ["player", "ai"]) {
+        if (state.players[s].factionId === "monsters") {
+          const hasEligible = ROW_KEYS.some(rk =>
+            state.players[s].rows[rk].cards.some(c => {
+              if (c.isDecoy) return false;
+              const d = DATA.getCardDef(c.cardId);
+              return d && d.type === "unit" && !d.hero;
+            })
+          );
+          if (hasEligible) {
+            factionEffects.push({
+              factionId: "monsters",
+              side: s,
+              text: s === "player"
+                ? "怪物「殘兵續戰」：清理戰場時將隨機保留 1 張我方非英雄單位進入下一局。"
+                : "怪物「殘兵續戰」：清理戰場時將隨機保留 1 張 AI 非英雄單位進入下一局。"
+            });
+          }
+        }
+      }
+    }
+
+    let nextStarter = state.firstStarter || "player";
+    if (roundWinner === "player" || roundWinner === "ai") {
+      nextStarter = roundWinner;
+    } else if (state.lastPassedSide) {
+      nextStarter = state.lastPassedSide;
+    }
+
     state.roundHistory.push({
       round: state.round,
       playerScore: pScore,
@@ -1086,6 +1615,23 @@ window.GwentEngine = (function () {
       winner: roundWinner,
       note
     });
+
+    state.lastRoundSummary = {
+      round: state.round,
+      winner: roundWinner,
+      playerScore: pScore,
+      aiScore: aScore,
+      playerGemsBefore: pGemsBefore,
+      playerGemsAfter: pGemsAfter,
+      aiGemsBefore: aGemsBefore,
+      aiGemsAfter: aGemsAfter,
+      playerHandCount: state.players.player.hand.length,
+      aiHandCount: state.players.ai.hand.length,
+      nilfgaardTieWin,
+      factionEffects,
+      nextStarter,
+      note
+    };
 
     const summaryText =
       roundWinner === "player"
@@ -1095,13 +1641,22 @@ window.GwentEngine = (function () {
         : `第 ${state.round} 局結束：雙方 ${pScore} : ${aScore} 平手，各失一顆寶石！`;
     addLog(state, "round", summaryText);
 
+    pushEvent(state, "ROUND_ENDED", {
+      round: state.round,
+      winner: roundWinner,
+      playerScore: pScore,
+      aiScore: aScore,
+      playerGemsLost: pGemsBefore - pGemsAfter,
+      aiGemsLost: aGemsBefore - aGemsAfter,
+      nilfgaardTieWin,
+      summary: state.lastRoundSummary
+    });
+
     // Check match end
-    const pGems = state.players.player.gems;
-    const aGems = state.players.ai.gems;
-    if (pGems <= 0 || aGems <= 0) {
+    if (pGemsAfter <= 0 || aGemsAfter <= 0) {
       state.phase = "match_end";
-      if (pGems > aGems) state.winner = "player";
-      else if (aGems > pGems) state.winner = "ai";
+      if (pGemsAfter > aGemsAfter) state.winner = "player";
+      else if (aGemsAfter > pGemsAfter) state.winner = "ai";
       else state.winner = "draw";
 
       const endMsg =
@@ -1115,6 +1670,12 @@ window.GwentEngine = (function () {
         title: state.winner === "player" ? "最終勝利！" : state.winner === "ai" ? "惜敗收場" : "平局收場",
         subtitle: summaryText
       };
+      pushEvent(state, "MATCH_ENDED", {
+        winner: state.winner,
+        playerFaction: pFac,
+        aiFaction: aFac,
+        roundHistory: state.roundHistory.slice()
+      });
       return;
     }
 
@@ -1136,6 +1697,7 @@ window.GwentEngine = (function () {
 
     const lastRound = state.roundHistory[state.roundHistory.length - 1];
     const roundWinner = lastRound ? lastRound.winner : "draw";
+    const factionTriggers = [];
 
     // 1. Monsters perk: pick 1 random non-hero, non-decoy unit per Monsters player to keep
     const keptUids = { player: null, ai: null };
@@ -1162,17 +1724,40 @@ window.GwentEngine = (function () {
             `怪物陣營特性：【${sideNameZh(side)}】保留了${ROW_NAMES_ZH[picked.rowKey]}的「${kDef.nameZh}」進入下一局！`,
             side
           );
+          factionTriggers.push({
+            factionId: "monsters",
+            side,
+            cardUid: picked.card.uid,
+            cardId: picked.card.cardId,
+            rowKey: picked.rowKey,
+            text: `怪物特性保留「${kDef.nameZh}」`
+          });
+          pushEvent(state, "ABILITY_TRIGGERED", {
+            ability: "faction_monsters",
+            side,
+            rowKey: picked.rowKey,
+            cardUid: picked.card.uid,
+            cardId: picked.card.cardId
+          });
         }
       }
     }
 
     // 2. Clear weather
+    const hadWeather = !!(state.weather.frost || state.weather.fog || state.weather.rain);
     for (const wt of ["frost", "fog", "rain"]) {
       if (state.weather[wt]) {
         const wc = state.weather[wt];
         state.players[wc.controller].grave.push(wc);
         state.weather[wt] = null;
       }
+    }
+    if (hadWeather) {
+      pushEvent(state, "WEATHER_CHANGED", {
+        action: "round_clear",
+        weatherType: "clear",
+        activeWeather: { frost: false, fog: false, rain: false }
+      });
     }
 
     // 3. Clear board rows (keeping Monsters' selected unit)
@@ -1207,14 +1792,26 @@ window.GwentEngine = (function () {
 
     // 4. Northern Realms perk: winner draws 1 card
     if (roundWinner === "player" && state.players.player.factionId === "realms") {
-      const drawn = drawOne(state, "player");
+      const drawn = drawOne(state, "player", { reason: "faction_realms" });
       if (drawn) {
         addLog(state, "faction", `北方領域陣營特性：你贏得上局，額外抽 1 張牌！`, "player");
+        factionTriggers.push({ factionId: "realms", side: "player", text: "北方領域勝局抽 1 張牌" });
+        pushEvent(state, "ABILITY_TRIGGERED", {
+          ability: "faction_realms",
+          side: "player",
+          cardUid: drawn.uid
+        });
       }
     } else if (roundWinner === "ai" && state.players.ai.factionId === "realms") {
-      const drawn = drawOne(state, "ai");
+      const drawn = drawOne(state, "ai", { reason: "faction_realms" });
       if (drawn) {
         addLog(state, "faction", `北方領域陣營特性：AI 贏得上局，額外抽 1 張牌！`, "ai");
+        factionTriggers.push({ factionId: "realms", side: "ai", text: "AI 北方領域勝局抽 1 張牌" });
+        pushEvent(state, "ABILITY_TRIGGERED", {
+          ability: "faction_realms",
+          side: "ai",
+          cardUid: drawn.uid
+        });
       }
     }
 
@@ -1244,6 +1841,12 @@ window.GwentEngine = (function () {
     };
     addLog(state, "round", `第 ${state.round} 局開始！由【${sideNameZh(starter)}】先手。`);
 
+    pushEvent(state, "ROUND_STARTED", {
+      round: state.round,
+      starter,
+      factionTriggers
+    });
+
     // Per Witcher 3 rules: a side starting a round with 0 cards sits the round out
     for (const s of [starter, otherSide(starter)]) {
       if (state.phase === "playing" && state.players[s].hand.length === 0 && !state.players[s].passed) {
@@ -1252,9 +1855,369 @@ window.GwentEngine = (function () {
     }
   }
 
-  // Deep clone helper for AI simulation (without touching live state)
+  // ---- Deep Clone Helper (Pure simulation isolation) ----
   function cloneState(state) {
-    return JSON.parse(JSON.stringify(state));
+    // Strip transient event queue when cloning
+    const savedQueue = state._eventQueue;
+    state._eventQueue = [];
+    let copy;
+    try {
+      copy = JSON.parse(JSON.stringify(state));
+    } finally {
+      state._eventQueue = savedQueue;
+    }
+    copy._isSimulation = true;
+    copy._eventQueue = [];
+    return copy;
+  }
+
+  // ---- Pure, Side-Effect-Free Power Prediction System (Section 7) ----
+  function captureBoardCardStrengths(state) {
+    const map = new Map();
+    for (const s of ["player", "ai"]) {
+      for (const rk of ROW_KEYS) {
+        for (const c of state.players[s].rows[rk].cards) {
+          map.set(c.uid, {
+            side: s,
+            rowKey: rk,
+            cardId: c.cardId,
+            uid: c.uid,
+            strength: getCardEffectiveStrength(state, s, rk, c),
+            isDecoy: !!c.isDecoy
+          });
+        }
+      }
+    }
+    return map;
+  }
+
+  function diffSimulation(beforeState, afterState, side) {
+    const opp = otherSide(side);
+    const myBefore = getTotalScore(beforeState, side);
+    const myAfter = getTotalScore(afterState, side);
+    const oppBefore = getTotalScore(beforeState, opp);
+    const oppAfter = getTotalScore(afterState, opp);
+
+    const affectedRows = [];
+    for (const s of ["player", "ai"]) {
+      for (const rk of ROW_KEYS) {
+        const b = getRowScore(beforeState, s, rk);
+        const a = getRowScore(afterState, s, rk);
+        if (a !== b) {
+          affectedRows.push({
+            side: s,
+            rowKey: rk,
+            before: b,
+            after: a,
+            delta: a - b
+          });
+        }
+      }
+    }
+
+    const beforeMap = captureBoardCardStrengths(beforeState);
+    const afterMap = captureBoardCardStrengths(afterState);
+    const affectedCards = [];
+
+    for (const [uid, bInfo] of beforeMap.entries()) {
+      const aInfo = afterMap.get(uid);
+      if (!aInfo) {
+        affectedCards.push({
+          uid,
+          cardId: bInfo.cardId,
+          side: bInfo.side,
+          rowKey: bInfo.rowKey,
+          status: "removed",
+          before: bInfo.strength,
+          after: 0,
+          delta: -bInfo.strength
+        });
+      } else if (aInfo.strength !== bInfo.strength || aInfo.rowKey !== bInfo.rowKey) {
+        affectedCards.push({
+          uid,
+          cardId: aInfo.cardId,
+          side: aInfo.side,
+          rowKey: aInfo.rowKey,
+          status: aInfo.strength > bInfo.strength ? "buffed" : (aInfo.strength < bInfo.strength ? "debuffed" : "moved"),
+          before: bInfo.strength,
+          after: aInfo.strength,
+          delta: aInfo.strength - bInfo.strength
+        });
+      }
+    }
+    for (const [uid, aInfo] of afterMap.entries()) {
+      if (!beforeMap.has(uid)) {
+        affectedCards.push({
+          uid,
+          cardId: aInfo.cardId,
+          side: aInfo.side,
+          rowKey: aInfo.rowKey,
+          status: "added",
+          before: 0,
+          after: aInfo.strength,
+          delta: aInfo.strength
+        });
+      }
+    }
+
+    return {
+      myBefore,
+      myAfter,
+      myDelta: myAfter - myBefore,
+      oppBefore,
+      oppAfter,
+      oppDelta: oppAfter - oppBefore,
+      diffBefore: myBefore - oppBefore,
+      diffAfter: myAfter - oppAfter,
+      netSwing: (myAfter - myBefore) - (oppAfter - oppBefore),
+      affectedRows,
+      affectedCards
+    };
+  }
+
+  /**
+   * Side-effect-free preview of playing a specific card with optional target options.
+   * Never mutates live state, never consumes Math.random, never peeks hidden deck cards.
+   */
+  function previewPlayCard(state, side, uid, options = {}) {
+    if (!state) return null;
+    const card = state.players[side].hand.find(c => c.uid === uid);
+    if (!card) return null;
+    const def = DATA.getCardDef(card.cardId);
+    const notes = [];
+
+    // Allow preview even if it's currently not player's turn by temporarily simulating as activeSide in clone
+    const sim = cloneState(state);
+    sim.phase = "playing";
+    sim.activeSide = side;
+    sim.players[side].passed = false;
+
+    const legalCheck = canPlayCard(sim, side, card);
+    if (!legalCheck.ok) {
+      return {
+        ok: false,
+        reason: legalCheck.reason,
+        myBefore: getTotalScore(state, side),
+        myAfter: getTotalScore(state, side),
+        myDelta: 0,
+        oppBefore: getTotalScore(state, otherSide(side)),
+        oppAfter: getTotalScore(state, otherSide(side)),
+        oppDelta: 0,
+        diffBefore: getTotalScore(state, side) - getTotalScore(state, otherSide(side)),
+        diffAfter: getTotalScore(state, side) - getTotalScore(state, otherSide(side)),
+        netSwing: 0,
+        affectedRows: [],
+        affectedCards: [],
+        scorchTargets: [],
+        notes: [legalCheck.reason]
+      };
+    }
+
+    // Collect Scorch targets BEFORE play (for UI fiery markers!)
+    let scorchTargets = [];
+    if (def.type === "special" && def.abilities.includes("scorch")) {
+      scorchTargets = findGlobalScorchCandidates(state).map(it => ({
+        side: it.side,
+        rowKey: it.rowKey,
+        uid: it.card.uid,
+        cardId: it.card.cardId,
+        str: it.str
+      }));
+      if (scorchTargets.length === 0) {
+        notes.push("目前場上沒有可被灼燒摧毀的非英雄單位");
+      }
+    } else if (def.abilities.includes("scorch_c")) {
+      scorchTargets = findRowScorchCandidates(state, side, "close").map(it => ({
+        side: it.side, rowKey: it.rowKey, uid: it.card.uid, cardId: it.card.cardId, str: it.str
+      }));
+      if (getRowScore(state, otherSide(side), "close") < 10) {
+        notes.push("對手近戰列未達 10 戰力，列灼燒不會觸發");
+      }
+    } else if (def.abilities.includes("scorch_r")) {
+      scorchTargets = findRowScorchCandidates(state, side, "ranged").map(it => ({
+        side: it.side, rowKey: it.rowKey, uid: it.card.uid, cardId: it.card.cardId, str: it.str
+      }));
+      if (getRowScore(state, otherSide(side), "ranged") < 10) {
+        notes.push("對手遠程列未達 10 戰力，列灼燒不會觸發");
+      }
+    } else if (def.abilities.includes("scorch_s")) {
+      scorchTargets = findRowScorchCandidates(state, side, "siege").map(it => ({
+        side: it.side, rowKey: it.rowKey, uid: it.card.uid, cardId: it.card.cardId, str: it.str
+      }));
+      if (getRowScore(state, otherSide(side), "siege") < 10) {
+        notes.push("對手攻城列未達 10 戰力，列灼燒不會觸發");
+      }
+    }
+
+    // Special target options
+    const simOpts = Object.assign({}, options, {
+      _skipHiddenDraws: true,
+      _skipHiddenDeckMuster: true
+    });
+
+    // Multi-option cards without a specific target chosen yet: return per-option previews!
+    if (def.type === "unit" && def.row === "agile" && !simOpts.targetRow) {
+      const closeRes = previewPlayCard(state, side, uid, { targetRow: "close" });
+      const rangedRes = previewPlayCard(state, side, uid, { targetRow: "ranged" });
+      const best = (closeRes.netSwing >= rangedRes.netSwing) ? closeRes : rangedRes;
+      return Object.assign({}, best, {
+        needsChoice: "agile",
+        rowPreviews: { close: closeRes, ranged: rangedRes },
+        notes: [`近戰列 ${closeRes.myDelta >= 0 ? "+" : ""}${closeRes.myDelta}｜遠程列 ${rangedRes.myDelta >= 0 ? "+" : ""}${rangedRes.myDelta}`]
+      });
+    }
+
+    if (def.type === "special" && def.abilities.includes("horn") && !simOpts.targetRow) {
+      const validRows = getValidHornRows(state, side);
+      const rowPreviews = {};
+      let best = null;
+      for (const rk of validRows) {
+        rowPreviews[rk] = previewPlayCard(state, side, uid, { targetRow: rk });
+        if (!best || rowPreviews[rk].myDelta > best.myDelta) best = rowPreviews[rk];
+      }
+      const summaryParts = validRows.map(rk => `${ROW_NAMES_ZH[rk].replace("列", "")} +${rowPreviews[rk].myDelta}`);
+      return Object.assign({}, best, {
+        needsChoice: "horn",
+        rowPreviews,
+        notes: [`各列增益：${summaryParts.join("｜")}`]
+      });
+    }
+
+    if (def.abilities.includes("decoy") && !simOpts.decoyTargetUid) {
+      const targets = getDecoyTargets(state, side);
+      const targetPreviews = {};
+      for (const t of targets) {
+        targetPreviews[t.card.uid] = previewPlayCard(state, side, uid, { decoyTargetUid: t.card.uid });
+      }
+      const myNow = getTotalScore(state, side);
+      const oppNow = getTotalScore(state, otherSide(side));
+      return {
+        ok: true,
+        needsChoice: "decoy",
+        myBefore: myNow,
+        myAfter: myNow,
+        myDelta: 0,
+        oppBefore: oppNow,
+        oppAfter: oppNow,
+        oppDelta: 0,
+        diffBefore: myNow - oppNow,
+        diffAfter: myNow - oppNow,
+        netSwing: 0,
+        affectedRows: [],
+        affectedCards: [],
+        scorchTargets: [],
+        targetPreviews,
+        notes: [`可回收我方場上 ${targets.length} 個單位回手牌，點擊目標即完成交換`]
+      };
+    }
+
+    // Run exact engine playCard on isolated simulation clone
+    const beforeScoreState = cloneState(sim);
+    playCard(sim, side, uid, simOpts);
+    const diff = diffSimulation(beforeScoreState, sim, side);
+
+    if (def.abilities.includes("spy")) {
+      const deckLeft = state.players[side].deck.length;
+      notes.push(`潛入對手陣地，從牌庫抽 ${Math.min(2, deckLeft)} 張未知牌（不提前揭露）`);
+    }
+    if (def.abilities.includes("muster") && def.musterTarget) {
+      notes.push("已計入手牌同系列夥伴；牌庫中若有同系列夥伴亦會一併集結登場");
+    }
+    if (def.abilities.includes("medic")) {
+      const rev = getRevivableUnits(state, side);
+      if (rev.length > 0) {
+        notes.push(`打出後可從墓地復活 1 張單位（目前可選 ${rev.length} 張）`);
+      } else {
+        notes.push("我方墓地目前無可復活的非英雄單位");
+      }
+    }
+    if (def.abilities.includes("bond") && def.bondGroup) {
+      notes.push("同列同名單位觸發緊密連結倍數加乘");
+    }
+    if (def.abilities.includes("morale")) {
+      notes.push("為同列其他非英雄單位 +1 戰力");
+    }
+    if (def.type === "weather" && def.weatherType === "clear") {
+      if (!state.weather.frost && !state.weather.fog && !state.weather.rain) {
+        notes.push("目前戰場晴朗，無惡劣天氣可解除");
+      } else {
+        notes.push("清除所有天氣效果，恢復受影響單位戰力");
+      }
+    }
+
+    return Object.assign({ ok: true, scorchTargets, notes }, diff);
+  }
+
+  function previewActivateLeader(state, side) {
+    if (!state) return null;
+    const p = state.players[side];
+    const leaderDef = DATA.getCardDef(p.leaderId);
+    const ab = leaderDef.abilities[0];
+    const check = canUseLeader(state, side);
+    const myNow = getTotalScore(state, side);
+    const oppNow = getTotalScore(state, otherSide(side));
+
+    if (!check.ok) {
+      return {
+        ok: false,
+        reason: check.reason,
+        myBefore: myNow,
+        myAfter: myNow,
+        myDelta: 0,
+        oppBefore: oppNow,
+        oppAfter: oppNow,
+        oppDelta: 0,
+        diffBefore: myNow - oppNow,
+        diffAfter: myNow - oppNow,
+        netSwing: 0,
+        affectedRows: [],
+        affectedCards: [],
+        notes: [check.reason]
+      };
+    }
+
+    if (ab === "emhyr_relentless") {
+      const oppUnits = getRevivableUnits(state, otherSide(side));
+      return {
+        ok: true,
+        myBefore: myNow,
+        myAfter: myNow,
+        myDelta: 0,
+        oppBefore: oppNow,
+        oppAfter: oppNow,
+        oppDelta: 0,
+        diffBefore: myNow - oppNow,
+        diffAfter: myNow - oppNow,
+        netSwing: 0,
+        affectedRows: [],
+        affectedCards: [],
+        notes: [`可從對手墓地掠奪 1 張單位加入手牌（目前可選 ${oppUnits.length} 張）`]
+      };
+    }
+
+    const sim = cloneState(state);
+    sim.phase = "playing";
+    sim.activeSide = side;
+    const beforeSim = cloneState(sim);
+    activateLeader(sim, side);
+    const diff = diffSimulation(beforeSim, sim, side);
+    return Object.assign({ ok: true, notes: [DATA.ABILITIES[ab].descZh] }, diff);
+  }
+
+  function previewMedicChoice(state, side, graveUid, agileRow) {
+    if (!state || !state.pendingAction || state.pendingAction.type !== "medic") return null;
+    const sim = cloneState(state);
+    const p = sim.players[side];
+    const gIdx = p.grave.findIndex(c => c.uid === graveUid);
+    if (gIdx === -1) return null;
+    const [chosen] = p.grave.splice(gIdx, 1);
+    const def = DATA.getCardDef(chosen.cardId);
+    sim.pendingAction = null;
+    const beforeSim = cloneState(sim);
+    const rk = def.row === "agile" ? (agileRow || "close") : def.row;
+    deployUnitToBoard(sim, side, chosen, rk, { _skipHiddenDraws: true, _skipHiddenDeckMuster: true }, true);
+    const diff = diffSimulation(beforeSim, sim, side);
+    return Object.assign({ ok: true }, diff);
   }
 
   return {
@@ -1283,6 +2246,13 @@ window.GwentEngine = (function () {
     activateLeader,
     passTurn,
     startNextRound,
-    cloneState
+    cloneState,
+    drainEvents,
+    syncUidCounterFromState,
+    findGlobalScorchCandidates,
+    findRowScorchCandidates,
+    previewPlayCard,
+    previewActivateLeader,
+    previewMedicChoice
   };
 })();
