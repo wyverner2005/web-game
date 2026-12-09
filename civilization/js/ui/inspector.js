@@ -16,6 +16,7 @@ import {
   getLegalArmyMoves, getAttackableTargetsInHex, computeCombatPreview,
   canExploreFromHex, getArmiesAtHex, getCaravansAtHex,
 } from '../engine/rules.js';
+import { ASSET_PATHS } from '../services/assets.js';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV'];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -193,11 +194,11 @@ export function renderFocusCardInspector(state, player, focusType, uiState) {
 
   return `
     <div class="insp-card-panel" style="--focus-col:${typeMeta.color}">
-      <div class="insp-art-banner" style="background-image:url('./assets/art/focus_${focusType}.webp')">
+      <div class="insp-art-banner" style="background-image:url('${ASSET_PATHS.focus(focusType)}')">
         <div class="insp-art-scrim">
           <div class="insp-card-header">
             <span class="insp-card-badge">${typeMeta.icon} ${typeMeta.name} · Lv ${ROMAN[card.level]}</span>
-            <button class="btn-icon-sm" data-action="open-lightbox" data-card-id="${card.id}" title="GWENT 大圖檢視與科技升級比較">🔍 放大／比較</button>
+            <button class="btn-icon-sm" data-action="open-lightbox" data-card-id="${card.id}" title="GWENT 大圖檢視與科技升級比較">🔍 大圖／比較</button>
           </div>
           <h2 class="insp-card-title">${esc(card.name)} ${card.unique ? '<span class="tag-unique">專屬</span>' : ''}</h2>
           <div class="insp-card-en">${esc(card.enName)}</div>
@@ -255,23 +256,23 @@ export function renderHexInspector(state, hexKey) {
         <span class="ih-icon">${t.icon}</span>
         <div>
           <h3>${hex.isFort ? '古堡壘（森林）' : t.name} <small>(${hex.q}, ${hex.r})</small></h3>
-          <div class="ih-sub">板塊：${esc(hex.tileName)} · 地形難度 <b>${effDiff}</b></div>
+          <div class="ih-sub">板塊：${esc(hex.tileName)} · ${t.isWater ? '水域格' : `地形難度 <b>${effDiff}</b>`}</div>
         </div>
       </div>
       <div class="ih-tags">
         ${owner ? `<span class="ih-tag" style="border-color:${owner.colorHex};color:${owner.colorLight}">領主：${esc(owner.name)}</span>` : '<span class="ih-tag">中立無主地</span>'}
-        ${hex.cityOwner !== null ? `<span class="ih-tag">${hex.capitalOwner === hex.cityOwner ? '👑 首都' : '🏙️ 城市'}${isCityMature(state, hexKey) ? ' · ★ 成熟' : ' · 發展中'}</span>` : ''}
-        ${hex.district ? `<span class="ih-tag">⚙️ ${DISTRICT_MAP[hex.district.type].name}</span>` : ''}
-        ${hex.reinforced ? '<span class="ih-tag">🛡️ 已強化 (+1 防禦)</span>' : ''}
-        ${hex.wonderId ? `<span class="ih-tag gold">🏛️ ${WONDER_MAP[hex.wonderId].name}</span>` : ''}
-        ${hex.resource ? `<span class="ih-tag">${RESOURCES[hex.resource].icon} ${RESOURCES[hex.resource].name}</span>` : ''}
-        ${hex.naturalWonderId ? `<span class="ih-tag gold">✨ ${NATURAL_WONDER_MAP[hex.naturalWonderId].name}</span>` : ''}
-        ${hex.cityStateId ? `<span class="ih-tag gold">🏛️ 城邦：${CITY_STATE_MAP[hex.cityStateId].name}（防禦 8）</span>` : ''}
-        ${hex.barbarianLetter ? `<span class="ih-tag danger">⚔ 蠻族 (${hex.barbarianLetter})</span>` : ''}
-        ${canExploreFromHex(state, hexKey) ? '<span class="ih-tag sky">🧭 首都板塊邊疆（可探索）</span>' : ''}
+        ${hex.cityOwner !== null ? `<span class="ih-tag">${hex.capitalOwner === hex.cityOwner ? '首都' : '城市'}${isCityMature(state, hexKey) ? ' · ★ 成熟' : ' · 發展中'}</span>` : ''}
+        ${hex.district ? `<span class="ih-tag">行政區：${DISTRICT_MAP[hex.district.type].name}</span>` : ''}
+        ${hex.reinforced ? '<span class="ih-tag">已強化 (+1 防禦)</span>' : ''}
+        ${hex.wonderId ? `<span class="ih-tag gold">世界奇觀：${WONDER_MAP[hex.wonderId].name}</span>` : ''}
+        ${hex.resource ? `<span class="ih-tag">${RESOURCES[hex.resource].name}資源</span>` : ''}
+        ${hex.naturalWonderId ? `<span class="ih-tag gold">自然奇觀：${NATURAL_WONDER_MAP[hex.naturalWonderId].name}</span>` : ''}
+        ${hex.cityStateId ? `<span class="ih-tag gold">城邦：${CITY_STATE_MAP[hex.cityStateId].name}（防禦 8）</span>` : ''}
+        ${hex.barbarianLetter ? `<span class="ih-tag danger">蠻族營地 (${hex.barbarianLetter})</span>` : ''}
+        ${canExploreFromHex(state, hexKey) ? '<span class="ih-tag sky">首都板塊邊疆（可探索）</span>' : ''}
       </div>
-      ${armies.length ? `<div class="ih-units">🚩 駐軍：${armies.map(a => esc(state.players[a.playerId].name)).join('、')}</div>` : ''}
-      ${caravans.length ? `<div class="ih-units">🐪 商隊：${caravans.map(c => esc(state.players[c.playerId].name)).join('、')}</div>` : ''}
+      ${armies.length ? `<div class="ih-units">駐軍 (${armies.length})：${armies.map(a => esc(state.players[a.playerId].name)).join('、')}</div>` : ''}
+      ${caravans.length ? `<div class="ih-units">商隊 (${caravans.length})：${caravans.map(c => esc(state.players[c.playerId].name)).join('、')}</div>` : ''}
     </div>
   `;
 }
@@ -296,16 +297,16 @@ export function renderCardLightboxModal(cardId, player, navList = []) {
     return `
       <div class="modal-backdrop lightbox-backdrop" data-backdrop="close">
         <div class="lightbox-dialog">
-          <button class="modal-close" data-action="close-modal">✕</button>
+          <button class="modal-close" data-action="close-modal" title="返回 (ESC)">✕</button>
           <div class="lightbox-nav">
             <button class="btn-ghost" data-action="lightbox-nav" data-card-id="${prevId || ''}" ${!prevId ? 'disabled' : ''}>‹ 上一張 (←)</button>
-            <span class="lb-counter">${idx >= 0 ? `${idx + 1} / ${navList.length}` : '焦點卡檢視'}</span>
+            <span class="lb-counter">${idx >= 0 ? `${idx + 1} / ${navList.length}` : '焦點卡檢視'} · 按 ESC 返回</span>
             <button class="btn-ghost" data-action="lightbox-nav" data-card-id="${nextId || ''}" ${!nextId ? 'disabled' : ''}>下一張 (→) ›</button>
           </div>
           <div class="lightbox-body">
             <div class="gwent-card-frame" style="--card-col:${tMeta.color}">
               <div class="gcf-top"><span>${tMeta.icon} ${tMeta.name}</span><span class="gcf-lvl">Lv ${ROMAN[card.level]}</span></div>
-              <div class="gcf-art illustrated" style="background-image:url('./assets/art/focus_${card.type}.webp')">
+              <div class="gcf-art illustrated" style="background-image:url('${ASSET_PATHS.focus(card.type)}')">
                 <div class="gcf-art-scrim">
                   <div class="gcf-title">${esc(card.name)} ${card.unique ? '<span class="tag-unique">專屬</span>' : ''}</div>
                   <div class="gcf-en">${esc(card.enName)}</div>
@@ -339,15 +340,15 @@ export function renderCardLightboxModal(cardId, player, navList = []) {
   return `
     <div class="modal-backdrop lightbox-backdrop" data-backdrop="close">
       <div class="lightbox-dialog wonder-lb">
-        <button class="modal-close" data-action="close-modal">✕</button>
+        <button class="modal-close" data-action="close-modal" title="返回 (ESC)">✕</button>
         <div class="lightbox-nav">
-          <button class="btn-ghost" data-action="lightbox-nav" data-card-id="${prevId || ''}" ${!prevId ? 'disabled' : ''}>‹ 上一張</button>
-          <span class="lb-counter">${idx >= 0 ? `${idx + 1} / ${navList.length}` : '世界奇觀'}</span>
-          <button class="btn-ghost" data-action="lightbox-nav" data-card-id="${nextId || ''}" ${!nextId ? 'disabled' : ''}>下一張 ›</button>
+          <button class="btn-ghost" data-action="lightbox-nav" data-card-id="${prevId || ''}" ${!prevId ? 'disabled' : ''}>‹ 上一張 (←)</button>
+          <span class="lb-counter">${idx >= 0 ? `${idx + 1} / ${navList.length}` : '世界奇觀'} · 按 ESC 返回</span>
+          <button class="btn-ghost" data-action="lightbox-nav" data-card-id="${nextId || ''}" ${!nextId ? 'disabled' : ''}>下一張 (→) ›</button>
         </div>
         <div class="gwent-card-frame wide" style="--card-col:${wType.color}">
           <div class="gcf-top"><span>${wType.icon} ${wType.name} · ${wEra.name}</span><span class="gcf-lvl">費用 ${card.cost}</span></div>
-          <div class="gcf-art illustrated wonder-art" style="background-image:url('./assets/art/wonder_${card.type}.webp')">
+          <div class="gcf-art illustrated wonder-art" style="background-image:url('${ASSET_PATHS.wonder(card.type)}')">
             <div class="gcf-art-scrim">
               <div class="gcf-title">${esc(card.name)}</div>
               <div class="gcf-en">${esc(card.enName)}</div>

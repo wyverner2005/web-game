@@ -1,11 +1,11 @@
 // Main Desktop Application Controller — Civilization: A New Dawn — Terra Incognita
 
 import { CIV_MAP } from '../data/civilizations.js';
-import { FOCUS_TYPES, FOCUS_CARD_MAP } from '../data/focus-cards.js';
-import { WONDER_MAP } from '../data/wonders.js';
+import { FOCUS_TYPES, FOCUS_CARD_MAP, STANDARD_FOCUS_CARDS } from '../data/focus-cards.js';
+import { WORLD_WONDERS, WONDER_MAP } from '../data/wonders.js';
 import {
   RESOURCES, GOVERNMENT_MAP, EVENT_DIAL_TI, EVENT_DIAL_BASE,
-  VICTORY_CARD_MAP, DISTRICT_MAP,
+  VICTORY_CARD_MAP, DISTRICT_MAP, NATURAL_WONDER_MAP, CITY_STATE_MAP, TERRAINS,
 } from '../data/cards-extra.js';
 import { createNewGameState } from '../engine/state.js';
 import {
@@ -13,7 +13,8 @@ import {
   getPlayerMatureCities, getPlayerCapitalHex, getLegalCultureTargets,
   getLegalCityTargets, getLegalDistrictTargets, getLegalReinforceTargets,
   getLegalCaravanMoves, getLegalArmyMoves, getBaseMilitaryAttackTargets,
-  isLegalControlTokenSpace, isLegalCitySpace,
+  isLegalControlTokenSpace, isLegalCitySpace, getEffectiveTerrainDifficulty,
+  getArmiesAtHex, getCaravansAtHex, canExploreFromHex, isCityMature,
   resolveCultureAction, resolveScienceAction, applyTechUpgradeChoice,
   resolveIndustryCityAction, resolveIndustryWonderAction,
   resolveGrowthDistrictAction, resolveGrowthReinforceAction,
@@ -28,7 +29,9 @@ import {
 } from '../services/storage.js';
 import { initGameCloud } from '../services/cloud.js';
 import { audioEngine } from '../services/audio.js';
+import { ASSET_PATHS, loadAssetManifest, installGlobalImageFallbacks } from '../services/assets.js';
 import { WorldMapRenderer } from './map-renderer.js';
+import { STRATEGIC_TERRAINS, renderLegendTerrainSvg } from './map-tokens.js';
 import { renderFocusCardInspector, renderHexInspector, renderCardLightboxModal } from './inspector.js';
 import {
   renderHomeScreen, renderSetupModal, renderContinueModal, renderSoloModal,
@@ -66,6 +69,10 @@ export class CivApp {
       unitActionTaken: false,
       rightTab: 'inspect', // 'inspect' | 'log'
       leftCollapsed: false,
+      rightCollapsed: false,
+      mapFullscreen: false,
+      mapMode: 'terrain', // 'terrain' | 'territory' | 'action'
+      lastNonActionMapMode: 'terrain',
       toast: null,
       setupDraft: {
         ruleset: 'terra-incognita',
@@ -77,6 +84,8 @@ export class CivApp {
       },
     };
 
+    installGlobalImageFallbacks();
+    loadAssetManifest();
     this.applyPrefs();
     this.bindGlobalEvents();
     this.render();
@@ -178,10 +187,29 @@ export class CivApp {
       }
     });
 
+    this.root.addEventListener('dblclick', (e) => {
+      const cardBtn = e.target.closest('.focus-slot-card');
+      if (cardBtn && this.state) {
+        const human = this.getHumanPlayer();
+        const sl = human?.focusRow.find(s => s.type === cardBtn.dataset.focusType);
+        if (sl) {
+          this.ui.modal = { type: 'lightbox', cardId: sl.cardId, navList: human.focusRow.map(s => s.cardId) };
+          this.renderModalOnly();
+        }
+      }
+    });
+
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && this.ui.modal) {
-        this.ui.modal = null;
-        this.renderModalOnly();
+      if (e.key === 'Escape') {
+        if (this.ui.modal) {
+          this.ui.modal = null;
+          this.renderModalOnly();
+          return;
+        }
+        if (this.ui.mapFullscreen) {
+          this.toggleMapFullscreen(false);
+          return;
+        }
       }
       if (this.ui.modal?.type === 'lightbox') {
         const nav = this.ui.modal.navList || [];
@@ -193,6 +221,12 @@ export class CivApp {
           this.ui.modal.cardId = nav[idx + 1];
           this.renderModalOnly();
         }
+        return;
+      }
+      if (this.ui.screen === 'game' && !this.ui.modal && !['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) {
+        if (e.key === '1') this.setMapMode('terrain');
+        else if (e.key === '2') this.setMapMode('territory');
+        else if (e.key === '3') this.setMapMode('action');
       }
     });
   }
@@ -260,7 +294,16 @@ export class CivApp {
         return;
       case 'open-lightbox': {
         const human = this.getHumanPlayer();
-        const navList = human ? human.focusRow.map(s => s.cardId) : [];
+        let navList = human ? human.focusRow.map(s => s.cardId) : [];
+        if (ds.navScope === 'standard-focus') {
+          navList = STANDARD_FOCUS_CARDS.map(c => c.id);
+        } else if (ds.navScope === 'wonders') {
+          navList = WORLD_WONDERS.map(w => w.id);
+        } else if (ds.navScope === 'wonder-market' && this.state) {
+          navList = ['cultural', 'economic', 'scientific', 'military']
+            .map(t => this.state.wonderMarket[t]?.wonderId)
+            .filter(Boolean);
+        }
         this.ui.modal = { type: 'lightbox', cardId: ds.cardId, navList };
         this.renderModalOnly();
         return;
@@ -381,6 +424,18 @@ export class CivApp {
       case 'toggle-left':
         this.ui.leftCollapsed = !this.ui.leftCollapsed;
         document.querySelector('.hud-left')?.classList.toggle('collapsed', this.ui.leftCollapsed);
+        setTimeout(() => this.mapRenderer?.applyCamera(), 220);
+        return;
+      case 'toggle-right':
+        this.ui.rightCollapsed = !this.ui.rightCollapsed;
+        document.querySelector('.hud-right')?.classList.toggle('collapsed', this.ui.rightCollapsed);
+        setTimeout(() => this.mapRenderer?.applyCamera(), 220);
+        return;
+      case 'set-map-mode':
+        this.setMapMode(ds.mode);
+        return;
+      case 'toggle-fullscreen':
+        this.toggleMapFullscreen();
         return;
       case 'right-tab':
         this.ui.rightTab = ds.tab;
@@ -620,11 +675,44 @@ export class CivApp {
     this.state = newState;
     this.ui.screen = 'game';
     this.ui.modal = null;
+    this.ui.mapFullscreen = false;
+    this.ui.mapMode = 'terrain';
+    this.ui.lastNonActionMapMode = 'terrain';
     this.resetTurnUI();
     if (saveNow) saveAutoGame(this.state);
     this.render();
-    setTimeout(() => this.mapRenderer?.fitAll(), 60);
+    // Center camera smoothly on the player's capital on match open (never reset during AI turns!)
+    setTimeout(() => {
+      const cap = getPlayerCapitalHex(this.state, this.getHumanPlayer().id);
+      if (cap) this.mapRenderer?.focusOnHex(cap.key, 1.08);
+      else this.mapRenderer?.fitAll();
+    }, 60);
     this.scheduleAIIfNeeded();
+  }
+
+  setMapMode(mode, { remember = true } = {}) {
+    if (!['terrain', 'territory', 'action'].includes(mode)) return;
+    this.ui.mapMode = mode;
+    if (remember && mode !== 'action') {
+      this.ui.lastNonActionMapMode = mode;
+    }
+    this.mapRenderer?.setMapMode(mode);
+    this.updateMapModeBar();
+  }
+
+  toggleMapFullscreen(forceState = null) {
+    const next = forceState !== null ? forceState : !this.ui.mapFullscreen;
+    this.ui.mapFullscreen = next;
+    const shell = document.querySelector('.game-shell');
+    shell?.classList.toggle('map-fullscreen', next);
+    const exitBtn = document.getElementById('exit-fullscreen-btn');
+    exitBtn?.classList.toggle('hidden', !next);
+    if (next && document.documentElement.requestFullscreen && !document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    } else if (!next && document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    }
+    setTimeout(() => this.mapRenderer?.applyCamera(), 120);
   }
 
   resetTurnUI() {
@@ -637,6 +725,11 @@ export class CivApp {
     this.ui.useCS = false;
     this.ui.activeUnitIndex = 0;
     this.ui.unitActionTaken = false;
+    if (this.ui.mapMode === 'action') {
+      this.ui.mapMode = this.ui.lastNonActionMapMode || 'terrain';
+      this.mapRenderer?.setMapMode(this.ui.mapMode);
+      this.updateMapModeBar();
+    }
   }
 
   selectFocusCard(focusType) {
@@ -646,12 +739,17 @@ export class CivApp {
     }
     this.ui.selectedFocusType = focusType;
     this.ui.rightTab = 'inspect';
+    if (this.ui.rightCollapsed) {
+      this.ui.rightCollapsed = false;
+      document.querySelector('.hud-right')?.classList.remove('collapsed');
+    }
     this.ui.previewHex = null;
     this.ui.multiSelected = [];
     this.ui.subMode = focusType === 'industry' ? 'city' : focusType === 'growth' ? 'district' : null;
     this.ui.tradeSpend = 0;
     this.ui.useCS = false;
     this.ui.activeUnitIndex = 0;
+    this.setMapMode('action', { remember: false });
     this.updateGamePanels();
   }
 
@@ -856,6 +954,7 @@ export class CivApp {
 
   render() {
     if (this.homeAnimId) { cancelAnimationFrame(this.homeAnimId); this.homeAnimId = null; }
+    if (this.mapRenderer) { this.mapRenderer.destroy?.(); this.mapRenderer = null; }
     if (this.ui.screen === 'home') {
       this.root.innerHTML = `${renderHomeScreen()}<div id="civ-modal-layer"></div><div id="civ-toast" class="civ-toast"></div>`;
       this.startHomeCanvas();
@@ -864,28 +963,33 @@ export class CivApp {
       return;
     }
 
-    // Desktop Game Layout (Central Map ~70% + Slim Left/Right + Fixed Bottom 6 Focus Cards)
+    // Desktop Game Layout (Central Map ~70%+ + Independently Collapsible Left/Right + Fixed Bottom 6 Focus Cards)
     this.root.innerHTML = `
-      <div class="game-shell">
+      <div class="game-shell ${this.ui.mapFullscreen ? 'map-fullscreen' : ''}">
         <header id="hud-top" class="hud-top"></header>
         <div class="game-workspace">
           <aside id="hud-left" class="hud-left ${this.ui.leftCollapsed ? 'collapsed' : ''}"></aside>
           <main class="map-stage">
             <div id="world-map-mount" class="world-map-mount"></div>
+            <div id="map-mode-bar" class="map-mode-bar" role="tablist" aria-label="地圖圖層模式"></div>
+            <button id="exit-fullscreen-btn" class="exit-fullscreen-btn ${this.ui.mapFullscreen ? '' : 'hidden'}" data-action="toggle-fullscreen">✕ 退出全螢幕 (ESC)</button>
             <div class="map-floating-tools">
-              <button data-action="map-zoom-in" title="放大">＋</button>
-              <button data-action="map-zoom-out" title="縮小">－</button>
-              <button data-action="map-fit" title="全局檢視">🌐</button>
+              <button data-action="map-zoom-in" title="放大地圖">＋</button>
+              <button data-action="map-zoom-out" title="縮小地圖">－</button>
               <button data-action="map-center-cap" title="定位首都">👑</button>
+              <button data-action="map-fit" title="全局檢視">🌐</button>
+              <button data-action="toggle-fullscreen" title="全螢幕地圖">⛶</button>
               <button data-action="toggle-coords" title="顯示座標">#</button>
-              <button data-action="toggle-minimap" title="小地圖">🗺</button>
+              <button data-action="toggle-minimap" title="收合／展開小地圖">🗺</button>
             </div>
+            <div id="map-terrain-legend" class="map-terrain-legend">${this.renderTerrainLegendHtml()}</div>
             <div class="minimap-box ${this.prefs.showMinimap ? '' : 'hidden'}">
-              <canvas id="world-minimap" width="188" height="122"></canvas>
+              <canvas id="world-minimap" width="212" height="136"></canvas>
             </div>
+            <div id="map-hover-tooltip" class="map-hover-tooltip hidden"></div>
             <div id="ai-banner" class="ai-banner hidden"></div>
           </main>
-          <aside id="hud-right" class="hud-right"></aside>
+          <aside id="hud-right" class="hud-right ${this.ui.rightCollapsed ? 'collapsed' : ''}"></aside>
         </div>
         <footer id="hud-bottom" class="hud-bottom"></footer>
       </div>
@@ -899,18 +1003,121 @@ export class CivApp {
       {
         onHexClick: (k) => this.onMapHexClick(k),
         onHexDoubleClick: (k) => this.showToast(`已定位至 (${k})`),
+        onHexHover: (k, cx, cy) => this.showHexHoverTooltip(k, cx, cy),
+        onHexLeave: () => this.hideHexHoverTooltip(),
       }
     );
     this.mapRenderer.showCoords = !!this.prefs.showCoords;
-    this.renderGameView(true);
+    this.mapRenderer.mapMode = this.ui.mapMode;
+    this.updateMapModeBar();
+    const cap = getPlayerCapitalHex(this.state, this.getHumanPlayer().id);
+    this.renderGameView(false, cap?.key || null);
   }
 
-  renderGameView(autoFit = false) {
+  renderTerrainLegendHtml() {
+    const items = ['grassland', 'hills', 'forest', 'desert', 'mountain', 'water'];
+    return `
+      <div class="mtl-title">地形圖例</div>
+      <div class="mtl-items">
+        ${items.map(tId => {
+          const t = STRATEGIC_TERRAINS[tId];
+          return `<span class="mtl-item">
+            ${renderLegendTerrainSvg(tId)}
+            <span class="mtl-name">${t.name}</span>
+            ${t.isWater ? '' : `<span class="mtl-diff">${t.difficulty}</span>`}
+          </span>`;
+        }).join('')}
+        <span class="mtl-note">堡壘 3 · 自然奇觀 5</span>
+      </div>
+    `;
+  }
+
+  updateMapModeBar() {
+    const el = document.getElementById('map-mode-bar');
+    if (!el) return;
+    const modes = [
+      { id: 'terrain', label: '1. 地形模式', hint: '強調地形難度、資源與自然奇觀（快捷鍵 1）' },
+      { id: 'territory', label: '2. 領土模式', hint: '強調文明勢力範圍與外圍連續邊界（快捷鍵 2）' },
+      { id: 'action', label: '3. 行動模式', hint: '高亮合法目標、攻擊範圍、探索與行軍路徑（快捷鍵 3）' },
+    ];
+    el.innerHTML = modes.map(m => `
+      <button class="mm-btn ${this.ui.mapMode === m.id ? 'active' : ''}" data-action="set-map-mode" data-mode="${m.id}" title="${m.hint}">
+        ${m.label}
+      </button>
+    `).join('');
+  }
+
+  showHexHoverTooltip(hexKey, clientX, clientY) {
+    const tip = document.getElementById('map-hover-tooltip');
+    const stage = document.querySelector('.map-stage');
+    if (!tip || !stage || !this.state) return;
+    const hex = this.state.map.hexes[hexKey];
+    if (!hex) { tip.classList.add('hidden'); return; }
+
+    const t = TERRAINS[hex.terrain] || TERRAINS.grassland;
+    const activeId = this.state.activePlayerIndex;
+    const effDiff = getEffectiveTerrainDifficulty(this.state, activeId, hexKey);
+    const owner = hex.cityOwner !== null ? this.state.players[hex.cityOwner]
+      : (hex.controlOwner !== null ? this.state.players[hex.controlOwner] : null);
+    const armies = getArmiesAtHex(this.state, hexKey);
+    const caravans = getCaravansAtHex(this.state, hexKey);
+
+    const lines = [];
+    if (owner) {
+      lines.push(`<span class="mht-badge" style="border-color:${owner.colorLight};color:${owner.colorLight}">領主：${esc(owner.name)}</span>`);
+    }
+    if (hex.cityOwner !== null) {
+      lines.push(`${hex.capitalOwner === hex.cityOwner ? '首都' : '城市'}${isCityMature(this.state, hexKey) ? '（成熟）' : '（發展中）'}`);
+    }
+    if (hex.isFort && hex.cityOwner === null) lines.push('古堡壘（地形難度 3 · 防禦力 6）');
+    if (hex.district) lines.push(`行政區：${DISTRICT_MAP[hex.district.type].name}`);
+    if (hex.reinforced) lines.push('已強化控制（+1 防禦）');
+    if (hex.wonderId) lines.push(`世界奇觀：${WONDER_MAP[hex.wonderId].name}`);
+    if (hex.naturalWonderId) lines.push(`自然奇觀：${NATURAL_WONDER_MAP[hex.naturalWonderId].name}（難度 5）`);
+    else if (hex.resource) lines.push(`資源：${RESOURCES[hex.resource].name}`);
+    if (hex.cityStateId) lines.push(`城邦：${CITY_STATE_MAP[hex.cityStateId].name}（防禦 8）`);
+    if (hex.barbarianLetter) lines.push(`蠻族營地 (${hex.barbarianLetter})`);
+    if (armies.length) {
+      const grouped = Object.entries(armies.reduce((acc, a) => { const n = this.state.players[a.playerId].name; acc[n] = (acc[n] || 0) + 1; return acc; }, {}));
+      lines.push(`軍隊：${grouped.map(([n, c]) => `${esc(n)} ×${c}`).join('、')}`);
+    }
+    if (caravans.length) {
+      const grouped = Object.entries(caravans.reduce((acc, c) => { const n = this.state.players[c.playerId].name; acc[n] = (acc[n] || 0) + 1; return acc; }, {}));
+      lines.push(`商隊：${grouped.map(([n, c]) => `${esc(n)} ×${c}`).join('、')}`);
+    }
+    if (canExploreFromHex(this.state, hexKey)) lines.push('首都板塊邊疆（可探索新大陸）');
+
+    tip.innerHTML = `
+      <div class="mht-head">
+        <b>${hex.isFort ? '古堡壘（森林）' : t.name}</b>
+        <span class="mht-diff">${t.isWater ? '水域' : `難度 ${effDiff}`}</span>
+      </div>
+      ${lines.length ? `<div class="mht-body">${lines.map(l => `<div>${l}</div>`).join('')}</div>` : `<div class="mht-sub">中立無主地 · ${esc(hex.tileName)}</div>`}
+    `;
+    tip.classList.remove('hidden');
+
+    const sRect = stage.getBoundingClientRect();
+    let left = clientX - sRect.left + 16;
+    let top = clientY - sRect.top + 16;
+    const tipW = tip.offsetWidth || 240;
+    const tipH = tip.offsetHeight || 96;
+    if (left + tipW > sRect.width - 14) left = clientX - sRect.left - tipW - 16;
+    if (top + tipH > sRect.height - 14) top = clientY - sRect.top - tipH - 16;
+    tip.style.left = `${Math.max(10, left)}px`;
+    tip.style.top = `${Math.max(10, top)}px`;
+  }
+
+  hideHexHoverTooltip() {
+    document.getElementById('map-hover-tooltip')?.classList.add('hidden');
+  }
+
+  renderGameView(autoFit = false, focusHexKey = null) {
     if (!this.state || this.ui.screen !== 'game') return;
     this.updateTopBar();
     this.updateLeftPanel();
     this.updateGamePanels();
-    this.mapRenderer?.render(this.state, { autoFit });
+    this.updateMapModeBar();
+    this.mapRenderer?.render(this.state, { autoFit, focusHexKey });
     this.mapRenderer?.setOverlay(this.computeMapOverlay());
     this.renderModalOnly();
   }
@@ -919,6 +1126,7 @@ export class CivApp {
     const el = document.getElementById('hud-top');
     if (!el || !this.state) return;
     const active = this.state.players[this.state.activePlayerIndex];
+    const activeCiv = CIV_MAP[active.civId];
     const dialDef = this.state.ruleset === 'terra-incognita' ? EVENT_DIAL_TI : EVENT_DIAL_BASE;
     const curWedge = dialDef[this.state.eventDialIndex];
     const nextWedge = dialDef[(this.state.eventDialIndex + 1) % dialDef.length];
@@ -926,10 +1134,10 @@ export class CivApp {
 
     el.innerHTML = `
       <div class="ht-left">
-        <button class="btn-icon" data-action="toggle-left" title="收合／展開文明列表">☰</button>
+        <button class="btn-icon" data-action="toggle-left" title="收合／展開左側文明列表">☰</button>
         <div class="ht-round">第 <b>${this.state.round}</b> 回合</div>
         <div class="ht-turn" style="border-color:${active.colorHex}">
-          <img class="ht-leader-avatar" src="${CIV_MAP[active.civId].portrait}" alt="${esc(CIV_MAP[active.civId].leader)}"/>
+          <img class="ht-leader-avatar" src="${ASSET_PATHS.leader(active.civId)}" alt="${esc(activeCiv.leader)}" data-fallback-label="${esc(activeCiv.name)}" data-fallback-accent="${activeCiv.accent}"/>
           <span><b>${esc(active.name)}</b>${active.isHuman ? ' 的行動回合' : ' 思考中...'}</span>
         </div>
       </div>
@@ -949,6 +1157,7 @@ export class CivApp {
         <button class="btn-icon" data-action="manual-save" title="手動存檔">💾</button>
         <button class="btn-icon" data-action="open-rules" title="規則速查">📖</button>
         <button class="btn-icon" data-action="open-settings" title="設定">⚙️</button>
+        <button class="btn-icon" data-action="toggle-right" title="收合／展開右側檢視面板">◨</button>
         <button class="btn-ghost btn-sm" data-action="return-home">首頁</button>
       </div>
     `;
@@ -957,7 +1166,7 @@ export class CivApp {
     if (aiBanner) {
       if (!active.isHuman && this.state.phase !== 'game_over') {
         aiBanner.classList.remove('hidden');
-        aiBanner.innerHTML = `<img class="ai-banner-avatar" src="${CIV_MAP[active.civId].portrait}" alt=""/><span>🤖 正在觀看 <b>${esc(active.name)}</b> 行動...</span> <button class="btn-gold btn-sm" data-action="skip-ai">⏩ 跳過動畫</button>`;
+        aiBanner.innerHTML = `<img class="ai-banner-avatar" src="${ASSET_PATHS.leader(active.civId)}" alt="${esc(activeCiv.leader)}" data-fallback-label="${esc(activeCiv.name)}" data-fallback-accent="${activeCiv.accent}"/><span>正在觀看 <b>${esc(active.name)}</b> 行動...</span> <button class="btn-gold btn-sm" data-action="skip-ai">⏩ 跳過動畫</button>`;
       } else {
         aiBanner.classList.add('hidden');
       }
@@ -968,7 +1177,10 @@ export class CivApp {
     const el = document.getElementById('hud-left');
     if (!el || !this.state) return;
     el.innerHTML = `
-      <div class="hl-title">參戰文明（點擊檢視）</div>
+      <div class="hl-head-row">
+        <div class="hl-title">參戰文明（點擊檢視）</div>
+        <button class="btn-panel-collapse" data-action="toggle-left" title="收合左側欄">‹</button>
+      </div>
       <div class="civ-roster">
         ${this.state.players.map(p => {
           const civ = CIV_MAP[p.civId];
@@ -979,7 +1191,7 @@ export class CivApp {
           return `
             <div class="civ-card ${isAct ? 'active-turn' : ''}" style="--pcol:${p.colorHex}" data-action="inspect-civ" data-player-id="${p.id}">
               <div class="cc-head">
-                <img class="cc-portrait" src="${civ.portrait}" alt="${esc(civ.leader)}" style="border-color:${p.colorLight}"/>
+                <img class="cc-portrait" src="${ASSET_PATHS.leader(p.civId)}" alt="${esc(civ.leader)}" data-fallback-label="${esc(civ.name)}" data-fallback-accent="${civ.accent}" style="border-color:${p.colorLight}"/>
                 <div class="cc-names">
                   <b>${esc(civ.name)}</b>
                   <small>${esc(p.name)}</small>
@@ -1022,15 +1234,15 @@ export class CivApp {
         const focusHtml = this.ui.selectedFocusType
           ? renderFocusCardInspector(this.state, human, this.ui.selectedFocusType, this.ui)
           : `<div class="insp-welcome">
-              <div class="iw-leader-banner" style="background-image:url('${humanCiv.banner}')">
+              <div class="iw-leader-banner" style="background-image:url('${ASSET_PATHS.banner(humanCiv.id)}')">
                 <div class="iw-scrim">
                   <div class="iw-civ">${esc(humanCiv.name)} · ${esc(humanCiv.leader)}</div>
                   <small>${esc(humanCiv.abilityName)}</small>
                 </div>
               </div>
               <h3>🏛️ 統帥指揮官面板</h3>
-              <p>點擊下方 <b>六張焦點卡</b> 之一來檢視能力、行動強度並在地圖上高亮所有合法目標！</p>
-              <p class="muted-note">拖曳地圖平移 · 滾輪縮放 · 雙擊城市快速定位。</p>
+              <p>點擊下方 <b>六張焦點卡</b> 之一即可在右側檢視完整能力並進入「行動模式」高亮合法目標；雙擊卡牌可直接開啟 GWENT 大圖檢視。</p>
+              <p class="muted-note">拖曳平移 · 滾輪縮放 · 快捷鍵 1 / 2 / 3 切換地圖模式。</p>
             </div>`;
         const hexHtml = this.ui.selectedHexKey ? renderHexInspector(this.state, this.ui.selectedHexKey) : '';
         body = focusHtml + hexHtml;
@@ -1039,7 +1251,8 @@ export class CivApp {
       rightEl.innerHTML = `
         <div class="hr-tabs">
           <button class="hr-tab ${this.ui.rightTab === 'inspect' ? 'active' : ''}" data-action="right-tab" data-tab="inspect">🔍 行動與資訊</button>
-          <button class="hr-tab ${this.ui.rightTab === 'log' ? 'active' : ''}" data-action="right-tab" data-tab="log">📜 戰況紀錄 (${this.state.log.length})</button>
+          <button class="hr-tab ${this.ui.rightTab === 'log' ? 'active' : ''}" data-action="right-tab" data-tab="log">📜 戰況 (${this.state.log.length})</button>
+          <button class="btn-panel-collapse hr-collapse" data-action="toggle-right" title="收合右側面板">›</button>
         </div>
         <div class="hr-body">${body}</div>
       `;
@@ -1066,8 +1279,9 @@ export class CivApp {
 
             return `
               <button class="focus-slot-card ${selected ? 'selected' : ''} ${isMyTurn ? 'interactive' : ''}"
-                      style="--fcol:${tMeta.color};--fbg:${tMeta.bg};--fart:url('./assets/art/focus_${sl.type}.webp')"
-                      data-action="select-focus" data-focus-type="${sl.type}">
+                      style="--fcol:${tMeta.color};--fbg:${tMeta.bg};--fart:url('${ASSET_PATHS.focus(sl.type)}')"
+                      data-action="select-focus" data-focus-type="${sl.type}"
+                      title="點擊檢視能力與合法目標；雙擊開啟 GWENT 大圖比較">
                 <div class="fsc-art-bg"></div>
                 <div class="fsc-slot-bar">
                   <span class="fsc-slot-num">${slotNum}${eff.strength > slotNum ? `→${eff.strength}` : ''}</span>
