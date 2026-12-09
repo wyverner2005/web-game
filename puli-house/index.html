@@ -1,0 +1,1800 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>埔里周宅｜CHOU RESIDENCE Digital Twin V3.0</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap');
+
+:root {
+  --bg-page: #F7F6F0;
+  --bg-panel: rgba(247, 246, 240, 0.88);
+  --bg-panel-solid: #F7F6F0;
+  --bg-card: rgba(217, 217, 210, 0.42);
+  --border-subtle: rgba(54, 59, 56, 0.14);
+  --text-primary: #363B38;
+  --text-secondary: #5E6460;
+  --accent-wood: #B99B76;
+  --accent-olive: #829477;
+  --accent-slate: #4A5550;
+  --shadow-soft: 0 10px 30px rgba(54, 59, 56, 0.10);
+}
+
+body.theme-dark {
+  --bg-page: #181C1A;
+  --bg-panel: rgba(24, 28, 26, 0.84);
+  --bg-panel-solid: #1E2320;
+  --bg-card: rgba(255, 255, 255, 0.08);
+  --border-subtle: rgba(255, 255, 255, 0.14);
+  --text-primary: #F2F0E9;
+  --text-secondary: #B4B8B3;
+  --shadow-soft: 0 12px 32px rgba(0, 0, 0, 0.36);
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+  font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+  background: var(--bg-page);
+  color: var(--text-primary);
+  user-select: none;
+}
+
+#canvas-wrap {
+  position: fixed; inset: 0; width: 100%; height: 100%;
+  touch-action: none;
+}
+
+.arch-panel {
+  background: var(--bg-panel);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-soft);
+  color: var(--text-primary);
+}
+
+.arch-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+}
+
+.mode-pill {
+  transition: all 0.18s ease;
+  color: var(--text-secondary);
+}
+.mode-pill:hover {
+  background: var(--bg-card);
+  color: var(--text-primary);
+}
+.mode-pill.active {
+  background: var(--accent-olive) !important;
+  color: #FFFFFF !important;
+  font-weight: 600;
+}
+
+.wood-pill.active {
+  background: var(--accent-wood) !important;
+  color: #FFFFFF !important;
+  font-weight: 600;
+}
+
+.floor-pill {
+  transition: all 0.16s ease;
+  color: var(--text-secondary);
+}
+.floor-pill:hover { background: var(--bg-card); color: var(--text-primary); }
+.floor-pill.active {
+  background: var(--text-primary) !important;
+  color: var(--bg-panel-solid) !important;
+  font-weight: 700;
+}
+
+.room-label {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  cursor: pointer;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 3px 10px rgba(0,0,0,0.12);
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+.room-label:hover {
+  transform: translate(-50%, -55%) scale(1.06);
+  background: var(--accent-wood);
+  color: #fff;
+}
+.room-label.house-A { border-left: 3px solid #B99B76; }
+.room-label.house-B { border-left: 3px solid #829477; }
+.room-label.house-shared { border-left: 3px solid #5B7C8D; }
+
+.measure-tag {
+  position: absolute;
+  transform: translate(-50%, -125%);
+  pointer-events: none;
+  background: #363B38;
+  color: #F7F6F0;
+  font-weight: 700;
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.28);
+}
+
+.custom-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+.custom-scroll::-webkit-scrollbar-track { background: transparent; }
+.custom-scroll::-webkit-scrollbar-thumb { background: rgba(130, 148, 119, 0.35); border-radius: 9999px; }
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  background: var(--border-subtle);
+  height: 5px;
+  border-radius: 9999px;
+  outline: none;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px; height: 15px;
+  border-radius: 50%;
+  background: var(--accent-olive);
+  border: 2px solid #F7F6F0;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.22);
+}
+
+/* Responsive Side Drawer (Desktop left, Mobile bottom sheet) */
+#control-drawer {
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (max-width: 767px) {
+  #control-drawer {
+    top: auto !important;
+    left: 8px !important;
+    right: 8px !important;
+    bottom: 72px !important;
+    width: auto !important;
+    max-height: 54vh !important;
+  }
+  #control-drawer.drawer-closed {
+    transform: translateY(calc(100% + 90px)) !important;
+  }
+}
+@media (min-width: 768px) {
+  #control-drawer.drawer-closed {
+    transform: translateX(calc(-100% - 24px)) !important;
+  }
+}
+
+#toast {
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+  </style>
+</head>
+<body>
+
+  <!-- 3D Viewport & Projected Labels -->
+  <div id="canvas-wrap"></div>
+  <div id="labels-layer" class="fixed inset-0 pointer-events-none overflow-hidden z-10"></div>
+
+  <!-- Top Minimalist Architectural Header -->
+  <header class="fixed top-3 left-3 right-3 z-30 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- Left: Brand + Drawer Toggle -->
+    <div class="arch-panel rounded-2xl px-3.5 py-2 flex items-center gap-3 pointer-events-auto">
+      <button id="btn-toggle-drawer" class="p-1.5 rounded-xl arch-card hover:opacity-80 transition" title="展開/收合控制面板">
+        <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+      </button>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-sm sm:text-base font-bold tracking-wide leading-tight">埔里周宅｜CHOU RESIDENCE</h1>
+          <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#829477]/20 text-[#596850] dark:text-[#b4c7a9] border border-[#829477]/35">V3.0</span>
+        </div>
+        <p class="text-[11px] opacity-75 hidden sm:block">從建築藍圖到未來生活的數位孿生｜總滴水 166.6坪</p>
+      </div>
+    </div>
+
+    <!-- Center: 4 Primary Modes -->
+    <div class="arch-panel rounded-2xl p-1 flex items-center gap-1 text-xs pointer-events-auto overflow-x-auto max-w-full">
+      <button data-appmode="arch" class="appmode-btn mode-pill active px-2.5 sm:px-3 py-1.5 rounded-xl whitespace-nowrap flex items-center gap-1.5">
+        <i data-lucide="building-2" class="w-3.5 h-3.5"></i><span>整體建築</span>
+      </button>
+      <button data-appmode="interior" class="appmode-btn mode-pill px-2.5 sm:px-3 py-1.5 rounded-xl whitespace-nowrap flex items-center gap-1.5">
+        <i data-lucide="sofa" class="w-3.5 h-3.5"></i><span>室內探索</span>
+      </button>
+      <button data-appmode="walk" class="appmode-btn mode-pill px-2.5 sm:px-3 py-1.5 rounded-xl whitespace-nowrap flex items-center gap-1.5">
+        <i data-lucide="footprints" class="w-3.5 h-3.5"></i><span>生活漫遊</span>
+      </button>
+      <button data-appmode="env" class="appmode-btn mode-pill px-2.5 sm:px-3 py-1.5 rounded-xl whitespace-nowrap flex items-center gap-1.5">
+        <i data-lucide="sun-medium" class="w-3.5 h-3.5"></i><span>環境分析</span>
+      </button>
+    </div>
+
+    <!-- Right: Render Style + Theme + Info -->
+    <div class="flex items-center gap-1.5 pointer-events-auto">
+      <div class="arch-panel rounded-2xl p-1 hidden sm:flex items-center gap-0.5 text-xs">
+        <button data-style="pbr" class="style-btn wood-pill active px-2.5 py-1.5 rounded-xl">建築實景</button>
+        <button data-style="clay" class="style-btn wood-pill px-2.5 py-1.5 rounded-xl opacity-80">建築白模</button>
+        <button data-style="wood" class="style-btn wood-pill px-2.5 py-1.5 rounded-xl opacity-80">木質模型</button>
+      </div>
+      <button id="btn-theme" class="arch-panel rounded-2xl p-2 hover:opacity-80 transition" title="切換淺色/深色介面">
+        <i data-lucide="moon" class="w-4 h-4"></i>
+      </button>
+      <button id="btn-info" class="arch-panel rounded-2xl p-2 hover:opacity-80 transition" title="專案校對與建築摘要">
+        <i data-lucide="info" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Collapsible Side Drawer (Desktop Left / Mobile Pull-up) -->
+  <aside id="control-drawer" class="fixed top-20 left-3 bottom-20 w-80 z-20 arch-panel rounded-2xl flex flex-col overflow-hidden">
+    <!-- Mode-Specific Controls Header -->
+    <div class="px-3.5 py-2.5 border-b border-[var(--border-subtle)] flex items-center justify-between text-xs font-semibold">
+      <span id="drawer-heading">整體建築控制</span>
+      <button id="btn-close-drawer" class="p-1 rounded-lg hover:bg-black/10 md:hidden">
+        <i data-lucide="chevron-down" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto custom-scroll p-3.5 space-y-4 text-xs">
+      <!-- PANEL A: 整體建築 (Architecture) -->
+      <div id="panel-arch" class="mode-panel space-y-4">
+        <!-- Render Style (Mobile visible too) -->
+        <div class="space-y-1.5 sm:hidden">
+          <div class="font-semibold opacity-80">模型表現風格</div>
+          <div class="grid grid-cols-3 gap-1">
+            <button data-style="pbr" class="style-btn wood-pill active py-1.5 rounded-xl arch-card">建築實景</button>
+            <button data-style="clay" class="style-btn wood-pill py-1.5 rounded-xl arch-card">建築白模</button>
+            <button data-style="wood" class="style-btn wood-pill py-1.5 rounded-xl arch-card">木質模型</button>
+          </div>
+        </div>
+
+        <!-- Floor Explode -->
+        <div class="arch-card rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold flex items-center gap-1.5"><i data-lucide="layers" class="w-3.5 h-3.5 text-[#B99B76]"></i>樓層爆炸圖</span>
+            <button id="btn-reset-explode" class="text-[11px] px-2 py-0.5 rounded-lg bg-[#829477]/20 hover:bg-[#829477]/35">復原</button>
+          </div>
+          <input id="explode-slider" type="range" min="0" max="6" step="0.2" value="0" class="w-full" />
+          <div class="flex justify-between text-[11px] opacity-75">
+            <span>合攏原位</span>
+            <span id="explode-val" class="font-mono font-semibold">0.0 m</span>
+            <span>+6.0 m</span>
+          </div>
+        </div>
+
+        <!-- Dynamic Section Cut -->
+        <div class="arch-card rounded-xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold flex items-center gap-1.5"><i data-lucide="scissors" class="w-3.5 h-3.5 text-[#829477]"></i>動態剖面切線</span>
+            <button id="btn-reset-section" class="text-[11px] px-2 py-0.5 rounded-lg bg-[#829477]/20 hover:bg-[#829477]/35">重置</button>
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between text-[11px]"><span>X 軸剖切（東西向）</span><span id="sec-x-val" class="font-mono">關閉</span></div>
+            <input id="sec-x" type="range" min="-6" max="22" step="0.4" value="22" class="w-full" />
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between text-[11px]"><span>Z 軸剖切（南北向）</span><span id="sec-z-val" class="font-mono">關閉</span></div>
+            <input id="sec-z" type="range" min="-2" max="14" step="0.4" value="14" class="w-full" />
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between text-[11px]"><span>Y 軸水平剖切</span><span id="sec-y-val" class="font-mono">關閉</span></div>
+            <input id="sec-y" type="range" min="1" max="12" step="0.3" value="12" class="w-full" />
+          </div>
+        </div>
+
+        <!-- Layers Toggle -->
+        <div class="space-y-1.5">
+          <div class="font-semibold opacity-80">建築與環境圖層</div>
+          <label class="flex items-center justify-between p-2 rounded-xl arch-card cursor-pointer">
+            <span>跨棟空橋與梯（含 2F 及 2–3F）</span>
+            <input type="checkbox" id="chk-bridges" checked class="accent-[#829477] w-4 h-4" />
+          </label>
+          <label class="flex items-center justify-between p-2 rounded-xl arch-card cursor-pointer">
+            <span>雙棟屋頂造型（A斜頂 / B屋簷）</span>
+            <input type="checkbox" id="chk-roof" checked class="accent-[#829477] w-4 h-4" />
+          </label>
+          <label class="flex items-center justify-between p-2 rounded-xl arch-card cursor-pointer">
+            <span>周邊環境（道路/圍牆/鄰房白模）</span>
+            <input type="checkbox" id="chk-site" checked class="accent-[#829477] w-4 h-4" />
+          </label>
+          <label class="flex items-center justify-between p-2 rounded-xl arch-card cursor-pointer">
+            <span>中庭與側院植栽</span>
+            <input type="checkbox" id="chk-trees" checked class="accent-[#829477] w-4 h-4" />
+          </label>
+          <label class="flex items-center justify-between p-2 rounded-xl arch-card cursor-pointer">
+            <span>結構鋼柱（81 支 TB200）</span>
+            <input type="checkbox" id="chk-columns" checked class="accent-[#829477] w-4 h-4" />
+          </label>
+          <label class="flex items-center justify-between p-2 rounded-xl arch-card cursor-pointer">
+            <span>原圖待確認區（C01 梯台衝突）</span>
+            <input type="checkbox" id="chk-conflict" checked class="accent-[#B99B76] w-4 h-4" />
+          </label>
+        </div>
+
+        <!-- Curated Camera Views -->
+        <div class="space-y-1.5">
+          <div class="font-semibold opacity-80">精選建築視角</div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button data-cam="overview" class="cam-preset p-2 rounded-xl arch-card text-left hover:opacity-80">實體模型鳥瞰</button>
+            <button data-cam="entry" class="cam-preset p-2 rounded-xl arch-card text-left hover:opacity-80">住宅入口動線</button>
+            <button data-cam="courtyard" class="cam-preset p-2 rounded-xl arch-card text-left hover:opacity-80">中庭景觀</button>
+            <button data-cam="bridge2f" class="cam-preset p-2 rounded-xl arch-card text-left hover:opacity-80">2F 水平空橋</button>
+            <button data-cam="bridge23" class="cam-preset p-2 rounded-xl arch-card text-left hover:opacity-80">2–3F 跨棟空橋</button>
+            <button data-cam="terrace3f" class="cam-preset p-2 rounded-xl arch-card text-left hover:opacity-80">3F 露台</button>
+            <button data-cam="roof" class="cam-preset p-2 rounded-xl arch-card text-left hover:opacity-80">屋頂花園</button>
+            <button data-cam="night" class="cam-preset p-2 rounded-xl arch-card text-left hover:opacity-80">夜間住宅</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANEL B: 室內探索 (Interior & Dollhouse) -->
+      <div id="panel-interior" class="mode-panel hidden space-y-4">
+        <div class="arch-card rounded-xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold flex items-center gap-1.5"><i data-lucide="home" class="w-3.5 h-3.5 text-[#B99B76]"></i>娃娃屋視圖 (Dollhouse)</span>
+            <input type="checkbox" id="chk-dollhouse" class="accent-[#829477] w-4 h-4" />
+          </div>
+          <p class="text-[11px] opacity-75">自動隱藏屋頂並提高外牆透視，便於檢視室內格局與家具配置。</p>
+          <div class="grid grid-cols-3 gap-1">
+            <button data-house="all" class="house-btn wood-pill active py-1 rounded-lg arch-card">兩戶全顯</button>
+            <button data-house="A" class="house-btn wood-pill py-1 rounded-lg arch-card">妹妹家 A</button>
+            <button data-house="B" class="house-btn wood-pill py-1 rounded-lg arch-card">姊姊家 B</button>
+          </div>
+          <div class="grid grid-cols-2 gap-1">
+            <button data-stack="cum" class="stack-btn mode-pill active py-1 rounded-lg arch-card">累積樓層</button>
+            <button data-stack="single" class="stack-btn mode-pill py-1 rounded-lg arch-card">僅顯示單層</button>
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between text-[11px]"><span>外牆透明度</span><span id="wall-op-val">100%</span></div>
+            <input id="wall-opacity" type="range" min="0.2" max="1" step="0.05" value="1" class="w-full" />
+          </div>
+        </div>
+
+        <!-- Interior Style Sandbox Preview -->
+        <div class="arch-card rounded-xl p-3 space-y-2">
+          <div class="font-semibold flex items-center gap-1.5"><i data-lucide="palette" class="w-3.5 h-3.5 text-[#829477]"></i>室內風格配色預覽（沙盒架構）</div>
+          <div class="grid grid-cols-3 gap-1 text-[11px]">
+            <button data-istyle="natural" class="istyle-btn wood-pill active py-1.5 rounded-lg arch-card">自然清水模</button>
+            <button data-istyle="japandi" class="istyle-btn wood-pill py-1.5 rounded-lg arch-card">Japandi</button>
+            <button data-istyle="warmwood" class="istyle-btn wood-pill py-1.5 rounded-lg arch-card">日系原木</button>
+          </div>
+          <div class="flex items-center justify-between pt-1">
+            <span>顯示家具軟裝</span>
+            <input type="checkbox" id="chk-furniture" checked class="accent-[#829477] w-4 h-4" />
+          </div>
+          <div class="flex items-center justify-between">
+            <span>顯示空間標籤（25 處）</span>
+            <input type="checkbox" id="chk-labels" checked class="accent-[#829477] w-4 h-4" />
+          </div>
+        </div>
+
+        <!-- Doors -->
+        <div class="arch-card rounded-xl p-3 space-y-2">
+          <div class="font-semibold">門扇互動（19 樘可開關）</div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button id="btn-open-all-doors" class="py-1.5 rounded-xl bg-[#829477]/25 hover:bg-[#829477]/40 font-medium">全部開啟</button>
+            <button id="btn-close-all-doors" class="py-1.5 rounded-xl arch-card hover:opacity-80">全部關閉</button>
+          </div>
+        </div>
+
+        <!-- Room Directory -->
+        <div class="space-y-1.5">
+          <input id="room-search" type="text" placeholder="搜尋空間（客廳、主臥、空橋...）" class="w-full px-3 py-1.5 rounded-xl arch-card text-xs focus:outline-none" />
+          <div id="room-list" class="space-y-1 max-h-48 overflow-y-auto custom-scroll"></div>
+        </div>
+      </div>
+
+      <!-- PANEL C: 生活漫遊 (Walkthrough) -->
+      <div id="panel-walk" class="mode-panel hidden space-y-4">
+        <div class="arch-card rounded-xl p-3 space-y-2.5">
+          <div class="font-semibold flex items-center gap-1.5"><i data-lucide="footprints" class="w-3.5 h-3.5 text-[#829477]"></i>第一人稱視線與移動</div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button data-eye="1.6" class="eye-btn wood-pill active py-1.5 rounded-xl arch-card">成人視角 1.6m</button>
+            <button data-eye="1.1" class="eye-btn wood-pill py-1.5 rounded-xl arch-card">兒童視角 1.1m</button>
+          </div>
+          <p class="text-[11px] opacity-75 leading-relaxed">支援樓梯與跨棟空橋連續高度變化；目前為簡化邊界碰撞，完整物理碰撞預定於 V4.0 導入。</p>
+        </div>
+
+        <!-- Guided Auto Tour -->
+        <div class="arch-card rounded-xl p-3 space-y-2">
+          <div class="font-semibold">自動導覽動線</div>
+          <p class="text-[11px] opacity-75">入口 → 妹妹家客廳 → 中庭 → 2F 空橋 → 2–3F 跨棟梯 → 屋頂花園</p>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button id="btn-tour-toggle" class="py-1.5 rounded-xl bg-[#829477] text-white font-semibold">開始自動導覽</button>
+            <button id="btn-tour-reset" class="py-1.5 rounded-xl arch-card">回到入口起點</button>
+          </div>
+        </div>
+
+        <!-- Mini-map -->
+        <div class="arch-card rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold">第一人稱平面小地圖</span>
+            <span id="walk-elev-readout" class="font-mono text-[11px]">+0.45 m</span>
+          </div>
+          <canvas id="minimap" width="240" height="150" class="w-full rounded-lg bg-black/10 border border-[var(--border-subtle)]"></canvas>
+        </div>
+      </div>
+
+      <!-- PANEL D: 環境分析 (Sun & Atmosphere) -->
+      <div id="panel-env" class="mode-panel hidden space-y-4">
+        <div class="arch-card rounded-xl p-3 space-y-2">
+          <div class="font-semibold text-[#B99B76]">模式說明（重要）</div>
+          <div class="grid grid-cols-2 gap-1">
+            <button data-envmode="mood" class="envmode-btn wood-pill active py-1.5 rounded-lg arch-card">氛圍光影</button>
+            <button data-envmode="solar" class="envmode-btn wood-pill py-1.5 rounded-lg arch-card">日照示意</button>
+          </div>
+          <p id="env-disclaimer" class="text-[11px] opacity-75 leading-relaxed">氛圍光影用於建築材質與夜間暖光展示；日照示意依埔里概略緯度 (23.97°N) 計算太陽高度角，未取得測量真北角前不作精確遮蔽認證。</p>
+        </div>
+
+        <div class="arch-card rounded-xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold">時間模擬</span>
+            <span id="time-readout" class="font-mono font-semibold text-[#B99B76]">15:30 午後</span>
+          </div>
+          <input id="sun-slider" type="range" min="5.5" max="22" step="0.25" value="15.5" class="w-full" />
+          <div class="grid grid-cols-4 gap-1 text-[11px]">
+            <button data-hour="7" class="time-preset py-1 rounded-lg arch-card">清晨</button>
+            <button data-hour="12.5" class="time-preset py-1 rounded-lg arch-card">正午</button>
+            <button data-hour="17.25" class="time-preset py-1 rounded-lg arch-card">夕陽</button>
+            <button data-hour="20.5" class="time-preset py-1 rounded-lg arch-card">夜景</button>
+          </div>
+        </div>
+
+        <div id="solar-season-box" class="arch-card rounded-xl p-3 space-y-2">
+          <div class="font-semibold">二分二至太陽角度示意</div>
+          <div class="grid grid-cols-4 gap-1 text-[11px]">
+            <button data-season="vernal" class="season-btn mode-pill active py-1 rounded-lg arch-card">春分</button>
+            <button data-season="summer" class="season-btn mode-pill py-1 rounded-lg arch-card">夏至</button>
+            <button data-season="autumn" class="season-btn mode-pill py-1 rounded-lg arch-card">秋分</button>
+            <button data-season="winter" class="season-btn mode-pill py-1 rounded-lg arch-card">冬至</button>
+          </div>
+          <div id="solar-metrics" class="text-[11px] font-mono opacity-80 pt-1">高度角 48° · 方位角 235°（示意）</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Selected Object Inspector Footer -->
+    <div class="p-3 border-t border-[var(--border-subtle)] bg-black/5 text-xs">
+      <div class="flex items-center justify-between gap-2">
+        <span class="font-semibold truncate" id="insp-title">點擊模型構件或門扇檢視</span>
+        <span class="text-[10px] px-1.5 py-0.5 rounded arch-card shrink-0" id="insp-badge">3D 互動</span>
+      </div>
+      <p class="text-[11px] opacity-80 mt-1 leading-snug" id="insp-desc">單指／左鍵拖曳旋轉，雙指／右鍵平移，滾輪縮放；點擊門片可開關 90°。</p>
+    </div>
+  </aside>
+
+  <!-- Mobile Virtual Joystick / Walk Pad (Walk mode) -->
+  <div id="walk-pad" class="hidden fixed bottom-24 right-4 z-30 arch-panel rounded-2xl p-2 grid grid-cols-3 gap-1 w-32">
+    <div></div>
+    <button data-step="fwd" class="walk-step-btn h-9 rounded-xl arch-card flex items-center justify-center"><i data-lucide="chevron-up" class="w-4 h-4"></i></button>
+    <div></div>
+    <button data-step="left" class="walk-step-btn h-9 rounded-xl arch-card flex items-center justify-center"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+    <button data-step="back" class="walk-step-btn h-9 rounded-xl arch-card flex items-center justify-center"><i data-lucide="chevron-down" class="w-4 h-4"></i></button>
+    <button data-step="right" class="walk-step-btn h-9 rounded-xl arch-card flex items-center justify-center"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+  </div>
+
+  <!-- Bottom Fixed Bar: Floor Switcher + Common Tools -->
+  <footer class="fixed bottom-3 left-1/2 -translate-x-1/2 z-30 flex flex-wrap items-center justify-center gap-2 max-w-[calc(100vw-16px)]">
+    <nav class="arch-panel rounded-2xl p-1 flex items-center gap-1 overflow-x-auto">
+      <button data-floor="all" class="floor-btn floor-pill active px-2.5 sm:px-3 py-1.5 rounded-xl text-xs whitespace-nowrap">全棟</button>
+      <button data-floor="0" class="floor-btn floor-pill px-2.5 sm:px-3 py-1.5 rounded-xl text-xs whitespace-nowrap">1F</button>
+      <button data-floor="1" class="floor-btn floor-pill px-2.5 sm:px-3 py-1.5 rounded-xl text-xs whitespace-nowrap">2F</button>
+      <button data-floor="2" class="floor-btn floor-pill px-2.5 sm:px-3 py-1.5 rounded-xl text-xs whitespace-nowrap">3F</button>
+      <button data-floor="3" class="floor-btn floor-pill px-2.5 sm:px-3 py-1.5 rounded-xl text-xs whitespace-nowrap">RF</button>
+    </nav>
+
+    <div class="arch-panel rounded-2xl p-1 flex items-center gap-0.5 text-xs">
+      <button id="tool-light" class="tool-btn px-2 py-1.5 rounded-xl hover:bg-black/10 flex items-center gap-1" title="光影設定"><i data-lucide="sun" class="w-3.5 h-3.5"></i><span class="hidden md:inline">光影</span></button>
+      <button id="tool-layers" class="tool-btn px-2 py-1.5 rounded-xl hover:bg-black/10 flex items-center gap-1" title="圖層開關"><i data-lucide="layers" class="w-3.5 h-3.5"></i><span class="hidden md:inline">圖層</span></button>
+      <button id="tool-measure" class="tool-btn px-2 py-1.5 rounded-xl hover:bg-black/10 flex items-center gap-1" title="兩點空間量測"><i data-lucide="ruler" class="w-3.5 h-3.5"></i><span class="hidden md:inline">量測</span></button>
+      <button id="tool-view" class="tool-btn px-2 py-1.5 rounded-xl hover:bg-black/10 flex items-center gap-1" title="切換鳥瞰/平面"><i data-lucide="compass" class="w-3.5 h-3.5"></i><span class="hidden md:inline">視角</span></button>
+      <button id="tool-section" class="tool-btn px-2 py-1.5 rounded-xl hover:bg-black/10 flex items-center gap-1" title="動態剖面"><i data-lucide="scissors" class="w-3.5 h-3.5"></i><span class="hidden md:inline">剖面</span></button>
+      <button id="tool-fullscreen" class="tool-btn px-2 py-1.5 rounded-xl hover:bg-black/10 flex items-center gap-1" title="全螢幕"><i data-lucide="maximize" class="w-3.5 h-3.5"></i></button>
+    </div>
+  </footer>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-40 opacity-0 pointer-events-none arch-panel rounded-full px-4 py-1.5 text-xs font-medium">
+    提示訊息
+  </div>
+
+  <!-- Info & Geometry Audit Modal -->
+  <div id="info-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="arch-panel rounded-3xl max-w-lg w-full max-h-[85vh] overflow-y-auto custom-scroll p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
+        <div>
+          <h2 class="text-base font-bold">埔里周宅 Digital Twin V3.0｜建築校對摘要</h2>
+          <p class="text-xs opacity-75">建築幾何精準重建與互動升級版（保留 V2.0 全部圖資）</p>
+        </div>
+        <button id="btn-close-info" class="p-1.5 rounded-xl arch-card"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="grid grid-cols-3 gap-2 text-center text-xs">
+        <div class="rounded-2xl p-2.5 bg-[#B99B76]/20 border border-[#B99B76]/35">
+          <div class="opacity-80">妹妹家 (A棟)</div>
+          <div class="text-base font-bold">65.0 坪</div>
+          <div class="text-[10px] opacity-75">1F 16 / 2F 28 / 3F 21</div>
+        </div>
+        <div class="rounded-2xl p-2.5 bg-[#829477]/20 border border-[#829477]/35">
+          <div class="opacity-80">姊姊家 (B棟)</div>
+          <div class="text-base font-bold">73.5 坪</div>
+          <div class="text-[10px] opacity-75">1F 28 / 2F 24 / 3F 21.5</div>
+        </div>
+        <div class="rounded-2xl p-2.5 arch-card">
+          <div class="opacity-80">共有空間</div>
+          <div class="text-base font-bold">28.1 坪</div>
+          <div class="text-[10px] opacity-75">總滴水 166.6 坪</div>
+        </div>
+      </div>
+      <ul class="list-disc pl-4 space-y-1.5 text-xs opacity-90 leading-relaxed">
+        <li><strong>P0 跨棟空橋補齊</strong>：保留 2F 北側水平空橋 (+3.40m) 與 3F→RF 戶外梯 (+6.40→+9.45m)，並依 2025-0624 機電平面與立面補齊南側 2–3F 跨棟階梯與 +3.00m 平台構造。</li>
+        <li><strong>P0 雙棟屋頂校正</strong>：補齊 A 棟斜屋頂 (+9.85→+9.00m) 與 +9.30m 設備平台，以及 B 棟 +9.45m 屋頂花園與 +8.80m 南側斜屋簷。</li>
+        <li><strong>P0 周邊環境</strong>：新增基地地界線、4m 臨路、RC 圍牆、停車動線與標明為概略白模之鄰房量體。</li>
+        <li><strong>待確認項目保留</strong>：C01 姊姊家 2F 梯台標高衝突 (+3.95/+4.15/+4.25m) 與 M07/M09/M10 皆保留標註，不取代施工圖。</li>
+      </ul>
+    </div>
+  </div>
+
+  <script>
+    const GEO = {"levels":[{"id":"0","label":"1F","elevation":0.45},{"id":"1","label":"2F","elevation":3.45},{"id":"2","label":"3F","elevation":6.45},{"id":"3","label":"屋頂","elevation":9.45}],"floors":[{"id":"A-1F","label":"A-1F","level":0,"elevation":0.45,"thickness":0.2,"polygon":[[0.806,0.054],[6.613,0.833],[7.177,3.118],[5.215,4.274],[6.29,8.495],[2.097,9.57],[0.027,8.091],[0.027,1.613],[0.806,1.613]],"holes":[],"src":"PDF06 p.1"},{"id":"B-1F","label":"B-1F","level":0,"elevation":0.45,"thickness":0.2,"polygon":[[11.156,2.124],[16.72,0.699],[17.984,5.538],[20.027,4.973],[19.489,8.683],[16.989,9.382],[16.613,11.022],[9.409,11.022],[8.548,9.57],[10.43,8.629]],"holes":[],"src":"PDF06 p.1"},{"id":"A-2F","label":"A-2F","level":1,"elevation":3.45,"thickness":0.2,"polygon":[[-0.726,-0.215],[5.027,0.618],[4.758,2.5],[5.215,4.274],[6.29,8.495],[-0.941,10.296],[-3.978,6.909]],"holes":[[[5.86,7.554],[6.29,8.495],[2.124,9.543],[0.914,8.065],[1.613,7.554],[2.392,8.414]],[[5.757,7.367],[3.131,8.035],[1.986,7.001],[1.132,7.946],[2.783,9.438],[6.071,8.601]]],"src":"PDF06 p.2"},{"id":"B-2F","label":"B-2F","level":1,"elevation":3.45,"thickness":0.2,"polygon":[[11.156,2.124],[17.097,0.027],[20.027,3.441],[19.489,8.683],[16.989,9.382],[16.613,11.022],[12.769,11.022],[10.538,7.446]],"holes":[[[18.441,5.78],[19.946,5.054],[19.489,8.683],[17.984,9.113]],[[11.075,4.624],[13.441,4.866],[13.844,6.398],[10.511,7.446]],[[19.627,8.586],[19.911,7.976],[19.057,5.141],[17.198,5.989],[17.694,7.075],[18.309,6.794],[18.637,7.884],[18.545,8.081]]],"src":"PDF06 p.2"},{"id":"bridge-2F","label":"二樓空橋","level":1,"elevation":3.4,"thickness":0.2,"polygon":[[4.758,2.5],[11.156,2.124],[10.887,4.489],[5.215,4.274]],"holes":[],"src":"PDF06 p.2"},{"id":"A-3F","label":"A-3F","level":2,"elevation":6.45,"thickness":0.2,"polygon":[[-0.726,-0.215],[5.027,0.618],[4.758,2.5],[3.575,6.962],[0.78,6.29],[0.054,8.683],[-2.903,7.93],[-1.962,4.274],[-2.715,4.113]],"holes":[[[3.333,3.683],[4.489,3.978],[3.602,7.151],[2.419,6.828]],[[1.383,7.332],[3.401,7.915],[4.459,4.039],[3.23,3.703],[2.513,6.332],[1.736,6.108]]],"src":"PDF06 p.3"},{"id":"B-3F","label":"B-3F","level":2,"elevation":6.45,"thickness":0.2,"polygon":[[10.968,2.93],[13.575,3.253],[17.151,2.285],[18.038,5.914],[19.866,6.129],[19.489,8.683],[16.989,9.382],[16.613,11.022],[12.769,11.022],[13.091,7.715],[10.538,7.446]],"holes":[[[13.656,8.548],[17.016,9.328],[16.613,11.022],[12.769,11.022],[12.823,9.946]]],"src":"PDF06 p.3"},{"id":"A-terrace3","label":"A-terrace3","level":2,"elevation":6.4,"thickness":0.2,"polygon":[[-3.978,6.909],[-0.726,11.263],[4.785,9.839],[5.995,8.333],[4.919,7.849],[0.054,8.683],[-2.903,7.93]],"holes":[],"src":"PDF06 p.3"},{"id":"courtyard","label":"中庭","level":0,"elevation":0.35,"thickness":0.2,"polygon":[[5.242,4.274],[10.887,4.489],[10.43,8.629],[6.29,8.495]],"holes":[],"src":"PDF06 p.1"},{"id":"side-yard","label":"側院","level":0,"elevation":0.35,"thickness":0.2,"polygon":[[-4.005,10.081],[2.124,9.57],[6.29,8.495],[10.43,8.629],[8.548,9.57],[9.409,11.022],[16.613,11.022],[19.247,12.634],[-4.973,12.634]],"holes":[],"src":"PDF06 p.1"},{"id":"parking","label":"停車空間","level":0,"elevation":0.35,"thickness":0.2,"polygon":[[-5.242,3.629],[0.027,3.629],[0.027,10.081],[-5.376,11.398],[-8.065,12.634]],"holes":[],"src":"PDF06 p.1"},{"id":"B-roof-walk","label":"屋頂平台","level":3,"elevation":9.45,"thickness":0.2,"polygon":[[11.694,3.871],[17.151,2.312],[18.871,4.059],[19.328,5.86],[19.22,8.145],[16.882,8.817],[15.753,8.737],[10.806,7.312],[11.287,4.733],[11.619,3.678]],"holes":[],"src":"PDF06 p.7"},{"id":"A3-east-terrace","label":"妹妹家3F跨棟梯入口露台","level":2,"elevation":6.4,"thickness":0.2,"polygon":[[5.027,1.344],[6.681,1.578],[6.19,3.124],[5.99,3.588],[4.355,8.759],[0.054,8.683],[0.78,6.29],[3.575,6.962],[4.758,2.5]],"holes":[],"src":"PDF06 p.3"}],"walls":[{"id":"A1-w0","a":[0.806,0.054],"b":[6.613,0.833],"level":0,"base":0.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.1","openings":[{"id":"A1-w0-opening","cid":"A-AW5","c":0.17,"w":0.6,"h":0.6,"sill":1.4,"kind":"window","op":"fixed_preview"}]},{"id":"A1-w1","a":[6.613,0.833],"b":[7.177,3.118],"level":0,"base":0.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.1","openings":[{"id":"A1-w1-opening","cid":"A-AW1","c":0.45,"w":0.9,"h":1.3,"sill":1.3,"kind":"window","op":"fixed_preview"}]},{"id":"A1-w2","a":[7.177,3.118],"b":[5.215,4.274],"level":0,"base":0.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.1","openings":[{"id":"A1-w2-opening","cid":"A-SD1","c":0.43,"w":1.1,"h":2.2,"sill":0,"kind":"door","op":"hinged_preview"}]},{"id":"A1-w3","a":[5.215,4.274],"b":[6.29,8.495],"level":0,"base":0.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.1","openings":[{"id":"A1-w3-opening","cid":"A-AW2","c":0.52,"w":4.18,"h":2.8,"sill":0,"kind":"window","op":"fixed_preview"}]},{"id":"A1-w4","a":[6.29,8.495],"b":[2.097,9.57],"level":0,"base":0.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.1","openings":[{"id":"A1-w4-opening","cid":"A-AW3","c":0.42,"w":0.9,"h":2.8,"sill":0,"kind":"window","op":"fixed_preview"}]},{"id":"A1-w5","a":[2.097,9.57],"b":[0.027,8.091],"level":0,"base":0.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.1","openings":[{"id":"A1-w5-opening","cid":"A-SD2","c":0.5,"w":1,"h":2.2,"sill":0,"kind":"door","op":"hinged_preview"}]},{"id":"A1-w6","a":[0.027,8.091],"b":[0.027,1.613],"level":0,"base":0.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.1","openings":[{"id":"A1-w6-opening","cid":"A-AW4","c":0.35,"w":1.5,"h":0.6,"sill":1.1,"kind":"window","op":"fixed_preview"}]},{"id":"A1-w7","a":[0.027,1.613],"b":[0.806,1.613],"level":0,"base":0.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.1","openings":[]},{"id":"A1-w8","a":[0.806,1.613],"b":[0.806,0.054],"level":0,"base":0.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.1","openings":[]},{"id":"B1-w0","a":[11.156,2.124],"b":[16.72,0.699],"level":0,"base":0.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.1","openings":[{"id":"B1-w0-opening","cid":"B-AW2","c":0.22,"w":0.6,"h":0.6,"sill":1.4,"kind":"window","op":"fixed_preview"}]},{"id":"B1-w1","a":[16.72,0.699],"b":[17.984,5.538],"level":0,"base":0.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.1","openings":[{"id":"B1-w1-opening","cid":"B-AW3","c":0.25,"w":1.5,"h":0.9,"sill":0.5,"kind":"window","op":"fixed_preview"}]},{"id":"B1-w2","a":[17.984,5.538],"b":[20.027,4.973],"level":0,"base":0.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.1","openings":[{"id":"B1-w2-opening","cid":"B-AW5","c":0.45,"w":1.8,"h":2.8,"sill":0,"kind":"window","op":"fixed_preview"}]},{"id":"B1-w3","a":[20.027,4.973],"b":[19.489,8.683],"level":0,"base":0.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.1","openings":[]},{"id":"B1-w4","a":[19.489,8.683],"b":[16.989,9.382],"level":0,"base":0.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.1","openings":[{"id":"B1-w4-opening","cid":"B-AW6","c":0.45,"w":0.9,"h":2.2,"sill":0,"kind":"window","op":"fixed_preview"}]},{"id":"B1-w5","a":[16.989,9.382],"b":[16.613,11.022],"level":0,"base":0.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.1","openings":[]},{"id":"B1-w6","a":[16.613,11.022],"b":[9.409,11.022],"level":0,"base":0.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.1","openings":[{"id":"B1-w6-opening","cid":"B-AW7","c":0.76,"w":1.05,"h":0.6,"sill":1.2,"kind":"window","op":"fixed_preview"}]},{"id":"B1-w7","a":[9.409,11.022],"b":[8.548,9.57],"level":0,"base":0.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.1","openings":[]},{"id":"B1-w8","a":[8.548,9.57],"b":[10.43,8.629],"level":0,"base":0.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.1","openings":[{"id":"B1-w8-opening","cid":"B-SD1","c":0.48,"w":1.1,"h":2.2,"sill":0,"kind":"door","op":"hinged_preview"}]},{"id":"B1-w9","a":[10.43,8.629],"b":[11.156,2.124],"level":0,"base":0.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.1","openings":[{"id":"B1-w9-opening","cid":"B-AW1","c":0.48,"w":2.68,"h":2.8,"sill":0,"kind":"window","op":"fixed_preview"}]},{"id":"A2-w0","a":[-0.726,-0.215],"b":[5.027,0.618],"level":1,"base":3.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.2","openings":[{"id":"A2-w0-opening","cid":"A-AW5","c":0.22,"w":0.6,"h":0.6,"sill":1.4,"kind":"window","op":"fixed_preview"}]},{"id":"A2-w1","a":[5.027,0.618],"b":[4.758,2.5],"level":1,"base":3.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.2","openings":[]},{"id":"A2-w2","a":[4.758,2.5],"b":[5.215,4.274],"level":1,"base":3.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.2","openings":[{"id":"A2-w2-opening","cid":"A-AW6","c":0.5,"w":1.56,"h":2.8,"sill":0,"kind":"window","op":"fixed_preview"}]},{"id":"A2-w3","a":[5.215,4.274],"b":[6.29,8.495],"level":1,"base":3.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.2","openings":[{"id":"A2-w3-opening","cid":"A-AW7","c":0.52,"w":4.18,"h":2.8,"sill":0,"kind":"window","op":"fixed_preview"}]},{"id":"A2-w4","a":[6.29,8.495],"b":[-0.941,10.296],"level":1,"base":3.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.2","openings":[{"id":"A2-w4-opening","cid":"A-AW10","c":0.49,"w":1.6,"h":2.8,"sill":0,"kind":"window","op":"fixed_preview"}]},{"id":"A2-w5","a":[-0.941,10.296],"b":[-3.978,6.909],"level":1,"base":3.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.2","openings":[{"id":"A2-w5-opening","cid":"A-AW9","c":0.5,"w":1.8,"h":2.2,"sill":0,"kind":"window","op":"fixed_preview"}]},{"id":"A2-w6","a":[-3.978,6.909],"b":[-0.726,-0.215],"level":1,"base":3.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.2","openings":[{"id":"A2-w6-opening","cid":"A-AW11","c":0.3,"w":0.6,"h":1.1,"sill":1.1,"kind":"window","op":"fixed_preview"}]},{"id":"B2-w0","a":[11.156,2.124],"b":[17.097,0.027],"level":1,"base":3.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.2","openings":[{"id":"B2-w0-opening","cid":"B-AW9","c":0.5,"w":0.75,"h":2.8,"sill":0,"kind":"window","op":"fixed_preview"}]},{"id":"B2-w1","a":[17.097,0.027],"b":[20.027,3.441],"level":1,"base":3.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.2","openings":[{"id":"B2-w1-opening","cid":"B-AW11","c":0.55,"w":1.5,"h":2.8,"sill":0,"kind":"window","op":"fixed_preview"}]},{"id":"B2-w2","a":[20.027,3.441],"b":[19.489,8.683],"level":1,"base":3.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.2","openings":[{"id":"B2-w2-opening","cid":"B-AW11","c":0.42,"w":1.5,"h":2.8,"sill":0,"kind":"window","op":"fixed_preview"}]},{"id":"B2-w3","a":[19.489,8.683],"b":[16.989,9.382],"level":1,"base":3.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.2","openings":[{"id":"B2-w3-opening","cid":"B-AW6","c":0.5,"w":0.9,"h":2.2,"sill":0,"kind":"window","op":"fixed_preview"}]},{"id":"B2-w4","a":[16.989,9.382],"b":[16.613,11.022],"level":1,"base":3.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.2","openings":[]},{"id":"B2-w5","a":[16.613,11.022],"b":[12.769,11.022],"level":1,"base":3.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.2","openings":[{"id":"B2-w5-opening","cid":"B-AW12","c":0.35,"w":0.6,"h":0.6,"sill":1.2,"kind":"window","op":"fixed_preview"}]},{"id":"B2-w6","a":[12.769,11.022],"b":[10.538,7.446],"level":1,"base":3.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.2","openings":[]},{"id":"B2-w7","a":[10.538,7.446],"b":[11.156,2.124],"level":1,"base":3.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.2","openings":[{"id":"B2-w7-opening","cid":"B-AW1","c":0.4,"w":2.68,"h":2.8,"sill":0,"kind":"window","op":"fixed_preview"}]},{"id":"A3-w0","a":[-0.726,-0.215],"b":[5.027,0.618],"level":2,"base":6.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.3","openings":[{"id":"A3-w0-opening","cid":"A-AW17","c":0.22,"w":0.5,"h":0.7,"sill":1.1,"kind":"window","op":"fixed_preview"}]},{"id":"A3-w1","a":[5.027,0.618],"b":[4.758,2.5],"level":2,"base":6.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.3","openings":[]},{"id":"A3-w2","a":[4.758,2.5],"b":[3.575,6.962],"level":2,"base":6.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.3","openings":[]},{"id":"A3-w3","a":[3.575,6.962],"b":[0.78,6.29],"level":2,"base":6.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.3","openings":[{"id":"A3-w3-opening","cid":"A-WD7","c":0.45,"w":1.8,"h":2.2,"sill":0,"kind":"door","op":"hinged_preview"}]},{"id":"A3-w4","a":[0.78,6.29],"b":[0.054,8.683],"level":2,"base":6.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.3","openings":[{"id":"A3-w4-opening","cid":"A-AW14","c":0.5,"w":1.8,"h":2.2,"sill":0,"kind":"window","op":"fixed_preview"}]},{"id":"A3-w5","a":[0.054,8.683],"b":[-2.903,7.93],"level":2,"base":6.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.3","openings":[{"id":"A3-w5-opening","cid":"A-AW18","c":0.65,"w":0.6,"h":1.8,"sill":0.6,"kind":"window","op":"fixed_preview"}]},{"id":"A3-w6","a":[-2.903,7.93],"b":[-1.962,4.274],"level":2,"base":6.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.3","openings":[]},{"id":"A3-w7","a":[-1.962,4.274],"b":[-2.715,4.113],"level":2,"base":6.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.3","openings":[]},{"id":"A3-w8","a":[-2.715,4.113],"b":[-0.726,-0.215],"level":2,"base":6.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.3","openings":[]},{"id":"B3-w0","a":[10.968,2.93],"b":[13.575,3.253],"level":2,"base":6.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.3","openings":[{"id":"B3-w0-opening","cid":"B-AW14","c":0.5,"w":0.7,"h":2.8,"sill":0,"kind":"window","op":"fixed_preview"}]},{"id":"B3-w1","a":[13.575,3.253],"b":[17.151,2.285],"level":2,"base":6.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.3","openings":[{"id":"B3-w1-opening","cid":"B-AW2","c":0.23,"w":0.6,"h":0.6,"sill":1.4,"kind":"window","op":"fixed_preview"}]},{"id":"B3-w2","a":[17.151,2.285],"b":[18.038,5.914],"level":2,"base":6.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.3","openings":[]},{"id":"B3-w3","a":[18.038,5.914],"b":[19.866,6.129],"level":2,"base":6.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.3","openings":[{"id":"B3-w3-opening","cid":"B-AW11","c":0.5,"w":1.5,"h":2.8,"sill":0,"kind":"window","op":"fixed_preview"}]},{"id":"B3-w4","a":[19.866,6.129],"b":[19.489,8.683],"level":2,"base":6.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.3","openings":[{"id":"B3-w4-opening","cid":"B-AW11","c":0.55,"w":1.5,"h":2.8,"sill":0,"kind":"window","op":"fixed_preview"}]},{"id":"B3-w5","a":[19.489,8.683],"b":[16.989,9.382],"level":2,"base":6.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.3","openings":[{"id":"B3-w5-opening","cid":"B-AW6","c":0.5,"w":0.9,"h":2.2,"sill":0,"kind":"window","op":"fixed_preview"}]},{"id":"B3-w6","a":[16.989,9.382],"b":[16.613,11.022],"level":2,"base":6.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.3","openings":[]},{"id":"B3-w7","a":[16.613,11.022],"b":[12.769,11.022],"level":2,"base":6.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.3","openings":[]},{"id":"B3-w8","a":[12.769,11.022],"b":[13.091,7.715],"level":2,"base":6.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.3","openings":[]},{"id":"B3-w9","a":[13.091,7.715],"b":[10.538,7.446],"level":2,"base":6.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.3","openings":[{"id":"B3-w9-opening","cid":"B-WW1","c":0.5,"w":1.5,"h":0.8,"sill":1.2,"kind":"window","op":"fixed_preview"}]},{"id":"B3-w10","a":[10.538,7.446],"b":[10.968,2.93],"level":2,"base":6.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.3","openings":[{"id":"B3-w10-stair-clearance","cid":"","c":0.759,"w":1.503,"h":0.4,"sill":2.4,"kind":"stair_clearance","op":""}]},{"id":"A-bath1","a":[0.027,1.613],"b":[2.581,2.285],"level":0,"base":0.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.1","openings":[{"id":"A-bath1-opening","cid":"A-WD1","c":0.65,"w":0.9,"h":2.2,"sill":0,"kind":"door","op":"hinged_preview"}]},{"id":"A-lift-l","a":[2.903,0.323],"b":[2.581,2.285],"level":0,"base":0.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.1","openings":[]},{"id":"A-lift-f","a":[2.581,2.285],"b":[4.758,2.5],"level":0,"base":0.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.1","openings":[]},{"id":"A-lift-r","a":[4.758,2.5],"b":[5.027,0.618],"level":0,"base":0.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.1","openings":[]},{"id":"B-bath1-front","a":[10.887,4.355],"b":[14.086,4.113],"level":0,"base":0.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.1","openings":[{"id":"B-bath1-front-opening","cid":null,"c":0.64,"w":0.9,"h":2.2,"sill":0,"kind":"door","op":"hinged_preview"}]},{"id":"B-bath1-r","a":[13.844,1.452],"b":[14.086,4.113],"level":0,"base":0.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.1","openings":[]},{"id":"B-bath1-mid","a":[11.022,3.065],"b":[13.925,2.93],"level":0,"base":0.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.1","openings":[{"id":"B-bath1-mid-opening","cid":null,"c":0.62,"w":0.9,"h":2.2,"sill":0,"kind":"door","op":"hinged_preview"}]},{"id":"B-multi-front","a":[14.086,3.952],"b":[17.473,3.871],"level":0,"base":0.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.1","openings":[{"id":"B-multi-front-opening","cid":"B-WD1","c":0.52,"w":3.25,"h":2.2,"sill":0,"kind":"door","op":"hinged_preview"}]},{"id":"A-bath2","a":[0.027,1.855],"b":[2.688,2.392],"level":1,"base":3.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.2","openings":[{"id":"A-bath2-opening","cid":"A-WD2","c":0.65,"w":1,"h":2.2,"sill":0,"kind":"door","op":"hinged_preview"}]},{"id":"A-lift2-l","a":[2.903,0.323],"b":[2.688,2.392],"level":1,"base":3.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.2","openings":[]},{"id":"A-lift2-f","a":[2.688,2.392],"b":[4.758,2.5],"level":1,"base":3.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.2","openings":[]},{"id":"A-lift2-r","a":[4.758,2.5],"b":[5.027,0.618],"level":1,"base":3.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.2","openings":[]},{"id":"A-bedroom1-r","a":[1.317,2.392],"b":[0.027,5.188],"level":1,"base":3.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.2","openings":[{"id":"A-bedroom1-r-opening","cid":"A-WD3","c":0.62,"w":1,"h":2.2,"sill":0,"kind":"door","op":"hinged_preview"}]},{"id":"A-bedroom2-r","a":[0.027,5.188],"b":[-0.645,6.613],"level":1,"base":3.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.2","openings":[{"id":"A-bedroom2-r-opening","cid":"A-WD3","c":0.56,"w":1,"h":2.2,"sill":0,"kind":"door","op":"hinged_preview"}]},{"id":"A-bedroom-mid","a":[-2.446,3.817],"b":[0.027,5.188],"level":1,"base":3.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.2","openings":[]},{"id":"A-multi","a":[-0.645,6.613],"b":[2.124,9.57],"level":1,"base":3.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.2","openings":[{"id":"A-multi-opening","cid":"A-WD4","c":0.6,"w":0.85,"h":2.2,"sill":0,"kind":"door","op":"hinged_preview"}]},{"id":"B-bath2","a":[10.887,3.36],"b":[14.462,3.36],"level":1,"base":3.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.2","openings":[{"id":"B-bath2-opening","cid":null,"c":0.61,"w":0.9,"h":2.2,"sill":0,"kind":"door","op":"hinged_preview"}]},{"id":"B-kids-left","a":[14.194,2.285],"b":[15.349,6.21],"level":1,"base":3.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.2","openings":[{"id":"B-kids-left-opening","cid":"B-WD2","c":0.63,"w":1,"h":2.2,"sill":0,"kind":"door","op":"hinged_preview"}]},{"id":"B-kids-mid","a":[17.07,1.425],"b":[17.93,5.538],"level":1,"base":3.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.2","openings":[]},{"id":"B-kids-front","a":[15.349,6.21],"b":[19.946,5.054],"level":1,"base":3.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.2","openings":[{"id":"B-kids-front-opening","cid":"B-WD2","c":0.22,"w":1,"h":2.2,"sill":0,"kind":"door","op":"hinged_preview"}]},{"id":"B-storage","a":[14.462,9.973],"b":[16.989,9.382],"level":1,"base":3.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.2","openings":[{"id":"B-storage-opening","cid":"B-WD3","c":0.5,"w":0.9,"h":2.2,"sill":0,"kind":"door","op":"hinged_preview"}]},{"id":"A-bath3","a":[-1.64,1.667],"b":[2.661,2.231],"level":2,"base":6.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.3","openings":[{"id":"A-bath3-opening","cid":"A-WD5","c":0.75,"w":0.9,"h":2.2,"sill":0,"kind":"door","op":"hinged_preview"}]},{"id":"A-lift3-l","a":[2.903,0.323],"b":[2.661,2.231],"level":2,"base":6.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.3","openings":[]},{"id":"A-lift3-f","a":[2.661,2.231],"b":[4.758,2.5],"level":2,"base":6.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.3","openings":[]},{"id":"A-lift3-r","a":[4.758,2.5],"b":[5.027,0.618],"level":2,"base":6.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.3","openings":[]},{"id":"A-laundry-l","a":[1.29,3.656],"b":[0.645,6.344],"level":2,"base":6.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.3","openings":[]},{"id":"A-laundry-top","a":[1.29,3.656],"b":[2.93,4.059],"level":2,"base":6.45,"height":2.8,"thickness":0.2,"house":"A","src":"PDF06 p.3","openings":[]},{"id":"B-master-r","a":[13.575,3.253],"b":[14.382,7.5],"level":2,"base":6.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.3","openings":[{"id":"B-master-r-opening","cid":"B-WD4","c":0.85,"w":1,"h":2.2,"sill":0,"kind":"door","op":"hinged_preview"}]},{"id":"B-master-f","a":[10.538,7.446],"b":[13.226,7.715],"level":2,"base":6.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.3","openings":[{"id":"B-master-f-opening","cid":"B-WW1","c":0.55,"w":1.5,"h":0.8,"sill":1.2,"kind":"window","op":"fixed_preview"}]},{"id":"B-bath3-f","a":[14.059,4.973],"b":[17.5,4.005],"level":2,"base":6.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.3","openings":[{"id":"B-bath3-f-opening","cid":null,"c":0.65,"w":0.9,"h":2.2,"sill":0,"kind":"door","op":"hinged_preview"}]},{"id":"B-bath3-mid","a":[14.839,2.903],"b":[15.484,4.624],"level":2,"base":6.45,"height":2.8,"thickness":0.2,"house":"B","src":"PDF06 p.3","openings":[]}],"columns":[{"id":"column-0-1","p":[13.794,6.572],"level":0,"base":0.45,"w":0.2,"h":3},{"id":"column-0-2","p":[-1.894,4.29],"level":0,"base":0.45,"w":0.2,"h":3},{"id":"column-0-3","p":[-3.845,7.045],"level":0,"base":0.45,"w":0.2,"h":3},{"id":"column-0-4","p":[1.424,0.116],"level":0,"base":0.45,"w":0.2,"h":3},{"id":"column-0-5","p":[0.039,1.84],"level":0,"base":0.45,"w":0.2,"h":3},{"id":"column-0-6","p":[5.021,0.604],"level":0,"base":0.45,"w":0.2,"h":3},{"id":"column-0-7","p":[4.765,2.495],"level":0,"base":0.45,"w":0.2,"h":3},{"id":"column-0-8","p":[0.039,5.191],"level":0,"base":0.45,"w":0.2,"h":3},{"id":"column-0-9","p":[7.19,3.095],"level":0,"base":0.45,"w":0.2,"h":3},{"id":"column-0-10","p":[5.206,4.253],"level":0,"base":0.45,"w":0.2,"h":3},{"id":"column-0-11","p":[9.402,11.03],"level":0,"base":0.45,"w":0.2,"h":3},{"id":"column-0-12","p":[11.155,2.132],"level":0,"base":0.45,"w":0.2,"h":3},{"id":"column-0-13","p":[10.911,4.456],"level":0,"base":0.45,"w":0.2,"h":3},{"id":"column-0-14","p":[10.535,7.451],"level":0,"base":0.45,"w":0.2,"h":3},{"id":"column-0-15","p":[16.732,0.666],"level":0,"base":0.45,"w":0.2,"h":3},{"id":"column-0-16","p":[12.987,11.03],"level":0,"base":0.45,"w":0.2,"h":3},{"id":"column-0-17","p":[16.61,11.03],"level":0,"base":0.45,"w":0.2,"h":3},{"id":"column-0-18","p":[19.523,8.699],"level":0,"base":0.45,"w":0.2,"h":3},{"id":"column-0-19","p":[17.048,9.387],"level":0,"base":0.45,"w":0.2,"h":3},{"id":"column-0-20","p":[19.948,4.99],"level":0,"base":0.45,"w":0.2,"h":3},{"id":"column-0-21","p":[14.918,11.03],"level":0,"base":0.45,"w":0.2,"h":3},{"id":"column-0-22","p":[8.547,9.532],"level":0,"base":0.45,"w":0.2,"h":3},{"id":"column-0-23","p":[20.123,3.474],"level":0,"base":0.45,"w":0.2,"h":3},{"id":"column-0-24","p":[6.271,8.472],"level":0,"base":0.45,"w":0.2,"h":3},{"id":"column-0-25","p":[5.2,8.74],"level":0,"base":0.45,"w":0.2,"h":3},{"id":"column-0-26","p":[3.1,9.272],"level":0,"base":0.45,"w":0.2,"h":3},{"id":"column-0-27","p":[2.113,9.52],"level":0,"base":0.45,"w":0.2,"h":3},{"id":"column-0-28","p":[0.061,10.04],"level":0,"base":0.45,"w":0.2,"h":3},{"id":"column-0-29","p":[14.077,1.333],"level":0,"base":0.45,"w":0.2,"h":3},{"id":"column-0-30","p":[17.335,3.048],"level":0,"base":0.45,"w":0.2,"h":3},{"id":"column-0-31","p":[17.958,5.519],"level":0,"base":0.45,"w":0.2,"h":3},{"id":"column-1-1","p":[0.039,5.191],"level":1,"base":3.45,"w":0.2,"h":3},{"id":"column-1-2","p":[5.021,0.604],"level":1,"base":3.45,"w":0.2,"h":3},{"id":"column-1-3","p":[10.911,4.456],"level":1,"base":3.45,"w":0.2,"h":3},{"id":"column-1-4","p":[15.371,6.172],"level":1,"base":3.45,"w":0.2,"h":3},{"id":"column-1-5","p":[-1.894,4.29],"level":1,"base":3.45,"w":0.2,"h":3},{"id":"column-1-6","p":[-3.845,7.045],"level":1,"base":3.45,"w":0.2,"h":3},{"id":"column-1-7","p":[1.424,0.116],"level":1,"base":3.45,"w":0.2,"h":3},{"id":"column-1-8","p":[0.039,1.838],"level":1,"base":3.45,"w":0.2,"h":3},{"id":"column-1-9","p":[4.765,2.495],"level":1,"base":3.45,"w":0.2,"h":3},{"id":"column-1-10","p":[11.155,2.13],"level":1,"base":3.45,"w":0.2,"h":3},{"id":"column-1-11","p":[10.535,7.451],"level":1,"base":3.45,"w":0.2,"h":3},{"id":"column-1-12","p":[12.987,11.027],"level":1,"base":3.45,"w":0.2,"h":3},{"id":"column-1-13","p":[16.61,11.027],"level":1,"base":3.45,"w":0.2,"h":3},{"id":"column-1-14","p":[19.523,8.695],"level":1,"base":3.45,"w":0.2,"h":3},{"id":"column-1-15","p":[17.048,9.383],"level":1,"base":3.45,"w":0.2,"h":3},{"id":"column-1-16","p":[19.948,4.987],"level":1,"base":3.45,"w":0.2,"h":3},{"id":"column-1-17","p":[14.918,11.027],"level":1,"base":3.45,"w":0.2,"h":3},{"id":"column-1-18","p":[13.794,6.572],"level":1,"base":3.45,"w":0.2,"h":3},{"id":"column-1-19","p":[14.077,1.333],"level":1,"base":3.45,"w":0.2,"h":3},{"id":"column-1-20","p":[20.123,3.469],"level":1,"base":3.45,"w":0.2,"h":3},{"id":"column-1-21","p":[16.732,0.666],"level":1,"base":3.45,"w":0.2,"h":3},{"id":"column-1-22","p":[17.335,3.048],"level":1,"base":3.45,"w":0.2,"h":3},{"id":"column-1-23","p":[17.958,5.519],"level":1,"base":3.45,"w":0.2,"h":3},{"id":"column-1-24","p":[5.206,4.253],"level":1,"base":3.45,"w":0.2,"h":3},{"id":"column-1-25","p":[6.271,8.472],"level":1,"base":3.45,"w":0.2,"h":3},{"id":"column-1-26","p":[5.2,8.74],"level":1,"base":3.45,"w":0.2,"h":3},{"id":"column-1-27","p":[3.1,9.272],"level":1,"base":3.45,"w":0.2,"h":3},{"id":"column-1-28","p":[2.113,9.52],"level":1,"base":3.45,"w":0.2,"h":3},{"id":"column-1-29","p":[0.061,10.04],"level":1,"base":3.45,"w":0.2,"h":3},{"id":"column-2-1","p":[10.911,4.453],"level":2,"base":6.45,"w":0.2,"h":3},{"id":"column-2-2","p":[-3.845,7.041],"level":2,"base":6.45,"w":0.2,"h":3},{"id":"column-2-3","p":[1.424,0.112],"level":2,"base":6.45,"w":0.2,"h":3},{"id":"column-2-4","p":[0.039,1.835],"level":2,"base":6.45,"w":0.2,"h":3},{"id":"column-2-5","p":[-1.894,4.287],"level":2,"base":6.45,"w":0.2,"h":3},{"id":"column-2-6","p":[2.595,6.84],"level":2,"base":6.45,"w":0.2,"h":3},{"id":"column-2-7","p":[5.021,0.601],"level":2,"base":6.45,"w":0.2,"h":3},{"id":"column-2-8","p":[4.765,2.491],"level":2,"base":6.45,"w":0.2,"h":3},{"id":"column-2-9","p":[10.535,7.448],"level":2,"base":6.45,"w":0.2,"h":3},{"id":"column-2-10","p":[17.332,3.045],"level":2,"base":6.45,"w":0.2,"h":3},{"id":"column-2-11","p":[17.958,5.516],"level":2,"base":6.45,"w":0.2,"h":3},{"id":"column-2-12","p":[16.61,11.027],"level":2,"base":6.45,"w":0.2,"h":3},{"id":"column-2-13","p":[19.523,8.695],"level":2,"base":6.45,"w":0.2,"h":3},{"id":"column-2-14","p":[17.048,9.383],"level":2,"base":6.45,"w":0.2,"h":3},{"id":"column-2-15","p":[12.987,11.027],"level":2,"base":6.45,"w":0.2,"h":3},{"id":"column-2-16","p":[14.918,11.027],"level":2,"base":6.45,"w":0.2,"h":3},{"id":"column-2-17","p":[19.829,6.04],"level":2,"base":6.45,"w":0.2,"h":3},{"id":"column-2-18","p":[15.371,6.169],"level":2,"base":6.45,"w":0.2,"h":3},{"id":"column-2-19","p":[14.519,2.946],"level":2,"base":6.45,"w":0.2,"h":3},{"id":"column-2-20","p":[0.05,8.619],"level":2,"base":6.45,"w":0.2,"h":3},{"id":"column-2-21","p":[11.948,3.051],"level":2,"base":6.45,"w":0.2,"h":3}],"stairs":[{"id":"A-1F-2F","label":"A-1F-2F","path":[[5.914,7.984],[2.957,8.737],[1.559,7.473]],"bottom":0.45,"top":3.45,"levels":[0,1],"width":0.914,"steps":17},{"id":"A-2F-3F","label":"A-2F-3F","path":[[1.559,6.72],[2.957,7.124],[3.844,3.871]],"bottom":3.45,"top":6.45,"levels":[1,2],"width":0.914,"steps":17},{"id":"B-1F-2F","label":"B-1F-2F","path":[[19.086,8.333],[19.274,7.93],[18.683,5.968],[17.446,6.532]],"bottom":0.45,"top":3.45,"levels":[0,1],"width":0.833,"steps":17},{"id":"A3-BRF-outdoor","label":"妹妹家3F → 姊姊家屋頂花園","path":[[6.356,2.598],[11.453,4.206]],"bottom":6.4,"top":9.45,"levels":[2,3],"width":1.103,"steps":17}],"rooms":[{"id":"room-A-0-01","name":"妹妹家 · 客廳","p":[3.952,5.78],"level":0,"house":"A"},{"id":"room-A-0-02","name":"餐廚","p":[1.64,5.054],"level":0,"house":"A"},{"id":"room-A-0-03","name":"玄關","p":[5.995,2.258],"level":0,"house":"A"},{"id":"room-A-0-04","name":"衛浴","p":[1.935,1.129],"level":0,"house":"A"},{"id":"room-B-0-05","name":"姊姊家 · 客廳","p":[12.392,6.532],"level":0,"house":"B"},{"id":"room-B-0-06","name":"餐廳","p":[15.672,5.78],"level":0,"house":"B"},{"id":"room-B-0-07","name":"廚房","p":[15.027,10.269],"level":0,"house":"B"},{"id":"room-B-0-08","name":"多功能室","p":[15.565,2.661],"level":0,"house":"B"},{"id":"room-shared-0-09","name":"中庭","p":[8.253,6.29],"level":0,"house":"shared"},{"id":"room-A-1-10","name":"房間一","p":[-0.86,3.441],"level":1,"house":"A"},{"id":"room-A-1-11","name":"房間二","p":[-1.694,6.21],"level":1,"house":"A"},{"id":"room-A-1-12","name":"多功能","p":[-0.161,8.548],"level":1,"house":"A"},{"id":"room-A-1-13","name":"起居空間","p":[2.688,4.355],"level":1,"house":"A"},{"id":"room-shared-1-14","name":"空橋","p":[7.876,3.306],"level":1,"house":"shared"},{"id":"room-B-1-15","name":"小孩房一","p":[15.995,3.898],"level":1,"house":"B"},{"id":"room-B-1-16","name":"小孩房二","p":[18.898,3.952],"level":1,"house":"B"},{"id":"room-B-1-17","name":"多功能","p":[16.129,8.038],"level":1,"house":"B"},{"id":"room-A-2-18","name":"妹妹主臥","p":[-0.86,6.64],"level":2,"house":"A"},{"id":"room-A-2-19","name":"書房","p":[-0.215,3.199],"level":2,"house":"A"},{"id":"room-A-2-20","name":"家事房","p":[2.124,5.242],"level":2,"house":"A"},{"id":"room-B-2-21","name":"姊姊主臥","p":[12.339,5.511],"level":2,"house":"B"},{"id":"room-B-2-22","name":"衛浴更衣","p":[15.591,4.892],"level":2,"house":"B"},{"id":"room-B-2-23","name":"洗衣空間","p":[18.253,7.419],"level":2,"house":"B"},{"id":"room-B-2-24","name":"工作空間","p":[14.14,8.629],"level":2,"house":"B"},{"id":"B-roof-garden","name":"姊姊家 · 屋頂花園","p":[14.946,5.027],"level":3,"house":"B"}],"roofs":[{"id":"roof-A","polygon":[[-4.758,6.747],[-0.78,-1.022],[1.478,-0.457],[1.962,0.081],[5,0.511],[5.269,2.258],[4.005,7.661],[-0.833,9.758]],"level":3,"projElev":9.45},{"id":"roof-B","polygon":[[11.64,3.629],[17.285,1.882],[19.059,3.871],[19.839,6.129],[19.624,8.629],[16.935,9.382],[15.726,9.167],[10.403,7.527]],"level":3,"projElev":9.45}],"guards":[{"id":"A3-terrace-edge","a":[4.355,8.759],"b":[5.99,3.588],"base":6.4,"h":1.1,"level":2},{"id":"B-RF-guard-0","a":[11.694,3.871],"b":[17.151,2.312],"base":9.45,"h":1.1,"level":3},{"id":"B-RF-guard-1","a":[17.151,2.312],"b":[18.871,4.059],"base":9.45,"h":1.1,"level":3},{"id":"B-RF-guard-2","a":[18.871,4.059],"b":[19.328,5.86],"base":9.45,"h":1.1,"level":3},{"id":"B-RF-guard-3","a":[19.328,5.86],"b":[19.22,8.145],"base":9.45,"h":1.1,"level":3},{"id":"B-RF-guard-4","a":[19.22,8.145],"b":[16.882,8.817],"base":9.45,"h":1.1,"level":3},{"id":"B-RF-guard-5","a":[16.882,8.817],"b":[15.753,8.737],"base":9.45,"h":1.1,"level":3},{"id":"B-RF-guard-6","a":[15.753,8.737],"b":[10.806,7.312],"base":9.45,"h":1.1,"level":3},{"id":"B-RF-guard-7","a":[10.806,7.312],"b":[11.287,4.733],"base":9.45,"h":1.1,"level":3},{"id":"B-RF-guard-9","a":[11.619,3.678],"b":[11.694,3.871],"base":9.45,"h":1.1,"level":3}],"zones":[{"id":"B-stair-conflict","label":"大樓梯平台：+3.95 / +4.15 / +4.25 待確認","polygon":[[10.565,7.446],[13.817,6.586],[14.462,10.027],[12.769,11.022]],"elevation":3.46,"level":1,"conflict_id":"C01"}],"spawns":{"0":{"p":[7.661,7.796],"e":0.35,"yaw":0.776,"look":[5.9,6.0]},"1":{"p":[2.715,4.382],"e":3.45,"yaw":-2.87,"look":[3.25,6.3]},"2":{"p":[0.86,3.091],"e":6.45,"yaw":-2.416,"look":[1.8,4.15]},"3":{"p":[14.946,5.027],"e":9.45,"yaw":1.339,"look":[11.45,4.2]}}};
+
+// =========================================================================
+// 1. PROCEDURAL TEXTURES & MATERIALS
+// =========================================================================
+function createWoodTex(baseHex, grainHex) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = baseHex; ctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 6; i++) {
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)';
+    ctx.fillRect(i * (256/6), 0, 256/6, 256);
+    ctx.strokeStyle = 'rgba(70,45,25,0.22)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(i*(256/6), 0); ctx.lineTo(i*(256/6), 256); ctx.stroke();
+  }
+  ctx.strokeStyle = grainHex; ctx.globalAlpha = 0.16;
+  for (let i = 0; i < 80; i++) {
+    const x = Math.random() * 256;
+    ctx.lineWidth = 0.7 + Math.random() * 1.2;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + (Math.random()-0.5)*4, 256); ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(0.35, 0.35); tex.encoding = THREE.sRGBEncoding;
+  return tex;
+}
+
+function createConcreteTex(baseHex, alpha) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = baseHex; ctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 1500; i++) {
+    const v = Math.random() > 0.5 ? 255 : 40;
+    ctx.fillStyle = `rgba(${v},${v},${v},${Math.random() * alpha})`;
+    ctx.fillRect(Math.random()*256, Math.random()*256, 2, 2);
+  }
+  ctx.strokeStyle = 'rgba(0,0,0,0.04)'; ctx.strokeRect(1,1,254,127); ctx.strokeRect(1,128,254,127);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(0.28, 0.28); tex.encoding = THREE.sRGBEncoding;
+  return tex;
+}
+
+function createPebbleTex(baseHex) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = baseHex; ctx.fillRect(0, 0, 256, 256);
+  const pal = ['#9a958b','#b9b4a8','#7e7a72','#cfc9be','#69655e'];
+  for (let i = 0; i < 1200; i++) {
+    ctx.fillStyle = pal[i % pal.length];
+    ctx.beginPath(); ctx.arc(Math.random()*256, Math.random()*256, 1+Math.random()*1.6, 0, Math.PI*2); ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(0.45, 0.45); tex.encoding = THREE.sRGBEncoding;
+  return tex;
+}
+
+const container = document.getElementById('canvas-wrap');
+const scene = new THREE.Scene();
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(container.clientWidth, container.clientHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.06;
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.localClippingEnabled = true;
+container.appendChild(renderer.domElement);
+
+const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 260);
+
+// Dynamic Section Clipping Planes (X, Z, Y)
+const clipPlanes = [
+  new THREE.Plane(new THREE.Vector3(-1, 0, 0), 100),
+  new THREE.Plane(new THREE.Vector3(0, 0, -1), 100),
+  new THREE.Plane(new THREE.Vector3(0, -1, 0), 100)
+];
+
+// Sky Dome
+const skyUniforms = {
+  topColor: { value: new THREE.Color(0x88b3d6) },
+  bottomColor: { value: new THREE.Color(0xF7F6F0) },
+  offset: { value: 8 },
+  exponent: { value: 0.68 }
+};
+const skyDome = new THREE.Mesh(
+  new THREE.SphereGeometry(165, 32, 20),
+  new THREE.ShaderMaterial({
+    uniforms: skyUniforms,
+    vertexShader: `varying vec3 vWorldPosition; void main(){ vec4 wp = modelMatrix * vec4(position,1.0); vWorldPosition = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
+    fragmentShader: `uniform vec3 topColor; uniform vec3 bottomColor; uniform float offset; uniform float exponent; varying vec3 vWorldPosition; void main(){ float h = normalize(vWorldPosition + vec3(0.0,offset,0.0)).y; gl_FragColor = vec4(mix(bottomColor, topColor, max(pow(max(h,0.0), exponent), 0.0)), 1.0); }`,
+    side: THREE.BackSide, depthWrite: false
+  })
+);
+scene.add(skyDome);
+scene.fog = new THREE.FogExp2(0xEAE9E2, 0.0042);
+
+// Lights
+const hemiLight = new THREE.HemisphereLight(0xf6f8fa, 0x8e8679, 0.78);
+scene.add(hemiLight);
+
+const sunLight = new THREE.DirectionalLight(0xfff6e8, 1.3);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.near = 2; sunLight.shadow.camera.far = 95;
+sunLight.shadow.camera.left = -26; sunLight.shadow.camera.right = 26;
+sunLight.shadow.camera.top = 22; sunLight.shadow.camera.bottom = -22;
+sunLight.shadow.bias = -0.0005;
+sunLight.target.position.set(6, 2, 6);
+scene.add(sunLight); scene.add(sunLight.target);
+
+const fillLight = new THREE.DirectionalLight(0xd5e4f5, 0.32);
+fillLight.position.set(-16, 12, -10);
+scene.add(fillLight);
+
+// Night Warm Lights
+const nightLights = [];
+[
+  [3.6,2.5,5.4,1.5], [13.2,2.5,6.2,1.7], [8.2,1.2,6.0,1.2],
+  [1.2,5.4,5.2,1.2], [16.0,5.4,5.5,1.2], [7.9,4.8,3.3,0.9],
+  [0.5,8.4,5.5,1.1], [13.5,8.4,6.0,1.1], [14.5,10.6,5.2,1.0]
+].forEach(([x,y,z,inten]) => {
+  const pl = new THREE.PointLight(0xffb86c, 0, 10, 1.7);
+  pl.position.set(x,y,z);
+  scene.add(pl);
+  nightLights.push({ light: pl, max: inten });
+});
+
+// Materials
+const texOak = createWoodTex('#B99B76', '#8a623c');
+const texWarmWall = createConcreteTex('#ECEAE3', 0.05);
+const texMicroCement = createConcreteTex('#D9D9D2', 0.04);
+const texPebble = createPebbleTex('#B8B3A8');
+const texBalsa = createWoodTex('#DFC6A2', '#A88456');
+
+const MATS = {
+  wallA: new THREE.MeshStandardMaterial({ map: texWarmWall, color: 0xf4f2ec, roughness: 0.86, metalness: 0.02, transparent: true, opacity: 1, clippingPlanes: clipPlanes }),
+  wallB: new THREE.MeshStandardMaterial({ map: texWarmWall, color: 0xeceae2, roughness: 0.86, metalness: 0.02, transparent: true, opacity: 1, clippingPlanes: clipPlanes }),
+  slab1F: new THREE.MeshStandardMaterial({ map: texMicroCement, color: 0xe3e1da, roughness: 0.74, clippingPlanes: clipPlanes }),
+  slabWood: new THREE.MeshStandardMaterial({ map: texOak, color: 0xe5cca8, roughness: 0.65, clippingPlanes: clipPlanes }),
+  courtyard: new THREE.MeshStandardMaterial({ map: texPebble, color: 0xcbc6bc, roughness: 0.92, clippingPlanes: clipPlanes }),
+  terrace: new THREE.MeshStandardMaterial({ map: texMicroCement, color: 0xd4cfc4, roughness: 0.78, clippingPlanes: clipPlanes }),
+  parking: new THREE.MeshStandardMaterial({ map: texMicroCement, color: 0xbab8b2, roughness: 0.9, clippingPlanes: clipPlanes }),
+  column: new THREE.MeshStandardMaterial({ color: 0x363B38, roughness: 0.45, metalness: 0.55, clippingPlanes: clipPlanes }),
+  frame: new THREE.MeshStandardMaterial({ color: 0x2c302e, roughness: 0.42, metalness: 0.58, clippingPlanes: clipPlanes }),
+  doorEntry: new THREE.MeshStandardMaterial({ map: texOak, color: 0x6b4b32, roughness: 0.55, clippingPlanes: clipPlanes }),
+  doorInterior: new THREE.MeshStandardMaterial({ map: texOak, color: 0xB99B76, roughness: 0.58, clippingPlanes: clipPlanes }),
+  stairSteel: new THREE.MeshStandardMaterial({ color: 0x363B38, roughness: 0.42, metalness: 0.62, clippingPlanes: clipPlanes }),
+  stairWood: new THREE.MeshStandardMaterial({ map: texOak, color: 0xC89E70, roughness: 0.58, clippingPlanes: clipPlanes }),
+  bridgeWood: new THREE.MeshStandardMaterial({ map: texOak, color: 0xB99B76, roughness: 0.62, clippingPlanes: clipPlanes }),
+  roofMetal: new THREE.MeshStandardMaterial({ color: 0x454B48, roughness: 0.44, metalness: 0.52, side: THREE.DoubleSide, clippingPlanes: clipPlanes }),
+  guardGlass: new THREE.MeshStandardMaterial({ color: 0xa6cbe0, roughness: 0.1, transparent: true, opacity: 0.28, side: THREE.DoubleSide, clippingPlanes: clipPlanes }),
+  glassFrosted: new THREE.MeshStandardMaterial({ color: 0xdfeaf0, roughness: 0.45, transparent: true, opacity: 0.62, side: THREE.DoubleSide, clippingPlanes: clipPlanes }),
+  windowGlow: new THREE.MeshStandardMaterial({ color: 0xffe4b5, emissive: 0xffaa44, emissiveIntensity: 0, roughness: 0.15, transparent: true, opacity: 0.34, side: THREE.DoubleSide, clippingPlanes: clipPlanes }),
+  conflict: new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.6, transparent: true, opacity: 0.38, side: THREE.DoubleSide })
+};
+
+const PBR_DEFAULTS = {};
+Object.keys(MATS).forEach(k => {
+  PBR_DEFAULTS[k] = { color: MATS[k].color.getHex(), map: MATS[k].map, roughness: MATS[k].roughness, metalness: MATS[k].metalness };
+});
+
+function applyRenderStyle(style) {
+  Object.keys(MATS).forEach(k => {
+    if (['conflict','guardGlass','glassFrosted','windowGlow'].includes(k)) return;
+    const m = MATS[k];
+    if (style === 'pbr') {
+      m.color.setHex(PBR_DEFAULTS[k].color); m.map = PBR_DEFAULTS[k].map;
+      m.roughness = PBR_DEFAULTS[k].roughness; m.metalness = PBR_DEFAULTS[k].metalness;
+    } else if (style === 'clay') {
+      m.map = null; m.metalness = 0.02; m.roughness = 0.92;
+      if (['column','frame','stairSteel'].includes(k)) m.color.setHex(0xc8cbc7);
+      else if (k === 'roofMetal') m.color.setHex(0xe2e4df);
+      else m.color.setHex(0xf7f6f0);
+    } else if (style === 'wood') {
+      m.map = texBalsa; m.metalness = 0.02; m.roughness = 0.78;
+      if (['column','frame','stairSteel','roofMetal'].includes(k)) m.color.setHex(0x8c6239);
+      else if (['courtyard','parking'].includes(k)) m.color.setHex(0xdcc7a4);
+      else m.color.setHex(0xe8cfa8);
+    }
+    m.needsUpdate = true;
+  });
+}
+
+// =========================================================================
+// 2. SITE CONTEXT: SURROUNDING ROADS, BOUNDARY, WALLS & SCHEMATIC NEIGHBORS
+// =========================================================================
+const siteContextGroup = new THREE.Group();
+scene.add(siteContextGroup);
+
+const groundMesh = new THREE.Mesh(
+  new THREE.PlaneGeometry(240, 240),
+  new THREE.MeshStandardMaterial({ color: 0x829477, roughness: 0.96 })
+);
+groundMesh.rotation.x = -Math.PI / 2;
+groundMesh.position.set(6, 0, 6);
+groundMesh.receiveShadow = true;
+scene.add(groundMesh);
+
+// Puli distant mountain ring
+const mtnMat = new THREE.MeshStandardMaterial({ color: 0x738477, roughness: 0.96, flatShading: true });
+for (let i = 0; i < 16; i++) {
+  const ang = (i / 16) * Math.PI * 2;
+  const dist = 88 + (i % 3) * 16;
+  const h = 15 + ((i * 7) % 13);
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(24 + (i % 4) * 5, h, 7), mtnMat);
+  cone.position.set(6 + Math.cos(ang) * dist, h * 0.42 - 1, 6 + Math.sin(ang) * dist);
+  cone.scale.set(1.5, 1, 0.9);
+  cone.rotation.y = ang;
+  siteContextGroup.add(cone);
+}
+
+// Roads: West 4m access road & South alley
+const roadMat = new THREE.MeshStandardMaterial({ color: 0x9b9c96, roughness: 0.92 });
+const westRoad = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.08, 28), roadMat);
+westRoad.position.set(-10.5, 0.04, 6); westRoad.rotation.y = -0.22; westRoad.receiveShadow = true;
+siteContextGroup.add(westRoad);
+
+const southLane = new THREE.Mesh(new THREE.BoxGeometry(36, 0.08, 4.2), roadMat);
+southLane.position.set(6.5, 0.04, 14.5); southLane.receiveShadow = true;
+siteContextGroup.add(southLane);
+
+// Site Boundary Dashed Line (地界線)
+const sitePts = [[-8.2, 1.2], [-3.8, -0.8], [21.0, 0.8], [20.6, 12.2], [-8.8, 12.2], [-8.2, 1.2]];
+const bLinePts = sitePts.map(p => new THREE.Vector3(p[0], 0.12, p[1]));
+const bLine = new THREE.Line(
+  new THREE.BufferGeometry().setFromPoints(bLinePts),
+  new THREE.LineDashedMaterial({ color: 0xB99B76, dashSize: 0.6, gapSize: 0.35 })
+);
+bLine.computeLineDistances();
+siteContextGroup.add(bLine);
+
+// RC Perimeter Wall (7.89m x 2m from permit application + south boundary wall)
+const rcWallMat = new THREE.MeshStandardMaterial({ map: texMicroCement, color: 0xd9d9d2, roughness: 0.88, clippingPlanes: clipPlanes });
+const frontWall = new THREE.Mesh(new THREE.BoxGeometry(7.89, 2.0, 0.2), rcWallMat);
+frontWall.position.set(-3.5, 1.0, 12.0); frontWall.castShadow = true; frontWall.receiveShadow = true;
+frontWall.userData = { title: 'RC 造圍牆（雜項執照）', badge: '7.89m × 2.0m', desc: '依 2025-0318 雜項執照申請書記載之 RC 圍牆。' };
+siteContextGroup.add(frontWall);
+
+// Parking Bay Markings
+const lineMat = new THREE.MeshBasicMaterial({ color: 0xf7f6f0 });
+[-6.4, -3.9].forEach(pz => {
+  const mk = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.02, 0.08), lineMat);
+  mk.position.set(-5.8, 0.37, 6.2 + pz * 0.22);
+  siteContextGroup.add(mk);
+});
+
+// Schematic White-Massing Neighbor Buildings (概略白模，非精確測量)
+const neighborMat = new THREE.MeshStandardMaterial({ color: 0xe6e5df, roughness: 0.94, transparent: true, opacity: 0.72 });
+const interactiveMeshes = [frontWall];
+[
+  { x: 4, z: -8.5, w: 12, h: 7.2, d: 7, name: '北側鄰房（概略白模）' },
+  { x: 26.5, z: 5.5, w: 7.5, h: 6.8, d: 11, name: '東側鄰房（概略白模）' },
+  { x: 6, z: 21.5, w: 14, h: 7.5, d: 8, name: '南側巷道對面鄰房（概略白模）' },
+  { x: -17.5, z: 4.5, w: 7, h: 6.4, d: 12, name: '西側臨路對面鄰房（概略白模）' }
+].forEach(n => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(n.w, n.h, n.d), neighborMat);
+  m.position.set(n.x, n.h / 2, n.z);
+  m.receiveShadow = true;
+  m.userData = { title: n.name, badge: '周邊環境示意', desc: '未取得鄰房精確測量圖資，僅以概略白模量體示意聚落尺度與遮蔽關係。' };
+  siteContextGroup.add(m);
+  interactiveMeshes.push(m);
+});
+
+// =========================================================================
+// 3. ARCHITECTURAL MODEL GROUPS (Floors, Explode Wrappers, Bridges, Roofs)
+// =========================================================================
+const explodeGroups = { 0: new THREE.Group(), 1: new THREE.Group(), 2: new THREE.Group(), 3: new THREE.Group() };
+Object.values(explodeGroups).forEach(g => scene.add(g));
+
+const levelGroups = { 0: new THREE.Group(), 1: new THREE.Group(), 2: new THREE.Group(), 3: new THREE.Group() };
+Object.keys(levelGroups).forEach(k => explodeGroups[k].add(levelGroups[k]));
+
+const bridgesGroup = new THREE.Group();
+scene.add(bridgesGroup);
+
+const roofSolidGroup = new THREE.Group();
+const roofOutlineGroup = new THREE.Group();
+levelGroups[3].add(roofSolidGroup);
+levelGroups[3].add(roofOutlineGroup);
+
+const columnsGroup = new THREE.Group();
+scene.add(columnsGroup);
+const furnitureGroup = new THREE.Group();
+scene.add(furnitureGroup);
+const treesGroup = new THREE.Group();
+scene.add(treesGroup);
+const conflictGroup = new THREE.Group();
+scene.add(conflictGroup);
+
+const doorPivots = [];
+const houseMeshes = { A: [], B: [], shared: [] };
+const extWallsByLevel = { 0: [], 1: [], 2: [], 3: [] };
+const columnMeshesByLevel = { 0: [], 1: [], 2: [], 3: [] };
+const furnitureByLevel = { 0: [], 1: [], 2: [], 3: [] };
+
+function tagHouse(obj, house) {
+  const h = (house === 'A' || house === 'B') ? house : 'shared';
+  houseMeshes[h].push(obj);
+}
+
+function makeShape(poly, holes) {
+  const shape = new THREE.Shape();
+  poly.forEach((pt, i) => i === 0 ? shape.moveTo(pt[0], -pt[1]) : shape.lineTo(pt[0], -pt[1]));
+  shape.closePath();
+  if (holes && holes.length) {
+    holes.forEach(h => {
+      if (!h || h.length < 3) return;
+      const p = new THREE.Path();
+      h.forEach((pt, i) => i === 0 ? p.moveTo(pt[0], -pt[1]) : p.lineTo(pt[0], -pt[1]));
+      p.closePath(); shape.holes.push(p);
+    });
+  }
+  return shape;
+}
+
+// 3A. Floors (13 slabs)
+GEO.floors.forEach(fl => {
+  const shape = makeShape(fl.polygon, fl.holes);
+  const extrude = new THREE.ExtrudeGeometry(shape, { depth: fl.thickness, bevelEnabled: false });
+  let mat = MATS.slab1F;
+  if (fl.id === 'courtyard' || fl.id === 'side-yard') mat = MATS.courtyard;
+  else if (fl.id === 'parking') mat = MATS.parking;
+  else if (fl.id === 'B-roof-walk') mat = MATS.bridgeWood;
+  else if (['bridge-2F','A-terrace3','A3-east-terrace'].includes(fl.id)) mat = MATS.terrace;
+  else if (fl.level >= 1) mat = MATS.slabWood;
+
+  const mesh = new THREE.Mesh(extrude, mat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.y = fl.elevation - fl.thickness;
+  mesh.receiveShadow = true; mesh.castShadow = fl.level >= 1;
+  mesh.userData = {
+    title: `樓板｜${fl.label}`,
+    badge: `${fl.level + 1}F · +${fl.elevation.toFixed(2)}m`,
+    desc: `完成面標高 +${fl.elevation.toFixed(2)}m，板厚 ${(fl.thickness*100).toFixed(0)}cm。來源：${fl.src || 'PDF06'}`
+  };
+  const hKey = fl.id.startsWith('A') ? 'A' : fl.id.startsWith('B') ? 'B' : 'shared';
+  tagHouse(mesh, hKey);
+
+  if (fl.id === 'bridge-2F') {
+    // Place bridge-2F inside bridgesGroup + track level 1 for explode
+    mesh.userData.explodeLevel = 1;
+    bridgesGroup.add(mesh);
+  } else {
+    levelGroups[fl.level].add(mesh);
+  }
+  interactiveMeshes.push(mesh);
+});
+
+// 3B. Walls & Openings (85 walls, 53 openings)
+function createWallBox(x0, z0, x1, z1, y0, y1, thickness, mat, meta) {
+  const h = y1 - y0, len = Math.hypot(x1 - x0, z1 - z0);
+  if (h < 0.02 || len < 0.02) return;
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(len, h, thickness), mat);
+  mesh.position.set((x0 + x1) / 2, y0 + h / 2, (z0 + z1) / 2);
+  mesh.rotation.y = -Math.atan2(z1 - z0, x1 - x0);
+  mesh.castShadow = true; mesh.receiveShadow = true;
+  mesh.userData = meta;
+  levelGroups[meta.level].add(mesh);
+  tagHouse(mesh, meta.house);
+  extWallsByLevel[meta.level].push(mesh);
+  interactiveMeshes.push(mesh);
+}
+
+GEO.walls.forEach(w => {
+  const ax = w.a[0], az = w.a[1], bx = w.b[0], bz = w.b[1];
+  const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz);
+  if (len < 0.02) return;
+  const ux = dx / len, uz = dz / len, angle = -Math.atan2(dz, dx);
+  const wallMat = w.house === 'A' ? MATS.wallA : MATS.wallB;
+  const houseName = w.house === 'A' ? '妹妹家 (A棟)' : w.house === 'B' ? '姊姊家 (B棟)' : '共有空間';
+  const wallMeta = {
+    level: w.level, house: w.house,
+    title: `牆體 ${w.id}`, badge: `${houseName} · ${w.level + 1}F`,
+    desc: `長度 ${len.toFixed(2)}m、高度 ${w.height.toFixed(2)}m、牆厚 ${(w.thickness*100).toFixed(0)}cm。來源：${w.src || 'PDF06'}`
+  };
+
+  const ops = (w.openings || []).map(o => {
+    const half = Math.min(o.w / 2, len * 0.48);
+    const mid = Math.max(half + 0.01, Math.min(len - half - 0.01, o.c * len));
+    return { ...o, t0: mid - half, t1: mid + half };
+  }).sort((a, b) => a.t0 - b.t0);
+
+  let cursor = 0;
+  ops.forEach(op => {
+    if (op.t0 > cursor + 0.02) {
+      createWallBox(ax+ux*cursor, az+uz*cursor, ax+ux*op.t0, az+uz*op.t0, w.base, w.base+w.height, w.thickness, wallMat, wallMeta);
+    }
+    const opBottom = w.base + op.sill;
+    const opTop = Math.min(w.base + w.height, opBottom + op.h);
+    if (op.sill > 0.02) createWallBox(ax+ux*op.t0, az+uz*op.t0, ax+ux*op.t1, az+uz*op.t1, w.base, opBottom, w.thickness, wallMat, wallMeta);
+    if (opTop < w.base + w.height - 0.02) createWallBox(ax+ux*op.t0, az+uz*op.t0, ax+ux*op.t1, az+uz*op.t1, opTop, w.base+w.height, w.thickness, wallMat, wallMeta);
+
+    const ow = Math.max(0.2, op.t1 - op.t0), oh = Math.max(0.2, opTop - opBottom);
+    const cx = ax + ux * ((op.t0 + op.t1) / 2), cz = az + uz * ((op.t0 + op.t1) / 2);
+    const opGroup = new THREE.Group();
+    opGroup.position.set(cx, opBottom, cz); opGroup.rotation.y = angle;
+    levelGroups[w.level].add(opGroup);
+    tagHouse(opGroup, w.house);
+
+    const ft = 0.045, fd = Math.min(w.thickness * 0.85, 0.12);
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(ow, ft, fd), MATS.frame); topBar.position.y = oh - ft/2; opGroup.add(topBar);
+    const leftBar = new THREE.Mesh(new THREE.BoxGeometry(ft, oh, fd), MATS.frame); leftBar.position.set(-ow/2+ft/2, oh/2, 0); opGroup.add(leftBar);
+    const rightBar = new THREE.Mesh(new THREE.BoxGeometry(ft, oh, fd), MATS.frame); rightBar.position.set(ow/2-ft/2, oh/2, 0); opGroup.add(rightBar);
+
+    if (op.kind === 'window') {
+      const botBar = new THREE.Mesh(new THREE.BoxGeometry(ow, ft, fd), MATS.frame); botBar.position.y = ft/2; opGroup.add(botBar);
+      const mullions = ow > 3.2 ? 3 : ow > 1.45 ? 1 : 0;
+      for (let m = 1; m <= mullions; m++) {
+        const mul = new THREE.Mesh(new THREE.BoxGeometry(0.035, oh - ft*2, fd*0.8), MATS.frame);
+        mul.position.set(-ow/2 + (ow/(mullions+1))*m, oh/2, 0); opGroup.add(mul);
+      }
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(ow - ft*2, oh - ft*2), (ow <= 0.75 && oh <= 1.2) ? MATS.glassFrosted : MATS.windowGlow);
+      glass.position.y = oh/2;
+      glass.userData = { title: `鋁窗 ${op.cid || op.id}`, badge: `${houseName} · ${w.level+1}F`, desc: `${op.w.toFixed(2)}m × ${op.h.toFixed(2)}m，台度 ${(op.sill*100).toFixed(0)}cm｜5+5mm 強化玻璃。` };
+      opGroup.add(glass);
+      interactiveMeshes.push(glass);
+    } else {
+      const pivot = new THREE.Group(); pivot.position.set(-ow/2 + ft, 0, 0); opGroup.add(pivot);
+      const isEntry = (op.cid || '').includes('SD');
+      const leafW = Math.max(0.2, ow - ft*2), leafH = Math.max(0.2, oh - ft);
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry(leafW, leafH, 0.045), isEntry ? MATS.doorEntry : MATS.doorInterior);
+      leaf.position.set(leafW/2, leafH/2, 0); leaf.castShadow = true; leaf.receiveShadow = true;
+      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.025, 0.09), MATS.frame);
+      handle.position.set(leafW - 0.11, 1.0, 0); pivot.add(handle);
+      const doorData = {
+        type: 'door', pivot, open: false, targetAngle: 0,
+        worldPos: new THREE.Vector3(cx, opBottom, cz),
+        title: `${isEntry ? '玄關鋼木門' : '室內實木門'} ${op.cid || op.id}`,
+        badge: `${houseName} · 點擊可開關`,
+        desc: `門寬 ${op.w.toFixed(2)}m × 門高 ${op.h.toFixed(2)}m。點擊門片可開關 90°。`
+      };
+      leaf.userData = doorData;
+      pivot.add(leaf); doorPivots.push(doorData); interactiveMeshes.push(leaf);
+    }
+    cursor = Math.max(cursor, op.t1);
+  });
+  if (cursor < len - 0.02) createWallBox(ax+ux*cursor, az+uz*cursor, bx, bz, w.base, w.base+w.height, w.thickness, wallMat, wallMeta);
+});
+
+// 3C. Columns (81 steel columns)
+GEO.columns.forEach(c => {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(c.w, c.h, c.w), MATS.column);
+  mesh.position.set(c.p[0], c.base + c.h/2, c.p[1]);
+  mesh.castShadow = true; mesh.receiveShadow = true;
+  mesh.userData = { title: `結構鋼柱 ${c.id}`, badge: `${c.level+1}F · TB200×200`, desc: `座標 (${c.p[0].toFixed(2)}, ${c.p[1].toFixed(2)})，底高 +${c.base.toFixed(2)}m，柱高 ${c.h.toFixed(2)}m。` };
+  columnsGroup.add(mesh);
+  columnMeshesByLevel[c.level].push(mesh);
+  interactiveMeshes.push(mesh);
+});
+
+// 3D. Bridges & Stairs (North 2F Skybridge + South 2-3F Stepped Bridge + 4 Stairs)
+function buildStairMesh(pts, bottom, top, width, steps, matTread, matSpine, targetGroup, meta, withRailings) {
+  const segLens = []; let totalLen = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const l = Math.hypot(pts[i+1][0]-pts[i][0], pts[i+1][1]-pts[i][1]);
+    segLens.push(l); totalLen += l;
+  }
+  const dy = (top - bottom) / steps;
+  function sample(dist) {
+    let acc = 0;
+    for (let i = 0; i < segLens.length; i++) {
+      if (dist <= acc + segLens[i] || i === segLens.length - 1) {
+        const t = segLens[i] > 0 ? Math.min(1, Math.max(0, (dist - acc) / segLens[i])) : 0;
+        const x = pts[i][0] + (pts[i+1][0]-pts[i][0])*t;
+        const z = pts[i][1] + (pts[i+1][1]-pts[i][1])*t;
+        const ang = -Math.atan2(pts[i+1][1]-pts[i][1], pts[i+1][0]-pts[i][0]);
+        return { x, z, ang };
+      }
+      acc += segLens[i];
+    }
+    return { x: pts[0][0], z: pts[0][1], ang: 0 };
+  }
+  const treadDepth = Math.max(0.24, (totalLen / steps) * 1.05);
+  for (let s = 0; s < steps; s++) {
+    const pt = sample(((s + 0.5) / steps) * totalLen);
+    const y = bottom + (s + 1) * dy;
+    const tread = new THREE.Mesh(new THREE.BoxGeometry(treadDepth, 0.05, width), matTread);
+    tread.position.set(pt.x, y - 0.025, pt.z); tread.rotation.y = pt.ang;
+    tread.castShadow = true; tread.receiveShadow = true; tread.userData = meta;
+    targetGroup.add(tread); interactiveMeshes.push(tread);
+    const spine = new THREE.Mesh(new THREE.BoxGeometry(treadDepth * 0.9, Math.abs(dy) * 0.85, 0.14), matSpine);
+    spine.position.set(pt.x, y - dy * 0.55, pt.z); spine.rotation.y = pt.ang; spine.castShadow = true;
+    targetGroup.add(spine);
+  }
+  if (withRailings) {
+    const p0 = sample(0), p1 = sample(totalLen);
+    const nx = Math.sin(p0.ang), nz = Math.cos(p0.ang);
+    [-width/2 + 0.04, width/2 - 0.04].forEach(side => {
+      const v0 = new THREE.Vector3(p0.x + nx*side, bottom + 1.02, p0.z + nz*side);
+      const v1 = new THREE.Vector3(p1.x + nx*side, top + 1.02, p1.z + nz*side);
+      const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, v0.distanceTo(v1), 8), MATS.stairSteel);
+      rail.position.copy(v0).add(v1).multiplyScalar(0.5);
+      rail.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), v1.clone().sub(v0).normalize());
+      targetGroup.add(rail);
+      for (let k = 0; k <= 4; k++) {
+        const f = k / 4;
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 1.02, 6), MATS.stairSteel);
+        post.position.set(p0.x+(p1.x-p0.x)*f+nx*side, bottom+(top-bottom)*f+0.51, p0.z+(p1.z-p0.z)*f+nz*side);
+        targetGroup.add(post);
+      }
+    });
+  }
+}
+
+GEO.stairs.forEach(st => {
+  const isOutdoor = st.id === 'A3-BRF-outdoor';
+  const meta = {
+    title: `樓梯｜${st.label}`,
+    badge: `${st.steps} 階 · +${st.bottom.toFixed(2)}→+${st.top.toFixed(2)}m`,
+    desc: isOutdoor ? '妹妹家 3F 露台直達姊姊家屋頂花園之跨棟戶外梯（M10 施工詳圖待核）。' : `梯寬 ${st.width.toFixed(2)}m，等分級高展示（C03 待確認）。`
+  };
+  buildStairMesh(st.path, st.bottom, st.top, st.width || 0.95, st.steps || 17, MATS.stairWood, MATS.stairSteel, isOutdoor ? bridgesGroup : levelGroups[Math.min(...st.levels)], meta, isOutdoor);
+});
+
+// North 2F Skybridge Underside Steel Beams & Railings
+const b2BeamGeo = new THREE.BoxGeometry(6.3, 0.22, 0.16);
+[2.45, 4.15].forEach(bz => {
+  const beam = new THREE.Mesh(b2BeamGeo, MATS.stairSteel);
+  beam.position.set(7.9, 3.12, bz); beam.rotation.y = 0.06; beam.castShadow = true;
+  beam.userData = { title: '2F 水平空橋鋼構支撐樑', badge: 'bridge-2F · +3.40m', desc: '串聯 A/B 兩棟 2F 之水平空橋結構樑。' };
+  bridgesGroup.add(beam); interactiveMeshes.push(beam);
+});
+
+// NEW V3.0 P0 (Corrected per physical model photo CQBF3274):
+// Single continuous diagonal wooden bridge/stairway from B-2F (+3.45m) directly up to A-3F (+6.40m)
+const southBridgeMeta = {
+  title: '南側 2–3F 跨棟木色空橋（B棟2F → A棟3F）',
+  badge: 'V3.0 依實體模型校正 · +3.45m → +6.40m',
+  desc: '依據實體模型照片 (CQBF3274) 與 2025-0624 機電平面校正：單一連續木色斜向跨棟橋，由姊姊家 2F 南側露台 (+3.45m) 直上連接妹妹家 3F 戶外露台 (+6.40m)，含連續木質斜樑底板、踏階與雙側欄杆。'
+};
+// Continuous inclined wooden bridge deck/soffit beam from B-2F [10.65, 3.45, 8.85] to A-3F [5.45, 6.40, 8.10]
+const sbStart = new THREE.Vector3(10.65, 3.45, 8.85);
+const sbEnd = new THREE.Vector3(5.45, 6.40, 8.10);
+const sbVec = sbEnd.clone().sub(sbStart);
+const sbLen = sbVec.length();
+const sbMid = sbStart.clone().add(sbEnd).multiplyScalar(0.5);
+const sbDeck = new THREE.Mesh(new THREE.BoxGeometry(sbLen, 0.22, 1.12), MATS.bridgeWood);
+sbDeck.position.copy(sbMid).add(new THREE.Vector3(0, -0.11, 0));
+sbDeck.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), sbVec.clone().normalize());
+sbDeck.castShadow = true; sbDeck.receiveShadow = true;
+sbDeck.userData = southBridgeMeta;
+bridgesGroup.add(sbDeck); interactiveMeshes.push(sbDeck);
+// Stepped wooden treads & sleek handrails along the single diagonal span
+buildStairMesh([[10.65, 8.85], [5.45, 8.10]], 3.45, 6.40, 1.04, 16, MATS.bridgeWood, MATS.stairSteel, bridgesGroup, southBridgeMeta, true);
+
+// 3E. Guardrails (10 original guards)
+GEO.guards.forEach(g => {
+  const dx = g.b[0]-g.a[0], dz = g.b[1]-g.a[1], len = Math.hypot(dx, dz);
+  if (len < 0.05) return;
+  const grp = new THREE.Group();
+  grp.position.set((g.a[0]+g.b[0])/2, g.base, (g.a[1]+g.b[1])/2);
+  grp.rotation.y = -Math.atan2(dz, dx);
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(len, g.h-0.08, 0.02), MATS.guardGlass);
+  glass.position.y = (g.h-0.08)/2 + 0.04; grp.add(glass);
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(len+0.03, 0.04, 0.045), MATS.stairSteel);
+  rail.position.y = g.h; rail.castShadow = true; grp.add(rail);
+  const posts = Math.max(2, Math.ceil(len/1.4)+1);
+  for (let i = 0; i < posts; i++) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.032, g.h, 0.032), MATS.stairSteel);
+    post.position.set(-len/2 + (len*i)/(posts-1), g.h/2, 0); grp.add(post);
+  }
+  levelGroups[g.level].add(grp);
+});
+
+// 3F. Roofs (A sloped +9.85->+9.00 + equipment +9.30 | B +8.80 south eave + v1.0 dashed outlines)
+GEO.roofs.forEach(rf => {
+  const linePts = rf.polygon.map(p => new THREE.Vector3(p[0], rf.projElev + 0.04, p[1]));
+  linePts.push(linePts[0].clone());
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(linePts), new THREE.LineDashedMaterial({ color: 0xB99B76, dashSize: 0.35, gapSize: 0.2, opacity: 0.85, transparent: true }));
+  line.computeLineDistances();
+  roofOutlineGroup.add(line);
+
+  if (rf.id === 'roof-A') {
+    const shape = makeShape(rf.polygon, []);
+    const roofGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.16, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 1 });
+    const pos = roofGeo.attributes.position;
+    let minX = Infinity, maxX = -Infinity;
+    for (let i = 0; i < pos.count; i++) { const x = pos.getX(i); if (x < minX) minX = x; if (x > maxX) maxX = x; }
+    for (let i = 0; i < pos.count; i++) {
+      const t = (pos.getX(i) - minX) / Math.max(0.01, maxX - minX);
+      // Northwest high (+9.85m) sloping to Southeast low (+9.00m)
+      pos.setZ(i, pos.getZ(i) + 0.85 * (1 - t));
+    }
+    roofGeo.computeVertexNormals();
+    const rMesh = new THREE.Mesh(roofGeo, MATS.roofMetal);
+    rMesh.rotation.x = -Math.PI / 2; rMesh.position.y = 9.00; rMesh.castShadow = true; rMesh.receiveShadow = true;
+    rMesh.userData = { title: '妹妹家斜屋頂 (roof-A)', badge: 'RF · +9.00m ~ +9.85m', desc: '依 2025-0624 屋頂平面建立西北高 +9.85m 向東南斜降至 +9.00m 之金屬屋面（逐點高程待核 M07）。' };
+    roofSolidGroup.add(rMesh); tagHouse(rMesh, 'A'); interactiveMeshes.push(rMesh);
+
+    // North +9.30m Equipment Platform
+    const eqPlat = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.18, 1.4), MATS.terrace);
+    eqPlat.position.set(1.2, 9.30, 0.45); eqPlat.rotation.y = -0.15; eqPlat.castShadow = true;
+    eqPlat.userData = { title: '妹妹家屋頂設備平台', badge: 'RF · +9.30m', desc: '依屋頂層平面圖設置水塔與設備放置平台 (+9.30m)。' };
+    roofSolidGroup.add(eqPlat); interactiveMeshes.push(eqPlat);
+  } else if (rf.id === 'roof-B') {
+    // B-house south sloped eave (+8.80m low edge)
+    const eaveShape = makeShape([[10.40, 7.52], [15.72, 9.17], [16.93, 9.38], [15.75, 8.74], [10.81, 7.31]], []);
+    const eaveGeo = new THREE.ExtrudeGeometry(eaveShape, { depth: 0.14, bevelEnabled: false });
+    const eaveMesh = new THREE.Mesh(eaveGeo, MATS.roofMetal);
+    eaveMesh.rotation.x = -Math.PI / 2; eaveMesh.position.y = 8.85; eaveMesh.castShadow = true;
+    eaveMesh.userData = { title: '姊姊家南側斜屋簷 (roof-B)', badge: 'RF · +8.80m ~ +9.45m', desc: '依 2025-0624 屋頂平面補齊南側低屋簷 (+8.80m) 造型（M07 待核）。' };
+    roofSolidGroup.add(eaveMesh); tagHouse(eaveMesh, 'B'); interactiveMeshes.push(eaveMesh);
+  }
+});
+
+// 3G. Conflict Zone C01
+GEO.zones.forEach(z => {
+  const m = new THREE.Mesh(new THREE.ExtrudeGeometry(makeShape(z.polygon, []), { depth: 0.1, bevelEnabled: false }), MATS.conflict);
+  m.rotation.x = -Math.PI / 2; m.position.y = z.elevation;
+  m.userData = { title: `待確認衝突區 ${z.conflict_id}`, badge: '未定案警示', desc: `${z.label}（2024平面+3.95 / 2025剖面+4.15 / 平面+4.25），保留待核不猜測梯段。` };
+  conflictGroup.add(m); interactiveMeshes.push(m);
+});
+
+// =========================================================================
+// 4. INTERIOR FURNITURE & LANDSCAPING
+// =========================================================================
+const FMAT = {
+  fabric: new THREE.MeshStandardMaterial({ color: 0xe6e2d8, roughness: 0.9, clippingPlanes: clipPlanes }),
+  accent: new THREE.MeshStandardMaterial({ color: 0x829477, roughness: 0.88, clippingPlanes: clipPlanes }),
+  oak: new THREE.MeshStandardMaterial({ map: texOak, color: 0xB99B76, roughness: 0.62, clippingPlanes: clipPlanes }),
+  dark: new THREE.MeshStandardMaterial({ color: 0x4A443E, roughness: 0.68, clippingPlanes: clipPlanes }),
+  linen: new THREE.MeshStandardMaterial({ color: 0xf7f6f0, roughness: 0.92, clippingPlanes: clipPlanes })
+};
+
+function addLivingSet(x,y,z,ry,lv,h) {
+  const g = new THREE.Group(); g.position.set(x,y,z); g.rotation.y = ry;
+  const rug = new THREE.Mesh(new THREE.BoxGeometry(2.6,0.015,1.9), FMAT.fabric); rug.position.y = 0.008; g.add(rug);
+  const sofa = new THREE.Mesh(new THREE.BoxGeometry(2.1,0.36,0.85), FMAT.fabric); sofa.position.set(0,0.22,-0.45); sofa.castShadow=true; g.add(sofa);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(2.1,0.44,0.2), FMAT.fabric); back.position.set(0,0.56,-0.78); g.add(back);
+  const pil = new THREE.Mesh(new THREE.BoxGeometry(0.45,0.32,0.14), FMAT.accent); pil.position.set(-0.65,0.5,-0.62); g.add(pil);
+  const tbl = new THREE.Mesh(new THREE.BoxGeometry(1.05,0.05,0.58), FMAT.oak); tbl.position.set(0,0.36,0.42); tbl.castShadow=true; g.add(tbl);
+  furnitureGroup.add(g); furnitureByLevel[lv].push(g); tagHouse(g, h);
+}
+function addDiningSet(x,y,z,ry,lv,h) {
+  const g = new THREE.Group(); g.position.set(x,y,z); g.rotation.y = ry;
+  const top = new THREE.Mesh(new THREE.BoxGeometry(1.55,0.055,0.85), FMAT.oak); top.position.y = 0.74; top.castShadow=true; g.add(top);
+  [[-0.65,-0.34],[0.65,-0.34],[-0.65,0.34],[0.65,0.34]].forEach(([lx,lz])=>{
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.055,0.72,0.055), FMAT.dark); leg.position.set(lx,0.36,lz); g.add(leg);
+  });
+  furnitureGroup.add(g); furnitureByLevel[lv].push(g); tagHouse(g, h);
+}
+function addBedSet(x,y,z,ry,dbl,lv,h) {
+  const g = new THREE.Group(); g.position.set(x,y,z); g.rotation.y = ry;
+  const bw = dbl ? 1.65 : 1.08;
+  const frm = new THREE.Mesh(new THREE.BoxGeometry(bw+0.1,0.28,2.05), FMAT.oak); frm.position.y=0.14; frm.castShadow=true; g.add(frm);
+  const mat = new THREE.Mesh(new THREE.BoxGeometry(bw,0.22,1.92), FMAT.linen); mat.position.set(0,0.38,0.02); g.add(mat);
+  const qlt = new THREE.Mesh(new THREE.BoxGeometry(bw+0.02,0.08,1.15), FMAT.accent); qlt.position.set(0,0.48,0.38); g.add(qlt);
+  furnitureGroup.add(g); furnitureByLevel[lv].push(g); tagHouse(g, h);
+}
+function addDeskSet(x,y,z,ry,lv,h) {
+  const g = new THREE.Group(); g.position.set(x,y,z); g.rotation.y = ry;
+  const top = new THREE.Mesh(new THREE.BoxGeometry(1.25,0.045,0.6), FMAT.oak); top.position.y=0.74; top.castShadow=true; g.add(top);
+  const chr = new THREE.Mesh(new THREE.BoxGeometry(0.44,0.46,0.44), FMAT.accent); chr.position.set(0,0.23,0.46); g.add(chr);
+  furnitureGroup.add(g); furnitureByLevel[lv].push(g); tagHouse(g, h);
+}
+
+addLivingSet(3.95,0.45,5.78,0.3,0,'A'); addDiningSet(1.85,0.45,5.05,0.15,0,'A');
+addLivingSet(12.39,0.45,6.53,-0.25,0,'B'); addDiningSet(15.67,0.45,5.78,-0.2,0,'B'); addDeskSet(15.56,0.45,2.66,0.2,0,'B');
+addBedSet(-0.86,3.45,3.44,0.2,false,1,'A'); addBedSet(-1.69,3.45,6.21,0.2,false,1,'A'); addDeskSet(2.69,3.45,4.35,0.1,1,'A');
+addBedSet(15.99,3.45,3.90,-0.2,false,1,'B'); addBedSet(18.60,3.45,4.10,-0.2,false,1,'B');
+addBedSet(-0.86,6.45,6.64,0.25,true,2,'A'); addDeskSet(-0.22,6.45,3.20,0.1,2,'A');
+addBedSet(12.34,6.45,5.51,-0.2,true,2,'B'); addDiningSet(15.1,9.45,5.3,-0.25,3,'B');
+
+// Trees & Courtyard Greenery
+const LMAT = {
+  trunk: new THREE.MeshStandardMaterial({ color: 0x6b5340, roughness: 0.92 }),
+  f1: new THREE.MeshStandardMaterial({ color: 0x6A7E5E, roughness: 0.85, flatShading: true }),
+  f2: new THREE.MeshStandardMaterial({ color: 0x829477, roughness: 0.85, flatShading: true })
+};
+[[8.35,0.35,6.45,1.15],[-4.8,0.35,3.2,1.05],[-3.2,0.35,10.6,0.9],[10.5,0.35,12.2,0.85],[21.2,0.35,3.0,1.1]].forEach(([x,y,z,s])=>{
+  const g = new THREE.Group(); g.position.set(x,y,z);
+  const t = new THREE.Mesh(new THREE.CylinderGeometry(0.08*s,0.13*s,2.1*s,7), LMAT.trunk); t.position.y=1.05*s; t.castShadow=true; g.add(t);
+  [[0,2.55,0,1.15,LMAT.f1],[0.55,2.15,0.35,0.78,LMAT.f2],[-0.5,2.25,-0.35,0.82,LMAT.f2]].forEach(([cx,cy,cz,r,m])=>{
+    const c = new THREE.Mesh(new THREE.DodecahedronGeometry(r*s,1), m); c.position.set(cx*s,cy*s,cz*s); c.scale.y=0.78; c.castShadow=true; g.add(c);
+  });
+  treesGroup.add(g);
+});
+
+// =========================================================================
+// 5. SUN, SEASONS & ATMOSPHERE
+// =========================================================================
+const envState = { mode: 'mood', season: 'vernal', hour: 15.5 };
+const SEASON_OFFSET = { vernal: 0, summer: 18, autumn: 0, winter: -20 };
+
+function updateAtmosphere() {
+  const hour = envState.hour;
+  const hh = Math.floor(hour), mm = Math.round((hour - hh) * 60);
+  const label = hour < 8.5 ? '清晨' : hour < 11.5 ? '上午' : hour < 14.5 ? '正午' : hour < 16.5 ? '午後' : hour < 18.5 ? '黃金夕陽' : '溫馨夜景';
+  document.getElementById('time-readout').textContent = `${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')} ${label}`;
+
+  const dayT = (hour - 6) / 12;
+  const seasonBoost = envState.mode === 'solar' ? SEASON_OFFSET[envState.season] : 0;
+  const elevDeg = Math.max(4, Math.sin(Math.max(0, Math.min(1, dayT)) * Math.PI) * 66 + seasonBoost * 0.65);
+  const azimDeg = 90 + dayT * 180;
+  document.getElementById('solar-metrics').textContent = `高度角 ${Math.round(elevDeg)}° · 方位角 ${Math.round(azimDeg)}°（${envState.mode === 'solar' ? '示意計算' : '氛圍模式'}）`;
+
+  const elevRad = elevDeg * Math.PI / 180;
+  const azimRad = (dayT - 0.5) * Math.PI * 1.15;
+  const dist = 36;
+  sunLight.position.set(6 + Math.sin(azimRad)*dist*Math.cos(elevRad), Math.max(2.5, Math.sin(elevRad)*dist), 6 + Math.cos(azimRad)*dist*0.65);
+
+  let nightF = hour >= 18.2 ? Math.min(1, (hour - 18.2)/1.3) : hour <= 6.2 ? Math.min(1, (6.2 - hour)/1.0) : 0;
+  const isSunset = hour >= 16.2 && hour <= 18.8;
+
+  if (nightF > 0.7) {
+    skyUniforms.topColor.value.setHex(0x0d1522); skyUniforms.bottomColor.value.setHex(0x1f2b3d);
+    scene.fog.color.setHex(0x192332); sunLight.intensity = 0.25; hemiLight.intensity = 0.42;
+  } else if (isSunset) {
+    skyUniforms.topColor.value.setHex(0x4a668a); skyUniforms.bottomColor.value.setHex(0xebc19d);
+    scene.fog.color.setHex(0xe2c7b0); sunLight.color.setHex(0xffc082); sunLight.intensity = 1.15; hemiLight.intensity = 0.65;
+  } else {
+    skyUniforms.topColor.value.setHex(0x84afd4); skyUniforms.bottomColor.value.setHex(0xF7F6F0);
+    scene.fog.color.setHex(0xEAE9E2); sunLight.color.setHex(0xfff7ea); sunLight.intensity = 1.32; hemiLight.intensity = 0.78;
+  }
+
+  const glow = Math.max(nightF, isSunset ? 0.45 : 0);
+  nightLights.forEach(n => n.light.intensity = n.max * glow);
+  MATS.windowGlow.emissiveIntensity = glow * 0.75;
+  MATS.windowGlow.opacity = 0.32 + glow * 0.25;
+}
+
+// =========================================================================
+// 6. CAMERA, EXPLODE, DOLLHOUSE, WALKTHROUGH & GUIDED TOUR
+// =========================================================================
+const state = {
+  appMode: 'arch', floor: 'all', style: 'pbr',
+  eyeHeight: 1.6, showLabels: true, dollhouse: false,
+  houseFilter: 'all', stackMode: 'cum',
+  measuring: false, measurePts: [],
+  tourPlaying: false, tourIdx: 0, tourT: 0
+};
+
+const camRig = {
+  target: new THREE.Vector3(7.2, 2.5, 5.8), radius: 26, theta: 0.58, phi: 1.08,
+  goalTarget: new THREE.Vector3(7.2, 2.5, 5.8), goalRadius: 26, goalTheta: 0.58, goalPhi: 1.08,
+  walkPos: new THREE.Vector3(7.66, 0.35 + 1.6, 7.80), walkYaw: 0.78, walkPitch: 0
+};
+
+const CAM_PRESETS = {
+  overview: { target: [7.2, 2.6, 5.8], radius: 26, theta: 0.58, phi: 1.08, floor: 'all' },
+  entry:    { target: [-1.5, 1.5, 6.2], radius: 13, theta: -1.15, phi: 1.18, floor: 'all' },
+  courtyard:{ target: [7.8, 2.4, 5.6], radius: 11.5, theta: 0.08, phi: 1.24, floor: 'all' },
+  bridge2f: { target: [7.9, 4.2, 3.4], radius: 10.2, theta: 0.22, phi: 1.16, floor: '1' },
+  bridge23: { target: [8.0, 4.9, 8.4], radius: 11.5, theta: 0.65, phi: 1.08, floor: 'all' },
+  terrace3f:{ target: [3.2, 6.8, 6.5], radius: 11.0, theta: -0.75, phi: 1.12, floor: '2' },
+  roof:     { target: [13.5, 9.8, 5.2], radius: 13.5, theta: -0.55, phi: 1.05, floor: 'all' },
+  night:    { target: [7.5, 3.0, 6.0], radius: 21, theta: 0.45, phi: 1.15, floor: 'all', hour: 20.5 }
+};
+
+function flyToPreset(key) {
+  const p = CAM_PRESETS[key]; if (!p) return;
+  if (state.appMode === 'walk') setAppMode('arch');
+  camRig.goalTarget.set(...p.target); camRig.goalRadius = p.radius;
+  camRig.goalTheta = p.theta; camRig.goalPhi = p.phi;
+  if (p.floor) setFloor(p.floor);
+  if (p.hour !== undefined) { envState.hour = p.hour; document.getElementById('sun-slider').value = p.hour; updateAtmosphere(); }
+}
+
+function setFloor(fl) {
+  state.floor = fl;
+  document.querySelectorAll('.floor-btn').forEach(b => b.classList.toggle('active', b.dataset.floor === fl));
+  applyVisibility();
+}
+
+function applyVisibility() {
+  const maxLv = state.floor === 'all' ? 3 : parseInt(state.floor, 10);
+  for (let lv = 0; lv <= 3; lv++) {
+    const showLv = state.stackMode === 'single' && state.floor !== 'all' ? (lv === maxLv) : (lv <= maxLv);
+    levelGroups[lv].visible = showLv;
+    columnMeshesByLevel[lv].forEach(m => m.visible = showLv && document.getElementById('chk-columns').checked);
+    furnitureByLevel[lv].forEach(g => g.visible = showLv && document.getElementById('chk-furniture').checked);
+  }
+  if (state.dollhouse) {
+    roofSolidGroup.visible = false;
+    roofOutlineGroup.visible = false;
+  } else {
+    roofSolidGroup.visible = document.getElementById('chk-roof').checked;
+    roofOutlineGroup.visible = !document.getElementById('chk-roof').checked;
+  }
+  ['A','B','shared'].forEach(h => {
+    const showH = state.houseFilter === 'all' || state.houseFilter === h;
+    houseMeshes[h].forEach(obj => { if (!showH) obj.visible = false; else if (obj.parent && obj.parent.visible) obj.visible = true; });
+  });
+}
+
+function setAppMode(mode) {
+  state.appMode = mode;
+  document.querySelectorAll('.appmode-btn').forEach(b => b.classList.toggle('active', b.dataset.appmode === mode));
+  document.querySelectorAll('.mode-panel').forEach(p => p.classList.add('hidden'));
+  document.getElementById(`panel-${mode}`).classList.remove('hidden');
+  const titles = { arch: '整體建築控制', interior: '室內探索與娃娃屋', walk: '生活漫遊控制', env: '環境與日照分析' };
+  document.getElementById('drawer-heading').textContent = titles[mode];
+  document.getElementById('walk-pad').classList.toggle('hidden', mode !== 'walk');
+
+  if (mode === 'walk') {
+    const lvKey = state.floor === 'all' ? '0' : state.floor;
+    const sp = GEO.spawns[lvKey] || GEO.spawns['0'];
+    camRig.walkPos.set(sp.p[0], sp.e + state.eyeHeight, sp.p[1]);
+    camRig.walkYaw = sp.yaw || 0.7; camRig.walkPitch = 0;
+    showToast('生活漫遊：WASD 移動、拖曳環顧，或開啟自動導覽');
+  } else {
+    state.tourPlaying = false;
+    document.getElementById('btn-tour-toggle').textContent = '開始自動導覽';
+  }
+}
+
+// Guided Tour Waypoints (Entry -> Living A -> Courtyard -> 2F Bridge -> 2-3F South Bridge -> 3F Terrace -> Roof Garden)
+const TOUR_WAYPOINTS = [
+  { p: [-2.2, 0.45, 5.5], yaw: -1.4, label: '住宅西側入口' },
+  { p: [3.9, 0.45, 5.8], yaw: -1.2, label: '妹妹家 1F 客廳' },
+  { p: [8.0, 0.35, 6.0], yaw: 0.1, label: '中庭景觀' },
+  { p: [7.8, 3.40, 3.3], yaw: -1.5, label: '2F 水平空橋' },
+  { p: [8.05, 4.92, 8.48], yaw: 1.42, label: '2–3F 跨棟木色空橋 (B2F→A3F)' },
+  { p: [5.5, 6.40, 8.2], yaw: -2.2, label: '3F 戶外露台' },
+  { p: [14.5, 9.45, 5.2], yaw: 1.2, label: '姊姊家屋頂花園' }
+];
+
+// Continuous Ground Elevation Estimator for Walk Mode (includes stairs & bridges)
+function estimateWalkElevation(x, z, fallbackY) {
+  let best = null, minD = 1.6;
+  const checkSeg = (pts, b, t) => {
+    for (let i = 0; i < pts.length - 1; i++) {
+      const ax=pts[i][0], az=pts[i][1], bx=pts[i+1][0], bz=pts[i+1][1];
+      const dx=bx-ax, dz=bz-az, l2=dx*dx+dz*dz;
+      if (l2 < 1e-4) continue;
+      const proj = Math.max(0, Math.min(1, ((x-ax)*dx + (z-az)*dz)/l2));
+      const d = Math.hypot(x - (ax+dx*proj), z - (az+dz*proj));
+      if (d < minD) {
+        minD = d;
+        const frac = (i + proj) / (pts.length - 1);
+        best = b + (t - b) * frac;
+      }
+    }
+  };
+  GEO.stairs.forEach(s => checkSeg(s.path, s.bottom, s.top));
+  checkSeg([[10.65,8.85],[5.45,8.10]], 3.45, 6.40);
+  return best !== null ? best : fallbackY;
+}
+
+// Touch & Mouse Controls (1-finger rotate, 2-finger pinch zoom & pan, drag protection against accidental clicks)
+let isDragging = false, isRightDrag = false, lastX = 0, lastY = 0, downX = 0, downY = 0;
+let pinchDist0 = 0;
+const keysDown = new Set();
+
+renderer.domElement.addEventListener('pointerdown', e => {
+  isDragging = true; isRightDrag = e.button === 2 || e.shiftKey;
+  lastX = downX = e.clientX; lastY = downY = e.clientY;
+});
+window.addEventListener('pointermove', e => {
+  if (!isDragging) return;
+  const dx = e.clientX - lastX, dy = e.clientY - lastY;
+  lastX = e.clientX; lastY = e.clientY;
+  if (state.appMode === 'walk') {
+    camRig.walkYaw -= dx * 0.0045;
+    camRig.walkPitch = Math.max(-1.05, Math.min(1.05, camRig.walkPitch - dy * 0.004));
+  } else if (isRightDrag) {
+    const ps = camRig.radius * 0.0014, sT = Math.sin(camRig.theta), cT = Math.cos(camRig.theta);
+    camRig.goalTarget.x -= (dx*cT + dy*sT)*ps; camRig.goalTarget.z -= (-dx*sT + dy*cT)*ps;
+  } else {
+    camRig.goalTheta -= dx * 0.0065;
+    camRig.goalPhi = Math.max(0.10, Math.min(1.48, camRig.goalPhi - dy * 0.006));
+  }
+});
+window.addEventListener('pointerup', e => {
+  if (!isDragging) return; isDragging = false;
+  if (Math.hypot(e.clientX - downX, e.clientY - downY) < 5) handleCanvasClick(e.clientX, e.clientY);
+});
+renderer.domElement.addEventListener('touchstart', e => {
+  if (e.touches.length === 2) {
+    isDragging = false;
+    pinchDist0 = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+  }
+}, { passive: true });
+renderer.domElement.addEventListener('touchmove', e => {
+  if (e.touches.length === 2 && pinchDist0 > 0) {
+    const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    camRig.goalRadius = Math.max(4.5, Math.min(62, camRig.goalRadius * (pinchDist0 / d)));
+    pinchDist0 = d;
+  }
+}, { passive: true });
+renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+renderer.domElement.addEventListener('wheel', e => {
+  e.preventDefault();
+  if (state.appMode === 'walk') moveWalk(-Math.sign(e.deltaY)*0.45, 0);
+  else camRig.goalRadius = Math.max(4.5, Math.min(62, camRig.goalRadius * (1 + Math.sign(e.deltaY)*0.09)));
+}, { passive: false });
+
+window.addEventListener('keydown', e => {
+  if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+  keysDown.add(e.key.toLowerCase());
+});
+window.addEventListener('keyup', e => keysDown.delete(e.key.toLowerCase()));
+
+function moveWalk(fwd, strafe) {
+  const fx = -Math.sin(camRig.walkYaw), fz = -Math.cos(camRig.walkYaw);
+  const rx = Math.cos(camRig.walkYaw), rz = -Math.sin(camRig.walkYaw);
+  const nx = Math.max(-10, Math.min(23, camRig.walkPos.x + fx*fwd + rx*strafe));
+  const nz = Math.max(-4, Math.min(15, camRig.walkPos.z + fz*fwd + rz*strafe));
+  camRig.walkPos.x = nx; camRig.walkPos.z = nz;
+  const baseFloorY = camRig.walkPos.y - state.eyeHeight;
+  const estY = estimateWalkElevation(nx, nz, baseFloorY);
+  camRig.walkPos.y = estY + state.eyeHeight;
+  document.getElementById('walk-elev-readout').textContent = `+${estY.toFixed(2)} m`;
+}
+
+// Raycasting (Doors, Inspector, Measure)
+const raycaster = new THREE.Raycaster(), pointerNdc = new THREE.Vector2();
+const measureGroup = new THREE.Group(); scene.add(measureGroup);
+let measureTagEl = null;
+
+function clearMeasure() {
+  state.measurePts = [];
+  while (measureGroup.children.length) measureGroup.remove(measureGroup.children[0]);
+  if (measureTagEl) { measureTagEl.remove(); measureTagEl = null; }
+}
+
+function handleCanvasClick(cx, cy) {
+  const rect = renderer.domElement.getBoundingClientRect();
+  pointerNdc.x = ((cx - rect.left) / rect.width) * 2 - 1;
+  pointerNdc.y = -((cy - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(pointerNdc, camera);
+  const vis = interactiveMeshes.filter(m => { let o = m; while (o) { if (!o.visible) return false; o = o.parent; } return true; });
+  const hits = raycaster.intersectObjects(vis, false);
+  if (!hits.length) return;
+  const hit = hits[0];
+
+  if (state.measuring) {
+    if (state.measurePts.length >= 2) clearMeasure();
+    const pt = hit.point.clone(); state.measurePts.push(pt);
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.11,12,12), new THREE.MeshBasicMaterial({ color: 0xB99B76 }));
+    dot.position.copy(pt); measureGroup.add(dot);
+    if (state.measurePts.length === 2) {
+      const [p1, p2] = state.measurePts, dist = p1.distanceTo(p2);
+      measureGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([p1,p2]), new THREE.LineBasicMaterial({ color: 0x363B38 })));
+      measureTagEl = document.createElement('div'); measureTagEl.className = 'measure-tag';
+      measureTagEl.textContent = `${dist.toFixed(2)} m`; document.getElementById('labels-layer').appendChild(measureTagEl);
+      setInspector('空間兩點量測', `${dist.toFixed(2)} m`, `水平 ${Math.hypot(p2.x-p1.x, p2.z-p1.z).toFixed(2)}m｜高差 ${Math.abs(p2.y-p1.y).toFixed(2)}m`);
+    } else showToast('已選定起點，請點擊第二點');
+    return;
+  }
+
+  const d = hit.object.userData; if (!d) return;
+  if (d.type === 'door') {
+    d.open = !d.open; d.targetAngle = d.open ? Math.PI * 0.48 : 0;
+    showToast(`${d.title} 已${d.open ? '開啟' : '關閉'}`);
+  }
+  if (d.title) setInspector(d.title, d.badge || '構件', d.desc || '');
+}
+
+function setInspector(t, b, d) {
+  document.getElementById('insp-title').textContent = t;
+  document.getElementById('insp-badge').textContent = b;
+  document.getElementById('insp-desc').textContent = d;
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast'); el.textContent = msg;
+  el.style.opacity = '1'; el.style.transform = 'translate(-50%, 0)';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translate(-50%, -6px)'; }, 2400);
+}
+
+// =========================================================================
+// 7. ROOM LABELS, MINIMAP & UI WIRING
+// =========================================================================
+const labelsLayer = document.getElementById('labels-layer');
+const roomLabelEls = GEO.rooms.map(rm => {
+  const el = document.createElement('button');
+  el.className = `room-label house-${rm.house}`; el.textContent = rm.name;
+  el.addEventListener('click', e => { e.stopPropagation(); focusRoom(rm); });
+  labelsLayer.appendChild(el);
+  return { rm, el, vec: new THREE.Vector3(rm.p[0], GEO.levels[rm.level].elevation + 1.35, rm.p[1]) };
+});
+
+function focusRoom(rm) {
+  setFloor(String(rm.level));
+  const elev = GEO.levels[rm.level].elevation;
+  if (state.appMode === 'walk') {
+    camRig.walkPos.set(rm.p[0], elev + state.eyeHeight, rm.p[1]);
+  } else {
+    camRig.goalTarget.set(rm.p[0], elev + 1.2, rm.p[1]);
+    camRig.goalRadius = 10.5; camRig.goalPhi = 1.02;
+  }
+  setInspector(rm.name, `${rm.level+1}F · ${rm.house==='A'?'妹妹家':rm.house==='B'?'姊姊家':'共有'}`, `標高 +${elev.toFixed(2)}m`);
+}
+
+function renderRoomList(q) {
+  const list = document.getElementById('room-list'); list.innerHTML = '';
+  const kw = (q||'').trim().toLowerCase();
+  GEO.rooms.filter(r => !kw || r.name.toLowerCase().includes(kw)).forEach(rm => {
+    const btn = document.createElement('button');
+    btn.className = 'w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl arch-card hover:opacity-80 text-left text-xs';
+    btn.innerHTML = `<span class="font-medium">${rm.name}</span><span class="text-[10px] opacity-75">${rm.level+1}F</span>`;
+    btn.addEventListener('click', () => focusRoom(rm));
+    list.appendChild(btn);
+  });
+}
+renderRoomList('');
+
+function drawMinimap() {
+  if (state.appMode !== 'walk') return;
+  const cvs = document.getElementById('minimap'), ctx = cvs.getContext('2d');
+  ctx.clearRect(0, 0, cvs.width, cvs.height);
+  const toX = x => ((x + 6) / 28) * cvs.width;
+  const toY = z => ((z + 2) / 16) * cvs.height;
+  ctx.strokeStyle = 'rgba(130,148,119,0.55)'; ctx.lineWidth = 1.2;
+  GEO.floors.filter(f => f.level === (state.floor === 'all' ? 0 : parseInt(state.floor,10))).forEach(fl => {
+    ctx.beginPath();
+    fl.polygon.forEach((p,i) => i===0 ? ctx.moveTo(toX(p[0]), toY(p[1])) : ctx.lineTo(toX(p[0]), toY(p[1])));
+    ctx.closePath(); ctx.stroke();
+  });
+  const px = toX(camRig.walkPos.x), py = toY(camRig.walkPos.z);
+  ctx.fillStyle = '#B99B76'; ctx.beginPath(); ctx.arc(px, py, 4.5, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#363B38'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px, py);
+  ctx.lineTo(px - Math.sin(camRig.walkYaw)*12, py - Math.cos(camRig.walkYaw)*12); ctx.stroke();
+}
+
+// Drawer & Button Wiring
+const drawer = document.getElementById('control-drawer');
+let drawerOpen = window.innerWidth >= 768;
+function syncDrawer() { drawer.classList.toggle('drawer-closed', !drawerOpen); }
+syncDrawer();
+document.getElementById('btn-toggle-drawer').addEventListener('click', () => { drawerOpen = !drawerOpen; syncDrawer(); });
+document.getElementById('btn-close-drawer').addEventListener('click', () => { drawerOpen = false; syncDrawer(); });
+
+document.querySelectorAll('.appmode-btn').forEach(b => b.addEventListener('click', () => { setAppMode(b.dataset.appmode); if (!drawerOpen) { drawerOpen = true; syncDrawer(); } }));
+document.querySelectorAll('.style-btn').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.style-btn').forEach(x => x.classList.toggle('active', x.dataset.style === b.dataset.style));
+  state.style = b.dataset.style; applyRenderStyle(state.style);
+}));
+
+document.getElementById('btn-theme').addEventListener('click', () => {
+  document.body.classList.toggle('theme-dark');
+  showToast(document.body.classList.contains('theme-dark') ? '已切換深色介面' : '已切換建築淺色介面');
+});
+
+document.querySelectorAll('.floor-btn').forEach(b => b.addEventListener('click', () => setFloor(b.dataset.floor)));
+document.querySelectorAll('.cam-preset').forEach(b => b.addEventListener('click', () => flyToPreset(b.dataset.cam)));
+
+// Explode Slider
+document.getElementById('explode-slider').addEventListener('input', e => {
+  const v = parseFloat(e.target.value);
+  document.getElementById('explode-val').textContent = `${v.toFixed(1)} m`;
+  for (let lv = 0; lv <= 3; lv++) explodeGroups[lv].position.y = lv * v;
+});
+document.getElementById('btn-reset-explode').addEventListener('click', () => {
+  document.getElementById('explode-slider').value = 0;
+  document.getElementById('explode-val').textContent = '0.0 m';
+  for (let lv = 0; lv <= 3; lv++) explodeGroups[lv].position.y = 0;
+});
+
+// Section Sliders
+function updateSections() {
+  const vx = parseFloat(document.getElementById('sec-x').value);
+  const vz = parseFloat(document.getElementById('sec-z').value);
+  const vy = parseFloat(document.getElementById('sec-y').value);
+  clipPlanes[0].constant = vx >= 22 ? 100 : vx;
+  clipPlanes[1].constant = vz >= 14 ? 100 : vz;
+  clipPlanes[2].constant = vy >= 12 ? 100 : vy;
+  document.getElementById('sec-x-val').textContent = vx >= 22 ? '關閉' : `${vx.toFixed(1)}m`;
+  document.getElementById('sec-z-val').textContent = vz >= 14 ? '關閉' : `${vz.toFixed(1)}m`;
+  document.getElementById('sec-y-val').textContent = vy >= 12 ? '關閉' : `${vy.toFixed(1)}m`;
+}
+['sec-x','sec-z','sec-y'].forEach(id => document.getElementById(id).addEventListener('input', updateSections));
+document.getElementById('btn-reset-section').addEventListener('click', () => {
+  document.getElementById('sec-x').value = 22; document.getElementById('sec-z').value = 14; document.getElementById('sec-y').value = 12;
+  updateSections();
+});
+
+// Checkboxes
+document.getElementById('chk-bridges').addEventListener('change', e => { bridgesGroup.visible = e.target.checked; });
+document.getElementById('chk-roof').addEventListener('change', applyVisibility);
+document.getElementById('chk-site').addEventListener('change', e => { siteContextGroup.visible = e.target.checked; });
+document.getElementById('chk-trees').addEventListener('change', e => { treesGroup.visible = e.target.checked; });
+document.getElementById('chk-columns').addEventListener('change', applyVisibility);
+document.getElementById('chk-conflict').addEventListener('change', e => { conflictGroup.visible = e.target.checked; });
+document.getElementById('chk-furniture').addEventListener('change', applyVisibility);
+document.getElementById('chk-labels').addEventListener('change', e => { state.showLabels = e.target.checked; });
+
+// Dollhouse & Interior Style
+document.getElementById('chk-dollhouse').addEventListener('change', e => {
+  state.dollhouse = e.target.checked;
+  const op = state.dollhouse ? 0.55 : 1.0;
+  MATS.wallA.opacity = op; MATS.wallB.opacity = op;
+  document.getElementById('wall-opacity').value = op;
+  document.getElementById('wall-op-val').textContent = `${Math.round(op*100)}%`;
+  applyVisibility();
+});
+document.querySelectorAll('.house-btn').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.house-btn').forEach(x => x.classList.toggle('active', x.dataset.house === b.dataset.house));
+  state.houseFilter = b.dataset.house; applyVisibility();
+}));
+document.querySelectorAll('.stack-btn').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.stack-btn').forEach(x => x.classList.toggle('active', x.dataset.stack === b.dataset.stack));
+  state.stackMode = b.dataset.stack; applyVisibility();
+}));
+document.getElementById('wall-opacity').addEventListener('input', e => {
+  const v = parseFloat(e.target.value);
+  MATS.wallA.opacity = v; MATS.wallB.opacity = v;
+  document.getElementById('wall-op-val').textContent = `${Math.round(v*100)}%`;
+});
+document.querySelectorAll('.istyle-btn').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.istyle-btn').forEach(x => x.classList.toggle('active', x.dataset.istyle === b.dataset.istyle));
+  const st = b.dataset.istyle;
+  if (st === 'natural') { FMAT.fabric.color.setHex(0xe6e2d8); FMAT.accent.color.setHex(0x829477); }
+  else if (st === 'japandi') { FMAT.fabric.color.setHex(0xf2efe8); FMAT.accent.color.setHex(0xB99B76); }
+  else { FMAT.fabric.color.setHex(0xe2d6c4); FMAT.accent.color.setHex(0x6b5340); }
+  showToast('已套用室內配色風格預覽');
+}));
+
+document.getElementById('btn-open-all-doors').addEventListener('click', () => { doorPivots.forEach(d => { d.open = true; d.targetAngle = Math.PI*0.48; }); });
+document.getElementById('btn-close-all-doors').addEventListener('click', () => { doorPivots.forEach(d => { d.open = false; d.targetAngle = 0; }); });
+document.getElementById('room-search').addEventListener('input', e => renderRoomList(e.target.value));
+
+// Walk & Tour
+document.querySelectorAll('.eye-btn').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.eye-btn').forEach(x => x.classList.toggle('active', x.dataset.eye === b.dataset.eye));
+  const old = state.eyeHeight; state.eyeHeight = parseFloat(b.dataset.eye); camRig.walkPos.y += (state.eyeHeight - old);
+}));
+document.querySelectorAll('.walk-step-btn').forEach(b => b.addEventListener('click', () => {
+  const s = b.dataset.step;
+  if (s==='fwd') moveWalk(0.65,0); else if (s==='back') moveWalk(-0.65,0); else if (s==='left') moveWalk(0,-0.55); else moveWalk(0,0.55);
+}));
+document.getElementById('btn-tour-toggle').addEventListener('click', () => {
+  state.tourPlaying = !state.tourPlaying;
+  document.getElementById('btn-tour-toggle').textContent = state.tourPlaying ? '暫停導覽' : '繼續自動導覽';
+});
+document.getElementById('btn-tour-reset').addEventListener('click', () => {
+  state.tourIdx = 0; state.tourT = 0;
+  const w0 = TOUR_WAYPOINTS[0];
+  camRig.walkPos.set(w0.p[0], w0.p[1] + state.eyeHeight, w0.p[2]); camRig.walkYaw = w0.yaw;
+  showToast(`已回到起點：${w0.label}`);
+});
+
+// Env & Sun
+document.querySelectorAll('.envmode-btn').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.envmode-btn').forEach(x => x.classList.toggle('active', x.dataset.envmode === b.dataset.envmode));
+  envState.mode = b.dataset.envmode; updateAtmosphere();
+}));
+document.getElementById('sun-slider').addEventListener('input', e => { envState.hour = parseFloat(e.target.value); updateAtmosphere(); });
+document.querySelectorAll('.time-preset').forEach(b => b.addEventListener('click', () => {
+  envState.hour = parseFloat(b.dataset.hour); document.getElementById('sun-slider').value = envState.hour; updateAtmosphere();
+}));
+document.querySelectorAll('.season-btn').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.season-btn').forEach(x => x.classList.toggle('active', x.dataset.season === b.dataset.season));
+  envState.season = b.dataset.season; updateAtmosphere();
+}));
+
+// Bottom Toolbar Quick Triggers
+document.getElementById('tool-light').addEventListener('click', () => { setAppMode('env'); drawerOpen = true; syncDrawer(); });
+document.getElementById('tool-layers').addEventListener('click', () => { setAppMode('arch'); drawerOpen = true; syncDrawer(); });
+document.getElementById('tool-section').addEventListener('click', () => { setAppMode('arch'); drawerOpen = true; syncDrawer(); });
+document.getElementById('tool-measure').addEventListener('click', () => {
+  state.measuring = !state.measuring;
+  document.getElementById('tool-measure').classList.toggle('active', state.measuring);
+  document.getElementById('tool-measure').classList.toggle('mode-pill', true);
+  if (!state.measuring) clearMeasure(); else showToast('量測模式：點擊模型兩點計算距離');
+});
+let isPlanView = false;
+document.getElementById('tool-view').addEventListener('click', () => {
+  if (state.appMode === 'walk') setAppMode('arch');
+  isPlanView = !isPlanView;
+  camRig.goalPhi = isPlanView ? 0.08 : 1.08;
+  showToast(isPlanView ? '切換俯視平面' : '切換 3D 鳥瞰');
+});
+document.getElementById('tool-fullscreen').addEventListener('click', () => {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(()=>{});
+  else document.exitFullscreen().catch(()=>{});
+});
+
+document.getElementById('btn-info').addEventListener('click', () => document.getElementById('info-modal').classList.remove('hidden'));
+document.getElementById('btn-close-info').addEventListener('click', () => document.getElementById('info-modal').classList.add('hidden'));
+
+// =========================================================================
+// 8. ANIMATION LOOP
+// =========================================================================
+function updateLabels() {
+  const w = container.clientWidth, h = container.clientHeight;
+  const maxLv = state.floor === 'all' ? 3 : parseInt(state.floor, 10);
+  roomLabelEls.forEach(item => {
+    const showLv = state.floor === 'all' ? (item.rm.level===0 || item.rm.level===3 || item.rm.name==='空橋') : (item.rm.level===maxLv);
+    if (!state.showLabels || !showLv || state.appMode === 'walk') { item.el.style.display = 'none'; return; }
+    const v = item.vec.clone();
+    v.y += explodeGroups[item.rm.level].position.y;
+    const p = v.project(camera);
+    if (p.z > 1) { item.el.style.display = 'none'; return; }
+    item.el.style.display = 'block';
+    item.el.style.left = `${(p.x*0.5+0.5)*w}px`; item.el.style.top = `${(-p.y*0.5+0.5)*h}px`;
+  });
+  if (measureTagEl && state.measurePts.length === 2) {
+    const mid = state.measurePts[0].clone().add(state.measurePts[1]).multiplyScalar(0.5).project(camera);
+    if (mid.z <= 1) { measureTagEl.style.display='block'; measureTagEl.style.left=`${(mid.x*0.5+0.5)*w}px`; measureTagEl.style.top=`${(-mid.y*0.5+0.5)*h}px`; }
+    else measureTagEl.style.display = 'none';
+  }
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  doorPivots.forEach(d => { const df = d.targetAngle - d.pivot.rotation.y; if (Math.abs(df)>0.002) d.pivot.rotation.y += df*0.14; });
+
+  if (state.appMode === 'walk') {
+    if (state.tourPlaying) {
+      const a = TOUR_WAYPOINTS[state.tourIdx], b = TOUR_WAYPOINTS[(state.tourIdx+1) % TOUR_WAYPOINTS.length];
+      state.tourT += 0.006;
+      if (state.tourT >= 1) { state.tourT = 0; state.tourIdx = (state.tourIdx+1) % TOUR_WAYPOINTS.length; showToast(`導覽：${TOUR_WAYPOINTS[state.tourIdx].label}`); }
+      camRig.walkPos.set(a.p[0]+(b.p[0]-a.p[0])*state.tourT, a.p[1]+(b.p[1]-a.p[1])*state.tourT + state.eyeHeight, a.p[2]+(b.p[2]-a.p[2])*state.tourT);
+      camRig.walkYaw = a.yaw + (b.yaw - a.yaw) * state.tourT;
+    } else {
+      const spd = 0.075;
+      if (keysDown.has('w') || keysDown.has('arrowup')) moveWalk(spd, 0);
+      if (keysDown.has('s') || keysDown.has('arrowdown')) moveWalk(-spd, 0);
+      if (keysDown.has('a') || keysDown.has('arrowleft')) moveWalk(0, -spd);
+      if (keysDown.has('d') || keysDown.has('arrowright')) moveWalk(0, spd);
+    }
+    camera.position.lerp(camRig.walkPos, 0.22);
+    camera.lookAt(camera.position.clone().add(new THREE.Vector3(-Math.sin(camRig.walkYaw)*Math.cos(camRig.walkPitch), Math.sin(camRig.walkPitch), -Math.cos(camRig.walkYaw)*Math.cos(camRig.walkPitch))));
+    drawMinimap();
+  } else {
+    camRig.target.lerp(camRig.goalTarget, 0.12);
+    camRig.radius += (camRig.goalRadius - camRig.radius) * 0.12;
+    camRig.theta += (camRig.goalTheta - camRig.theta) * 0.12;
+    camRig.phi += (camRig.goalPhi - camRig.phi) * 0.12;
+    camera.position.set(
+      camRig.target.x + camRig.radius*Math.sin(camRig.phi)*Math.sin(camRig.theta),
+      camRig.target.y + camRig.radius*Math.cos(camRig.phi),
+      camRig.target.z + camRig.radius*Math.sin(camRig.phi)*Math.cos(camRig.theta)
+    );
+    camera.lookAt(camRig.target);
+  }
+  renderer.render(scene, camera);
+  updateLabels();
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = container.clientWidth / container.clientHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(container.clientWidth, container.clientHeight);
+});
+
+if (window.lucide) lucide.createIcons();
+updateAtmosphere();
+setFloor('all');
+animate();
+
+  </script>
+</body>
+</html>
