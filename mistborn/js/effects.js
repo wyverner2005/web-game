@@ -14,7 +14,7 @@ export class MistbornEffects {
     this.rings = [];
     this.beams = [];
     this.vignetteFlash = { alpha: 0, color: '#8C3945' };
-    this.settings = { fxIntensity: 'high', reducedMotion: false, mobilePerfMode: false };
+    this.settings = { fxIntensity: 'medium', reducedMotion: false, mobilePerfMode: true };
     this.running = false;
     this.rafId = null;
 
@@ -24,14 +24,36 @@ export class MistbornEffects {
     }
   }
 
+  isLowEndDevice() {
+    if (typeof navigator === 'undefined') return false;
+    const cores = navigator.hardwareConcurrency || 8;
+    const mem = navigator.deviceMemory || 8;
+    const isNarrow = (typeof window !== 'undefined' && window.innerWidth <= 900);
+    return cores <= 4 || mem <= 4 || isNarrow;
+  }
+
+  isFxDisabled() {
+    return this.settings.reducedMotion || this.settings.fxIntensity === 'off';
+  }
+
   applySettings(settings) {
     this.settings = { ...this.settings, ...settings };
-    this.initAsh();
+    if (this.isFxDisabled()) {
+      this.ash = [];
+      this.bursts = [];
+      this.rings = [];
+      this.beams = [];
+      this.vignetteFlash.alpha = 0;
+      if (this.ctx && this.w && this.h) this.ctx.clearRect(0, 0, this.w, this.h);
+    } else {
+      this.initAsh();
+    }
   }
 
   resize() {
     if (!this.canvas) return;
-    const dpr = this.settings.mobilePerfMode ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
+    const mobileCap = this.settings.mobilePerfMode && this.isLowEndDevice();
+    const dpr = mobileCap ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
     this.w = window.innerWidth;
     this.h = window.innerHeight;
     this.canvas.width = Math.floor(this.w * dpr);
@@ -42,19 +64,20 @@ export class MistbornEffects {
 
   initAsh() {
     if (!this.canvas) return;
-    if (this.settings.reducedMotion) {
+    if (this.isFxDisabled()) {
       this.ash = [];
       return;
     }
-    const mult = this.settings.mobilePerfMode ? 0.35 : (this.settings.fxIntensity === 'high' ? 1 : this.settings.fxIntensity === 'medium' ? 0.6 : 0.25);
-    const count = Math.floor(58 * mult);
+    const baseMult = this.settings.fxIntensity === 'high' ? 1 : this.settings.fxIntensity === 'medium' ? 0.58 : 0.25;
+    const perfMult = (this.settings.mobilePerfMode && this.isLowEndDevice()) ? 0.45 : 1;
+    const count = Math.max(6, Math.floor(54 * baseMult * perfMult));
     this.ash = Array.from({ length: count }, () => ({
       x: Math.random() * (this.w || 1280),
       y: Math.random() * (this.h || 720),
       r: 0.9 + Math.random() * 2.2,
       vx: -0.3 + Math.random() * 0.65,
       vy: 0.28 + Math.random() * 0.72,
-      a: 0.14 + Math.random() * 0.36,
+      a: 0.14 + Math.random() * 0.34,
       rot: Math.random() * Math.PI * 2,
     }));
   }
@@ -76,32 +99,34 @@ export class MistbornEffects {
   }
 
   triggerEvents(events = []) {
-    if (!Array.isArray(events) || this.settings.reducedMotion) return;
+    if (!Array.isArray(events) || this.isFxDisabled()) return;
     for (const ev of events) {
       this.trigger(ev);
     }
   }
 
   trigger(ev) {
-    if (!this.ctx || this.settings.reducedMotion) return;
+    if (!this.ctx || this.isFxDisabled()) return;
     const cx = (this.w || 1000) * 0.5;
     const cy = (this.h || 700) * 0.5;
-    const scale = this.settings.fxIntensity === 'low' ? 0.45 : (this.settings.fxIntensity === 'medium' ? 0.75 : 1);
+    const perfMult = (this.settings.mobilePerfMode && this.isLowEndDevice()) ? 0.55 : 1;
+    const scale = (this.settings.fxIntensity === 'low' ? 0.45 : (this.settings.fxIntensity === 'medium' ? 0.75 : 1)) * perfMult;
 
     switch (ev.type) {
       case 'burn':
-      case 'burn_card': {
+      case 'burn_card':
+      case 'ally_activate': {
         const m = METALS[ev.metal] || METALS.steel;
         if (ev.metal === 'steel') {
-          this.spawnAllomanticBeams(cx, cy * 1.15, '#58A6E8', 'push', Math.round(7 * scale));
+          this.spawnAllomanticBeams(cx, cy * 1.15, '#58A6E8', 'push', Math.max(3, Math.round(7 * scale)));
         } else if (ev.metal === 'iron') {
-          this.spawnAllomanticBeams(cx, cy * 1.15, '#508AC2', 'pull', Math.round(7 * scale));
+          this.spawnAllomanticBeams(cx, cy * 1.15, '#508AC2', 'pull', Math.max(3, Math.round(7 * scale)));
         } else if (ev.metal === 'tin' || ev.metal === 'bronze' || ev.metal === 'zinc' || ev.metal === 'brass') {
           this.spawnRings(cx, cy, m.accentBright, 3, 210);
         } else if (ev.metal === 'copper') {
           this.spawnRings(cx, cy, '#D87A45', 2, 260);
         } else {
-          this.spawnParticles(cx, cy, m.accentBright, Math.round(22 * scale), 5.5);
+          this.spawnParticles(cx, cy, m.accentBright, Math.max(8, Math.round(22 * scale)), 5.5);
           this.spawnRings(cx, cy, m.accentBright, 2, 160);
         }
         break;
@@ -109,38 +134,46 @@ export class MistbornEffects {
       case 'flare': {
         const m = METALS[ev.metal] || METALS.steel;
         this.spawnRings(cx, cy, m.accentBright, 3, 300);
-        this.spawnParticles(cx, cy, '#FFFFFF', Math.round(16 * scale), 7);
-        this.spawnParticles(cx, cy, m.accentBright, Math.round(28 * scale), 6.5);
+        this.spawnParticles(cx, cy, '#FFFFFF', Math.max(6, Math.round(16 * scale)), 7);
+        this.spawnParticles(cx, cy, m.accentBright, Math.max(10, Math.round(28 * scale)), 6.5);
         this.vignetteFlash = { alpha: 0.22, color: m.accent };
         break;
       }
+      case 'cloud_block':
+      case 'defender_block':
+        this.spawnRings(cx, cy * 0.85, '#D87A45', 2, 220);
+        break;
+      case 'target_pass':
+        this.spawnRings(cx, cy * 0.22, '#E5C46C', 3, 240);
+        break;
       case 'buy_card':
       case 'buy_boxing':
       case 'gain_coins':
-        this.spawnParticles(cx, cy * 0.72, '#E5C46C', Math.round(18 * scale), 4.5);
+        this.spawnParticles(cx, cy * 0.72, '#E5C46C', Math.max(6, Math.round(18 * scale)), 4.5);
         break;
       case 'train':
       case 'train_atium':
         this.spawnRings(cx * 0.45, cy * 0.8, '#C4A36A', 2, 170);
-        this.spawnParticles(cx * 0.45, cy * 0.8, '#D5DFE7', Math.round(16 * scale), 4);
+        this.spawnParticles(cx * 0.45, cy * 0.8, '#D5DFE7', Math.max(6, Math.round(16 * scale)), 4);
         break;
       case 'mission_complete':
         this.spawnRings(cx * 0.3, cy * 0.45, '#F0CE75', 4, 320);
-        this.spawnParticles(cx * 0.3, cy * 0.45, '#F5DF9B', Math.round(36 * scale), 6.5);
+        this.spawnParticles(cx * 0.3, cy * 0.45, '#F5DF9B', Math.max(12, Math.round(36 * scale)), 6.5);
         this.vignetteFlash = { alpha: 0.24, color: '#C4A36A' };
         break;
       case 'attack_lord_ruler':
       case 'shield_shatter':
       case 'shield_shatter_all':
-        this.spawnAllomanticBeams(cx, cy * 0.18, '#58A6E8', 'push', Math.round(8 * scale));
-        this.spawnParticles(cx, cy * 0.18, '#E64A58', Math.round(30 * scale), 7.5);
+        this.spawnAllomanticBeams(cx, cy * 0.18, '#58A6E8', 'push', Math.max(3, Math.round(8 * scale)));
+        this.spawnParticles(cx, cy * 0.18, '#E64A58', Math.max(10, Math.round(30 * scale)), 7.5);
         this.spawnRings(cx, cy * 0.18, '#E64A58', 2, 220);
         break;
       case 'dominance_up':
       case 'player_damage':
+      case 'player_eliminated':
       case 'lr_edict':
-        this.vignetteFlash = { alpha: 0.38, color: '#8C1D2A' };
-        this.spawnParticles(cx, cy * 0.25, '#C83444', Math.round(22 * scale), 5);
+        this.vignetteFlash = { alpha: 0.36, color: '#8C1D2A' };
+        this.spawnParticles(cx, cy * 0.25, '#C83444', Math.max(8, Math.round(22 * scale)), 5);
         break;
       case 'mists_rise':
         this.vignetteFlash = { alpha: 0.28, color: '#508AC2' };
@@ -149,7 +182,7 @@ export class MistbornEffects {
       case 'victory':
         this.vignetteFlash = { alpha: 0.35, color: '#C4A36A' };
         this.spawnRings(cx, cy, '#F5DF9B', 5, 520);
-        this.spawnParticles(cx, cy, '#F5DF9B', Math.round(60 * scale), 8);
+        this.spawnParticles(cx, cy, '#F5DF9B', Math.max(18, Math.round(60 * scale)), 8);
         break;
       case 'defeat':
         this.vignetteFlash = { alpha: 0.5, color: '#6E121D' };

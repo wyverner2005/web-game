@@ -1,28 +1,31 @@
-# Mistborn: The Deckbuilding Game（迷霧之子：牌庫構築遊戲）— 繁體中文 Web Game V1
+# MISTBORN｜迷霧之子：牌庫構築遊戲（V2 鎔金術對決版）
 
-> 以 Brandon Sanderson《迷霧之子：最後帝國》與 Brotherwise Games 官方桌遊規則書 V1 / FAQ / Dominance Track Pack 為最高依據打造的純前端繁體中文 Web Game。
+忠於 Brotherwise Games 官方桌遊規則與 FAQ 的繁體中文純前端 Web Game（HTML / CSS / 原生 ES Modules JavaScript，完全相容 GitHub Pages，無需後端）。
 
-## 版本範圍（V1 官方單人版）
+## V2 核心亮點
 
-- **完整可遊玩模式**：官方單人挑戰（對抗統御主 Lord Ruler）
-  - 4 名原版角色：`Vin 紋`、`Kelsier 凱西爾`、`Shan 珊`、`Marsh 馬許`（各自含專屬 4 張起始訓練牌＋6 張資金牌）
-  - 6 條官方統御軌道難度：`入門 Intro`、`標準 A（推薦）`、`標準 B`、`困難 A`、`困難 B`、`極限 Extreme`
-  - 完整鎔金術狀態機：`Burn`、`Flare`、`Refresh`、`卡牌作為金屬`、`Savant 專家獎勵`、`Atium 萬用神金屬`、`21 格訓練軌與持續鉵金`
-  - 完整 65 種（82 張）市場牌庫、8 張官方任務卡、36 張統御主挑戰牌庫（24 張敕令＋12 張爪牙）
-  - 完整關鍵字實作：`PUSH 推擊`、`PULL 拉引`、`SEEK 探測`、`SOOTHE 撫慰`、`RIOT 煽動`、`CLOUD 銅雲反應`、`DEFENDER 守護者`、`SENSE 感官壓制`
-  - 自動存檔與讀檔（localStorage 版本管理）、戰績統計、完整行動紀錄匯出、原創 Web Audio 暗黑奇幻 BGM／音效、路瑟戴爾灰燼與鎔金術 Canvas 特效、本機匯入自訂卡圖
-- **明確標示後續版本（無假功能）**：
-  - `V2`：AI 對決（1v1～1v3，簡單／一般／困難）
-  - `V3`：合作挑戰與本機多人
+1. **全站四階閱讀字體（獨立於卡牌比例）**
+   - 支援 **標準 (16px) / 大 (18px，預設) / 特大 (21px) / 超大 (24px)** 四階即時切換，並於首頁、戰場與設定畫面皆提供快速切換按鈕。
+   - 介面文字與卡面原比例（5:7 直式 / 7:5 橫式）完全解耦，即使切換至 24px 超大字體也不會造成卡面文字溢位、重疊或變形。
+   - 自動相容遷移 V1 舊版字體設定（`sm → standard`、`md → large`、`lg → xlarge`）。
 
-## 部署方式（GitHub Pages 相容）
+2. **官方競爭模式「鎔金術對決」（1v1 / 1v2 / 1v3）與策略型 AI**
+   - 完整實作 2～4 人獨立狀態機（各自生命、抽牌堆、手牌、棄牌堆、訓練軌、任務進度、鉵金、場上盟友與金屬指示物）。
+   - 嚴格依官方規則實作起始平衡補償（`36 / 38 / 40 / 40 + 1 拳幣`）、**3～4 人目標指示物 Target**（非持有者僅可攻擊目標持有者；目標持有者全體造成全額傷害；受傷後可移交目標；僅剩 2 人時移除）、守護者盟友優先擊敗、回合外銅雲 CLOUD 與感官壓制 SENSE。
+   - 完整實作官方競爭模式**三種勝利路線**：三任務 12/12 全破、擊敗全部對手、最終對決 4 鉵金。
+   - 實作 **簡單 / 一般（預設）/ 困難** 三階策略型 AI，4 名角色各具差異化權重，嚴格隔離隱藏資訊（不讀取玩家手牌與未公開牌庫順序），並具備最大步數保護防無限迴圈。
 
-純靜態 HTML / CSS / ES Modules JS，無需 Node.js 後端或建置步驟：
+3. **統一三層卡牌檢視與放大系統（參照 GWENT 操作架構 × Mistborn 專屬美術）**
+   - **第一層（桌機滑鼠懸停 Hover Tooltip）**：快速檢視卡名、費用、金屬、主要與次級繁中能力；手機端自動關閉；若右側固定面板已顯示同張卡牌則自動抑制不重疊。
+   - **第二層（點擊選取 Card Inspector）**：點擊僅選取不誤觸出牌／購牌；桌機採右側約 25～30% 可收合固定能力面板（含 `‹ 序號 / 總數 ›` 與鍵盤 `←`/`→` 切換）；手機採底部滑出式 **Bottom Sheet**，支援**直接在能力面板內左右滑動切換相鄰卡牌**、上下拖曳展開收合並防止滑動誤觸出牌。
+   - **第三層（全螢幕放大 Card Lightbox）**：桌機左大圖右說明、手機上大圖（雙指縮放與雙擊放大）下說明，支援左右切換與 ESC／返回鍵還原原戰場捲動位置。
+   - 完整涵蓋全站 12 類卡牌區域（圖鑑、角色選擇、市場、手牌、場上、盟友、棄牌堆、敵方公開卡牌、任務、統御主／敕令／爪牙、對戰紀錄）。
 
-1. 將整個資料夾內容部署至 `https://wyverner2005.github.io/web-game/mistborn/`。
-2. 直接開啟 `index.html`（建議經由 HTTP / GitHub Pages 或本機簡易靜態伺服器如 `python3 -m http.server 8080`）。
+4. **重新設計首頁與五大分類設定**
+   - 首頁整合三大官方模式：**鎔金術對決（Competitive）**、**最後帝國（Solo）**、**迷霧起義（Co-op，誠實標示開發中 V3）**，並保留獨立多模式接續存檔與「返回天空之外」連結。
+   - 設定選單分為五大區塊：顯示與閱讀（含即時預覽）、音樂與音效（含測試音效按鈕）、動畫與效能（預設中等，支援關閉與低效能自動降載）、遊戲操作（敵方播放速度、結束回合前提醒未用資源、新手操作提示）、資料管理（JSON 匯出匯入、本機卡圖管理、分模式清除存檔、獨立恢復設定與清除戰績）。
 
-## 目錄結構
+## 檔案架構
 
 ```text
 mistborn/
@@ -30,33 +33,39 @@ mistborn/
 ├── styles.css
 ├── README.md
 ├── js/
-│   ├── main.js           # 入口啟動
-│   ├── icons.js          # 9 種鎔金術金屬標誌（常態／強燃）＋ 11 種規則圖示 ＋ 彩繪玻璃與卡背 SVG
-│   ├── card-renderer.js  # 9 種卡面原創排版渲染器
-│   ├── data.js           # 統一卡牌與官方統御軌資料庫（遊戲引擎與圖鑑共用）
-│   ├── state.js          # 狀態管理、版本化 localStorage 存檔、戰績與紀錄匯出
-│   ├── allomancy.js      # 鎔金術核心狀態機
-│   ├── rules.js          # 官方規則引擎與合法性驗證
-│   ├── lord-ruler.js     # 官方統御主挑戰牌庫與 6 條統御軌道驅動引擎
-│   ├── ai.js             # V2 AI 預留架構與合法操作過濾介面
-│   ├── effects.js        # 路瑟戴爾飄落灰燼與鎔金術視覺特效 Canvas
-│   ├── audio.js          # 原創 Web Audio 暗黑奇幻管弦 BGM 與音效合成器
-│   └── ui.js             # 桌機大螢幕（1920/2560）與手機直／橫式 RWD 介面
+│   ├── main.js          # 進入點與除錯掛載
+│   ├── state.js         # V2 多人與單人狀態、四階字體、分模式存檔與 V1 遷移
+│   ├── data.js          # 官方 4 角色、8 任務、市場牌庫、6 統御軌與 36 張統御主牌庫
+│   ├── icons.js         # 八種金屬原創向量標誌與遊戲圖示
+│   ├── card-renderer.js # 9 種原比例繁中卡面渲染引擎（固定 px 避免 24px 字體溢位）
+│   ├── allomancy.js     # 鎔金術狀態機（Burn / Flare / Refresh / Atium / 橫置作金屬）
+│   ├── rules.js         # 單人與競爭模式統一規則引擎、目標指示物、合法提示
+│   ├── lord-ruler.js    # 統御主 36 張挑戰牌庫與敕令 A→B→C→D 引擎
+│   ├── ai.js            # 簡單／一般／困難競爭 AI（隱藏資訊隔離＋安全步數上限）
+│   ├── inspector.js     # 統一三層卡牌檢視系統（Hover Tooltip / Inspector / Lightbox）
+│   ├── ui.js            # 響應式桌面（1920/2560）與手機直橫式 UI 控制器
+│   ├── effects.js       # 路瑟戴爾灰燼與鎔金特效 Canvas（支援關閉與裝置效能降載）
+│   └── audio.js         # 原創黑暗奇幻 Web Audio BGM 與音效合成器
 ├── assets/
-│   ├── cards/            # 13 張原創油畫風格卡面插畫
-│   ├── icons/            # 獨立匯出之 9 種金屬（含強燃）與卡背 SVG
-│   └── backgrounds/      # 原創路瑟戴爾哥德城市全景封面圖
+│   ├── backgrounds/     # luthadel_hero.jpg（獨立外部化圖檔，無 base64 膨脹）
+│   ├── cards/           # 13 張原創繁中風格牌面插畫（延遲載入與關鍵圖預載）
+│   └── icons/           # 18 枚 SVG 向量金屬與資源圖示
 ├── tests/
-│   └── rules.test.mjs    # 12 大項自動化規則引擎單元測試
+│   └── rules.test.mjs   # 16 項自動化規則、AI 模擬與存檔遷移測試
 └── docs/
-    ├── card-verification.json
+    ├── CHANGELOG.md
     ├── RULES-AUDIT.md
+    ├── TEST-REPORT.md
     ├── ASSET-SOURCES.md
-    └── TEST-REPORT.md
+    └── card-verification.json
 ```
 
-## 執行自動化測試
+## 本機執行與測試
 
 ```bash
+# 執行全部 16 項規則與 AI 自動化測試（Node.js 22+）
 node --test tests/rules.test.mjs
+
+# 啟動本機靜態伺服器預覽
+python3 -m http.server 8080
 ```

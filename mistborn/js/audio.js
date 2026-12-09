@@ -163,11 +163,23 @@ export class MistbornAudio {
     }
   }
 
+  playTestSfx() {
+    if (!this.ensureContext()) return;
+    const prevEnabled = this.settings.sfxEnabled;
+    this.settings.sfxEnabled = true;
+    this.syncGains();
+    this.playTone(440, { type: 'triangle', dur: 0.25, gain: 0.28, endFreq: 659.25 });
+    this.playTone(880, { type: 'sine', dur: 0.32, gain: 0.2, delay: 0.08 });
+    this.settings.sfxEnabled = prevEnabled;
+    if (!prevEnabled) setTimeout(() => this.syncGains(), 450);
+  }
+
   playSfx(type) {
     if (!this.settings.sfxEnabled) return;
     switch (type) {
       case 'burn':
       case 'burn_card':
+      case 'ally_activate':
         // Metallic chime resonance
         this.playTone(520, { type: 'triangle', dur: 0.28, gain: 0.28, endFreq: 780 });
         this.playTone(1040, { type: 'sine', dur: 0.24, gain: 0.14, delay: 0.04 });
@@ -180,8 +192,14 @@ export class MistbornAudio {
       case 'refresh':
       case 'refresh_all':
       case 'mists_rise':
+      case 'cloud_block':
+      case 'defender_block':
         this.playTone(440, { type: 'sine', dur: 0.25, gain: 0.2 });
         this.playTone(659.25, { type: 'sine', dur: 0.3, gain: 0.22, delay: 0.08 });
+        break;
+      case 'target_pass':
+        this.playTone(587.33, { type: 'triangle', dur: 0.18, gain: 0.24 });
+        this.playTone(880, { type: 'triangle', dur: 0.22, gain: 0.2, delay: 0.07 });
         break;
       case 'buy_card':
       case 'buy_boxing':
@@ -208,6 +226,7 @@ export class MistbornAudio {
       case 'dominance_up':
       case 'lr_edict':
       case 'player_damage':
+      case 'player_eliminated':
         // Ominous dark empire bell toll
         this.playTone(110, { type: 'sawtooth', dur: 0.65, gain: 0.32, endFreq: 82 });
         this.playTone(233.08, { type: 'sine', dur: 0.75, gain: 0.22, delay: 0.05 });

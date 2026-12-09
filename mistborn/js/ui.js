@@ -1,7 +1,12 @@
 /**
- * Mistborn: The Deckbuilding Game — Complete Responsive UI Controller (V1 Official Solo)
- * Supports Desktop 1920x1080 / 2560x1440 3-column battlefield + Dedicated Mobile Portrait/Landscape UI,
- * First-click Card Inspector, Fullscreen Zoom with Prev/Next, Card Compendium, Rules, History & Settings.
+ * Mistborn: The Deckbuilding Game — V2 Complete Responsive UI Controller
+ * Features:
+ *  - 4-Tier Full-Site Typography (16 / 18 / 21 / 24px) & Independent Card Size Scaling
+ *  - 5-Category Redesigned Settings Screen with Live Preview & Separate Data Controls
+ *  - 3 Official Modes Home Screen (Competitive 1v1-1v3 / Official Solo / Co-op WIP) + Sky Beyond Link
+ *  - Competitive Battlefield with Expandable 1-3 AI Opponent Panels, Target Standee & Animated Enemy Replay
+ *  - Unified 3-Layer Card Inspector (Desktop Hover Tooltip -> Fixed Right Panel / Mobile Swipeable Bottom Sheet -> Fullscreen Lightbox)
+ *  - Live Rules-Driven Beginner Hints & Non-Blocking End-Turn Confirmation Modal
  */
 
 import { METALS, METAL_ORDER, renderMetalToken, renderGameIcon } from './icons.js';
@@ -17,15 +22,24 @@ import {
 } from './data.js';
 import { renderCard, setCustomArtMap } from './card-renderer.js';
 import {
+  FONT_SIZE_MAP,
+  FONT_SIZE_LABELS,
+  SAVE_MODES,
+  MODE_LABELS,
   createInitialSoloState,
+  createInitialCompetitiveState,
   saveGame,
   loadGame,
+  listAllSaves,
   clearSave,
-  hasSave,
+  exportAllSavesJson,
+  importSavesJson,
   loadStats,
+  clearStats,
   recordMatchResult,
   loadSettings,
   saveSettings,
+  resetSettingsToDefault,
   loadCustomArt,
   saveCustomArt,
   exportMatchLogText,
@@ -40,16 +54,22 @@ import {
   burnToken,
   flareToken,
   burnAtiumToken,
-  useCardAsMetal,
   refreshMetalWithCard,
   getFlaredMetals,
   getUnflaredMetals,
 } from './allomancy.js';
 import {
+  isCompetitive,
+  getHumanPlayer,
+  getOpponents,
+  getMissionProgress,
+  isMissionCompletedBy,
   getMarketCardCost,
   getPaymentOptionsForMetal,
   playCardFromHand,
   paySecondaryMetalOnCard,
+  playCardSidewaysAsMetal,
+  playOffTurnSense,
   canActivateCharacterTier,
   activateCharacterTier,
   canActivateAlly,
@@ -67,11 +87,29 @@ import {
   attackAdversaryShield,
   canAttackLordRuler,
   attackLordRuler,
+  canAttackOpponentAlly,
+  attackOpponentAlly,
+  getCompetitiveAttackTargets,
+  canAttackCompetitivePlayers,
+  attackCompetitivePlayers,
+  getContextualHints,
   resolvePendingChoice,
   startPlayerTurn,
   endPlayerTurn,
 } from './rules.js';
 import { runLordRulerPhase, getDominanceTrack, getCurrentDominanceRow } from './lord-ruler.js';
+import { runAiTurn } from './ai.js';
+import {
+  CardTooltipController,
+  renderStructuredAbilityBlocks,
+  renderLightboxModalHtml,
+  bindBottomSheetGestures,
+  bindLightboxGestures,
+} from './inspector.js';
+
+const SKY_BEYOND_URL = 'https://wyverner2005.github.io/beyond-the-sky/';
+const FONT_TIERS = ['standard', 'large', 'xlarge', 'xxlarge'];
+const ENEMY_SPEED_MS = { slow: 1150, normal: 620, fast: 260, instant: 0 };
 
 export class MistbornUI {
   constructor(rootEl, fx, audio) {
@@ -82,21 +120,36 @@ export class MistbornUI {
     this.settings = loadSettings();
     this.customArt = loadCustomArt();
     setCustomArtMap(this.customArt);
-    this.applyGlobalSettings();
 
-    this.screen = 'home'; // 'home' | 'setup' | 'battle' | 'compendium' | 'rules' | 'history' | 'settings'
+    this.screen = 'home'; // 'home' | 'setup_solo' | 'setup_duel' | 'battle' | 'compendium' | 'rules' | 'history' | 'settings'
     this.state = null;
 
     // Setup selections
     this.selectedCharId = 'vin';
     this.selectedDifficultyId = 'standard_a';
+    this.duelAiCount = 1; // 1 | 2 | 3
+    this.duelAiDifficulty = 'normal'; // 'easy' | 'normal' | 'hard'
+    this.duelRandomOpponents = true;
+    this.duelCustomOpponents = ['kelsier', 'shan', 'marsh'];
 
     // Battlefield UI states
-    this.leftCollapsed = false;
-    this.rightCollapsed = false;
+    this.leftCollapsed = !!this.settings.leftCollapsedDefault;
+    this.rightCollapsed = !!this.settings.rightCollapsedDefault;
     this.mobileDrawer = null; // null | 'left' | 'right'
-    this.inspected = null; // { zone: 'market'|'hand'|'inPlay'|'ally'|'character'|'mission'|'adversary'|'metal', id, slotIdx, card }
-    this.overlayModal = null; // null | { type: 'dominance'|'pile'|'zoom'|'metal_action', ... }
+    this.expandedOpponents = {}; // { p1: true, ... }
+
+    // Unified 3-Layer Card Inspector State
+    // inspected = { zone, list, index, card, meta }
+    this.inspected = null;
+    this.bottomSheetExpanded = false;
+    this.lightboxOpen = false;
+    this.savedScrollY = 0;
+
+    // Modals & Enemy Action Replay Queue
+    this.overlayModal = null; // null | { type: 'dominance'|'pile'|'metal_action'|'confirm_end_turn'|'sense_prompt', ... }
+    this.enemyReplay = null; // null | { text, actorName, remainingCount }
+    this.isReplayingEnemy = false;
+    this.skipReplayFlag = false;
     this.toastTimer = null;
 
     // Compendium filters
@@ -104,28 +157,113 @@ export class MistbornUI {
     this.compMetal = 'all';
     this.compQuery = '';
 
+    // Preloaded asset cache
+    this.preloadedUrls = new Set();
+
+    // Card Lookup registry for Layer 1 Tooltip
+    this.cardLookupMap = new Map();
+
+    // Layer 1 Tooltip Controller (attached ONCE to root via event delegation)
+    this.tooltip = new CardTooltipController(() => ({
+      isMobileLayout: this.isMobileViewport(),
+      rightCollapsed: this.rightCollapsed,
+      inspectedCardKey: this.inspected?.card ? this.getCardKey(this.inspected.card) : null,
+      resolveCardByKey: (_zone, key) => this.cardLookupMap.get(key) || this.findCardByDefId(key),
+    }));
+    this.tooltip.attach(this.root);
+
+    this.applyGlobalSettings();
+
     window.addEventListener('resize', () => this.rescaleAllCardStages());
     window.addEventListener('keydown', (e) => this.handleKeydown(e));
     window.addEventListener('popstate', (e) => {
+      if (this.lightboxOpen) {
+        this.closeLightbox();
+        return;
+      }
+      if (this.overlayModal) {
+        this.overlayModal = null;
+        this.render();
+        return;
+      }
       if (e.state && e.state.screen) {
         this.screen = e.state.screen;
-        this.overlayModal = null;
+        this.inspected = null;
         this.render();
       }
     });
   }
 
+  /* ==================== GLOBAL SETTINGS & RESPONSIVE HELPERS ==================== */
+
+  isMobileViewport() {
+    if (this.settings.layoutMode === 'mobile') return true;
+    if (this.settings.layoutMode === 'desktop') return false;
+    return typeof window !== 'undefined' && window.innerWidth <= 1024;
+  }
+
   applyGlobalSettings() {
-    document.documentElement.classList.remove('font-sm', 'font-md', 'font-lg');
-    document.documentElement.classList.add(`font-${this.settings.fontScale || 'md'}`);
+    const html = document.documentElement;
+    html.classList.remove('font-sm', 'font-md', 'font-lg', 'font-standard', 'font-large', 'font-xlarge', 'font-xxlarge');
+    html.classList.add(`font-${this.settings.fontScale || 'large'}`);
+
+    html.classList.remove('card-standard', 'card-large', 'card-max');
+    html.classList.add(`card-${this.settings.cardSize || 'standard'}`);
+
+    html.classList.toggle('high-contrast', !!this.settings.highContrast);
+
+    html.classList.remove('layout-desktop', 'layout-mobile');
+    if (this.settings.layoutMode === 'desktop') html.classList.add('layout-desktop');
+    if (this.settings.layoutMode === 'mobile') html.classList.add('layout-mobile');
+
     this.fx.applySettings(this.settings);
     this.audio.applySettings(this.settings);
+    requestAnimationFrame(() => this.rescaleAllCardStages());
+  }
+
+  cycleFontScale() {
+    const idx = FONT_TIERS.indexOf(this.settings.fontScale);
+    const next = FONT_TIERS[(idx + 1) % FONT_TIERS.length];
+    this.settings.fontScale = next;
+    saveSettings(this.settings);
+    this.applyGlobalSettings();
+    this.showToast(`字體大小已切換為：${FONT_SIZE_LABELS[next]}`);
+    this.render();
+  }
+
+  preloadImages(urls = []) {
+    for (const u of urls) {
+      if (!u || this.preloadedUrls.has(u)) continue;
+      this.preloadedUrls.add(u);
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = u;
+    }
+  }
+
+  preloadBattleImages() {
+    const urls = new Set([
+      ...CHARACTERS.map(c => c.art),
+      'assets/cards/action_steelpush.jpg',
+      'assets/cards/action_coppercloud.jpg',
+      'assets/cards/action_iron.jpg',
+      'assets/cards/action_bronze.jpg',
+      'assets/cards/ally_pewterarm.jpg',
+      'assets/cards/starter_funding.jpg',
+    ]);
+    this.preloadImages([...urls]);
   }
 
   navigate(screen, push = true) {
     this.audio.unlockAndStartBgm();
+    this.tooltip.hide();
     this.screen = screen;
     this.overlayModal = null;
+    this.lightboxOpen = false;
+    if (screen !== 'battle') this.inspected = null;
+    if (screen === 'setup_solo' || screen === 'setup_duel' || screen === 'battle') {
+      this.preloadBattleImages();
+    }
     if (push && typeof history !== 'undefined') {
       try { history.pushState({ screen }, '', `#${screen}`); } catch (_) {}
     }
@@ -144,6 +282,69 @@ export class MistbornUI {
     this.toastTimer = setTimeout(() => el.remove(), 2600);
   }
 
+  getCardKey(card) {
+    return card?.uid || card?.id || card?.defId || '';
+  }
+
+  findCardByDefId(id) {
+    if (!id) return null;
+    return (
+      MARKET_CARDS.find(c => c.id === id) ||
+      CHARACTERS.find(c => c.id === id) ||
+      MISSIONS.find(m => m.id === id) ||
+      LORD_RULER_CARDS.find(c => c.id === id) ||
+      (id === 'funding' ? FUNDING_CARD_DEF : null)
+    );
+  }
+
+  /* ==================== UNIFIED 3-LAYER INSPECTOR HELPERS ==================== */
+
+  inspectCardInList(zone, list, index, meta = {}) {
+    if (!Array.isArray(list) || !list.length) return;
+    const safeIdx = Math.max(0, Math.min(index, list.length - 1));
+    const card = list[safeIdx];
+    if (!card) return;
+    this.tooltip.hide();
+    this.inspected = { zone, list, index: safeIdx, card, meta };
+    this.bottomSheetExpanded = !!this.settings.autoExpandAbilities && false;
+    if (!this.isMobileViewport() && this.rightCollapsed && this.screen === 'battle') {
+      this.rightCollapsed = false;
+    }
+    this.render();
+  }
+
+  stepInspected(delta) {
+    if (!this.inspected || !Array.isArray(this.inspected.list) || this.inspected.list.length <= 1) return;
+    const len = this.inspected.list.length;
+    const nextIdx = (this.inspected.index + delta + len) % len;
+    this.inspected = {
+      ...this.inspected,
+      index: nextIdx,
+      card: this.inspected.list[nextIdx],
+    };
+    this.render();
+  }
+
+  openLightbox() {
+    if (!this.inspected?.card) return;
+    this.tooltip.hide();
+    this.savedScrollY = window.scrollY || 0;
+    this.lightboxOpen = true;
+    if (typeof history !== 'undefined') {
+      try { history.pushState({ screen: this.screen, lightbox: true }, ''); } catch (_) {}
+    }
+    this.render();
+  }
+
+  closeLightbox() {
+    if (!this.lightboxOpen) return;
+    this.lightboxOpen = false;
+    this.render();
+    requestAnimationFrame(() => window.scrollTo({ top: this.savedScrollY, behavior: 'instant' }));
+  }
+
+  /* ==================== ENGINE RESULT & ANIMATED ENEMY REPLAY ==================== */
+
   handleEngineResult(res) {
     if (!res) return;
     if (res.events?.length) {
@@ -156,76 +357,250 @@ export class MistbornUI {
     if (this.state) {
       if (this.state.status !== 'playing') {
         recordMatchResult(this.state);
-        clearSave('solo');
+        clearSave(this.state.mode || 'solo');
       } else {
-        saveGame(this.state, 'solo');
+        saveGame(this.state, this.state.mode || 'solo');
       }
     }
+    this.syncInspectedCardWithState();
     this.render();
   }
 
-  handleKeydown(e) {
-    if (e.key === 'Escape' && this.overlayModal) {
-      this.overlayModal = null;
-      this.render();
+  syncInspectedCardWithState() {
+    if (!this.inspected || !this.state || this.screen !== 'battle') return;
+    const s = this.state;
+    const human = getHumanPlayer(s);
+    const { zone, card } = this.inspected;
+    if (zone === 'hand') {
+      const idx = human.hand.findIndex(c => c.uid === card.uid);
+      if (idx >= 0) this.inspected = { zone: 'hand', list: human.hand, index: idx, card: human.hand[idx], meta: {} };
+      else this.inspected = null;
+    } else if (zone === 'market') {
+      const valid = s.market.row.map((c, slotIdx) => (c ? { ...c, _slotIdx: slotIdx } : null)).filter(Boolean);
+      const idx = valid.findIndex(c => c.uid === card.uid);
+      if (idx >= 0) this.inspected = { zone: 'market', list: valid, index: idx, card: valid[idx], meta: { slotIdx: valid[idx]._slotIdx } };
+      else this.inspected = null;
+    } else if (zone === 'inPlay') {
+      const idx = human.inPlay.findIndex(c => c.uid === card.uid);
+      if (idx >= 0) this.inspected = { zone: 'inPlay', list: human.inPlay, index: idx, card: human.inPlay[idx], meta: {} };
+      else this.inspected = null;
+    } else if (zone === 'ally') {
+      const idx = human.allies.findIndex(c => c.uid === card.uid);
+      if (idx >= 0) this.inspected = { zone: 'ally', list: human.allies, index: idx, card: human.allies[idx], meta: {} };
+      else this.inspected = null;
+    } else if (zone === 'adversary' && s.lordRuler) {
+      const idx = s.lordRuler.adversaries.findIndex(a => a.uid === card.uid);
+      if (idx >= 0) this.inspected = { zone: 'adversary', list: s.lordRuler.adversaries, index: idx, card: s.lordRuler.adversaries[idx], meta: {} };
+      else this.inspected = null;
+    } else if (zone === 'enemyAlly' && isCompetitive(s)) {
+      const owner = s.players.find(pl => pl.id === this.inspected.meta?.ownerId);
+      const idx = owner ? owner.allies.findIndex(a => a.uid === card.uid) : -1;
+      if (idx >= 0) this.inspected = { ...this.inspected, list: owner.allies, index: idx, card: owner.allies[idx] };
+      else this.inspected = null;
+    }
+  }
+
+  async playReplaySteps(steps = []) {
+    const delayMs = ENEMY_SPEED_MS[this.settings.enemySpeed] ?? 620;
+    if (!steps.length || delayMs <= 0 || !this.settings.enemyActionToasts) {
+      this.enemyReplay = null;
       return;
     }
-    if (this.overlayModal?.type === 'zoom') {
-      if (e.key === 'ArrowLeft') this.stepZoom(-1);
-      if (e.key === 'ArrowRight') this.stepZoom(1);
+    this.skipReplayFlag = false;
+    for (let i = 0; i < steps.length; i++) {
+      if (this.skipReplayFlag) break;
+      const st = steps[i];
+      this.enemyReplay = {
+        actorName: st.actorName || '敵方行動',
+        text: st.text || '',
+        stepIndex: i + 1,
+        totalSteps: steps.length,
+      };
+      if (st.type === 'attack') {
+        this.fx.trigger({ type: 'attack_lord_ruler' });
+        this.audio.playSfx('attack_lord_ruler');
+      } else if (st.type === 'burn' || st.type === 'flare') {
+        this.fx.trigger({ type: st.type, metal: st.metal || 'steel' });
+        this.audio.playSfx(st.type);
+      } else if (st.type === 'buy') {
+        this.fx.trigger({ type: 'buy_card' });
+        this.audio.playSfx('buy_card');
+      } else if (st.type === 'mission') {
+        this.fx.trigger({ type: 'mission_complete' });
+      }
+      this.render();
+      await new Promise(r => setTimeout(r, delayMs));
+    }
+    this.enemyReplay = null;
+  }
+
+  async executeEndTurnWithEnemySequence() {
+    if (!this.state || this.isReplayingEnemy) return;
+    const s = this.state;
+    if (s.pendingChoices.length > 0) {
+      this.showToast('⚠ 請先完成目前待決選擇');
+      return;
+    }
+
+    this.isReplayingEnemy = true;
+    this.inspected = null;
+    this.overlayModal = null;
+
+    try {
+      if (!isCompetitive(s)) {
+        // Official Solo Turn End -> Lord Ruler Phase
+        const prevLrLogLen = s.log.length;
+        const res = endPlayerTurn(s, runLordRulerPhase);
+        this.handleEngineResult(res);
+
+        // Extract Lord Ruler replay steps if any
+        const newEntries = s.log.slice(0, Math.max(0, s.log.length - prevLrLogLen))
+          .filter(l => l.category === 'lord_ruler')
+          .reverse()
+          .map(l => ({ actorName: '統御主', text: l.text, type: 'attack' }));
+        if (newEntries.length && s.status === 'playing' && s.pendingChoices.length === 0) {
+          await this.playReplaySteps(newEntries);
+        }
+      } else {
+        // Competitive Mode: end human turn -> step each living AI turn sequentially!
+        const r0 = endPlayerTurn(s);
+        this.handleEngineResult(r0);
+        await this.continueAiTurnsLoop();
+      }
+    } finally {
+      this.isReplayingEnemy = false;
+      this.enemyReplay = null;
+      this.render();
     }
   }
 
-  stepZoom(delta) {
-    const z = this.overlayModal;
-    if (!z || !z.list?.length) return;
-    z.index = (z.index + delta + z.list.length) % z.list.length;
-    this.render();
+  async continueAiTurnsLoop() {
+    const s = this.state;
+    if (!s || !isCompetitive(s)) return;
+    let guard = 0;
+    while (
+      s.status === 'playing' &&
+      s.pendingChoices.length === 0 &&
+      s.activePlayerIndex !== s.humanPlayerIndex &&
+      guard < 8
+    ) {
+      guard += 1;
+      const aiRes = runAiTurn(s);
+      if (aiRes.events?.length) {
+        this.fx.triggerEvents(aiRes.events);
+        this.audio.playEvents(aiRes.events);
+      }
+      if (aiRes.steps?.length) {
+        await this.playReplaySteps(aiRes.steps);
+      }
+      if (s.status !== 'playing') {
+        recordMatchResult(s);
+        clearSave(s.mode);
+        break;
+      }
+      // If Human must answer a Cloud Reaction or Pass Target choice, pause loop cleanly!
+      if (s.pendingChoices.length > 0) {
+        saveGame(s, s.mode);
+        this.render();
+        return;
+      }
+      // Otherwise runAiTurn already called endPlayerTurn and advanced activePlayerIndex!
+      saveGame(s, s.mode);
+      this.render();
+    }
   }
 
-  rescaleAllCardStages() {
-    this.root.querySelectorAll('.card-stage').forEach(stage => {
-      const w = Number(stage.dataset.logicalW);
-      const inner = stage.querySelector('.card-scale-inner');
-      if (!inner || !w || !stage.clientWidth) return;
-      const scale = stage.clientWidth / w;
-      inner.style.transform = `scale(${scale})`;
-    });
-  }
+  /* ==================== CARD STAGE SCALING (STRICT ASPECT RATIO LOCK) ==================== */
 
-  renderCardStageHtml(cardObj, opts = {}) {
-    const isLand = ['character', 'ally', 'adversary'].includes(cardObj.type);
-    const w = isLand ? 700 : 500;
-    const h = isLand ? 500 : 700;
+  renderCardStageHtml(card, opts = {}, isLightbox = false) {
+    if (!card) return '';
+    const isLandscape = card.type === 'character' || card.type === 'ally' || card.type === 'adversary';
+    const baseW = isLandscape ? 700 : 500;
+    const baseH = isLandscape ? 500 : 700;
+    const key = this.getCardKey(card);
+    if (key) this.cardLookupMap.set(key, card);
+
     return `
-      <div class="card-stage ${isLand ? 'card-stage--landscape' : 'card-stage--portrait'}" data-logical-w="${w}" data-logical-h="${h}">
-        <div class="card-scale-inner">${renderCard(cardObj, opts)}</div>
+      <div class="card-stage ${isLandscape ? 'card-stage--landscape' : 'card-stage--portrait'} ${isLightbox ? 'card-stage--lightbox' : ''}"
+           data-base-w="${baseW}" data-base-h="${baseH}">
+        <div class="card-scale-inner" style="width:${baseW}px; height:${baseH}px;">
+          ${renderCard(card, opts)}
+        </div>
       </div>
     `;
   }
 
-  /* ==================== MAIN RENDER DISPATCH ==================== */
+  rescaleAllCardStages() {
+    const stages = this.root.querySelectorAll('.card-stage');
+    stages.forEach(st => {
+      const bw = Number(st.dataset.baseW) || 500;
+      const bh = Number(st.dataset.baseH) || 700;
+      const w = st.clientWidth;
+      if (w <= 0) return;
+      const scale = w / bw;
+      const inner = st.firstElementChild;
+      if (inner) {
+        inner.style.transform = `scale(${scale})`;
+        st.style.height = `${Math.round(bh * scale)}px`;
+      }
+    });
+  }
 
-  render() {
-    let html = '';
-    switch (this.screen) {
-      case 'home':       html = this.renderHomeScreen(); break;
-      case 'setup':      html = this.renderSetupScreen(); break;
-      case 'battle':     html = this.renderBattleScreen(); break;
-      case 'compendium': html = this.renderCompendiumScreen(); break;
-      case 'rules':      html = this.renderRulesScreen(); break;
-      case 'history':    html = this.renderHistoryScreen(); break;
-      case 'settings':   html = this.renderSettingsScreen(); break;
-      default:           html = this.renderHomeScreen(); break;
+  handleKeydown(e) {
+    if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+
+    if (e.key === 'Escape') {
+      if (this.lightboxOpen) {
+        e.preventDefault();
+        this.closeLightbox();
+      } else if (this.overlayModal) {
+        e.preventDefault();
+        this.overlayModal = null;
+        this.render();
+      } else if (this.inspected && this.isMobileViewport()) {
+        this.inspected = null;
+        this.render();
+      }
+      return;
     }
 
-    // Active Pending Choice Modal (always on top in battle)
-    if (this.screen === 'battle' && this.state?.pendingChoices?.length > 0) {
-      html += this.renderPendingChoiceModal(this.state.pendingChoices[0]);
-    } else if (this.screen === 'battle' && this.state?.status !== 'playing') {
-      html += this.renderGameOverModal();
-    } else if (this.overlayModal) {
-      html += this.renderOverlayModal();
+    if (this.inspected && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      e.preventDefault();
+      this.stepInspected(e.key === 'ArrowLeft' ? -1 : 1);
+    }
+  }
+
+  /* ==================== MASTER RENDER ==================== */
+
+  render() {
+    this.cardLookupMap.clear();
+    let html = '';
+    switch (this.screen) {
+      case 'home': html = this.renderHomeScreen(); break;
+      case 'setup_solo': html = this.renderSoloSetupScreen(); break;
+      case 'setup_duel': html = this.renderDuelSetupScreen(); break;
+      case 'battle': html = this.renderBattleScreen(); break;
+      case 'compendium': html = this.renderCompendiumScreen(); break;
+      case 'rules': html = this.renderRulesScreen(); break;
+      case 'history': html = this.renderHistoryScreen(); break;
+      case 'settings': html = this.renderSettingsScreen(); break;
+      default: html = this.renderHomeScreen();
+    }
+
+    // Layer 3 Fullscreen Card Lightbox (Unified across all screens!)
+    if (this.lightboxOpen && this.inspected?.card) {
+      const renderOpts = this.getCardRenderOpts(this.inspected);
+      const actionsHtml = this.screen === 'battle' ? this.renderInspectorActionButtons(this.inspected) : '';
+      html += renderLightboxModalHtml({
+        card: this.inspected.card,
+        renderOpts,
+        zone: this.inspected.zone,
+        index: this.inspected.index,
+        total: this.inspected.list?.length || 1,
+        actionsHtml,
+        zhPriority: this.settings.zhPriority,
+        renderStageFn: (c, o, lb) => this.renderCardStageHtml(c, o, lb),
+      });
     }
 
     this.root.innerHTML = html;
@@ -233,254 +608,383 @@ export class MistbornUI {
     requestAnimationFrame(() => this.rescaleAllCardStages());
   }
 
-  /* ==================== 1. HOME SCREEN ==================== */
+  getCardRenderOpts(ins) {
+    if (!ins || !ins.card) return {};
+    const s = this.state;
+    if (ins.zone === 'mission' && s) {
+      const human = getHumanPlayer(s);
+      return { progress: getMissionProgress(ins.card, human.id) };
+    }
+    if (ins.zone === 'adversary' && s?.lordRuler) {
+      return { currentDominance: s.lordRuler.dominanceValue };
+    }
+    if (ins.zone === 'character' && s) {
+      const human = getHumanPlayer(s);
+      return { unlockedTier: human.unlockedTiers[3] ? 3 : human.unlockedTiers[2] ? 2 : human.unlockedTiers[1] ? 1 : 0 };
+    }
+    return {};
+  }
+
+  /* ==================== 1. REDESIGNED HOME SCREEN (3 OFFICIAL MODES) ==================== */
 
   renderHomeScreen() {
-    const saved = loadGame('solo');
+    const saves = listAllSaves();
     const stats = loadStats();
     const winRate = stats.totalGames > 0 ? Math.round((stats.wins / stats.totalGames) * 100) : 0;
-
-    let continueDesc = '尚無進行中的單人對戰存檔';
-    if (saved) {
-      const ch = getCharacterById(saved.player.characterId);
-      const tr = DOMINANCE_TRACKS[saved.lordRuler.difficultyId];
-      continueDesc = `${ch.nameZh}｜${tr?.nameEn || ''}｜第 ${saved.turn} 回合｜生命 ${saved.player.hp}/${saved.player.maxHp}｜統御主 ${saved.lordRuler.hp}/48`;
-    }
+    const recent = (stats.history || []).slice(0, 5);
+    const fontLabel = FONT_SIZE_LABELS[this.settings.fontScale] || '大 (18px)';
 
     return `
-      <main class="home-screen">
+      <div class="home-screen">
+        <div class="home-topbar">
+          <div class="home-topbar-left">
+            <a class="btn btn-sm" href="${SKY_BEYOND_URL}" rel="noopener">← 返回天空之外</a>
+            <span class="pill-badge pill-badge--blue">V2 鎔金術對決版</span>
+          </div>
+          <div class="home-topbar-right">
+            <button class="btn btn-sm" data-action="cycle-font">Aa 字體：${fontLabel}</button>
+            <button class="btn btn-sm" data-action="toggle-bgm">${this.settings.bgmEnabled ? '🔊 音樂開' : '🔇 音樂關'}</button>
+            <button class="btn btn-sm" data-nav="settings">⚙ 設定</button>
+          </div>
+        </div>
+
         <section class="home-hero">
-          <div class="home-kicker">THE FINAL EMPIRE · LUTHADEL</div>
+          <div class="home-crest">✦ THE FINAL EMPIRE · LUTHADEL ✦</div>
           <h1 class="home-title-en">MISTBORN</h1>
           <h2 class="home-title-zh">迷霧之子：牌庫構築遊戲</h2>
           <p class="home-subtitle">灰燼自天空落下，迷霧在夜色中甦醒。</p>
 
-          <div class="home-menu-grid">
-            <button class="home-card-btn is-featured" data-nav="setup">
-              <div class="hcb-top">
-                <strong>⚔ 官方單人挑戰</strong>
-                <span class="badge-tag badge-verified">V1 完整可玩</span>
-              </div>
-              <p>依官方規則對抗統御主：36 張挑戰牌庫、6 條官方統御軌道、3 項隨機任務與完整鎔金術引擎。</p>
-            </button>
-
-            <button class="home-card-btn is-continue" data-action="continue-solo" ${saved ? '' : 'disabled'}>
-              <div class="hcb-top">
-                <strong>▶ 繼續遊戲</strong>
-                <span class="badge-tag ${saved ? 'badge-verified' : 'badge-wip'}">${saved ? '有存檔' : '無存檔'}</span>
-              </div>
-              <p>${continueDesc}</p>
-            </button>
-
-            <button class="home-card-btn is-wip" disabled title="V2 版本預定擴充">
-              <div class="hcb-top">
-                <strong>🤖 AI 對決</strong>
-                <span class="badge-tag badge-wip">V2 開發中</span>
-              </div>
-              <p>支援 1v1 至 1v3 多位 AI 角色對戰與簡單／一般／困難三階難度（預計 V2 推出）。</p>
-            </button>
-
-            <button class="home-card-btn is-wip" disabled title="V3 版本預定擴充">
-              <div class="hcb-top">
-                <strong>🤝 合作挑戰</strong>
-                <span class="badge-tag badge-wip">V3 開發中</span>
-              </div>
-              <p>官方多人／玩家與 AI 聯手對抗統御主模式（預計 V3 推出）。</p>
-            </button>
-
-            <button class="home-card-btn" data-nav="compendium">
-              <div class="hcb-top"><strong>📖 卡牌圖鑑</strong></div>
-              <p>瀏覽全部 4 位角色、65 種市場牌、8 項任務、統御主牌與 9 種金屬標誌。</p>
-            </button>
-
-            <button class="home-card-btn" data-nav="history">
-              <div class="hcb-top"><strong>🏆 對戰紀錄</strong></div>
-              <p>查看歷史勝負統計、最佳擊殺回合數與詳細紀錄。</p>
-            </button>
-
-            <button class="home-card-btn" data-nav="rules">
-              <div class="hcb-top"><strong>📜 遊戲規則</strong></div>
-              <p>完整繁體中文官方規則指南、鎔金術說明與 FAQ 裁定整理。</p>
-            </button>
-
-            <button class="home-card-btn" data-nav="settings">
-              <div class="hcb-top"><strong>⚙ 設定與素材</strong></div>
-              <p>BGM／音效音量、特效強度、字體大小與本機合法卡圖匯入。</p>
-            </button>
-          </div>
-        </section>
-
-        <section class="home-stats-section">
-          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
-            <h3 style="margin:0; font-family:var(--font-zh-display); color:var(--bronze);">戰績總覽</h3>
-            <span style="font-size:0.78rem; color:var(--mist-blue);">官方單人版 V1.0 · GitHub Pages 相容</span>
-          </div>
-          <div class="stats-kpi-row">
-            <div class="kpi-box"><div class="kpi-val">${stats.totalGames}</div><div class="kpi-lbl">總對戰場數</div></div>
-            <div class="kpi-box"><div class="kpi-val">${stats.wins}</div><div class="kpi-lbl">擊敗統御主次數</div></div>
-            <div class="kpi-box"><div class="kpi-val">${winRate}%</div><div class="kpi-lbl">單人勝率</div></div>
-            <div class="kpi-box"><div class="kpi-val">${stats.bestTurnsWin ? `${stats.bestTurnsWin}T` : '—'}</div><div class="kpi-lbl">最快通關回合</div></div>
-          </div>
-          ${stats.history.length > 0 ? `
-            <div style="font-size:0.82rem; color:var(--silver); display:grid; gap:6px;">
-              ${stats.history.slice(0, 4).map(h => `
-                <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; padding:7px 11px; border-radius:8px; background:rgba(12,17,23,0.75); border-left:3px solid ${h.result === '勝利' ? 'var(--bronze)' : 'var(--empire-red-bright)'};">
-                  <span><strong>${h.result}</strong>｜${h.character}｜${h.difficulty}</span>
-                  <span>第 ${h.turns} 回合｜統御主剩 ${h.lordRulerHp} HP｜任務 ${h.missionsDone}/3｜${h.date}</span>
-                </div>
-              `).join('')}
-            </div>
-          ` : `<p style="margin:0; font-size:0.84rem; color:var(--mist-blue);">尚無對戰紀錄。點擊上方「官方單人挑戰」展開你在路瑟戴爾的第一戰！</p>`}
-        </section>
-      </main>
-    `;
-  }
-
-  /* ==================== 2. CHARACTER & DIFFICULTY SELECT ==================== */
-
-  renderSetupScreen() {
-    const ch = getCharacterById(this.selectedCharId);
-    return `
-      <div class="sub-screen">
-        <div class="sub-topbar">
-          <div>
-            <h2>選擇迷霧之子角色與官方統御難度</h2>
-            <div style="font-size:0.82rem; color:var(--mist-blue);">桌機並排大圖檢視・手機左右滑動切換・點擊放大鏡可全螢幕檢視原版比例角色卡</div>
-          </div>
-          <div style="display:flex; gap:8px;">
-            <button class="btn" data-nav="home">← 返回首頁</button>
-            <button class="btn btn-primary" data-action="start-solo-game">⚔ 開始官方單人挑戰（${ch.nameZh}）</button>
-          </div>
-        </div>
-
-        <div class="sub-container">
-          <div class="char-select-grid">
-            ${CHARACTERS.map((c, idx) => `
-              <div class="char-select-item ${c.id === this.selectedCharId ? 'is-selected' : ''}" data-select-char="${c.id}">
-                ${this.renderCardStageHtml(c)}
-                <div class="char-select-meta">
+          ${saves.length > 0 ? `
+            <div class="continue-saves-strip">
+              ${saves.map(sv => `
+                <button class="continue-save-pill" data-resume-mode="${sv.mode}">
                   <div>
-                    <strong style="font-family:var(--font-zh-display); font-size:1.05rem; color:#FFF;">${c.cardNo} · ${c.nameZh} ${c.nameEn}</strong>
-                    <div style="font-size:0.78rem; color:var(--bronze);">專屬金屬：${METALS[c.metal].zh} (${METALS[c.metal].en})</div>
+                    <strong>▶ 繼續遊戲｜${sv.modeLabel}</strong>
+                    <span>${sv.characterZh} · 第 ${sv.turn} 回合 · ${sv.hp} HP · ${sv.summary}</span>
                   </div>
-                  <button class="btn btn-sm" data-zoom-char="${idx}" type="button">🔍 放大</button>
-                </div>
-                <div style="font-size:0.8rem; color:var(--silver);">${c.flavorZh}</div>
-                <div class="char-starter-list">
-                  ${c.starterTrainings.map(t => `<span class="mini-chip">${t.nameZh}</span>`).join('')}
-                  <span class="mini-chip">資金 ×6</span>
-                </div>
-              </div>
-            `).join('')}
-          </div>
-
-          <section class="setup-diff-panel">
-            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
-              <h3 style="margin:0; font-family:var(--font-zh-display); color:var(--bronze);">選擇官方統御軌道難度（Brotherwise Dominance Track Pack）</h3>
-              <span class="badge-tag badge-verified">6 條官方規則軌道全收錄</span>
-            </div>
-            <div class="diff-grid">
-              ${Object.values(DOMINANCE_TRACKS).map(tr => `
-                <button class="diff-btn ${tr.id === this.selectedDifficultyId ? 'is-selected' : ''}" data-select-diff="${tr.id}">
-                  <strong>${tr.nameZh}</strong>
-                  <small>最高統御 X=${tr.maxDominance}</small>
-                  <small>${tr.descZh}</small>
+                  <span class="pill-badge pill-badge--gold">接續</span>
                 </button>
               `).join('')}
             </div>
-            <div style="display:flex; justify-content:flex-end; margin-top:6px;">
-              <button class="btn btn-primary" style="padding:12px 28px; font-size:1.05rem;" data-action="start-solo-game">
-                ⚔ 以【${ch.nameZh}】挑戰統御主（${DOMINANCE_TRACKS[this.selectedDifficultyId].nameZh}）
-              </button>
+          ` : ''}
+
+          <div class="home-modes-grid">
+            <!-- Mode A: Competitive Mode (V2 Core) -->
+            <button class="mode-card mode-card--duel" data-nav="setup_duel">
+              <div>
+                <div class="mode-card-eyebrow">
+                  <span>COMPETITIVE MODE</span>
+                  <span class="pill-badge pill-badge--blue">V2 全新實裝</span>
+                </div>
+                <h3>⚔ 鎔金術對決</h3>
+                <p>官方 2～4 人競爭模式！與 1～3 名策略型 AI 鎔金術師交鋒，支援目標指示物 Target、盟友攻防與三種官方勝利路線。</p>
+              </div>
+              <div class="mode-card-tags">
+                <span class="pill-badge">1v1 / 1v2 / 1v3</span>
+                <span class="pill-badge">三階 AI 難度</span>
+                <span class="pill-badge pill-badge--gold">三路制勝</span>
+              </div>
+            </button>
+
+            <!-- Mode B: Solo Challenge (V1 Full Preserved) -->
+            <button class="mode-card mode-card--solo" data-nav="setup_solo">
+              <div>
+                <div class="mode-card-eyebrow">
+                  <span>SOLO CHALLENGE</span>
+                  <span class="pill-badge pill-badge--gold">官方完整版</span>
+                </div>
+                <h3>👑 最後帝國</h3>
+                <p>單人挑戰不朽統御主！36 張官方敕令與爪牙牌庫、6 條官方統御軌道，在牌庫抽盡前擊倒統御主或以 4 鉵金對決勝出。</p>
+              </div>
+              <div class="mode-card-tags">
+                <span class="pill-badge">4 名原版角色</span>
+                <span class="pill-badge">6 條官方統御軌</span>
+                <span class="pill-badge pill-badge--red">獨立存檔</span>
+              </div>
+            </button>
+
+            <!-- Mode C: Cooperative Mode (Honest WIP) -->
+            <button class="mode-card mode-card--coop" disabled title="合作挑戰將於 V3 版本實裝">
+              <div>
+                <div class="mode-card-eyebrow">
+                  <span>COOPERATIVE MODE</span>
+                  <span class="pill-badge pill-badge--wip">開發中 V3</span>
+                </div>
+                <h3>🛡 迷霧起義</h3>
+                <p>玩家與隊友（1～3 名 AI 或本機多人合作）攜手對抗統御主與最後帝國勢力。此模式尚在開發排程中。</p>
+              </div>
+              <div class="mode-card-tags">
+                <span class="pill-badge pill-badge--wip">規劃中：玩家+AI 合作</span>
+                <span class="pill-badge pill-badge--wip">本機多人</span>
+              </div>
+            </button>
+          </div>
+
+          <div class="home-utility-grid">
+            <button class="home-card-btn" data-nav="compendium">
+              <strong>📚 卡牌圖鑑</strong>
+              <span>搜尋、金屬篩選與三層放大</span>
+            </button>
+            <button class="home-card-btn" data-nav="rules">
+              <strong>📜 遊戲規則</strong>
+              <span>單人／競爭官方規則與 FAQ</span>
+            </button>
+            <button class="home-card-btn" data-nav="history">
+              <strong>🏆 對戰紀錄</strong>
+              <span>完整模式戰績與勝率統計</span>
+            </button>
+            <button class="home-card-btn" data-nav="settings">
+              <strong>⚙ 遊戲設定</strong>
+              <span>四階字體、音效、效能與存檔</span>
+            </button>
+            <a class="home-card-btn" href="${SKY_BEYOND_URL}" rel="noopener">
+              <strong>🌌 返回天空之外</strong>
+              <span>回到遊戲大廳首頁</span>
+            </a>
+          </div>
+
+          <div class="home-stats-panel">
+            <div class="home-stats-header">
+              <h3>⚔ 戰績與最近對戰紀錄</h3>
+              <button class="btn btn-xs" data-nav="history">查看全部紀錄 →</button>
             </div>
-          </section>
+            <div class="stats-kpi-row">
+              <div class="stats-kpi"><strong>${stats.totalGames}</strong><span>總對戰場數</span></div>
+              <div class="stats-kpi"><strong style="color:var(--bronze-bright);">${stats.wins}</strong><span>勝利場數</span></div>
+              <div class="stats-kpi"><strong style="color:var(--allomancy-glow);">${winRate}%</strong><span>綜合勝率</span></div>
+              <div class="stats-kpi"><strong>${stats.bestTurnsWin ? `T${stats.bestTurnsWin}` : '—'}</strong><span>最快勝出回合</span></div>
+            </div>
+            <div class="history-mini-list">
+              ${recent.length === 0
+                ? `<div style="color:var(--text-muted); padding:6px 2px;">尚無對戰紀錄。開啟「鎔金術對決」或「最後帝國」挑戰，寫下你在路瑟戴爾的傳奇！</div>`
+                : recent.map(h => `
+                  <div class="history-row ${h.result === '勝利' ? 'is-win' : 'is-loss'}">
+                    <div>
+                      <strong>${h.result === '勝利' ? '★ 勝利' : '✕ 敗北'}</strong>
+                      <span class="pill-badge" style="margin-left:6px;">${h.mode || '最後帝國'}</span>
+                      · ${h.character} · ${h.difficulty}
+                    </div>
+                    <div style="color:var(--silver);">
+                      ${h.winRoute ? `${h.winRoute} · ` : ''}第 ${h.turns} 回合 · ${h.date}
+                    </div>
+                  </div>
+                `).join('')
+              }
+            </div>
+          </div>
+        </section>
+      </div>
+    `;
+  }
+
+  /* ==================== 2A. SOLO SETUP SCREEN ==================== */
+
+  renderSoloSetupScreen() {
+    const tracks = Object.values(DOMINANCE_TRACKS);
+    return `
+      <div class="sub-screen">
+        <header class="sub-header">
+          <div>
+            <h2>👑 最後帝國｜官方單人挑戰設定</h2>
+            <div style="color:var(--text-muted); font-size:0.9rem;">點擊角色卡檢視能力或放大原圖，再選擇 6 條官方統御軌道難度</div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-sm" data-action="cycle-font">Aa ${FONT_SIZE_LABELS[this.settings.fontScale]}</button>
+            <button class="btn" data-nav="home">← 返回首頁</button>
+          </div>
+        </header>
+
+        ${this.renderCharacterSelectorGrid()}
+
+        <h3 style="font-family:var(--font-zh-display); color:var(--bronze-bright); margin:0 0 12px;">選擇官方統御軌道（Dominance Track）</h3>
+        <div class="diff-grid">
+          ${tracks.map(t => `
+            <button class="diff-card ${this.selectedDifficultyId === t.id ? 'is-selected' : ''}" data-pick-diff="${t.id}">
+              <strong>${t.nameZh} <span style="color:var(--bronze); font-size:0.85em;">${t.nameEn}</span></strong>
+              <p>${t.descZh}</p>
+            </button>
+          `).join('')}
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; gap:12px; flex-wrap:wrap;">
+          <button class="btn" data-nav="home">取消</button>
+          <button class="btn btn-primary" data-action="start-solo-game" style="padding:14px 30px; font-size:1.1rem;">
+            ⚔ 開始單人挑戰統御主
+          </button>
         </div>
       </div>
     `;
   }
 
-  /* ==================== 3. BATTLEFIELD SCREEN ==================== */
+  /* ==================== 2B. COMPETITIVE DUEL SETUP SCREEN (V2 CORE) ==================== */
+
+  renderDuelSetupScreen() {
+    const aiCounts = [
+      { n: 1, title: '1v1 雙人對決', desc: '1 名玩家 VS 1 名 AI（無目標指示物，起始生命 36 / 38）' },
+      { n: 2, title: '1v2 三人混戰', desc: '1 名玩家 VS 2 名 AI（啟用官方目標指示物 Target）' },
+      { n: 3, title: '1v3 四人全場', desc: '1 名玩家 VS 3 名 AI（完整 4 名角色同場角逐，末位 +1 拳幣）' },
+    ];
+    const diffs = [
+      { id: 'easy', title: '簡單 AI', desc: '合法基礎出牌與購牌，適合熟悉競爭模式與目標機制。' },
+      { id: 'normal', title: '一般 AI（預設）', desc: '評估角色專屬能力、金屬協同、資源平衡與適時強燃。' },
+      { id: 'hard', title: '困難 AI', desc: '完整回合規劃、偵測對手任務／鉵金勝利路線並主動壓制。' },
+    ];
+    const otherChars = CHARACTERS.filter(c => c.id !== this.selectedCharId);
+
+    return `
+      <div class="sub-screen">
+        <header class="sub-header">
+          <div>
+            <h2>⚔ 鎔金術對決｜官方競爭模式設定</h2>
+            <div style="color:var(--text-muted); font-size:0.9rem;">支援 2～4 人同場競爭 · 官方三種勝利路線（三任務全破 / 最後存活 / 最終對決 4 鉵金）</div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-sm" data-action="cycle-font">Aa ${FONT_SIZE_LABELS[this.settings.fontScale]}</button>
+            <button class="btn" data-nav="home">← 返回首頁</button>
+          </div>
+        </header>
+
+        <h3 style="font-family:var(--font-zh-display); color:var(--bronze-bright); margin:0 0 10px;">1. 選擇你的角色</h3>
+        ${this.renderCharacterSelectorGrid()}
+
+        <div class="setup-config-panel">
+          <h3>2. 選擇對戰人數</h3>
+          <div class="diff-grid" style="margin-bottom:0;">
+            ${aiCounts.map(it => `
+              <button class="diff-card ${this.duelAiCount === it.n ? 'is-selected' : ''}" data-pick-aicount="${it.n}">
+                <strong>${it.title}</strong>
+                <p>${it.desc}</p>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="setup-config-panel">
+          <h3>3. 選擇 AI 難度</h3>
+          <div class="diff-grid" style="margin-bottom:0;">
+            ${diffs.map(d => `
+              <button class="diff-card ${this.duelAiDifficulty === d.id ? 'is-selected' : ''}" data-pick-aidiff="${d.id}">
+                <strong>${d.title}</strong>
+                <p>${d.desc}</p>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="setup-config-panel">
+          <h3>4. 對手角色指派</h3>
+          <div class="option-chip-row">
+            <button class="option-chip ${this.duelRandomOpponents ? 'is-selected' : ''}" data-duel-random="true">🎲 隨機指派對手角色</button>
+            <button class="option-chip ${!this.duelRandomOpponents ? 'is-selected' : ''}" data-duel-random="false">🎯 自訂對手角色</button>
+          </div>
+          ${!this.duelRandomOpponents ? `
+            <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+              <span style="color:var(--silver); font-size:0.9rem;">點選要參戰的 ${this.duelAiCount} 名 AI 角色：</span>
+              ${otherChars.map(c => {
+                const picked = this.duelCustomOpponents.slice(0, this.duelAiCount).includes(c.id);
+                return `<button class="option-chip ${picked ? 'is-selected' : ''}" data-toggle-opp-char="${c.id}">${c.nameZh} (${c.nameEn})</button>`;
+              }).join('')}
+            </div>
+          ` : `<div style="color:var(--text-muted); font-size:0.88rem;">開局時將從其餘未選角色中隨機指派 ${this.duelAiCount} 名對手。</div>`}
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; gap:12px; flex-wrap:wrap;">
+          <button class="btn" data-nav="home">取消</button>
+          <button class="btn btn-primary" data-action="start-duel-game" style="padding:14px 32px; font-size:1.1rem;">
+            ⚔ 開啟鎔金術對決（1v${this.duelAiCount}）
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  renderCharacterSelectorGrid() {
+    return `
+      <div class="char-select-grid">
+        ${CHARACTERS.map((ch, idx) => `
+          <div class="char-select-item ${this.selectedCharId === ch.id ? 'is-selected' : ''}" data-pick-char="${ch.id}">
+            <div data-hover-card="${ch.id}" data-hover-zone="setup_char">
+              ${this.renderCardStageHtml(ch, { unlockedTier: 3 })}
+            </div>
+            <div class="char-meta-summary">
+              <strong style="color:var(--bronze-bright); font-size:1.05rem;">${ch.nameZh}（${ch.nameEn}）</strong>
+              <span class="pill-badge" style="margin-left:6px;">${METALS[ch.metal].zh}</span><br/>
+              <span style="color:var(--silver);">${ch.titleZh}｜起始：${ch.starterDeckSummaryZh}</span>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button class="btn btn-sm ${this.selectedCharId === ch.id ? 'btn-gold' : ''}" data-pick-char="${ch.id}" style="flex:1;">
+                ${this.selectedCharId === ch.id ? '✓ 已選擇此角色' : '選擇此角色'}
+              </button>
+              <button class="btn btn-sm" data-zoom-setup-char="${idx}" title="放大檢視角色完整能力">🔍 放大</button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  /* ==================== 3. BATTLEFIELD SCREEN (SOLO + COMPETITIVE V2) ==================== */
 
   renderBattleScreen() {
     const s = this.state;
     if (!s) return this.renderHomeScreen();
-    const p = s.player;
-    const lr = s.lordRuler;
-    const ch = getCharacterById(p.characterId);
-    const track = getDominanceTrack(s);
-    const domRow = getCurrentDominanceRow(s);
-    const burnLimit = getEffectiveBurnLimit(s);
-    const burnsLeft = getRemainingTokenBurns(s);
-    const lrHpPct = Math.round((lr.hp / lr.maxHp) * 100);
 
-    const arenaClasses = [
-      'arena-main',
-      this.leftCollapsed ? 'left-collapsed' : '',
-      this.rightCollapsed ? 'right-collapsed' : '',
-    ].filter(Boolean).join(' ');
+    const comp = isCompetitive(s);
+    const human = getHumanPlayer(s);
+    const isHumanTurn = !comp || s.activePlayerIndex === s.humanPlayerIndex;
+    const ch = getCharacterById(human.characterId);
+    const burnLim = getEffectiveBurnLimit(s);
+    const remBurns = getRemainingTokenBurns(s);
+    const hintsData = (this.settings.beginnerHints && isHumanTurn && s.status === 'playing')
+      ? getContextualHints(s)
+      : { hints: [], unusedWarnings: [] };
+
+    const pending = s.pendingChoices[0] || null;
+    const isGameOver = s.status !== 'playing';
+    const isMobile = this.isMobileViewport();
+
+    const inspectedKey = this.inspected?.card ? this.getCardKey(this.inspected.card) : null;
 
     return `
       <div class="battle-shell">
-        <!-- TOP: LORD RULER BOSS BAR -->
-        <header class="boss-bar">
-          <div class="boss-identity">
-            <div class="boss-hp-pill">
-              <div>
-                <div style="font-size:0.72rem; color:var(--bronze); font-weight:800;">統御主 LORD RULER</div>
-                <div class="boss-hp-num">${lr.hp} <span style="font-size:0.85rem; color:var(--mist-blue);">/ ${lr.maxHp}</span></div>
-              </div>
-              <div class="boss-hp-bar"><div class="boss-hp-fill" style="width:${lrHpPct}%;"></div></div>
-            </div>
+        <!-- 1. TOP BAR: Solo Lord Ruler OR Competitive Expandable Opponents -->
+        ${comp ? this.renderCompetitiveOpponentsBar(s, isHumanTurn) : this.renderSoloBossBar(s)}
 
-            <div class="dominance-strip" data-action="open-dominance" title="點擊查看完整官方統御軌道">
-              <div>
-                <div style="font-size:0.68rem; color:var(--mist-blue);">${track.nameEn} (${lr.dominanceRowIndex + 1}/${track.rows.length})</div>
-                <div class="dom-x-badge">X = ${lr.dominanceValue}</div>
-              </div>
-              <div class="dom-meta">
-                <div><strong>目前統御列：</strong>${domRow.textZh}</div>
-                <div style="color:var(--bronze);">挑戰牌庫剩餘：<strong>${lr.deck.length}</strong> / 36 張</div>
-              </div>
-            </div>
+        <!-- Enemy Action Replay Banner -->
+        ${this.enemyReplay ? `
+          <div class="enemy-replay-banner" role="status" aria-live="polite">
+            <div>⚡ <strong>${this.enemyReplay.actorName}</strong>（${this.enemyReplay.stepIndex}/${this.enemyReplay.totalSteps}）：${this.enemyReplay.text}</div>
+            <button class="btn btn-xs btn-gold" data-action="skip-replay">⏭ 略過動畫</button>
           </div>
+        ` : ''}
 
-          <div class="boss-actions">
-            <span class="badge-tag badge-community">第 ${s.turn} 回合</span>
-            ${lr.lastEdict ? `<button class="btn btn-xs" data-action="inspect-last-edict">📜 上張敕令</button>` : ''}
-            <button class="btn btn-xs" data-action="font-step">A±</button>
-            <button class="btn btn-xs" data-action="toggle-bgm">${this.settings.bgmEnabled ? '🔊 音樂' : '🔇 靜音'}</button>
-            <button class="btn btn-xs" data-nav="rules">規則</button>
-            <button class="btn btn-xs" data-nav="settings">設定</button>
-            <button class="btn btn-xs" data-nav="home">首頁</button>
+        <!-- Contextual Beginner Hints Bar (Live Rules Engine Driven!) -->
+        ${(hintsData.hints || []).length > 0 ? `
+          <div class="hints-strip" aria-label="合法行動提示">
+            <strong style="flex-shrink:0; color:var(--bronze-bright);">💡 行動提示：</strong>
+            ${hintsData.hints.map(t => `<span class="hint-chip">${t}</span>`).join('')}
           </div>
-        </header>
+        ` : ''}
 
-        <!-- MOBILE QUICK DRAWER TOGGLE BAR -->
-        <div class="mobile-drawer-bar">
-          <button class="btn btn-xs ${this.mobileDrawer === 'left' ? 'btn-primary' : ''}" data-mobile-drawer="left">🗺 任務 (${s.missions.filter(m => m.completed).length}/3) & 訓練</button>
-          <button class="btn btn-xs ${this.mobileDrawer === 'right' ? 'btn-primary' : ''}" data-mobile-drawer="right">🔎 卡牌詳情 & 紀錄</button>
-          <button class="btn btn-xs" data-action="open-dominance">▲ 統御軌 X=${lr.dominanceValue} (餘${lr.deck.length})</button>
-        </div>
-
-        <!-- ACTIVE ADVERSARIES BAR (IF ANY) -->
-        ${lr.adversaries.length > 0 ? `
+        <!-- Solo Active Adversaries Strip -->
+        ${!comp && s.lordRuler?.adversaries.length > 0 ? `
           <div class="adversaries-bar">
-            <span style="font-size:0.8rem; font-weight:800; color:#FF8C98; flex-shrink:0;">⚠ 場上爪牙 (${lr.adversaries.length})：</span>
-            ${lr.adversaries.map((adv) => {
-              const sIdx = getNextShieldIndex(adv);
-              const nextVal = sIdx >= 0 ? getShieldValue(adv.shields[sIdx], lr.dominanceValue) : 0;
-              const canBreak = canAttackAdversaryShield(s, adv.uid).ok;
+            <strong style="color:#FF9AA6; flex-shrink:0;">⚠ 場上爪牙（${s.lordRuler.adversaries.length}）：</strong>
+            ${s.lordRuler.adversaries.map((adv, advIdx) => {
+              const nextIdx = getNextShieldIndex(adv);
+              const nextNeed = nextIdx >= 0 ? getShieldValue(adv.shields[nextIdx], s.lordRuler.dominanceValue) : 0;
+              const isSel = this.inspected?.zone === 'adversary' && inspectedKey === adv.uid;
               return `
-                <div class="adv-pill-card" data-inspect-adv="${adv.uid}">
+                <div class="adv-pill-card ${isSel ? 'is-selected' : ''}" data-inspect-adversary="${advIdx}" data-hover-card="${adv.uid}" data-hover-zone="adversary">
                   <div>
-                    <strong style="color:#FFF; font-size:0.88rem;">${adv.nameZh}·${adv.subtitleZh}</strong>
-                    <div style="font-size:0.74rem; color:#F0A6AE;">${adv.effectZh}</div>
+                    <div style="font-weight:800; color:#FFF;">${adv.nameZh}·${adv.subtitleZh}</div>
+                    <div style="font-size:max(13px,0.78rem); color:var(--silver);">${adv.effectTextZh}</div>
                   </div>
                   <div class="adv-shields-mini">
-                    ${adv.shields.map((sh, i) => `<span class="shield-chip ${adv.brokenShields[i] ? 'is-broken' : ''}">${sh === 'X' ? `X(${lr.dominanceValue})` : sh}</span>`).join('')}
+                    ${adv.shields.map((sh, i) => `<span class="shield-chip ${adv.brokenShields[i] ? 'is-broken' : ''}">${sh === 'X' ? `X(${s.lordRuler.dominanceValue})` : sh}</span>`).join('')}
                   </div>
-                  <button class="btn btn-xs ${canBreak ? 'btn-danger' : ''}" data-break-adv="${adv.uid}" ${canBreak ? '' : 'disabled'}>
-                    ⚔ 破盾 (${nextVal})
+                  <button class="btn btn-xs ${human.combat >= nextNeed && nextNeed > 0 ? 'btn-danger' : ''}" data-break-adv="${adv.uid}" ${human.combat >= nextNeed && nextNeed > 0 ? '' : 'disabled'}>
+                    擊破 (${nextNeed})
                   </button>
                 </div>
               `;
@@ -488,465 +992,631 @@ export class MistbornUI {
           </div>
         ` : ''}
 
-        <!-- MAIN 3-COLUMN ARENA -->
-        <div class="${arenaClasses}">
-          <!-- LEFT COLUMN: MISSIONS + TRAINING TRACK -->
+        <!-- Mobile Drawer Toggle Bar -->
+        <div class="mobile-drawer-bar">
+          <button class="btn btn-xs ${this.mobileDrawer === 'left' ? 'btn-primary' : ''}" data-mobile-drawer="left">🎯 任務 & 訓練</button>
+          <button class="btn btn-xs ${this.mobileDrawer === 'right' ? 'btn-primary' : ''}" data-mobile-drawer="right">📜 行動紀錄</button>
+          <button class="btn btn-xs" data-action="cycle-font">Aa ${FONT_SIZE_LABELS[this.settings.fontScale]}</button>
+          ${!comp ? `<button class="btn btn-xs" data-action="open-dominance">👑 統御軌</button>` : ''}
+          <button class="btn btn-xs" data-nav="settings">⚙ 設定</button>
+        </div>
+
+        <!-- 2. MAIN 3-COLUMN ARENA (~70-75% Arena + ~25-30% Desktop Right Fixed Inspector) -->
+        <main class="arena-main ${this.leftCollapsed ? 'left-collapsed' : ''} ${this.rightCollapsed ? 'right-collapsed' : ''}">
+          <!-- LEFT COLUMN: Missions & Training -->
           <aside class="side-panel ${this.leftCollapsed ? 'is-collapsed' : ''} ${this.mobileDrawer === 'left' ? 'mobile-open' : ''}">
             <div class="side-panel-head">
-              ${this.leftCollapsed ? '' : '<h3>任務軌道 &amp; 訓練進度</h3>'}
-              <button class="btn btn-xs" data-action="toggle-left" title="收合／展開左側欄">${this.leftCollapsed ? '▶' : '◀'}</button>
+              ${this.leftCollapsed ? '' : '<h3>🎯 任務與訓練</h3>'}
+              <button class="btn btn-xs" data-action="toggle-left">${this.leftCollapsed ? '»' : '«'}</button>
             </div>
             <div class="side-panel-body">
-              <div style="font-size:0.76rem; color:var(--mist-blue); margin-bottom:8px;">
-                完成任務可阻斷統御主敕令回血（每項未完成 +10 HP），目前可用任務點：<strong style="color:#EFE1BC;">${p.missionPoints}</strong>
-              </div>
               ${s.missions.map((m, idx) => {
-                const can1 = canSpendMissionPoints(s, idx, 1).ok;
-                const maxSpend = Math.min(12 - m.progress, p.missionPoints);
+                const myProg = getMissionProgress(m, human.id);
+                const myDone = isMissionCompletedBy(m, human.id);
+                const pct = Math.min(100, (myProg / 12) * 100);
+                const canAdv = isHumanTurn && canSpendMissionPoints(s, idx, 1).ok;
+                const isSel = this.inspected?.zone === 'mission' && inspectedKey === m.id;
                 return `
-                  <div class="mission-mini-card ${m.completed ? 'is-done' : ''}">
+                  <div class="mission-mini-card ${myDone ? 'is-done' : ''} ${isSel ? 'is-selected' : ''}" data-hover-card="${m.id}" data-hover-zone="mission">
                     <div class="mission-mini-top">
-                      <span class="mission-mini-name" data-inspect-mission="${idx}">${m.completed ? '★ ' : ''}${m.nameZh}</span>
-                      <span style="font-family:var(--font-en-display); font-weight:800; color:var(--bronze);">${m.progress}/12</span>
+                      <span class="mission-mini-name" data-inspect-mission="${idx}">${m.nameZh}</span>
+                      <span class="pill-badge ${myDone ? 'pill-badge--gold' : ''}">${myProg}/12</span>
                     </div>
-                    <div class="mission-bar-wrap"><div class="mission-bar-fill" style="width:${(m.progress / 12) * 100}%;"></div></div>
-                    <div class="mission-mini-foot">
-                      <span>${m.topReward.kindZh}：${m.topReward.textZh}</span>
-                    </div>
-                    ${!m.completed ? `
-                      <div style="display:flex; gap:5px; margin-top:6px;">
-                        <button class="btn btn-xs ${can1 ? 'btn-gold' : ''}" data-mission-add="${idx}" data-pts="1" ${can1 ? '' : 'disabled'}>+1 推進</button>
-                        ${maxSpend > 1 ? `<button class="btn btn-xs btn-gold" data-mission-add="${idx}" data-pts="${maxSpend}">+${maxSpend} 全投</button>` : ''}
-                        <button class="btn btn-xs" data-inspect-mission="${idx}">詳情</button>
+                    <div class="mission-bar-wrap"><div class="mission-bar-fill" style="width:${pct}%"></div></div>
+                    ${comp ? `
+                      <div class="mission-opp-dots">
+                        ${s.players.filter(pl => !pl.isHuman).map(pl => `<span>${pl.nameZh.replace('（AI）', '')}:${getMissionProgress(m, pl.id)}</span>`).join(' · ')}
                       </div>
-                    ` : `<div style="font-size:0.72rem; color:var(--bronze); font-weight:800; margin-top:4px;">✓ 已登頂完成</div>`}
+                    ` : ''}
+                    <div class="mission-mini-foot">
+                      <span>${myDone ? '★ 已登頂' : m.topReward.textZh}</span>
+                      ${!myDone ? `
+                        <button class="btn btn-xs ${canAdv ? 'btn-gold' : ''}" data-spend-mission="${idx}" ${canAdv ? '' : 'disabled'}>+1 推進</button>
+                      ` : ''}
+                    </div>
                   </div>
                 `;
               }).join('')}
 
-              <div style="margin-top:12px; padding-top:10px; border-top:1px solid rgba(213,223,231,0.14);">
-                <div style="display:flex; justify-content:space-between; align-items:center;">
-                  <strong style="font-size:0.86rem; color:var(--silver);">訓練軌進度</strong>
-                  <span style="font-size:0.78rem; color:var(--allomancy-glow);">第 ${p.trainingStep} / 20 格</span>
+              <div style="margin-top:12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                  <strong style="color:var(--bronze-bright); font-family:var(--font-zh-display); font-size:1rem;">✦ 訓練軌（第 ${human.trainingStep}/14 格）</strong>
+                  <span style="font-size:max(13px,0.78rem); color:var(--silver);">燃燒上限 ${burnLim}</span>
                 </div>
                 <div class="training-steps-grid">
-                  ${TRAINING_TRACK.map(node => {
-                    const cls = [
-                      'tr-node',
-                      node.step < p.trainingStep ? 'is-passed' : '',
-                      node.step === p.trainingStep ? 'is-current' : '',
-                      node.reward ? 'is-milestone' : '',
-                    ].filter(Boolean).join(' ');
-                    const shortLbl = node.reward
-                      ? (node.reward.type === 'burn' ? '🔥+' : node.reward.type === 'tier' ? ['','I','II','III'][node.reward.tier] : node.reward.type === 'atium' ? '✦' : '∞✦')
-                      : node.step;
-                    return `<div class="${cls}" title="第 ${node.step} 格：${node.labelZh}">${shortLbl}</div>`;
-                  }).join('')}
+                  ${TRAINING_TRACK.map(node => `
+                    <div class="tr-node ${human.trainingStep > node.step ? 'is-passed' : ''} ${human.trainingStep === node.step ? 'is-current' : ''} ${node.milestone ? 'is-milestone' : ''}"
+                         title="第 ${node.step} 格：${node.labelZh}">
+                      ${node.milestone ? node.milestone.replace('TIER_', 'T').replace('ATIUM', '✦') : node.step}
+                    </div>
+                  `).join('')}
                 </div>
-                <div style="font-size:0.72rem; color:var(--mist-blue); margin-top:6px;">
-                  🔥+ 燃燒上限｜I/II/III 角色能力｜✦ 鉵金｜∞✦ 持續鉵金
+                <div style="margin-top:8px; font-size:max(13px,0.8rem); color:var(--silver); display:flex; gap:6px; flex-wrap:wrap;">
+                  <span class="pill-badge ${human.unlockedTiers[1] ? 'pill-badge--gold' : ''}">I階 ${human.unlockedTiers[1] ? '✓' : '鎖'}</span>
+                  <span class="pill-badge ${human.unlockedTiers[2] ? 'pill-badge--gold' : ''}">II階 ${human.unlockedTiers[2] ? '✓' : '鎖'}</span>
+                  <span class="pill-badge ${human.unlockedTiers[3] ? 'pill-badge--gold' : ''}">III階 ${human.unlockedTiers[3] ? '✓' : '鎖'}</span>
                 </div>
               </div>
             </div>
           </aside>
 
-          <!-- CENTER: 6 MARKET CARDS + IN-PLAY & ALLIES -->
-          <main class="arena-center">
-            <section class="market-panel">
+          <!-- CENTER COLUMN: 6 Market Cards + In-Play & Allies -->
+          <section class="arena-center">
+            <div class="market-panel">
               <div class="market-toolbar">
-                <h3>市場卡牌（6 格）</h3>
+                <h3>🏛 市場（6 張可購牌 · 點擊檢視能力）</h3>
                 <div class="market-deck-stats">
                   <span>市場牌庫：<strong>${s.market.deck.length}</strong></span>
-                  <button class="btn btn-xs" data-action="open-pile" data-pile="eliminated">移除堆：${s.market.eliminated.length}</button>
-                  <button class="btn btn-xs ${p.coins >= 2 ? 'btn-gold' : ''}" data-action="buy-boxing" ${p.coins >= 2 ? '' : 'disabled'} title="花費 2 金幣購買 1 枚永不過期的拳幣">
-                    🪙 買拳幣 (2金)
+                  <button class="btn btn-xs" data-open-pile="eliminated">移除堆 (${s.market.eliminated.length})</button>
+                  <button class="btn btn-xs ${isHumanTurn && human.coins >= 2 ? 'btn-gold' : ''}" data-action="buy-boxing" ${isHumanTurn && human.coins >= 2 ? '' : 'disabled'}>
+                    🪙 買拳幣 (2 金)
                   </button>
-                  ${p.boxings > 0 ? `<button class="btn btn-xs btn-primary" data-action="spend-boxing">消耗拳幣 +1金 (持${p.boxings})</button>` : ''}
                 </div>
               </div>
-
               <div class="market-grid">
                 ${s.market.row.map((card, slotIdx) => {
-                  if (!card) return `<div style="aspect-ratio:5/7; border:1px dashed rgba(255,255,255,0.16); border-radius:10px; display:flex; align-items:center; justify-content:center; color:var(--mist-blue); font-size:0.8rem;">空位</div>`;
-                  const cost = getMarketCardCost(s, card);
-                  const affordable = canBuyMarketCard(s, slotIdx).ok;
-                  const selected = this.inspected?.zone === 'market' && this.inspected.slotIdx === slotIdx;
+                  if (!card) return `<div style="aspect-ratio:5/7; border:1px dashed rgba(213,223,231,0.18); border-radius:10px; display:flex; align-items:center; justify-content:center; color:var(--text-muted);">空位</div>`;
+                  const effCost = getMarketCardCost(s, card);
+                  const canBuy = isHumanTurn && human.coins >= effCost;
+                  const isSel = this.inspected?.zone === 'market' && inspectedKey === card.uid;
                   return `
-                    <button class="card-slot-btn ${affordable ? 'is-affordable' : ''} ${selected ? 'is-selected' : ''}"
+                    <button class="card-slot-btn ${canBuy ? 'is-affordable' : ''} ${isSel ? 'is-selected' : ''}"
                             data-inspect-market="${slotIdx}"
-                            title="${card.nameZh} (${card.nameEn}) — 費用 ${cost} 金幣">
-                      ${affordable ? `<span class="card-slot-badge">可購 ${cost}金</span>` : ''}
+                            data-hover-card="${card.uid}" data-hover-zone="market">
+                      <span class="card-slot-badge">🪙 ${effCost}${effCost > card.cost ? ' (+1稅)' : ''}</span>
                       ${this.renderCardStageHtml(card)}
                     </button>
                   `;
                 }).join('')}
               </div>
-            </section>
+            </div>
 
-            <section class="play-zone-panel">
+            <!-- In-Play & Allies Zone -->
+            <div class="play-zone-panel">
               <div class="zone-row-title">
-                <span>場上長駐盟友（${p.allies.length}）</span>
-                <span>本回合已使用行動／資金（${p.inPlay.length}）｜橫置作金屬（${p.cardsUsedAsMetal.length}）</span>
+                <span>⚡ 本回合已打出（${human.inPlay.length}）｜🛡 你的盟友（${human.allies.length}）</span>
+                <span style="color:var(--bronze-bright);">
+                  本回合金屬上限：${human.tokenBurnsUsedThisTurn}/${burnLim}（剩餘 ${remBurns}）
+                </span>
               </div>
               <div class="inplay-strip">
-                ${p.allies.map(a => {
-                  const ready1 = canActivateAlly(s, a.uid).ok;
-                  const ready2 = canActivateAlly(s, a.uid, { isSecondary: true }).ok;
+                ${human.allies.map((ally, aIdx) => {
+                  const ready = isHumanTurn && (canActivateAlly(s, ally.uid).ok || (ally.secondaryBurning && canActivateAlly(s, ally.uid, { isSecondary: true }).ok));
+                  const isSel = this.inspected?.zone === 'ally' && inspectedKey === ally.uid;
                   return `
-                    <button class="played-chip is-ally ${ready1 || ready2 ? 'is-ready' : ''}" data-inspect-ally="${a.uid}">
-                      ${renderMetalToken(a.metal, { size: 22 })}
-                      <span>${a.nameZh} (防${a.defense})</span>
-                      ${ready1 || ready2 ? '<span style="color:#F5DF9B;">⚡可啟動</span>' : (a.ongoing?.defender ? '<span style="color:var(--silver);">🛡守護</span>' : '')}
+                    <button class="played-chip is-ally ${ready ? 'is-ready' : ''} ${isSel ? 'is-selected' : ''}"
+                            data-inspect-ally="${aIdx}" data-hover-card="${ally.uid}" data-hover-zone="ally">
+                      🛡 ${ally.nameZh}（防 ${ally.defense}）${ally.ongoing?.defender ? '【守護】' : ''}${ready ? ' · 可啟動' : ''}
                     </button>
                   `;
                 }).join('')}
-
-                ${p.inPlay.map(c => {
-                  const hasSec = c.secondary && !c.secondaryActivated;
+                ${human.inPlay.map((c, ipIdx) => {
+                  const hasSec = !!(c.secondary && !c.secondaryActivated);
+                  const isSel = this.inspected?.zone === 'inPlay' && inspectedKey === c.uid;
                   return `
-                    <button class="played-chip ${hasSec ? 'has-secondary' : ''}" data-inspect-inplay="${c.uid}">
-                      ${c.metal && c.metal !== 'neutral' ? renderMetalToken(c.metal, { size: 20 }) : '🪙'}
-                      <span>${c.nameZh}</span>
-                      ${hasSec ? `<span style="color:var(--allomancy-glow);">+${METALS[c.secondary.metal]?.zh || ''}連鎖</span>` : ''}
+                    <button class="played-chip ${hasSec ? 'has-secondary' : ''} ${isSel ? 'is-selected' : ''}"
+                            data-inspect-inplay="${ipIdx}" data-hover-card="${c.uid}" data-hover-zone="inPlay">
+                      ${c.nameZh}${hasSec ? ` · 次級+${c.secondary.count || 1}${METALS[c.secondary.metal]?.zh || ''}` : ''}
                     </button>
                   `;
                 }).join('')}
-
-                ${p.cardsUsedAsMetal.map(c => `
-                  <span class="played-chip" style="opacity:0.75; cursor:default;">
-                    🧪 ${c.nameZh} → 作${METALS[c.usedAsMetalFor]?.zh || ''}
+                ${human.cardsUsedAsMetal.map(c => `
+                  <span class="played-chip" style="opacity:0.78; cursor:default;">
+                    ⟳ ${c.nameZh} → 作【${METALS[c.usedAsMetalFor]?.zh || ''}】
                   </span>
                 `).join('')}
-
-                ${p.allies.length === 0 && p.inPlay.length === 0 && p.cardsUsedAsMetal.length === 0
-                  ? `<span style="font-size:0.8rem; color:var(--mist-blue);">點擊下方手牌即可檢視能力並選擇燃燒方式打出；點擊市場牌即可檢視或購買。</span>`
+                ${human.allies.length === 0 && human.inPlay.length === 0 && human.cardsUsedAsMetal.length === 0
+                  ? `<span style="color:var(--text-muted); font-size:0.9rem;">點擊手牌、市場牌、任務或敵方公開卡牌，右側面板將即時顯示繁中完整能力與合法行動。</span>`
                   : ''}
               </div>
-            </section>
-          </main>
+            </div>
+          </section>
 
-          <!-- RIGHT COLUMN: LIVE CARD INSPECTOR + ACTION LOG -->
-          <aside class="side-panel ${this.rightCollapsed ? 'is-collapsed' : ''} ${this.mobileDrawer === 'right' ? 'mobile-open' : ''}">
+          <!-- RIGHT COLUMN (Desktop ~25-30% Fixed Inspector + Clickable Action Log) -->
+          <aside class="side-panel side-panel--right ${this.rightCollapsed ? 'is-collapsed' : ''} ${this.mobileDrawer === 'right' ? 'mobile-open' : ''}">
             <div class="side-panel-head">
-              <button class="btn btn-xs" data-action="toggle-right" title="收合／展開右側欄">${this.rightCollapsed ? '◀' : '▶'}</button>
-              ${this.rightCollapsed ? '' : '<h3>卡牌詳情 &amp; 行動紀錄</h3>'}
+              <button class="btn btn-xs" data-action="toggle-right">${this.rightCollapsed ? '«' : '»'}</button>
+              ${this.rightCollapsed ? '' : '<h3>🔎 卡牌詳情與紀錄</h3>'}
             </div>
             <div class="side-panel-body">
-              ${this.renderInspectorPanel()}
+              <div class="desktop-only-inspector">
+                ${this.renderDesktopCardInspector()}
+              </div>
 
-              <div style="margin-top:12px; padding-top:10px; border-top:1px solid rgba(213,223,231,0.14);">
-                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
-                  <strong style="font-size:0.84rem; color:var(--silver);">行動紀錄 (${s.log.length})</strong>
-                  <button class="btn btn-xs" data-action="export-log">⬇ 匯出紀錄</button>
+              <div style="margin-top:12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                  <strong style="color:var(--silver); font-size:0.92rem;">📜 行動紀錄（點擊含卡名紀錄可檢視）</strong>
+                  <button class="btn btn-xs" data-action="export-log">⬇ 匯出</button>
                 </div>
                 <div class="log-box">
-                  ${s.log.slice(0, 40).map(e => `
-                    <div class="log-entry cat-${e.category}">
-                      <span style="color:var(--mist-blue); font-size:0.7rem;">[T${e.turn}]</span> ${e.text}
+                  ${s.log.slice(0, 48).map((entry, logIdx) => `
+                    <div class="log-entry cat-${entry.category} ${entry.meta?.cardId ? 'has-card-link' : ''}"
+                         ${entry.meta?.cardId ? `data-inspect-log-card="${entry.meta.cardId}" title="點擊檢視相關卡牌"` : ''}>
+                      <span style="color:var(--text-muted);">[T${entry.turn}]</span> ${entry.text}
                     </div>
                   `).join('')}
                 </div>
               </div>
             </div>
           </aside>
-        </div>
+        </main>
 
-        <!-- PLAYER RESOURCES + 8 ALLOMANTIC METALS BAR -->
+        <!-- 3. PLAYER RESOURCE & 8-METAL ALLOMANCY BAR -->
         <section class="player-bar">
           <div class="player-stats-cluster">
-            <button class="char-mini-btn" data-inspect-char="true" title="點擊查看角色卡與啟動 I/III 階能力">
-              <img src="${ch.art}" alt="${ch.nameZh}"/>
+            <button class="char-mini-btn" data-inspect-char="true" data-hover-card="${ch.id}" data-hover-zone="character" title="檢視角色專屬能力">
+              <img src="${ch.art}" alt="${ch.nameZh}" />
               <div style="text-align:left;">
-                <strong style="font-family:var(--font-zh-display); font-size:0.95rem;">${ch.nameZh}</strong>
-                <div style="font-size:0.7rem; color:var(--bronze);">
-                  I:${p.unlockedTiers[1] ? '✓' : '🔒'} II:${p.unlockedTiers[2] ? '✓' : '🔒'} III:${p.unlockedTiers[3] ? '✓' : '🔒'}
+                <div style="font-family:var(--font-zh-display); font-weight:800; color:var(--bronze-bright); font-size:1rem;">${ch.nameZh}</div>
+                <div style="font-size:max(13px,0.75rem); color:var(--silver);">
+                  ${comp && s.targetHolderIndex === s.humanPlayerIndex ? '🎯 持有目標' : '點擊檢視角色'}
                 </div>
               </div>
             </button>
 
-            <span class="res-pill is-hp" title="玩家生命值（上限 40）">♥ ${p.hp}/${p.maxHp}</span>
-            <span class="res-pill is-coin" title="本回合可用金幣">🪙 ${p.coins}</span>
-            <span class="res-pill is-combat" title="本回合可用傷害池">⚔ ${p.combat}</span>
-            <span class="res-pill is-mission" title="本回合待分配任務點">📜 ${p.missionPoints}</span>
-            <span class="res-pill is-atium" title="鉵金指示物（萬用神金屬，不可強燃）">✦ 鉵金 ${p.atium}</span>
-            <span class="res-pill" title="本回合剩餘一般金屬燃燒次數">🔥 燃燒 ${burnsLeft}/${burnLimit}</span>
+            <div class="res-pill is-hp">❤ <strong>${human.hp}</strong><span style="opacity:0.75;">/${human.maxHp}</span></div>
+            <div class="res-pill is-coin">🪙 <strong>${human.coins}</strong></div>
+            <div class="res-pill is-combat">⚔ <strong>${human.combat}</strong></div>
+            <div class="res-pill is-mission">🎯 <strong>${human.missionPoints}</strong></div>
+            ${human.boxings > 0 ? `
+              <button class="btn btn-sm btn-gold" data-action="spend-boxing" ${isHumanTurn ? '' : 'disabled'}>拳幣 ×${human.boxings} (+1金)</button>
+            ` : ''}
+            <button class="res-pill is-atium" data-action="burn-atium" title="點擊燃燒 1 枚鉵金（萬能金屬）" ${isHumanTurn && human.atium > 0 ? '' : 'disabled'}>
+              ✦ 鉵金 <strong>${human.atium}</strong>
+            </button>
           </div>
 
-          <div class="metals-bar" aria-label="八種鎔金術金屬操作區">
+          <div class="metals-bar" aria-label="八種基礎金屬操作區">
             ${METAL_ORDER.map(mId => {
               const m = METALS[mId];
-              const tok = p.metals[mId];
-              const burning = (p.burnedMetalCounts[mId] || 0) > 0;
-              const cls = ['metal-btn', burning ? 'is-burning' : '', tok.flared ? 'is-flared' : ''].filter(Boolean).join(' ');
-              const stateText = tok.flared ? '已強燃' : (tok.usedThisTurn ? '已燃燒' : (burning ? '牌燃中' : '可用'));
+              const tok = human.metals[mId];
+              const isBurn = tok.burnedThisTurn || tok.flaredThisTurn;
+              const stateText = tok.flaredThisTurn ? '強燃中' : tok.burnedThisTurn ? '燃燒中' : tok.flared ? '待刷新' : '可用';
               return `
-                <button class="${cls}" data-inspect-metal="${mId}" title="${m.zh} (${m.en}) — ${stateText}">
-                  ${renderMetalToken(mId, { size: 32, flared: tok.flared, burned: burning })}
+                <button class="metal-btn ${isBurn ? 'is-burning' : ''} ${tok.flared && !isBurn ? 'is-flared' : ''}"
+                        data-open-metal="${mId}" title="${m.zh} (${m.en}) — ${stateText}">
+                  ${renderMetalToken(mId, { size: 32, flared: tok.flared, active: isBurn })}
                   <span>${m.zh}</span>
-                  <span class="metal-state-dot">${stateText}</span>
+                  <div class="metal-state-dot">${stateText}</div>
                 </button>
               `;
             }).join('')}
           </div>
         </section>
 
-        <!-- BOTTOM: DECK / DISCARD + HAND + PRIMARY CONTROLS -->
-        <footer class="hand-dock">
+        <!-- 4. BOTTOM HAND & TURN CONTROLS -->
+        <section class="hand-dock">
           <div class="deck-piles">
-            <button class="pile-btn" disabled title="官方規則：不可偷看牌庫內容">
-              <span>🃏 牌庫</span><strong>${p.deck.length}</strong>
-            </button>
-            <button class="pile-btn" data-action="open-pile" data-pile="discard" title="點擊檢視棄牌堆">
-              <span>♻ 棄牌堆</span><strong>${p.discard.length}</strong>
-            </button>
+            <button class="pile-btn" data-open-pile="deck"><span>🂠 牌庫</span><strong>${human.deck.length}</strong></button>
+            <button class="pile-btn" data-open-pile="discard"><span>♻ 棄牌堆</span><strong>${human.discard.length}</strong></button>
           </div>
 
           <div class="hand-cards-strip">
-            ${p.hand.length === 0
-              ? `<div style="color:var(--mist-blue); font-size:0.86rem; padding:18px;">手牌已全數打出，可進行購買／任務推進／攻擊，或點擊結束回合。</div>`
-              : p.hand.map(card => {
-                  const isLand = card.type === 'ally';
-                  const playable = card.type === 'funding' || card.type === 'ally' || getPaymentOptionsForMetal(s, card.primary?.metal, card.uid).length > 0;
-                  const selected = this.inspected?.zone === 'hand' && this.inspected.id === card.uid;
+            ${human.hand.length === 0
+              ? `<div style="color:var(--text-muted); padding:16px;">目前手牌已全數使用。</div>`
+              : human.hand.map((card, hIdx) => {
+                  const isSel = this.inspected?.zone === 'hand' && inspectedKey === card.uid;
+                  const canPay = isHumanTurn && (!card.primary?.metal || getPaymentOptionsForMetal(s, card.primary.metal).length > 0);
                   return `
-                    <div class="hand-card-wrap ${isLand ? 'is-landscape-hand' : ''}">
-                      <button class="card-slot-btn ${playable ? 'is-playable' : ''} ${selected ? 'is-selected' : ''}"
-                              data-inspect-hand="${card.uid}">
+                    <div class="hand-card-wrap ${card.type === 'ally' ? 'is-landscape-hand' : ''}">
+                      <button class="card-slot-btn ${canPay ? 'is-playable' : ''} ${isSel ? 'is-selected' : ''}"
+                              data-inspect-hand="${hIdx}"
+                              data-hover-card="${card.uid}" data-hover-zone="hand">
                         ${this.renderCardStageHtml(card)}
                       </button>
                     </div>
                   `;
-                }).join('')}
+                }).join('')
+            }
           </div>
 
           <div class="turn-controls">
-            <button class="btn btn-danger" data-action="attack-lr" ${canAttackLordRuler(s).ok ? '' : 'disabled'}>
-              ⚔ 攻擊統御主 (${p.combat})
+            ${comp && human.hand.some(c => c.offTurn?.sense > 0) && isHumanTurn ? `
+              <button class="btn btn-sm" data-action="open-sense-modal">👁 感官壓制</button>
+            ` : ''}
+            <button class="btn btn-primary" data-action="request-end-turn"
+                    ${!isHumanTurn || pending || isGameOver || this.isReplayingEnemy ? 'disabled' : ''}
+                    style="padding:13px 16px; font-size:1.05rem;">
+              ${this.isReplayingEnemy ? '⏳ 敵方行動中…' : '⏭ 結束回合'}
             </button>
-            <button class="btn btn-primary" data-action="end-turn">
-              ⏭ 結束回合
-            </button>
+            <div style="display:flex; gap:6px;">
+              <button class="btn btn-xs" data-action="cycle-font" style="flex:1;">Aa</button>
+              <button class="btn btn-xs" data-nav="rules" style="flex:1;">規則</button>
+              <button class="btn btn-xs" data-nav="home" style="flex:1;">首頁</button>
+            </div>
           </div>
-        </footer>
+        </section>
+
+        <!-- LAYER 2 MOBILE BOTTOM SHEET INSPECTOR (Direct Horizontal Swipe!) -->
+        ${isMobile && this.inspected && !this.lightboxOpen ? this.renderMobileBottomSheet() : ''}
+
+        <!-- PENDING INTERACTIVE CHOICE MODAL / OVERLAY MODALS / GAME OVER -->
+        ${pending ? this.renderPendingChoiceModal(pending) : ''}
+        ${!pending && this.overlayModal ? this.renderOverlayModal(this.overlayModal) : ''}
+        ${isGameOver ? this.renderGameOverModal() : ''}
       </div>
     `;
   }
 
-  /* ==================== LIVE CARD INSPECTOR PANEL ==================== */
+  renderSoloBossBar(s) {
+    const lr = s.lordRuler;
+    const track = getDominanceTrack(s);
+    const curRow = getCurrentDominanceRow(s);
+    const atkLrCheck = canAttackLordRuler(s);
+    return `
+      <header class="boss-bar">
+        <div class="boss-identity">
+          <div>
+            <div style="font-family:var(--font-zh-display); font-weight:900; color:var(--bronze-bright); font-size:1.2rem;">👑 統御主 THE LORD RULER</div>
+            <div style="font-size:max(13px,0.8rem); color:var(--silver);">第 ${s.turn} 回合｜${track.nameZh}｜剩餘挑戰牌：<strong>${lr.deck.length}</strong></div>
+          </div>
+          <div class="boss-hp-pill">
+            <span class="boss-hp-num">${lr.hp}<small style="font-size:0.62em; color:var(--silver);">/${lr.maxHp}</small></span>
+            <div class="boss-hp-bar"><div class="boss-hp-fill" style="width:${(lr.hp / lr.maxHp) * 100}%"></div></div>
+          </div>
+          <button class="dominance-strip" data-action="open-dominance" title="點擊查看完整統御軌道">
+            <span class="dom-x-badge">X = ${lr.dominanceValue}</span>
+            <div class="dom-meta">
+              <div><strong>第 ${lr.dominanceRowIndex + 1}/7 階</strong> · 檢查統御軌道</div>
+              <div>${curRow.descZh}</div>
+            </div>
+          </button>
+        </div>
 
-  renderInspectorPanel() {
-    const s = this.state;
-    const p = s.player;
-    const ins = this.inspected;
+        <div class="boss-actions">
+          <button class="btn btn-sm ${atkLrCheck.ok ? 'btn-danger' : ''}" data-action="attack-lr" ${atkLrCheck.ok ? '' : 'disabled'}>
+            ⚔ 攻擊統御主 ${s.player.combat > 0 ? `(${s.player.combat})` : ''}
+          </button>
+          <button class="btn btn-xs" data-action="cycle-font">Aa ${FONT_SIZE_LABELS[this.settings.fontScale]}</button>
+          <button class="btn btn-xs" data-action="toggle-bgm">${this.settings.bgmEnabled ? '🔊' : '🔇'}</button>
+          <button class="btn btn-xs" data-nav="settings">⚙</button>
+          <button class="btn btn-xs" data-nav="home">首頁</button>
+        </div>
+      </header>
+    `;
+  }
 
-    if (!ins) {
-      const ch = getCharacterById(p.characterId);
-      const t1 = canActivateCharacterTier(s, 1);
-      const t3 = canActivateCharacterTier(s, 3);
+  renderCompetitiveOpponentsBar(s, isHumanTurn) {
+    const human = getHumanPlayer(s);
+    const opps = s.players.filter(pl => !pl.isHuman);
+    const atkCheck = isHumanTurn ? canAttackCompetitivePlayers(s) : { ok: false };
+    const targetInfo = getCompetitiveAttackTargets(s);
+    const diffZh = { easy: '簡單', normal: '一般', hard: '困難' }[s.aiDifficulty] || '一般';
+
+    return `
+      <header class="opponents-bar">
+        <div class="opponents-bar-top">
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <strong style="font-family:var(--font-zh-display); color:var(--bronze-bright); font-size:1.15rem;">
+              ⚔ 鎔金術對決（1v${s.aiCount} · ${diffZh} AI）
+            </strong>
+            <span class="pill-badge pill-badge--blue">第 ${s.turn} 回合</span>
+            ${s.targetHolderIndex !== null
+              ? `<span class="pill-badge pill-badge--red">🎯 目標持有者：${s.players[s.targetHolderIndex]?.nameZh}</span>`
+              : `<span class="pill-badge">雙人對決（無目標指示物）</span>`}
+          </div>
+          <div class="boss-actions">
+            <button class="btn btn-sm ${atkCheck.ok ? 'btn-danger' : ''}" data-action="attack-comp-players" ${atkCheck.ok ? '' : 'disabled'}>
+              ⚔ ${targetInfo.labelZh || '攻擊對手'} ${human.combat > 0 ? `(${human.combat})` : ''}
+            </button>
+            <button class="btn btn-xs" data-action="cycle-font">Aa ${FONT_SIZE_LABELS[this.settings.fontScale]}</button>
+            <button class="btn btn-xs" data-action="toggle-bgm">${this.settings.bgmEnabled ? '🔊' : '🔇'}</button>
+            <button class="btn btn-xs" data-nav="settings">⚙</button>
+            <button class="btn btn-xs" data-nav="home">首頁</button>
+          </div>
+        </div>
+
+        <div class="opponents-cards-row">
+          ${opps.map(opp => {
+            const ch = getCharacterById(opp.characterId);
+            const isTarget = s.targetHolderIndex === opp.seatIndex;
+            const isTurn = s.activePlayerIndex === opp.seatIndex;
+            const expanded = !!this.expandedOpponents[opp.id] || opps.length === 1;
+            const doneMissions = s.missions.filter(m => isMissionCompletedBy(m, opp.id)).length;
+            return `
+              <div class="opp-panel ${isTarget ? 'is-target-holder' : ''} ${isTurn ? 'is-active-turn' : ''} ${opp.eliminated ? 'is-eliminated' : ''}">
+                <div class="opp-panel-head" data-toggle-opp="${opp.id}">
+                  <div class="opp-panel-id">
+                    <img class="opp-avatar" src="${ch.art}" alt="${ch.nameZh}" />
+                    <div>
+                      <div style="font-weight:800; color:#FFF;">
+                        ${opp.nameZh}
+                        ${isTarget ? '<span class="pill-badge pill-badge--red" style="margin-left:4px;">🎯 目標</span>' : ''}
+                        ${opp.eliminated ? '<span class="pill-badge" style="margin-left:4px;">☠ 淘汰</span>' : ''}
+                      </div>
+                      <div style="font-size:max(13px,0.78rem); color:var(--silver);">
+                        任務 ${doneMissions}/3 · 訓練 T${opp.trainingStep} · 鉵金 ${opp.atium}
+                      </div>
+                    </div>
+                  </div>
+                  <div style="text-align:right;">
+                    <div class="opp-hp-val">❤ ${opp.hp}</div>
+                    <div style="font-size:max(13px,0.74rem); color:var(--mist-blue);">${expanded ? '▲ 收合' : '▼ 詳情'}</div>
+                  </div>
+                </div>
+
+                <div class="opp-meta-row">
+                  <span>🂠 手牌 ${opp.hand.length}（隱藏）</span>
+                  <span>· 牌庫 ${opp.deck.length}</span>
+                  <span>· 棄牌 ${opp.discard.length}</span>
+                  <span>· 盟友 ${opp.allies.length}</span>
+                </div>
+
+                ${expanded ? `
+                  <div class="opp-expanded-body">
+                    <div style="font-size:max(13px,0.8rem); color:var(--bronze-bright);">公開盟友（點擊檢視或攻擊）：</div>
+                    <div class="opp-public-chips">
+                      ${opp.allies.length === 0
+                        ? `<span style="font-size:max(13px,0.78rem); color:var(--text-muted);">無場上盟友</span>`
+                        : opp.allies.map((ally, aIdx) => `
+                            <button class="played-chip is-enemy-ally"
+                                    data-inspect-enemy-ally="${opp.seatIndex}:${aIdx}"
+                                    data-hover-card="${ally.uid}" data-hover-zone="enemyAlly">
+                              🛡 ${ally.nameZh} (防${ally.defense})${ally.ongoing?.defender ? '【守護】' : ''}
+                            </button>
+                          `).join('')
+                      }
+                    </div>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                      <button class="btn btn-xs" data-inspect-opp-char="${opp.seatIndex}">檢視角色卡</button>
+                      ${opp.discard.length > 0 ? `<button class="btn btn-xs" data-open-opp-discard="${opp.seatIndex}">查看公開棄牌 (${opp.discard.length})</button>` : ''}
+                    </div>
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </header>
+    `;
+  }
+
+  /* ==================== LAYER 2: DESKTOP FIXED INSPECTOR & MOBILE BOTTOM SHEET ==================== */
+
+  renderDesktopCardInspector() {
+    if (!this.inspected || !this.inspected.card) {
       return `
         <div class="inspector-box">
-          <div style="font-size:0.82rem; color:var(--bronze); font-weight:800;">快速操作提示</div>
-          <p style="margin:0; font-size:0.82rem; color:var(--silver);">點擊任一<strong>手牌、市場牌、盟友、金屬標誌或爪牙</strong>，即可直接在此閱讀完整能力並執行合法操作。</p>
-          <div class="inspector-actions">
-            <button class="btn btn-sm ${t1.ok ? 'btn-primary' : ''}" data-action="activate-tier" data-tier="1" ${t1.ok ? '' : 'disabled'}>
-              ⚡ 發動 ${ch.nameZh} I 階（${METALS[ch.metal].zh}）
-            </button>
-            ${!t1.ok ? `<div class="reason-hint">${t1.reason}</div>` : ''}
-            <button class="btn btn-sm ${t3.ok ? 'btn-gold' : ''}" data-action="activate-tier" data-tier="3" ${t3.ok ? '' : 'disabled'}>
-              ✦ 發動 ${ch.nameZh} III 階（鉵金）
-            </button>
-            ${!t3.ok ? `<div class="reason-hint">${t3.reason}</div>` : ''}
+          <div style="color:var(--text-muted); font-size:0.94rem; line-height:1.6;">
+            <strong style="color:var(--bronze-bright); display:block; margin-bottom:4px;">🔎 統一卡牌檢視面板</strong>
+            點擊任意市場牌、手牌、場上牌、盟友、任務、角色、爪牙或對手公開卡牌，此處會即時顯示繁中完整能力、關鍵字與合法行動（支援鍵盤 ← / → 切換）。
           </div>
         </div>
       `;
     }
 
-    // Metal Token Inspector
-    if (ins.zone === 'metal') {
-      const mId = ins.id;
-      const m = METALS[mId];
-      const tok = p.metals[mId];
-      const burnCheck = canBurnToken(s, mId);
-      const flareCheck = canFlareToken(s, mId);
-      const refreshCards = tok.flared
-        ? p.hand.filter(c => getCardMetalPairing(c).includes(mId))
-        : [];
+    const ins = this.inspected;
+    const card = ins.card;
+    const total = ins.list?.length || 1;
+    const hasNav = total > 1;
+    const isLandscape = card.type === 'character' || card.type === 'ally' || card.type === 'adversary';
+    const renderOpts = this.getCardRenderOpts(ins);
+    const breakdownHtml = renderStructuredAbilityBlocks(card, { zone: ins.zone, zhPriority: this.settings.zhPriority, state: this.state });
+    const actionsHtml = this.screen === 'battle' ? this.renderInspectorActionButtons(ins) : '';
 
-      return `
-        <div class="inspector-box">
-          <div style="display:flex; align-items:center; gap:12px;">
-            ${renderMetalToken(mId, { size: 54, flared: tok.flared, burned: (p.burnedMetalCounts[mId] || 0) > 0 })}
-            <div>
-              <strong style="font-family:var(--font-zh-display); font-size:1.1rem;">${m.zh} ${m.en}</strong>
-              <div style="font-size:0.78rem; color:var(--bronze);">關鍵字：${m.keyword.zh} (${m.keyword.en})</div>
-              <div style="font-size:0.76rem; color:var(--mist-blue);">${m.descZh}</div>
+    return `
+      <div class="inspector-box">
+        <div class="ins-nav-bar">
+          <div class="ins-nav-group">
+            ${hasNav ? `
+              <button class="btn btn-xs" data-action="ins-prev" aria-label="上一張">‹</button>
+              <span class="ins-counter">${ins.index + 1} / ${total}</span>
+              <button class="btn btn-xs" data-action="ins-next" aria-label="下一張">›</button>
+            ` : `<span class="ins-counter">檢視中</span>`}
+          </div>
+          <div class="ins-nav-group">
+            <button class="btn btn-xs btn-gold" data-action="open-lightbox">🔍 放大卡牌</button>
+            <button class="btn btn-xs" data-action="clear-inspect" aria-label="關閉檢視">✕</button>
+          </div>
+        </div>
+
+        <div class="inspector-preview-row">
+          <div class="inspector-preview-wrap ${isLandscape ? 'inspector-preview-wrap--landscape' : ''}" data-action="open-lightbox" title="點擊放大檢視高解析原圖">
+            ${this.renderCardStageHtml(card, renderOpts)}
+          </div>
+          <div style="flex:1; min-width:0; display:flex; flex-direction:column; gap:8px;">
+            ${actionsHtml ? `<div class="inspector-actions">${actionsHtml}</div>` : `<div style="font-size:max(13px,0.82rem); color:var(--text-muted);">點擊左側縮圖或「放大卡牌」檢視全螢幕高解析卡面。</div>`}
+          </div>
+        </div>
+
+        ${breakdownHtml}
+      </div>
+    `;
+  }
+
+  renderMobileBottomSheet() {
+    const ins = this.inspected;
+    const card = ins?.card;
+    if (!card) return '';
+    const total = ins.list?.length || 1;
+    const hasNav = total > 1;
+    const renderOpts = this.getCardRenderOpts(ins);
+    const breakdownHtml = renderStructuredAbilityBlocks(card, { zone: ins.zone, zhPriority: this.settings.zhPriority, state: this.state });
+    const actionsHtml = this.screen === 'battle' ? this.renderInspectorActionButtons(ins) : '';
+
+    return `
+      <section class="mobile-bottom-sheet ${this.bottomSheetExpanded ? 'is-expanded' : ''}" id="mb-mobile-bottom-sheet" role="region" aria-label="卡牌能力檢視面板">
+        <div class="bs-drag-handle" data-action="toggle-bs-expand"><div class="bs-drag-bar"></div></div>
+        <div class="bs-header">
+          <div class="ins-nav-group">
+            ${hasNav ? `
+              <button class="btn btn-sm" data-action="ins-prev" aria-label="上一張">‹</button>
+              <span class="ins-counter">${ins.index + 1} / ${total}</span>
+              <button class="btn btn-sm" data-action="ins-next" aria-label="下一張">›</button>
+            ` : `<strong style="color:var(--bronze-bright);">${card.nameZh || card.nameEn}</strong>`}
+          </div>
+          <div class="ins-nav-group">
+            <button class="btn btn-sm btn-gold" data-action="open-lightbox">🔍 放大</button>
+            <button class="btn btn-sm" data-action="toggle-bs-expand">${this.bottomSheetExpanded ? '▾ 收合' : '▴ 展開'}</button>
+            <button class="btn btn-sm" data-action="clear-inspect" aria-label="關閉">✕</button>
+          </div>
+        </div>
+        ${hasNav ? `<div class="bs-swipe-hint">← 左右滑動此面板直接切換相鄰卡牌（不誤觸出牌） →</div>` : ''}
+        <div class="bs-body">
+          <div class="bs-thumb-row">
+            <div class="bs-thumb-wrap" data-action="open-lightbox">
+              ${this.renderCardStageHtml(card, renderOpts)}
+            </div>
+            <div style="flex:1; min-width:0;">
+              ${actionsHtml ? `<div class="inspector-actions">${actionsHtml}</div>` : ''}
             </div>
           </div>
-          <div class="inspector-actions">
-            <button class="btn btn-sm ${burnCheck.ok ? 'btn-primary' : ''}" data-metal-op="burn" data-metal="${mId}" ${burnCheck.ok ? '' : 'disabled'}>
-              🔥 一般燃燒（空燒啟動角色／盟友）
-            </button>
-            ${!burnCheck.ok ? `<div class="reason-hint">${burnCheck.reason}</div>` : ''}
-
-            <button class="btn btn-sm ${flareCheck.ok ? 'btn-danger' : ''}" data-metal-op="flare" data-metal="${mId}" ${flareCheck.ok ? '' : 'disabled'}>
-              💥 強燃 Flare（翻面，不耗燃燒上限）
-            </button>
-            ${!flareCheck.ok ? `<div class="reason-hint">${flareCheck.reason}</div>` : ''}
-
-            ${tok.flared ? (
-              refreshCards.length > 0
-                ? refreshCards.map(c => `
-                    <button class="btn btn-sm btn-gold" data-refresh-card="${c.uid}" data-metal="${mId}">
-                      ♻ 棄置【${c.nameZh}】刷新${m.zh}
-                    </button>
-                  `).join('')
-                : `<div class="reason-hint">目前手牌中無【${m.zh}/${METALS[m.pairPartner]?.zh || ''}】配對牌可棄置以刷新。</div>`
-            ) : ''}
-          </div>
+          ${breakdownHtml}
         </div>
-      `;
+      </section>
+    `;
+  }
+
+  renderInspectorActionButtons(ins) {
+    const s = this.state;
+    if (!s || !ins?.card) return '';
+    const comp = isCompetitive(s);
+    const isHumanTurn = !comp || s.activePlayerIndex === s.humanPlayerIndex;
+    const human = getHumanPlayer(s);
+    const card = ins.card;
+
+    if (!isHumanTurn && ins.zone !== 'enemyAlly' && ins.zone !== 'enemyPublic') {
+      return `<div class="reason-hint">目前為對手回合，暫不可執行主動操作。</div>`;
     }
 
-    // Card-based Inspector
-    let card = ins.card;
-    if (ins.zone === 'market') card = s.market.row[ins.slotIdx];
-    else if (ins.zone === 'hand') card = p.hand.find(c => c.uid === ins.id);
-    else if (ins.zone === 'inPlay') card = p.inPlay.find(c => c.uid === ins.id);
-    else if (ins.zone === 'ally') card = p.allies.find(a => a.uid === ins.id);
-    else if (ins.zone === 'mission') card = s.missions[ins.slotIdx];
-    else if (ins.zone === 'adversary') card = s.lordRuler.adversaries.find(a => a.uid === ins.id);
-    else if (ins.zone === 'character') card = getCharacterById(p.characterId);
-
-    if (!card) {
-      this.inspected = null;
-      return this.renderInspectorPanel();
-    }
-
-    let actionBtnsHtml = '';
-
-    if (ins.zone === 'hand') {
-      if (card.type === 'funding') {
-        actionBtnsHtml = `<button class="btn btn-gold" data-play-hand="${card.uid}">🪙 打出資金（+1 金幣）</button>`;
-      } else if (card.type === 'ally') {
-        actionBtnsHtml = `<button class="btn btn-primary" data-play-hand="${card.uid}">🛡 部署盟友至場上</button>`;
-      } else {
-        const payOpts = getPaymentOptionsForMetal(s, card.primary?.metal, card.uid);
-        if (payOpts.length > 0) {
-          actionBtnsHtml += payOpts.map((opt, i) => `
-            <button class="btn btn-sm ${opt.kind === 'flare_token' ? 'btn-danger' : 'btn-primary'}"
-                    data-play-hand="${card.uid}" data-pay-idx="${i}">
-              ⚡ ${opt.labelZh}
-            </button>
-          `).join('');
-        } else {
-          actionBtnsHtml += `<div class="reason-hint">無法啟動主能力：目前沒有可用的【${METALS[card.primary?.metal]?.zh || ''}】燃燒來源。</div>`;
-        }
-
-        // Also offer using this hand card sideways as a metal (empty burn / Savant!)
-        const pair = getCardMetalPairing(card);
-        if (pair.length > 0) {
-          actionBtnsHtml += `<div style="font-size:0.74rem; color:var(--bronze); margin-top:4px;">或將此牌橫置作金屬${card.savant ? '（觸發專家獎勵！）' : ''}：</div>`;
-          actionBtnsHtml += `<div style="display:flex; gap:6px; flex-wrap:wrap;">` + pair.slice(0, 2).map(pm => `
-            <button class="btn btn-xs" data-use-as-metal="${card.uid}" data-target-metal="${pm}">
-              🧪 作【${METALS[pm].zh}】燃燒
-            </button>
-          `).join('') + `</div>`;
-        }
-      }
-    } else if (ins.zone === 'market') {
-      const buyCheck = canBuyMarketCard(s, ins.slotIdx);
-      const t2Check = canBuyMarketCard(s, ins.slotIdx, { useTier2Eliminate: true });
-      actionBtnsHtml += `
-        <button class="btn ${buyCheck.ok ? 'btn-gold' : ''}" data-buy-market="${ins.slotIdx}" ${buyCheck.ok ? '' : 'disabled'}>
+    let html = '';
+    if (ins.zone === 'market') {
+      const slotIdx = ins.card._slotIdx ?? ins.meta?.slotIdx ?? s.market.row.findIndex(c => c && c.uid === card.uid);
+      const buyCheck = canBuyMarketCard(s, slotIdx);
+      html += `
+        <button class="btn btn-sm ${buyCheck.ok ? 'btn-gold' : ''}" data-buy-slot="${slotIdx}" ${buyCheck.ok ? '' : 'disabled'}>
           🪙 購買此牌（${getMarketCardCost(s, card)} 金幣）
         </button>
         ${!buyCheck.ok ? `<div class="reason-hint">${buyCheck.reason}</div>` : ''}
       `;
-      if (p.unlockedTiers[2]) {
-        actionBtnsHtml += `
-          <button class="btn btn-sm ${t2Check.ok ? 'btn-primary' : ''}" data-buy-t2="${ins.slotIdx}" ${t2Check.ok ? '' : 'disabled'}>
-            ✦ II 階：購買＋移除並立即發動上方效果
+      if (human.unlockedTiers[2] && !human.tier2UsedThisTurn && card.type === 'action') {
+        const t2 = canBuyMarketCard(s, slotIdx, { useTier2Eliminate: true });
+        html += `
+          <button class="btn btn-sm ${t2.ok ? 'btn-primary' : ''}" data-buy-slot-t2="${slotIdx}" ${t2.ok ? '' : 'disabled'}>
+            ✦ 發動角色 II 階：購買並直接移除
           </button>
-          ${!t2Check.ok ? `<div class="reason-hint">${t2Check.reason}</div>` : ''}
         `;
+      }
+    } else if (ins.zone === 'hand') {
+      if (!card.primary?.metal) {
+        html += `<button class="btn btn-sm btn-primary" data-play-hand="${card.uid}" data-pay-idx="0">▶ 直接打出【${card.nameZh}】</button>`;
+      } else {
+        const payOpts = getPaymentOptionsForMetal(s, card.primary.metal);
+        if (payOpts.length > 0) {
+          html += payOpts.map((opt, i) => `
+            <button class="btn btn-sm btn-primary" data-play-hand="${card.uid}" data-pay-idx="${i}">▶ ${opt.labelZh}</button>
+          `).join('');
+        } else {
+          html += `<div class="reason-hint">無法打出：目前沒有可用的【${METALS[card.primary.metal]?.zh}】指示物、鉵金或額外燃燒額度。</div>`;
+        }
+      }
+
+      // Card as Metal (sideways) & Refresh Flared Metal
+      const pairing = getCardMetalPairing(card);
+      const remBurns = getRemainingTokenBurns(s);
+      if (pairing.length > 0 && remBurns > 0) {
+        html += `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;">` + pairing.map(m => `
+          <button class="btn btn-xs" data-card-as-metal="${card.uid}" data-metal="${m}">
+            ⟳ 橫置當作【${METALS[m].zh}】${card.savant ? '(+專家)' : ''}
+          </button>
+        `).join('') + `</div>`;
+      }
+      const flared = getFlaredMetals(s);
+      const refreshable = pairing.filter(m => flared.includes(m));
+      if (refreshable.length > 0) {
+        html += `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:4px;">` + refreshable.map(m => `
+          <button class="btn btn-xs" data-refresh-with-card="${card.uid}" data-metal="${m}">
+            ♻ 棄牌刷新【${METALS[m].zh}】
+          </button>
+        `).join('') + `</div>`;
       }
     } else if (ins.zone === 'inPlay') {
       if (card.secondary && !card.secondaryActivated) {
         const payOpts = getPaymentOptionsForMetal(s, card.secondary.metal);
-        const need = card.secondary.count || 1;
-        const paid = card.secondaryMetalsPaid || 0;
-        actionBtnsHtml += `<div style="font-size:0.78rem; color:var(--allomancy-glow); font-weight:700;">次級連鎖進度：${paid}/${need}（需 ${METALS[card.secondary.metal]?.zh}）</div>`;
         if (payOpts.length > 0) {
-          actionBtnsHtml += payOpts.map((opt, i) => `
-            <button class="btn btn-sm btn-primary" data-pay-secondary="${card.uid}" data-pay-idx="${i}">
-              ⚡ ${opt.labelZh}
-            </button>
+          html += payOpts.map((opt, i) => `
+            <button class="btn btn-sm btn-primary" data-pay-secondary="${card.uid}" data-pay-idx="${i}">⚡ 次級連鎖：${opt.labelZh}</button>
           `).join('');
         } else {
-          actionBtnsHtml += `<div class="reason-hint">目前沒有可用的【${METALS[card.secondary.metal]?.zh}】可投入次級連鎖。</div>`;
+          html += `<div class="reason-hint">次級連鎖未滿足：尚無可用的【${METALS[card.secondary.metal]?.zh}】可投入。</div>`;
         }
       } else {
-        actionBtnsHtml = `<div style="font-size:0.8rem; color:var(--mist-blue);">此牌本回合能力已結算完畢。</div>`;
+        html += `<div style="font-size:max(13px,0.84rem); color:var(--text-muted);">此牌本回合能力已結算完畢。</div>`;
       }
     } else if (ins.zone === 'ally') {
       const c1 = canActivateAlly(s, card.uid);
-      actionBtnsHtml += `
-        <button class="btn btn-sm ${c1.ok ? 'btn-primary' : ''}" data-act-ally="${card.uid}" ${c1.ok ? '' : 'disabled'}>
-          ⚡ 啟動盟友主能力
-        </button>
+      html += `
+        <button class="btn btn-sm ${c1.ok ? 'btn-primary' : ''}" data-act-ally="${card.uid}" ${c1.ok ? '' : 'disabled'}>⚡ 啟動盟友主能力</button>
         ${!c1.ok ? `<div class="reason-hint">${c1.reason}</div>` : ''}
       `;
       if (card.secondaryBurning) {
         const c2 = canActivateAlly(s, card.uid, { isSecondary: true });
-        actionBtnsHtml += `
-          <button class="btn btn-sm ${c2.ok ? 'btn-gold' : ''}" data-act-ally-sec="${card.uid}" ${c2.ok ? '' : 'disabled'}>
-            ⚡ 啟動盟友進階能力
-          </button>
+        html += `
+          <button class="btn btn-sm ${c2.ok ? 'btn-gold' : ''}" data-act-ally-sec="${card.uid}" ${c2.ok ? '' : 'disabled'}>✦ 啟動盟友進階能力</button>
           ${!c2.ok ? `<div class="reason-hint">${c2.reason}</div>` : ''}
         `;
       }
-    } else if (ins.zone === 'character') {
-      const t1 = canActivateCharacterTier(s, 1);
-      const t3 = canActivateCharacterTier(s, 3);
-      actionBtnsHtml = `
-        <button class="btn btn-sm ${t1.ok ? 'btn-primary' : ''}" data-action="activate-tier" data-tier="1" ${t1.ok ? '' : 'disabled'}>⚡ 發動 I 階能力</button>
-        ${!t1.ok ? `<div class="reason-hint">${t1.reason}</div>` : ''}
-        <button class="btn btn-sm ${t3.ok ? 'btn-gold' : ''}" data-action="activate-tier" data-tier="3" ${t3.ok ? '' : 'disabled'}>✦ 發動 III 階鉵金能力</button>
-        ${!t3.ok ? `<div class="reason-hint">${t3.reason}</div>` : ''}
+    } else if (ins.zone === 'enemyAlly' && comp) {
+      const ownerSeat = ins.meta?.ownerSeat;
+      const atkAlly = canAttackOpponentAlly(s, ownerSeat, card.uid);
+      html += `
+        <button class="btn btn-sm ${atkAlly.ok ? 'btn-danger' : ''}" data-attack-opp-ally="${ownerSeat}:${card.uid}" ${atkAlly.ok ? '' : 'disabled'}>
+          ⚔ 擊敗此對手盟友（需 ${card.defense} 傷害）
+        </button>
+        ${!atkAlly.ok ? `<div class="reason-hint">${atkAlly.reason}</div>` : ''}
       `;
-    } else if (ins.zone === 'adversary') {
+    } else if (ins.zone === 'character') {
+      if (ins.meta?.isOpponent) {
+        html += `<div style="font-size:max(13px,0.84rem); color:var(--text-muted);">對手角色板（唯讀檢視）</div>`;
+      } else {
+        const t1 = canActivateCharacterTier(s, 1);
+        const t3 = canActivateCharacterTier(s, 3);
+        html += `
+          <button class="btn btn-sm ${t1.ok ? 'btn-primary' : ''}" data-action="activate-tier" data-tier="1" ${t1.ok ? '' : 'disabled'}>⚡ 發動 I 階能力</button>
+          ${!t1.ok ? `<div class="reason-hint">${t1.reason}</div>` : ''}
+          <button class="btn btn-sm ${t3.ok ? 'btn-gold' : ''}" data-action="activate-tier" data-tier="3" ${t3.ok ? '' : 'disabled'}>✦ 發動 III 階鉵金能力</button>
+          ${!t3.ok ? `<div class="reason-hint">${t3.reason}</div>` : ''}
+        `;
+      }
+    } else if (ins.zone === 'mission') {
+      const mIdx = s.missions.findIndex(m => m.id === card.id);
+      const canAdv = mIdx >= 0 ? canSpendMissionPoints(s, mIdx, 1) : { ok: false, reason: '' };
+      html += `
+        <button class="btn btn-sm ${canAdv.ok ? 'btn-gold' : ''}" data-spend-mission="${mIdx}" ${canAdv.ok ? '' : 'disabled'}>
+          🎯 花費 1 任務點推進（目前 ${getMissionProgress(card, human.id)}/12）
+        </button>
+        ${!canAdv.ok ? `<div class="reason-hint">${canAdv.reason}</div>` : ''}
+      `;
+    } else if (ins.zone === 'adversary' && !comp) {
       const atkCheck = canAttackAdversaryShield(s, card.uid);
-      actionBtnsHtml = `
-        <button class="btn btn-danger" data-break-adv="${card.uid}" ${atkCheck.ok ? '' : 'disabled'}>
+      html += `
+        <button class="btn btn-sm ${atkCheck.ok ? 'btn-danger' : ''}" data-break-adv="${card.uid}" ${atkCheck.ok ? '' : 'disabled'}>
           ⚔ 擊破下一面護盾 ${atkCheck.ok ? `(${atkCheck.needed} 傷害)` : ''}
         </button>
         ${!atkCheck.ok ? `<div class="reason-hint">${atkCheck.reason}</div>` : ''}
       `;
     }
-
-    const renderOpts = ins.zone === 'mission'
-      ? { progress: card.progress }
-      : ins.zone === 'adversary'
-        ? { currentDominance: s.lordRuler.dominanceValue }
-        : ins.zone === 'character'
-          ? { unlockedTier: p.unlockedTiers[3] ? 3 : p.unlockedTiers[2] ? 2 : p.unlockedTiers[1] ? 1 : 0 }
-          : {};
-
-    return `
-      <div class="inspector-box">
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-          <strong style="font-family:var(--font-zh-display); color:var(--bronze);">${card.nameZh} <small style="color:var(--silver);">${card.nameEn || ''}</small></strong>
-          <div style="display:flex; gap:5px;">
-            <button class="btn btn-xs" data-action="zoom-inspected">🔍 放大</button>
-            <button class="btn btn-xs" data-action="clear-inspect">✕</button>
-          </div>
-        </div>
-        <div class="inspector-preview-wrap" data-action="zoom-inspected">
-          ${this.renderCardStageHtml(card, renderOpts)}
-        </div>
-        <div class="inspector-actions">${actionBtnsHtml}</div>
-      </div>
-    `;
+    return html;
   }
 
   /* ==================== PENDING CHOICE & OVERLAY MODALS ==================== */
@@ -961,6 +1631,21 @@ export class MistbornUI {
         <div class="modal-options-grid">
           ${ch.options.map(o => `<button class="choice-opt-btn" data-resolve-choice='${JSON.stringify({ cardUid: o.uid })}'>🛡 ${o.labelZh}</button>`).join('')}
           <button class="choice-opt-btn" data-resolve-choice='{}'>承受完整 ${ch.rawAmount} 點傷害</button>
+        </div>
+      `;
+    } else if (ch.type === 'pass_target') {
+      bodyHtml = `
+        <div class="modal-options-grid">
+          ${ch.candidates.map(c => `<button class="choice-opt-btn" data-resolve-choice='${JSON.stringify({ newHolderIndex: c.seatIndex })}'>🎯 移交目標指示物給【${c.nameZh}】</button>`).join('')}
+          <button class="choice-opt-btn" data-resolve-choice='{}'>保留目標指示物（下回合可對全場發動群體攻擊）</button>
+        </div>
+      `;
+    } else if (ch.type === 'kill_opp_ally') {
+      const oppAllies = [];
+      getOpponents(s).forEach(opp => opp.allies.forEach(a => oppAllies.push({ opp, ally: a })));
+      bodyHtml = `
+        <div class="modal-options-grid">
+          ${oppAllies.map(({ opp, ally }) => `<button class="choice-opt-btn" data-resolve-choice='${JSON.stringify({ ownerId: opp.id, allyUid: ally.uid })}'>⚔ 擊敗【${opp.nameZh}】的【${ally.nameZh}】</button>`).join('')}
         </div>
       `;
     } else if (ch.type === 'card_effect_choice') {
@@ -1002,7 +1687,7 @@ export class MistbornUI {
             if (!c) return '';
             if (ch.type === 'seek_market' && c.type !== 'action') return '';
             if ((c.cost || 0) > ch.maxCost) return '';
-            return `<button class="choice-opt-btn" data-resolve-choice='${JSON.stringify({ slotIdx: idx })}'>✦ 【${c.nameZh}】（費用 ${c.cost}）<br><small style="color:var(--mist-blue);">${c.primary?.textZh || ''}</small></button>`;
+            return `<button class="choice-opt-btn" data-resolve-choice='${JSON.stringify({ slotIdx: idx })}'>✦ 【${c.nameZh}】（費用 ${c.cost}）<br><small style="color:var(--text-muted);">${c.primary?.textZh || ''}</small></button>`;
           }).join('')}
           <button class="choice-opt-btn" data-resolve-choice='{}'>略過</button>
         </div>
@@ -1022,7 +1707,7 @@ export class MistbornUI {
           ${fl.map(m => `<button class="choice-opt-btn" data-resolve-choice='${JSON.stringify({ metalId: m })}'>♻ 刷新【${METALS[m].zh}】</button>`).join('')}
         </div>
       `;
-    } else if (ch.type === 'break_shield') {
+    } else if (ch.type === 'break_shield' && s.lordRuler) {
       bodyHtml = `
         <div class="modal-options-grid">
           ${s.lordRuler.adversaries.map(a => `<button class="choice-opt-btn" data-resolve-choice='${JSON.stringify({ advUid: a.uid })}'>⚔ 擊破【${a.nameZh}·${a.subtitleZh}】1 面護盾</button>`).join('')}
@@ -1050,17 +1735,13 @@ export class MistbornUI {
           opts.push(`<button class="choice-opt-btn" data-resolve-choice='${JSON.stringify({ action: 'defeat_ally', allyUid: a.uid })}'>✕ 擊敗盟友【${a.nameZh}】</button>`);
         }
       }
-      if (ch.mode === 'flare_or_damage' || ch.mode === 'ally_or_damage') {
-        opts.push(`<button class="choice-opt-btn" style="border-color:var(--empire-red-bright);" data-resolve-choice='${JSON.stringify({ action: 'damage' })}'>🩸 承受 ${ch.damage} 點傷害</button>`);
-      }
-      if (ch.mode === 'optional_trade') {
-        opts.push(`<button class="choice-opt-btn" data-resolve-choice='${JSON.stringify({ action: 'accept_trade' })}'>✓ ${ch.acceptLabelZh}</button>`);
-        opts.push(`<button class="choice-opt-btn" data-resolve-choice='${JSON.stringify({ action: 'skip' })}'>✕ 拒絕（不承受傷害）</button>`);
-      }
       if (ch.mode === 'discard_hand') {
         for (const c of p.hand) {
-          opts.push(`<button class="choice-opt-btn" data-resolve-choice='${JSON.stringify({ action: 'discard_card', cardUid: c.uid })}'>🗑 棄置【${c.nameZh}】</button>`);
+          opts.push(`<button class="choice-opt-btn" data-resolve-choice='${JSON.stringify({ cardUid: c.uid })}'>棄置手牌【${c.nameZh}】</button>`);
         }
+      }
+      if (ch.damage) {
+        opts.push(`<button class="choice-opt-btn" style="border-color:var(--empire-red-bright);" data-resolve-choice='${JSON.stringify({ takeDamage: true })}'>承受 ${ch.damage} 點傷害</button>`);
       }
       bodyHtml = `<div class="modal-options-grid">${opts.join('')}</div>`;
     }
@@ -1068,58 +1749,102 @@ export class MistbornUI {
     return `
       <div class="modal-backdrop">
         <div class="modal-card">
-          <h3>${ch.titleZh}</h3>
-          <p style="margin:0; font-size:0.88rem; color:var(--silver);">${ch.descZh || ''}</p>
+          <h3>${ch.titleZh || '請做出選擇'}</h3>
+          <p style="margin:0; color:var(--silver);">${ch.descZh || ''}</p>
           ${bodyHtml}
         </div>
       </div>
     `;
   }
 
-  renderGameOverModal() {
+  renderOverlayModal(modal) {
     const s = this.state;
-    const isWin = s.status === 'victory';
-    return `
-      <div class="modal-backdrop">
-        <div class="modal-card" style="text-align:center; border-color:${isWin ? 'var(--bronze)' : 'var(--empire-red-bright)'};">
-          <div style="font-family:var(--font-en-display); font-size:0.85rem; letter-spacing:4px; color:${isWin ? 'var(--bronze)' : '#FF7B88'};">
-            ${isWin ? 'VICTORY · THE FINAL EMPIRE FALLS' : 'DEFEAT · THE LORD RULER ENDURES'}
-          </div>
-          <h3 style="font-size:2rem; margin:8px 0 12px; color:#FFFFFF;">${isWin ? '★ 起義勝利！' : '✕ 挑戰失敗'}</h3>
-          <p style="font-size:0.96rem; color:var(--silver); margin:0 0 18px;">${s.endReason}</p>
-          <div class="stats-kpi-row" style="margin-bottom:18px;">
-            <div class="kpi-box"><div class="kpi-val">${s.turn}</div><div class="kpi-lbl">總回合數</div></div>
-            <div class="kpi-box"><div class="kpi-val">${s.player.hp}</div><div class="kpi-lbl">玩家剩餘生命</div></div>
-            <div class="kpi-box"><div class="kpi-val">${s.lordRuler.hp}</div><div class="kpi-lbl">統御主剩餘生命</div></div>
-            <div class="kpi-box"><div class="kpi-val">${s.missions.filter(m => m.completed).length}/3</div><div class="kpi-lbl">完成任務</div></div>
-          </div>
-          <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
-            <button class="btn btn-primary" data-action="start-solo-game">⚔ 再戰一局</button>
-            <button class="btn" data-action="export-log">⬇ 匯出對戰紀錄</button>
-            <button class="btn" data-nav="home">返回首頁</button>
+    const human = s ? getHumanPlayer(s) : null;
+
+    if (modal.type === 'confirm_end_turn') {
+      return `
+        <div class="modal-backdrop" data-action="close-modal">
+          <div class="modal-card" style="max-width:560px;" onclick="event.stopPropagation()">
+            <h3>⚠ 確認結束回合？</h3>
+            <p style="margin:0 0 12px; color:var(--silver);">系統偵測到你本回合尚有以下未使用資源或可執行行動：</p>
+            <ul style="margin:0 0 18px; padding-left:20px; color:var(--bronze-bright); line-height:1.7;">
+              ${(modal.warnings || []).map(w => `<li>${w}</li>`).join('')}
+            </ul>
+            <div style="display:flex; justify-content:flex-end; gap:10px; flex-wrap:wrap;">
+              <button class="btn" data-action="close-modal">返回繼續操作</button>
+              <button class="btn btn-primary" data-action="confirm-end-turn-now">⏭ 仍要結束回合</button>
+            </div>
           </div>
         </div>
-      </div>
-    `;
-  }
+      `;
+    }
 
-  renderOverlayModal() {
-    const m = this.overlayModal;
-    if (m.type === 'dominance' && this.state) {
-      const track = getDominanceTrack(this.state);
-      const curIdx = this.state.lordRuler.dominanceRowIndex;
+    if (modal.type === 'sense_prompt' && s && human) {
+      const senseCards = human.hand.filter(c => c.offTurn?.sense > 0);
+      const opps = getOpponents(s);
       return `
-        <div class="modal-backdrop" data-close-modal="true">
-          <div class="modal-card">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-              <h3>官方統御軌道：${track.nameZh}</h3>
-              <button class="btn btn-xs" data-action="close-modal">✕ 關閉</button>
+        <div class="modal-backdrop" data-action="close-modal">
+          <div class="modal-card" style="max-width:600px;" onclick="event.stopPropagation()">
+            <h3>👁 發動感官壓制（SENSE）</h3>
+            <p style="margin:0 0 12px; color:var(--silver);">棄置一張含 SENSE 的錫金屬牌，阻擋指定對手下一次任務推進。</p>
+            <div class="modal-options-grid">
+              ${senseCards.flatMap(c => opps.map(opp => `
+                <button class="choice-opt-btn" data-cast-sense="${c.uid}:${opp.seatIndex}">
+                  👁 棄置【${c.nameZh}】（SENSE ${c.offTurn.sense}）壓制【${opp.nameZh}】
+                </button>
+              `)).join('')}
             </div>
-            <div style="display:grid; gap:6px;">
-              ${track.rows.map((r, i) => `
-                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:7px 11px; border-radius:8px; background:${i === curIdx ? 'rgba(140,57,69,0.42)' : (i < curIdx ? 'rgba(255,255,255,0.04)' : 'rgba(12,17,23,0.88)')}; border:1px solid ${i === curIdx ? 'var(--empire-red-bright)' : 'rgba(213,223,231,0.12)'}; opacity:${i < curIdx ? '0.55' : '1'};">
-                  <span style="font-size:0.84rem;"><strong>#${i + 1}</strong> ${r.textZh}</span>
-                  <span style="font-family:var(--font-en-display); font-weight:900; color:var(--bronze); white-space:nowrap;">X=${r.dom}</span>
+            <div style="margin-top:14px; text-align:right;"><button class="btn" data-action="close-modal">取消</button></div>
+          </div>
+        </div>
+      `;
+    }
+
+    if (modal.type === 'metal_action' && s) {
+      const mId = modal.metalId;
+      const m = METALS[mId];
+      const tok = human.metals[mId];
+      const bCheck = canBurnToken(s, mId);
+      const fCheck = canFlareToken(s, mId);
+      return `
+        <div class="modal-backdrop" data-action="close-modal">
+          <div class="modal-card" style="max-width:520px;" onclick="event.stopPropagation()">
+            <div style="display:flex; align-items:center; gap:14px; margin-bottom:12px;">
+              ${renderMetalToken(mId, { size: 58, flared: tok.flared, active: tok.burnedThisTurn || tok.flaredThisTurn })}
+              <div>
+                <h3 style="margin:0;">${m.zh}（${m.en}）</h3>
+                <div style="color:var(--silver); font-size:0.9rem;">${m.role}｜狀態：${tok.flaredThisTurn ? '強燃中' : tok.burnedThisTurn ? '燃燒中' : tok.flared ? '已強燃待刷新' : '可用'}</div>
+              </div>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:10px;">
+              <button class="btn ${bCheck.ok ? 'btn-primary' : ''}" data-exec-burn="${mId}" ${bCheck.ok ? '' : 'disabled'}>🔥 燃燒【${m.zh}】（計入本回合燃燒上限）</button>
+              ${!bCheck.ok ? `<div class="reason-hint">${bCheck.reason}</div>` : ''}
+              <button class="btn ${fCheck.ok ? 'btn-gold' : ''}" data-exec-flare="${mId}" ${fCheck.ok ? '' : 'disabled'}>💥 強燃【${m.zh}】（不計上限，須先刷新才能再用）</button>
+              ${!fCheck.ok ? `<div class="reason-hint">${fCheck.reason}</div>` : ''}
+              <button class="btn" data-action="close-modal">取消</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    if (modal.type === 'dominance' && s?.lordRuler) {
+      const track = getDominanceTrack(s);
+      return `
+        <div class="modal-backdrop" data-action="close-modal">
+          <div class="modal-card" onclick="event.stopPropagation()">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+              <h3>👑 ${track.nameZh}（${track.nameEn}）</h3>
+              <button class="btn btn-sm" data-action="close-modal">✕ 關閉</button>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:7px;">
+              ${track.rows.map((row, idx) => `
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 13px; border-radius:9px;
+                            background:${idx === s.lordRuler.dominanceRowIndex ? 'rgba(140,57,69,0.38)' : 'rgba(12,17,23,0.85)'};
+                            border:1.5px solid ${idx === s.lordRuler.dominanceRowIndex ? 'var(--bronze-bright)' : 'rgba(213,223,231,0.16)'};">
+                  <strong>第 ${idx + 1} 階｜X = ${row.x}</strong>
+                  <span style="color:var(--silver);">${row.descZh}</span>
+                  ${idx === s.lordRuler.dominanceRowIndex ? '<span class="pill-badge pill-badge--gold">目前位置</span>' : ''}
                 </div>
               `).join('')}
             </div>
@@ -1128,49 +1853,64 @@ export class MistbornUI {
       `;
     }
 
-    if (m.type === 'pile' && this.state) {
-      const cards = m.pile === 'discard' ? this.state.player.discard : this.state.market.eliminated;
-      const canBuyElim = m.pile === 'eliminated' && this.state.market.canBuyEliminatedThisTurn;
-      return `
-        <div class="modal-backdrop" data-close-modal="true">
-          <div class="modal-card" style="max-width:960px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-              <h3>${m.pile === 'discard' ? `玩家棄牌堆（${cards.length} 張）` : `共用移除堆（${cards.length} 張）`}</h3>
-              <button class="btn btn-xs" data-action="close-modal">✕ 關閉</button>
-            </div>
-            ${cards.length === 0
-              ? `<p style="color:var(--mist-blue);">目前為空。</p>`
-              : `<div class="comp-grid" style="grid-template-columns:repeat(auto-fill, minmax(180px, 1fr));">
-                  ${cards.map(c => `
-                    <div class="comp-item">
-                      ${this.renderCardStageHtml(c)}
-                      ${canBuyElim ? `<button class="btn btn-xs btn-gold" data-buy-elim="${c.uid}">🪙 購回 (${getMarketCardCost(this.state, c)}金)</button>` : ''}
-                    </div>
-                  `).join('')}
-                </div>`}
-          </div>
-        </div>
-      `;
-    }
-
-    if (m.type === 'zoom') {
-      const card = m.list[m.index];
-      if (!card) return '';
-      const isLand = ['character', 'ally', 'adversary'].includes(card.type);
-      return `
-        <div class="modal-backdrop" data-close-modal="true">
-          <div class="modal-card" style="max-width:${isLand ? '780px' : '560px'}; text-align:center;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:8px;">
-              <strong style="font-family:var(--font-zh-display); color:var(--bronze);">${card.nameZh} ${card.nameEn || ''} (${m.index + 1}/${m.list.length})</strong>
-              <div style="display:flex; gap:6px;">
-                ${m.list.length > 1 ? `<button class="btn btn-xs" data-action="zoom-prev">◀ 上一張</button><button class="btn btn-xs" data-action="zoom-next">下一張 ▶</button>` : ''}
-                <button class="btn btn-xs" data-action="close-modal">✕ 關閉</button>
+    if (modal.type === 'pile' && s) {
+      let title = '';
+      let cards = [];
+      let zone = 'discard';
+      if (modal.pile === 'deck') {
+        title = `🂠 你的抽牌堆（剩餘 ${human.deck.length} 張 · 依牌序隱藏，僅顯示張數統計）`;
+        // Group counts without revealing exact draw order!
+        const counts = new Map();
+        for (const c of human.deck) {
+          const k = c.nameZh;
+          counts.set(k, (counts.get(k) || 0) + 1);
+        }
+        return `
+          <div class="modal-backdrop" data-action="close-modal">
+            <div class="modal-card" onclick="event.stopPropagation()">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                <h3>${title}</h3>
+                <button class="btn btn-sm" data-action="close-modal">✕</button>
+              </div>
+              <div class="modal-options-grid">
+                ${[...counts.entries()].map(([name, cnt]) => `<div class="choice-opt-btn" style="cursor:default;">${name} × ${cnt}</div>`).join('') || '<p>牌庫已空。</p>'}
               </div>
             </div>
-            <div style="max-width:${isLand ? '700px' : '440px'}; margin:0 auto;">
-              ${this.renderCardStageHtml(card)}
+          </div>
+        `;
+      } else if (modal.pile === 'discard') {
+        title = `♻ 你的棄牌堆（${human.discard.length} 張 · 點擊檢視能力）`;
+        cards = human.discard;
+        zone = 'discard';
+      } else if (modal.pile === 'eliminated') {
+        title = `🔥 移除堆（${s.market.eliminated.length} 張）${s.market.canBuyEliminatedThisTurn ? ' — 本回合可購買！' : ''}`;
+        cards = s.market.eliminated;
+        zone = 'discard';
+      } else if (modal.pile === 'opp_discard') {
+        const opp = s.players[modal.seatIndex];
+        title = `♻ 【${opp?.nameZh}】公開棄牌堆（${opp?.discard.length || 0} 張）`;
+        cards = opp?.discard || [];
+        zone = 'enemyPublic';
+      }
+
+      return `
+        <div class="modal-backdrop" data-action="close-modal">
+          <div class="modal-card" style="max-width:920px;" onclick="event.stopPropagation()">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+              <h3>${title}</h3>
+              <button class="btn btn-sm" data-action="close-modal">✕ 關閉</button>
             </div>
-            ${card.ruleSource ? `<div style="margin-top:10px; font-size:0.78rem; color:var(--mist-blue);">規則依據：${card.ruleSource}</div>` : ''}
+            <div class="comp-grid" style="grid-template-columns:repeat(auto-fill, minmax(170px, 1fr));">
+              ${cards.length === 0 ? `<div style="color:var(--text-muted);">目前無卡牌。</div>` : cards.map((c, i) => `
+                <div class="comp-item" data-inspect-pile-card="${modal.pile}:${modal.seatIndex ?? 0}:${i}">
+                  ${this.renderCardStageHtml(c)}
+                  <strong style="font-size:0.9rem;">${c.nameZh}</strong>
+                  ${modal.pile === 'eliminated' && s.market.canBuyEliminatedThisTurn ? `
+                    <button class="btn btn-xs btn-gold" data-buy-elim="${c.uid}">🪙 購買 (${getMarketCardCost(s, c)})</button>
+                  ` : ''}
+                </div>
+              `).join('')}
+            </div>
           </div>
         </div>
       `;
@@ -1178,160 +1918,166 @@ export class MistbornUI {
     return '';
   }
 
-  /* ==================== 4. CARD COMPENDIUM (卡牌圖鑑) ==================== */
-
-  getCompendiumItems() {
-    const starters = [
-      ...CHARACTERS.flatMap(ch => ch.starterTrainings.map(tr => ({
-        ...tr, type: 'training', ownerZh: ch.nameZh, ownerEn: ch.nameEn,
-        primary: { metal: tr.metal, icons: tr.icons, textZh: tr.textZh },
-        verificationStatus: 'verified_rulebook', ruleSource: 'Rulebook V1 p.5, p.7',
-      }))),
-      FUNDING_CARD_DEF,
-    ];
-    let all = [];
-    if (this.compCat === 'all' || this.compCat === 'characters') all.push(...CHARACTERS);
-    if (this.compCat === 'all' || this.compCat === 'actions') all.push(...MARKET_CARDS.filter(c => c.type === 'action' && c.metal !== 'atium'));
-    if (this.compCat === 'all' || this.compCat === 'allies') all.push(...MARKET_CARDS.filter(c => c.type === 'ally'));
-    if (this.compCat === 'all' || this.compCat === 'atium') all.push(...MARKET_CARDS.filter(c => c.metal === 'atium'));
-    if (this.compCat === 'all' || this.compCat === 'starters') all.push(...starters);
-    if (this.compCat === 'all' || this.compCat === 'missions') all.push(...MISSIONS);
-    if (this.compCat === 'all' || this.compCat === 'lord_ruler') all.push(...LORD_RULER_CARDS.slice(0, 16)); // 12 adversaries + 4 representative edicts
-
-    if (this.compMetal !== 'all') {
-      all = all.filter(c => c.metal === this.compMetal);
-    }
-    if (this.compQuery.trim()) {
-      const q = this.compQuery.trim().toLowerCase();
-      all = all.filter(c =>
-        (c.nameZh || '').toLowerCase().includes(q) ||
-        (c.nameEn || '').toLowerCase().includes(q) ||
-        (c.primary?.textZh || '').toLowerCase().includes(q) ||
-        (c.effectZh || '').toLowerCase().includes(q)
-      );
-    }
-    return all;
-  }
-
-  renderCompendiumScreen() {
-    const items = this.getCompendiumItems();
-    const cats = [
-      ['all', '全部'],
-      ['characters', '角色卡 (4)'],
-      ['actions', '市場行動卡'],
-      ['allies', '市場盟友卡'],
-      ['atium', '鉵金卡'],
-      ['starters', '起始牌'],
-      ['missions', '任務卡 (8)'],
-      ['lord_ruler', '統御主牌'],
-      ['metals', '金屬標誌 (9)'],
-    ];
-
+  renderGameOverModal() {
+    const s = this.state;
+    const isWin = s.status === 'victory';
+    const comp = isCompetitive(s);
     return `
-      <div class="sub-screen">
-        <div class="sub-topbar">
-          <div>
-            <h2>卡牌圖鑑（與規則引擎共用資料庫）</h2>
-            <div style="font-size:0.82rem; color:var(--mist-blue);">65 種市場牌（82 張）・4 角色・8 任務・36 統御主牌・9 種金屬向量標誌</div>
+      <div class="modal-backdrop">
+        <div class="modal-card" style="text-align:center; border-color:${isWin ? 'var(--bronze-bright)' : 'var(--empire-red-bright)'};">
+          <div style="font-family:var(--font-en-display); font-size:2.2rem; font-weight:900; color:${isWin ? 'var(--bronze-bright)' : '#FF8E9B'}; letter-spacing:4px;">
+            ${isWin ? 'VICTORY' : 'DEFEAT'}
           </div>
-          <button class="btn" data-nav="home">← 返回首頁</button>
-        </div>
-
-        <div class="sub-container">
-          <div class="comp-filters">
-            ${cats.map(([id, lbl]) => `<button class="btn btn-sm ${this.compCat === id ? 'btn-primary' : ''}" data-comp-cat="${id}">${lbl}</button>`).join('')}
+          <h3 style="font-size:1.7rem; margin:6px 0 12px;">${isWin ? '★ 迷霧的勝利！' : '✕ 敗北於路瑟戴爾'}</h3>
+          <p style="color:var(--silver); font-size:1.05rem; margin:0 0 18px;">${s.endReason}</p>
+          <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap; margin-bottom:20px;">
+            <span class="pill-badge pill-badge--gold">總回合：T${s.turn}</span>
+            <span class="pill-badge">你的生命：${getHumanPlayer(s).hp}</span>
+            ${comp ? `<span class="pill-badge pill-badge--blue">模式：${MODE_LABELS[s.mode]}</span>` : `<span class="pill-badge pill-badge--red">統御主：${s.lordRuler.hp} HP</span>`}
           </div>
-
-          ${this.compCat === 'metals' ? `
-            <div class="comp-grid">
-              ${[...METAL_ORDER, 'atium'].map(mId => {
-                const m = METALS[mId];
-                return `
-                  <div class="comp-item" style="align-items:center; text-align:center;">
-                    <div style="display:flex; gap:12px;">
-                      ${renderMetalToken(mId, { size: 68, flared: false })}
-                      ${mId !== 'atium' ? renderMetalToken(mId, { size: 68, flared: true }) : ''}
-                    </div>
-                    <strong style="font-family:var(--font-zh-display); font-size:1.1rem;">${m.zh} (${m.en})</strong>
-                    <span class="badge-tag badge-community">${m.keyword.zh} · ${m.keyword.en}</span>
-                    <p style="margin:0; font-size:0.82rem; color:var(--mist-blue);">${m.descZh}</p>
-                  </div>
-                `;
-              }).join('')}
-            </div>
-          ` : `
-            <div class="comp-filters">
-              <input class="comp-search" id="comp-search-input" type="search" placeholder="搜尋中文／英文卡名或效果..." value="${this.compQuery}"/>
-              <button class="btn btn-xs ${this.compMetal === 'all' ? 'btn-gold' : ''}" data-comp-metal="all">全部金屬</button>
-              ${[...METAL_ORDER, 'atium', 'neutral'].map(m => `
-                <button class="btn btn-xs ${this.compMetal === m ? 'btn-gold' : ''}" data-comp-metal="${m}">${METALS[m].zh}</button>
-              `).join('')}
-              <span style="margin-left:auto; font-size:0.8rem; color:var(--mist-blue);">共 ${items.length} 張</span>
-            </div>
-
-            <div class="comp-grid">
-              ${items.map((card, idx) => `
-                <div class="comp-item">
-                  <div style="cursor:zoom-in;" data-zoom-comp="${idx}">
-                    ${this.renderCardStageHtml(card)}
-                  </div>
-                  <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-                    <strong style="font-size:0.9rem;">${card.nameZh}</strong>
-                    <span class="badge-tag ${card.verificationStatus === 'verified_rulebook' || card.verificationStatus === 'verified_faq' ? 'badge-verified' : 'badge-community'}">
-                      ${card.verificationStatus === 'verified_rulebook' ? '官方規則核對' : card.verificationStatus === 'verified_faq' ? 'FAQ 核對' : '社群重建'}
-                    </span>
-                  </div>
-                </div>
-              `).join('')}
-            </div>
-          `}
+          <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
+            <button class="btn" data-action="export-log">⬇ 匯出對戰紀錄</button>
+            <button class="btn btn-primary" data-nav="${comp ? 'setup_duel' : 'setup_solo'}">⚔ 再開一局</button>
+            <button class="btn" data-nav="home">返回首頁</button>
+          </div>
         </div>
       </div>
     `;
   }
 
-  /* ==================== 5. RULES / HISTORY / SETTINGS SCREENS ==================== */
+  /* ==================== 4. CARD COMPENDIUM (UNIFIED 3-LAYER INSPECTOR!) ==================== */
+
+  getFilteredCompendiumCards() {
+    const all = [
+      ...CHARACTERS.map(c => ({ ...c, _cat: 'character' })),
+      ...MARKET_CARDS.map(c => ({ ...c, _cat: 'market' })),
+      { ...FUNDING_CARD_DEF, _cat: 'starter' },
+      ...MISSIONS.map(c => ({ ...c, _cat: 'mission' })),
+      ...LORD_RULER_CARDS.map(c => ({ ...c, _cat: 'lord_ruler' })),
+    ];
+    const q = this.compQuery.trim().toLowerCase();
+    return all.filter(c => {
+      if (this.compCat !== 'all' && c._cat !== this.compCat) return false;
+      if (this.compMetal !== 'all' && c.metal !== this.compMetal) return false;
+      if (q) {
+        const hay = `${c.nameZh || ''} ${c.nameEn || ''} ${c.primary?.textZh || ''} ${c.secondary?.textZh || ''} ${c.effectTextZh || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  renderCompendiumScreen() {
+    const list = this.getFilteredCompendiumCards();
+    const isMobile = this.isMobileViewport();
+    const selKey = this.inspected?.card ? this.getCardKey(this.inspected.card) : null;
+
+    return `
+      <div class="sub-screen">
+        <header class="sub-header">
+          <div>
+            <h2>📚 完整卡牌圖鑑（共用規則引擎資料庫）</h2>
+            <div style="color:var(--text-muted); font-size:0.9rem;">共篩選出 ${list.length} 張卡牌 · 點擊任一卡牌即開右側／底部能力面板與放大預覽</div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-sm" data-action="cycle-font">Aa ${FONT_SIZE_LABELS[this.settings.fontScale]}</button>
+            <button class="btn" data-nav="home">← 返回首頁</button>
+          </div>
+        </header>
+
+        <div class="comp-filters">
+          <input class="comp-search" type="search" id="comp-search-input" placeholder="搜尋卡名或能力關鍵字…" value="${this.compQuery.replace(/"/g, '&quot;')}" />
+          ${[
+            ['all', '全部'],
+            ['character', '角色 (4)'],
+            ['market', '市場牌'],
+            ['starter', '起始資金'],
+            ['mission', '任務 (8)'],
+            ['lord_ruler', '統御主牌'],
+          ].map(([k, lbl]) => `<button class="btn btn-sm ${this.compCat === k ? 'btn-primary' : ''}" data-comp-cat="${k}">${lbl}</button>`).join('')}
+        </div>
+
+        <div class="comp-filters">
+          <button class="btn btn-xs ${this.compMetal === 'all' ? 'btn-gold' : ''}" data-comp-metal="all">全部金屬</button>
+          ${[...METAL_ORDER, 'atium'].map(m => `
+            <button class="btn btn-xs ${this.compMetal === m ? 'btn-gold' : ''}" data-comp-metal="${m}">${METALS[m].zh}</button>
+          `).join('')}
+        </div>
+
+        <div class="comp-layout ${this.inspected && !isMobile ? '' : 'no-inspector'}">
+          <div class="comp-grid">
+            ${list.map((c, idx) => {
+              const key = this.getCardKey(c);
+              return `
+                <div class="comp-item ${selKey === key ? 'is-selected' : ''}"
+                     data-inspect-comp="${idx}" data-hover-card="${key}" data-hover-zone="compendium">
+                  ${this.renderCardStageHtml(c)}
+                  <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                    <strong style="font-family:var(--font-zh-display); color:var(--bronze-bright);">${c.nameZh}</strong>
+                    <span class="pill-badge">${c.cost !== undefined ? `🪙 ${c.cost}` : c.cardNo || ''}</span>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          ${!isMobile && this.inspected ? `
+            <aside class="side-panel side-panel--right">
+              ${this.renderDesktopCardInspector()}
+            </aside>
+          ` : ''}
+        </div>
+
+        ${isMobile && this.inspected && !this.lightboxOpen ? this.renderMobileBottomSheet() : ''}
+      </div>
+    `;
+  }
+
+  /* ==================== 5. RULES, HISTORY & 5-CATEGORY SETTINGS ==================== */
 
   renderRulesScreen() {
     return `
       <div class="sub-screen">
-        <div class="sub-topbar">
-          <h2>官方單人挑戰規則指南（依 Brotherwise Rulebook V1 &amp; FAQ）</h2>
+        <header class="sub-header">
+          <h2>📜 官方規則總覽（單人模式 & V2 競爭模式）</h2>
           <div style="display:flex; gap:8px;">
-            ${this.state ? `<button class="btn btn-primary" data-nav="battle">返回戰場</button>` : ''}
+            <button class="btn btn-sm" data-action="cycle-font">Aa ${FONT_SIZE_LABELS[this.settings.fontScale]}</button>
             <button class="btn" data-nav="home">← 返回首頁</button>
           </div>
-        </div>
-        <div class="sub-container" style="max-width:980px; display:grid; gap:16px;">
-          <section class="setup-diff-panel">
-            <h3 style="margin:0; color:var(--bronze);">一、單人模式勝負條件（Rulebook p.20）</h3>
-            <ul style="margin:0; padding-left:20px; color:var(--silver); line-height:1.8;">
-              <li><strong>勝利方式 1</strong>：將統御主生命值（起始 48）降至 <strong>0</strong>。</li>
-              <li><strong>勝利方式 2</strong>：於市場牌【最終對決 Confrontation】累計投入 <strong>4 枚鉵金</strong>，立即獲勝。</li>
-              <li><strong>失敗方式 1</strong>：玩家生命值（起始 36，上限 40）歸零。</li>
-              <li><strong>失敗方式 2</strong>：統御主 36 張挑戰牌庫抽盡時仍需抽牌（時間耗盡）。</li>
-              <li><strong>重要規則</strong>：單人模式完成 3 條任務<strong>不會直接勝利</strong>，但每完成 1 條任務都會阻止統御主敕令回血 +10，並提供強力永久／一次性獎勵！</li>
+        </header>
+
+        <div class="settings-grid">
+          <div class="settings-card">
+            <h3>⚔ 鎔金術對決（競爭模式 2～4 人）</h3>
+            <ul style="margin:0; padding-left:20px; line-height:1.75; color:var(--silver);">
+              <li><strong>三種官方勝利路線（任一達成即勝）：</strong>
+                (1) 率先將全部 3 條任務軌道推至 12 格登頂；
+                (2) 擊敗所有其他對手成為最後存活者；
+                (3) 於《最終對決 Confrontation》累積燃燒 4 枚鉵金。</li>
+              <li><strong>起始平衡補償：</strong>1～4 號位起始生命依序為 36 / 38 / 40 / 40（4 號位額外 +1 枚拳幣）。</li>
+              <li><strong>3～4 人目標指示物 Target：</strong>開局由最後順位玩家持有。非持有者對玩家造成傷害時，只能攻擊目標持有者；目標持有者承受至少 1 點生命傷害後可將目標移交給其他存活玩家。<strong>目標持有者發動攻擊時，對所有其他存活對手同時造成全額傷害！</strong>當場上僅剩 2 名存活玩家時移除目標指示物。</li>
+              <li><strong>盟友攻防與回合外反應：</strong>攻擊對手前可先消耗傷害擊敗其盟友（須優先擊敗守護者 DEFENDER）。錫金屬 SENSE 可於回合外阻擋對手任務推進；銅雲 CLOUD 可減免傷害。</li>
             </ul>
-          </section>
-          <section class="setup-diff-panel">
-            <h3 style="margin:0; color:var(--bronze);">二、鎔金術核心機制（Allomancy）</h3>
-            <ul style="margin:0; padding-left:20px; color:var(--silver); line-height:1.8;">
-              <li><strong>一般燃燒（Burn）</strong>：每回合可燃燒金屬指示物數量由訓練軌決定（第 1 回合起為 1，最高 4）。每種金屬每回合限用一次。</li>
-              <li><strong>強燃（Flare）</strong>：隨時可將未用過且未強燃的基礎金屬翻面強燃（不佔一般燃燒上限、次數無限），但翻面後直到被刷新前不可再用。</li>
-              <li><strong>刷新（Refresh）</strong>：棄置手牌中 1 張同配對金屬牌（不可用盟友或資金），可翻回 1 枚已強燃金屬；本回合仍不可重複使用剛強燃過的金屬。</li>
-              <li><strong>以牌充當金屬</strong>：將行動／訓練牌橫置提供其藥瓶中的任一種金屬（不佔指示物燃燒上限，且會觸發專家 Savant 效果）。</li>
-              <li><strong>鉵金（Atium）</strong>：萬用神金屬，不可強燃（須消耗一般燃燒次數），替代其他金屬時同時視為「鉵金＋該金屬」，回合結束後消耗。</li>
+          </div>
+
+          <div class="settings-card">
+            <h3>👑 最後帝國（官方單人挑戰）</h3>
+            <ul style="margin:0; padding-left:20px; line-height:1.75; color:var(--silver);">
+              <li><strong>勝利條件：</strong>將統御主 48 HP 降至 0，或透過《最終對決》燃燒 4 枚鉵金。<strong>單人模式中完成 3 條任務不會自動勝利</strong>，而是徹底阻止統御主敕令回血！</li>
+              <li><strong>敗北條件：</strong>玩家生命歸零，或統御主 36 張挑戰牌庫抽盡時須抽牌。</li>
+              <li><strong>統御主敕令順序：</strong>嚴格依 A（統御上升）→ B（額外效果）→ C（每條未完成任務 +10 HP）→ D（額外結算）執行。</li>
             </ul>
-          </section>
-          <section class="setup-diff-panel">
-            <h3 style="margin:0; color:var(--bronze);">三、回合流程與統御主階段</h3>
-            <ol style="margin:0; padding-left:20px; color:var(--silver); line-height:1.8;">
-              <li><strong>回合開始</strong>：訓練軌自動向右推進 1 格（第 1 回合亦推進！）、結算任務永久加成與守望者預留抽牌。</li>
-              <li><strong>自由行動</strong>：任意順序打出牌、燃燒／強燃／刷新金屬、啟動角色與盟友能力、推進任務軌、購買市場牌與拳幣（2 金買 1 拳幣，未來可花 1 拳幣換 1 金）。</li>
-              <li><strong>戰鬥與破盾</strong>：點擊場上爪牙依序由左至右擊破護盾，或直接攻擊統御主（結束回合時剩餘傷害會自動攻擊統御主）。</li>
-              <li><strong>結算與統御主行動</strong>：場上既有爪牙觸發回合結束效果 → 棄置手牌與非盟友牌 → 抽 5 張新手牌 → 抽取 1 張統御主挑戰牌（爪牙部署或敕令 A→B→C→D）。</li>
-            </ol>
-          </section>
+          </div>
+
+          <div class="settings-card">
+            <h3>🔥 鎔金術狀態機（Burn / Flare / Refresh / Atium）</h3>
+            <ul style="margin:0; padding-left:20px; line-height:1.75; color:var(--silver);">
+              <li><strong>燃燒 Burn：</strong>消耗本回合 1 次燃燒上限，翻開金屬指示物並於回合結束自動復原。</li>
+              <li><strong>強燃 Flare：</strong>不佔用燃燒上限，但用後進入「已強燃待刷新」狀態，須靠棄置同色手牌或刷新能力才可翻回可用。</li>
+              <li><strong>橫置卡牌作金屬：</strong>依官方 FAQ，須消耗 1 次燃燒上限（除非具專屬減免），若牌面含「專家 SAVANT」則額外觸發專家效果。</li>
+              <li><strong>鉵金 Atium：</strong>萬能金屬，不計入普通燃燒上限，且抵達訓練軌第 12 格後每回合自動持續提供鉵金。</li>
+            </ul>
+          </div>
         </div>
       </div>
     `;
@@ -1339,34 +2085,42 @@ export class MistbornUI {
 
   renderHistoryScreen() {
     const stats = loadStats();
+    const winRate = stats.totalGames > 0 ? Math.round((stats.wins / stats.totalGames) * 100) : 0;
     return `
       <div class="sub-screen">
-        <div class="sub-topbar">
-          <h2>對戰紀錄與統計</h2>
-          <button class="btn" data-nav="home">← 返回首頁</button>
+        <header class="sub-header">
+          <h2>🏆 對戰紀錄與統計</h2>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-sm" data-action="export-all-saves">⬇ 匯出存檔與戰績</button>
+            <button class="btn" data-nav="home">← 返回首頁</button>
+          </div>
+        </header>
+
+        <div class="stats-kpi-row" style="margin-bottom:20px;">
+          <div class="stats-kpi"><strong>${stats.totalGames}</strong><span>總場數</span></div>
+          <div class="stats-kpi"><strong style="color:var(--bronze-bright);">${stats.wins}</strong><span>勝場</span></div>
+          <div class="stats-kpi"><strong style="color:#FF9AA6;">${stats.losses}</strong><span>敗場</span></div>
+          <div class="stats-kpi"><strong style="color:var(--allomancy-glow);">${winRate}%</strong><span>勝率</span></div>
         </div>
-        <div class="sub-container" style="max-width:1020px;">
-          <div class="stats-kpi-row">
-            <div class="kpi-box"><div class="kpi-val">${stats.totalGames}</div><div class="kpi-lbl">總對戰</div></div>
-            <div class="kpi-box"><div class="kpi-val">${stats.wins}</div><div class="kpi-lbl">勝場</div></div>
-            <div class="kpi-box"><div class="kpi-val">${stats.losses}</div><div class="kpi-lbl">敗場</div></div>
-            <div class="kpi-box"><div class="kpi-val">${stats.bestTurnsWin ? `${stats.bestTurnsWin}T` : '—'}</div><div class="kpi-lbl">最快勝場</div></div>
-          </div>
-          <div style="display:grid; gap:8px;">
-            ${stats.history.length === 0
-              ? `<p style="color:var(--mist-blue);">尚無歷史紀錄。</p>`
-              : stats.history.map(h => `
-                  <div class="setup-diff-panel" style="padding:12px 16px; border-left:4px solid ${h.result === '勝利' ? 'var(--bronze)' : 'var(--empire-red-bright)'};">
-                    <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
-                      <strong>${h.result}｜${h.character}｜${h.difficulty}</strong>
-                      <span style="color:var(--mist-blue); font-size:0.82rem;">${h.date}</span>
-                    </div>
-                    <div style="font-size:0.84rem; color:var(--silver);">
-                      回合 ${h.turns}｜玩家生命 ${h.playerHp}｜統御主生命 ${h.lordRulerHp}｜完成任務 ${h.missionsDone}/3 — ${h.reason}
-                    </div>
-                  </div>
-                `).join('')}
-          </div>
+
+        <div class="history-mini-list">
+          ${(stats.history || []).length === 0
+            ? `<div class="settings-card"><p style="margin:0; color:var(--text-muted);">目前尚未有對戰紀錄。</p></div>`
+            : stats.history.map(h => `
+              <div class="history-row ${h.result === '勝利' ? 'is-win' : 'is-loss'}">
+                <div>
+                  <strong>${h.result === '勝利' ? '★ 勝利' : '✕ 失敗'}</strong>
+                  <span class="pill-badge" style="margin:0 6px;">${h.mode || '最後帝國'}</span>
+                  <strong>${h.character}</strong> · ${h.difficulty}
+                  <div style="font-size:max(13px,0.82rem); color:var(--text-muted); margin-top:3px;">${h.reason || ''}</div>
+                </div>
+                <div style="text-align:right; color:var(--silver); font-size:0.88rem;">
+                  <div>${h.winRoute ? `路線：${h.winRoute} · ` : ''}T${h.turns}${h.durationSec ? ` · ${Math.floor(h.durationSec / 60)}分${h.durationSec % 60}秒` : ''}</div>
+                  <div style="color:var(--text-muted);">${h.date}</div>
+                </div>
+              </div>
+            `).join('')
+          }
         </div>
       </div>
     `;
@@ -1374,77 +2128,199 @@ export class MistbornUI {
 
   renderSettingsScreen() {
     const st = this.settings;
-    const allCardIds = [
-      ...CHARACTERS.map(c => ({ id: c.id, label: `[角色] ${c.nameZh} (${c.nameEn})` })),
-      ...MARKET_CARDS.map(c => ({ id: c.id, label: `[市場] ${c.nameZh} (${c.nameEn})` })),
-      ...MISSIONS.map(m => ({ id: m.id, label: `[任務] ${m.nameZh}` })),
-    ];
+    const saves = listAllSaves();
+    const customArtCount = Object.keys(this.customArt || {}).length;
+
     return `
       <div class="sub-screen">
-        <div class="sub-topbar">
-          <h2>遊戲設定與本機素材匯入</h2>
+        <header class="sub-header">
+          <div>
+            <h2>⚙ 遊戲設定（五大分類）</h2>
+            <div style="color:var(--text-muted); font-size:0.9rem;">所有設定皆立即生效並自動儲存至本機</div>
+          </div>
           <div style="display:flex; gap:8px;">
             ${this.state ? `<button class="btn btn-primary" data-nav="battle">返回戰場</button>` : ''}
             <button class="btn" data-nav="home">← 返回首頁</button>
           </div>
-        </div>
-        <div class="sub-container" style="max-width:860px; display:grid; gap:16px;">
-          <section class="setup-diff-panel">
-            <h3 style="margin:0; color:var(--bronze);">音效與音樂（原創 Web Audio 合成）</h3>
-            <label style="display:flex; justify-content:space-between; align-items:center;">
-              <span>背景音樂 BGM（黑暗奇幻管弦＋鐘聲）</span>
-              <input type="checkbox" id="set-bgm" ${st.bgmEnabled ? 'checked' : ''}/>
-            </label>
-            <label style="display:flex; justify-content:space-between; align-items:center; gap:12px;">
-              <span>BGM 音量 (${Math.round(st.bgmVolume * 100)}%)</span>
-              <input type="range" id="set-bgm-vol" min="0" max="1" step="0.05" value="${st.bgmVolume}"/>
-            </label>
-            <label style="display:flex; justify-content:space-between; align-items:center;">
-              <span>鎔金術與戰鬥音效 SFX</span>
-              <input type="checkbox" id="set-sfx" ${st.sfxEnabled ? 'checked' : ''}/>
-            </label>
-            <label style="display:flex; justify-content:space-between; align-items:center; gap:12px;">
-              <span>SFX 音量 (${Math.round(st.sfxVolume * 100)}%)</span>
-              <input type="range" id="set-sfx-vol" min="0" max="1" step="0.05" value="${st.sfxVolume}"/>
-            </label>
+        </header>
+
+        <div class="settings-grid">
+          <!-- 1. Display & Reading -->
+          <section class="settings-card">
+            <h3>1. 顯示與閱讀</h3>
+
+            <div class="setting-row">
+              <div class="setting-row-label">
+                <strong>全站字體大小</strong>
+                <small>四階閱讀字體（獨立於卡牌原比例縮放）</small>
+              </div>
+              <div class="setting-seg-group">
+                ${FONT_TIERS.map(t => `
+                  <button class="btn btn-sm ${st.fontScale === t ? 'btn-primary' : ''}" data-set-key="fontScale" data-set-val="${t}">
+                    ${FONT_SIZE_LABELS[t]}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="font-live-preview">
+              <div class="font-live-preview-title">即時字體大小預覽｜鋼推 STEELPUSH（${FONT_SIZE_MAP[st.fontScale]}px）</div>
+              <div class="font-live-preview-body">獲得 2 點傷害與 1 次推擊（PUSH 1）；額外投入 1 枚鋼鐵可再獲得 2 點傷害。</div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-row-label"><strong>戰場布局模式</strong><small>可自動偵測或強制指定桌機／手機版面</small></div>
+              <div class="setting-seg-group">
+                ${[['auto', '自動適應'], ['desktop', '大螢幕'], ['mobile', '手機模式']].map(([k, l]) => `
+                  <button class="btn btn-sm ${st.layoutMode === k ? 'btn-primary' : ''}" data-set-key="layoutMode" data-set-val="${k}">${l}</button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-row-label"><strong>卡牌顯示尺寸</strong><small>獨立於字體大小，維持原版 5:7 卡牌比例</small></div>
+              <div class="setting-seg-group">
+                ${[['standard', '標準'], ['large', '放大'], ['max', '最大']].map(([k, l]) => `
+                  <button class="btn btn-sm ${st.cardSize === k ? 'btn-primary' : ''}" data-set-key="cardSize" data-set-val="${k}">${l}</button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-row-label"><strong>高對比閱讀模式</strong><small>提高文字與邊框對比度</small></div>
+              <button class="btn btn-sm ${st.highContrast ? 'btn-primary' : ''}" data-toggle-key="highContrast">${st.highContrast ? '已開啟' : '已關閉'}</button>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-row-label"><strong>繁中卡牌能力優先顯示</strong><small>標題與能力面板優先呈現繁體中文</small></div>
+              <button class="btn btn-sm ${st.zhPriority ? 'btn-primary' : ''}" data-toggle-key="zhPriority">${st.zhPriority ? '繁中優先' : '英文優先'}</button>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-row-label"><strong>左右側欄預設收合</strong><small>大螢幕戰場啟動時是否預設收合側欄</small></div>
+              <div class="setting-seg-group">
+                <button class="btn btn-xs ${st.leftCollapsedDefault ? 'btn-primary' : ''}" data-toggle-key="leftCollapsedDefault">左側欄：${st.leftCollapsedDefault ? '預設收合' : '展開'}</button>
+                <button class="btn btn-xs ${st.rightCollapsedDefault ? 'btn-primary' : ''}" data-toggle-key="rightCollapsedDefault">右側欄：${st.rightCollapsedDefault ? '預設收合' : '展開'}</button>
+              </div>
+            </div>
           </section>
 
-          <section class="setup-diff-panel">
-            <h3 style="margin:0; color:var(--bronze);">畫面特效、效能與字體</h3>
-            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-              <span>特效強度：</span>
-              ${[['high','高'],['medium','中'],['low','低']].map(([v, l]) => `<button class="btn btn-xs ${st.fxIntensity === v ? 'btn-primary' : ''}" data-set-fx="${v}">${l}</button>`).join('')}
+          <!-- 2. Music & SFX -->
+          <section class="settings-card">
+            <h3>2. 音樂與音效</h3>
+            <div class="setting-row">
+              <div class="setting-row-label"><strong>背景音樂 BGM</strong><small>原創路瑟戴爾黑暗奇幻管弦合成</small></div>
+              <button class="btn btn-sm ${st.bgmEnabled ? 'btn-primary' : ''}" data-toggle-key="bgmEnabled">${st.bgmEnabled ? '🔊 開啟' : '🔇 關閉'}</button>
             </div>
-            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-              <span>介面字體大小：</span>
-              ${[['sm','A- 小'],['md','A 預設'],['lg','A+ 大']].map(([v, l]) => `<button class="btn btn-xs ${st.fontScale === v ? 'btn-primary' : ''}" data-set-font="${v}">${l}</button>`).join('')}
+            <div class="setting-row">
+              <div class="setting-row-label"><strong>BGM 音量（${Math.round(st.bgmVolume * 100)}%）</strong></div>
+              <input type="range" min="0" max="1" step="0.05" value="${st.bgmVolume}" data-range-key="bgmVolume" style="width:180px;" />
             </div>
-            <label style="display:flex; justify-content:space-between; align-items:center;">
-              <span>減少動態模式（停用飄落灰燼與閃光動畫）</span>
-              <input type="checkbox" id="set-reduced" ${st.reducedMotion ? 'checked' : ''}/>
-            </label>
-            <label style="display:flex; justify-content:space-between; align-items:center;">
-              <span>手機省電效能模式（降低畫布粒子密度與解析度）</span>
-              <input type="checkbox" id="set-mobile-perf" ${st.mobilePerfMode ? 'checked' : ''}/>
-            </label>
-          </section>
-
-          <section class="setup-diff-panel">
-            <h3 style="margin:0; color:var(--bronze);">本機匯入合法原版素材（僅存於本機瀏覽器）</h3>
-            <p style="margin:0; font-size:0.82rem; color:var(--mist-blue);">若你擁有合法授權的原版實體掃描卡圖，可選擇對應卡牌並匯入圖片覆蓋顯示（目前自訂張數：${Object.keys(this.customArt).length}）。</p>
-            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-              <select id="custom-art-select" class="comp-search" style="min-width:240px;">
-                ${allCardIds.map(c => `<option value="${c.id}">${c.label}</option>`).join('')}
-              </select>
-              <input type="file" id="custom-art-file" accept="image/*"/>
-              <button class="btn btn-xs btn-danger" data-action="reset-custom-art">清除全部自訂圖</button>
+            <div class="setting-row">
+              <div class="setting-row-label"><strong>互動音效 SFX</strong><small>鎔金燃燒、強燃、金幣、護盾與鐘聲</small></div>
+              <button class="btn btn-sm ${st.sfxEnabled ? 'btn-primary' : ''}" data-toggle-key="sfxEnabled">${st.sfxEnabled ? '🔊 開啟' : '🔇 關閉'}</button>
+            </div>
+            <div class="setting-row">
+              <div class="setting-row-label"><strong>音效音量（${Math.round(st.sfxVolume * 100)}%）</strong></div>
+              <input type="range" min="0" max="1" step="0.05" value="${st.sfxVolume}" data-range-key="sfxVolume" style="width:180px;" />
+            </div>
+            <div>
+              <button class="btn btn-gold" data-action="test-sfx">🔔 測試音效（播放鎔金共鳴）</button>
             </div>
           </section>
 
-          <section class="setup-diff-panel">
-            <h3 style="margin:0; color:var(--bronze);">存檔管理</h3>
-            <div style="display:flex; gap:10px; flex-wrap:wrap;">
-              <button class="btn btn-danger btn-sm" data-action="clear-solo-save">🗑 清除單人進度存檔</button>
+          <!-- 3. Animation & Performance -->
+          <section class="settings-card">
+            <h3>3. 動畫與效能</h3>
+            <div class="setting-row">
+              <div class="setting-row-label"><strong>特效強度</strong><small>停用特效仍保留遊戲狀態提示（預設中等）</small></div>
+              <div class="setting-seg-group">
+                ${[['off', '關閉'], ['low', '低'], ['medium', '中'], ['high', '高']].map(([k, l]) => `
+                  <button class="btn btn-sm ${st.fxIntensity === k ? 'btn-primary' : ''}" data-set-key="fxIntensity" data-set-val="${k}">${l}</button>
+                `).join('')}
+              </div>
+            </div>
+            <div class="setting-row">
+              <div class="setting-row-label"><strong>減少動態效果</strong><small>停止飄落灰燼與全螢幕動態光效</small></div>
+              <button class="btn btn-sm ${st.reducedMotion ? 'btn-primary' : ''}" data-toggle-key="reducedMotion">${st.reducedMotion ? '已開啟' : '已關閉'}</button>
+            </div>
+            <div class="setting-row">
+              <div class="setting-row-label"><strong>手機／低效能裝置自動優化</strong><small>自動調降粒子密度與畫布倍率</small></div>
+              <button class="btn btn-sm ${st.mobilePerfMode ? 'btn-primary' : ''}" data-toggle-key="mobilePerfMode">${st.mobilePerfMode ? '已開啟' : '已關閉'}</button>
+            </div>
+          </section>
+
+          <!-- 4. Gameplay UX -->
+          <section class="settings-card">
+            <h3>4. 遊戲操作</h3>
+            <div class="setting-row">
+              <div class="setting-row-label"><strong>敵方行動播放速度</strong><small>控制 AI 與統御主逐步提示的節奏</small></div>
+              <div class="setting-seg-group">
+                ${[['slow', '慢速'], ['normal', '一般'], ['fast', '快速'], ['instant', '立即']].map(([k, l]) => `
+                  <button class="btn btn-sm ${st.enemySpeed === k ? 'btn-primary' : ''}" data-set-key="enemySpeed" data-set-val="${k}">${l}</button>
+                `).join('')}
+              </div>
+            </div>
+            <div class="setting-row">
+              <div class="setting-row-label"><strong>結束回合前提醒未用資源</strong><small>提示剩餘金幣／傷害／任務點（永不阻止合法結束回合）</small></div>
+              <button class="btn btn-sm ${st.confirmEndTurn ? 'btn-primary' : ''}" data-toggle-key="confirmEndTurn">${st.confirmEndTurn ? '已開啟' : '已關閉'}</button>
+            </div>
+            <div class="setting-row">
+              <div class="setting-row-label"><strong>新手情境式操作提示</strong><small>依即時規則引擎顯示目前可執行的合法行動</small></div>
+              <button class="btn btn-sm ${st.beginnerHints ? 'btn-primary' : ''}" data-toggle-key="beginnerHints">${st.beginnerHints ? '已開啟' : '已關閉'}</button>
+            </div>
+            <div class="setting-row">
+              <div class="setting-row-label"><strong>敵方卡牌行動橫幅提示</strong><small>顯示對手剛打出的卡牌與燃燒金屬</small></div>
+              <button class="btn btn-sm ${st.enemyActionToasts ? 'btn-primary' : ''}" data-toggle-key="enemyActionToasts">${st.enemyActionToasts ? '已開啟' : '已關閉'}</button>
+            </div>
+            <div class="setting-row">
+              <div class="setting-row-label"><strong>點擊卡牌自動展開能力面板</strong><small>於桌機自動展開右側卡牌詳情欄</small></div>
+              <button class="btn btn-sm ${st.autoExpandAbilities ? 'btn-primary' : ''}" data-toggle-key="autoExpandAbilities">${st.autoExpandAbilities ? '已開啟' : '已關閉'}</button>
+            </div>
+          </section>
+
+          <!-- 5. Data Management (Strictly Separated Controls!) -->
+          <section class="settings-card">
+            <h3>5. 資料管理（獨立安全區分）</h3>
+
+            <div class="setting-row">
+              <div class="setting-row-label"><strong>存檔與戰績備份（JSON）</strong><small>匯出所有模式獨立存檔，或從 JSON 檔案還原</small></div>
+              <div class="setting-seg-group">
+                <button class="btn btn-sm" data-action="export-all-saves">⬇ 匯出備份</button>
+                <label class="btn btn-sm" style="cursor:pointer;">
+                  ⬆ 匯入備份
+                  <input type="file" accept="application/json" id="import-saves-file" hidden />
+                </label>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-row-label"><strong>本機原版卡圖素材管理</strong><small>目前已套用 ${customArtCount} 張本機匯入卡圖</small></div>
+              <div class="setting-seg-group">
+                <label class="btn btn-sm" style="cursor:pointer;">
+                  🖼 匯入卡圖
+                  <input type="file" accept="image/*" multiple id="import-custom-art-files" hidden />
+                </label>
+                ${customArtCount > 0 ? `<button class="btn btn-sm btn-danger" data-action="clear-custom-art">清除自訂卡圖</button>` : ''}
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-row-label"><strong>各模式獨立存檔清除</strong><small>僅清除指定模式，不影響其他模式或戰績</small></div>
+              <div class="setting-seg-group">
+                ${SAVE_MODES.map(m => {
+                  const exists = saves.some(sv => sv.mode === m);
+                  return `<button class="btn btn-xs ${exists ? 'btn-danger' : ''}" data-clear-save-mode="${m}" ${exists ? '' : 'disabled'}>清除 ${m === 'solo' ? '單人' : m.replace('duel_', '')}</button>`;
+                }).join('')}
+              </div>
+            </div>
+
+            <div class="setting-row" style="border-top:1px solid rgba(213,223,231,0.14); padding-top:10px;">
+              <div class="setting-row-label"><strong>獨立重置選項（防誤刪）</strong><small>恢復設定與清除戰績完全分開執行</small></div>
+              <div class="setting-seg-group">
+                <button class="btn btn-sm" data-action="reset-settings">↺ 恢復預設設定</button>
+                <button class="btn btn-sm btn-danger" data-action="clear-stats">🗑 清除全部戰績</button>
+              </div>
             </div>
           </section>
         </div>
@@ -1452,479 +2328,473 @@ export class MistbornUI {
     `;
   }
 
-  /* ==================== EVENT BINDING ==================== */
+  /* ==================== EVENT BINDING (CLEAN PER-RENDER BINDING + TOUCH GESTURES) ==================== */
 
   bindEvents() {
     const r = this.root;
 
-    r.querySelectorAll('[data-nav]').forEach(el => {
-      el.addEventListener('click', () => this.navigate(el.dataset.nav));
-    });
+    // Navigation & Global Actions
+    r.querySelectorAll('[data-nav]').forEach(el => el.addEventListener('click', () => this.navigate(el.dataset.nav)));
+    r.querySelectorAll('[data-action="cycle-font"]').forEach(el => el.addEventListener('click', () => this.cycleFontScale()));
+    r.querySelectorAll('[data-action="toggle-bgm"]').forEach(el => el.addEventListener('click', () => {
+      this.settings.bgmEnabled = !this.settings.bgmEnabled;
+      saveSettings(this.settings);
+      this.applyGlobalSettings();
+      this.render();
+    }));
 
-    r.querySelectorAll('[data-select-char]').forEach(el => {
-      el.addEventListener('click', (e) => {
-        if (e.target.closest('[data-zoom-char]')) return;
-        this.selectedCharId = el.dataset.selectChar;
-        this.audio.playSfx('click');
-        this.render();
-      });
-    });
-
-    r.querySelectorAll('[data-zoom-char]').forEach(el => {
-      el.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.overlayModal = { type: 'zoom', list: CHARACTERS, index: Number(el.dataset.zoomChar) };
-        this.render();
-      });
-    });
-
-    r.querySelectorAll('[data-select-diff]').forEach(el => {
-      el.addEventListener('click', () => {
-        this.selectedDifficultyId = el.dataset.selectDiff;
-        this.audio.playSfx('click');
-        this.render();
-      });
-    });
-
-    r.querySelectorAll('[data-action="start-solo-game"]').forEach(el => {
-      el.addEventListener('click', () => {
-        this.audio.unlockAndStartBgm();
-        this.state = createInitialSoloState({
-          characterId: this.selectedCharId,
-          difficultyId: this.selectedDifficultyId,
-        });
-        const res = startPlayerTurn(this.state);
-        this.inspected = null;
-        this.mobileDrawer = null;
-        this.screen = 'battle';
-        saveGame(this.state, 'solo');
-        this.handleEngineResult(res);
-      });
-    });
-
-    r.querySelectorAll('[data-action="continue-solo"]').forEach(el => {
-      el.addEventListener('click', () => {
-        const saved = loadGame('solo');
-        if (!saved) return;
-        this.audio.unlockAndStartBgm();
-        this.state = saved;
-        this.inspected = null;
+    // Resume specific mode save
+    r.querySelectorAll('[data-resume-mode]').forEach(el => el.addEventListener('click', () => {
+      const loaded = loadGame(el.dataset.resumeMode);
+      if (loaded) {
+        this.state = loaded;
+        this.leftCollapsed = !!this.settings.leftCollapsedDefault;
+        this.rightCollapsed = !!this.settings.rightCollapsedDefault;
         this.navigate('battle');
+        this.showToast(`已接續【${MODE_LABELS[loaded.mode] || loaded.mode}】第 ${loaded.turn} 回合`);
+      } else {
+        this.showToast('⚠ 找不到該模式存檔');
+      }
+    }));
+
+    // Setup Character & Difficulty Picks
+    r.querySelectorAll('[data-pick-char]').forEach(el => el.addEventListener('click', (e) => {
+      if (e.target.closest('[data-zoom-setup-char]')) return;
+      this.selectedCharId = el.dataset.pickChar;
+      this.render();
+    }));
+    r.querySelectorAll('[data-zoom-setup-char]').forEach(el => el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const idx = Number(el.dataset.zoomSetupChar);
+      this.inspectCardInList('setup_char', CHARACTERS, idx);
+      this.openLightbox();
+    }));
+    r.querySelectorAll('[data-pick-diff]').forEach(el => el.addEventListener('click', () => {
+      this.selectedDifficultyId = el.dataset.pickDiff;
+      this.render();
+    }));
+    r.querySelectorAll('[data-pick-aicount]').forEach(el => el.addEventListener('click', () => {
+      this.duelAiCount = Number(el.dataset.pickAicount);
+      this.render();
+    }));
+    r.querySelectorAll('[data-pick-aidiff]').forEach(el => el.addEventListener('click', () => {
+      this.duelAiDifficulty = el.dataset.pickAidiff;
+      this.render();
+    }));
+    r.querySelectorAll('[data-duel-random]').forEach(el => el.addEventListener('click', () => {
+      this.duelRandomOpponents = el.dataset.duelRandom === 'true';
+      this.render();
+    }));
+    r.querySelectorAll('[data-toggle-opp-char]').forEach(el => el.addEventListener('click', () => {
+      const cid = el.dataset.toggleOppChar;
+      const list = this.duelCustomOpponents.filter(x => x !== this.selectedCharId);
+      const idx = list.indexOf(cid);
+      if (idx >= 0) {
+        list.splice(idx, 1);
+        list.push(cid);
+      } else {
+        list.unshift(cid);
+      }
+      this.duelCustomOpponents = list;
+      this.render();
+    }));
+
+    // Start Games
+    r.querySelector('[data-action="start-solo-game"]')?.addEventListener('click', () => {
+      this.state = createInitialSoloState({ characterId: this.selectedCharId, difficultyId: this.selectedDifficultyId });
+      const res = startPlayerTurn(this.state);
+      this.leftCollapsed = !!this.settings.leftCollapsedDefault;
+      this.rightCollapsed = !!this.settings.rightCollapsedDefault;
+      this.inspected = null;
+      this.navigate('battle');
+      this.handleEngineResult(res);
+    });
+    r.querySelector('[data-action="start-duel-game"]')?.addEventListener('click', () => {
+      const oppIds = this.duelRandomOpponents
+        ? null
+        : this.duelCustomOpponents.filter(x => x !== this.selectedCharId).slice(0, this.duelAiCount);
+      this.state = createInitialCompetitiveState({
+        characterId: this.selectedCharId,
+        aiCount: this.duelAiCount,
+        aiDifficulty: this.duelAiDifficulty,
+        opponentCharIds: oppIds,
       });
+      const res = startPlayerTurn(this.state);
+      this.leftCollapsed = !!this.settings.leftCollapsedDefault;
+      this.rightCollapsed = !!this.settings.rightCollapsedDefault;
+      this.inspected = null;
+      this.expandedOpponents = {};
+      this.navigate('battle');
+      this.handleEngineResult(res);
     });
 
-    // Battlefield Inspector Triggers
-    r.querySelectorAll('[data-inspect-market]').forEach(el => {
-      el.addEventListener('click', () => {
-        const idx = Number(el.dataset.inspectMarket);
-        this.inspected = { zone: 'market', slotIdx: idx, card: this.state.market.row[idx] };
-        if (window.innerWidth <= 1024) this.mobileDrawer = 'right';
-        this.render();
-      });
-    });
+    // Inspector & Lightbox Navigation Controls
+    r.querySelectorAll('[data-action="ins-prev"], [data-action="lb-prev"]').forEach(el => el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.stepInspected(-1);
+    }));
+    r.querySelectorAll('[data-action="ins-next"], [data-action="lb-next"]').forEach(el => el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.stepInspected(1);
+    }));
+    r.querySelectorAll('[data-action="open-lightbox"]').forEach(el => el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.openLightbox();
+    }));
+    r.querySelectorAll('[data-action="close-lightbox"]').forEach(el => el.addEventListener('click', () => this.closeLightbox()));
+    r.querySelectorAll('[data-action="clear-inspect"]').forEach(el => el.addEventListener('click', () => {
+      this.inspected = null;
+      this.render();
+    }));
+    r.querySelectorAll('[data-action="toggle-bs-expand"]').forEach(el => el.addEventListener('click', () => {
+      this.bottomSheetExpanded = !this.bottomSheetExpanded;
+      this.render();
+    }));
 
-    r.querySelectorAll('[data-inspect-hand]').forEach(el => {
-      el.addEventListener('click', () => {
-        const uid = el.dataset.inspectHand;
-        this.inspected = { zone: 'hand', id: uid, card: this.state.player.hand.find(c => c.uid === uid) };
-        if (window.innerWidth <= 1024) this.mobileDrawer = 'right';
-        this.render();
+    // Bind Mobile Bottom Sheet Swipe Gestures (Direct horizontal swipe inside Inspector!)
+    const sheetEl = r.querySelector('#mb-mobile-bottom-sheet');
+    if (sheetEl) {
+      bindBottomSheetGestures(sheetEl, {
+        onPrev: () => this.stepInspected(-1),
+        onNext: () => this.stepInspected(1),
+        onToggleExpand: (exp) => { this.bottomSheetExpanded = exp; this.render(); },
+        onClose: () => { this.inspected = null; this.render(); },
       });
-    });
+    }
 
-    r.querySelectorAll('[data-inspect-inplay]').forEach(el => {
-      el.addEventListener('click', () => {
-        const uid = el.dataset.inspectInplay;
-        this.inspected = { zone: 'inPlay', id: uid, card: this.state.player.inPlay.find(c => c.uid === uid) };
-        if (window.innerWidth <= 1024) this.mobileDrawer = 'right';
-        this.render();
+    // Bind Layer 3 Lightbox Pinch-Zoom & Swipe Gestures
+    const lbGestureEl = r.querySelector('#lb-gesture-wrap');
+    if (lbGestureEl) {
+      bindLightboxGestures(lbGestureEl, {
+        onPrev: () => this.stepInspected(-1),
+        onNext: () => this.stepInspected(1),
       });
-    });
+    }
 
-    r.querySelectorAll('[data-inspect-ally]').forEach(el => {
-      el.addEventListener('click', () => {
-        const uid = el.dataset.inspectAlly;
-        this.inspected = { zone: 'ally', id: uid, card: this.state.player.allies.find(a => a.uid === uid) };
-        if (window.innerWidth <= 1024) this.mobileDrawer = 'right';
-        this.render();
-      });
-    });
+    // Battlefield Inspections (ALL 12 ZONES -> Same Unified Inspector!)
+    if (this.state && this.screen === 'battle') {
+      const s = this.state;
+      const human = getHumanPlayer(s);
 
-    r.querySelectorAll('[data-inspect-metal]').forEach(el => {
-      el.addEventListener('click', () => {
-        this.inspected = { zone: 'metal', id: el.dataset.inspectMetal };
-        if (window.innerWidth <= 1024) this.mobileDrawer = 'right';
-        this.render();
-      });
-    });
-
-    r.querySelectorAll('[data-inspect-char]').forEach(el => {
-      el.addEventListener('click', () => {
-        this.inspected = { zone: 'character', card: getCharacterById(this.state.player.characterId) };
-        if (window.innerWidth <= 1024) this.mobileDrawer = 'right';
-        this.render();
-      });
-    });
-
-    r.querySelectorAll('[data-inspect-mission]').forEach(el => {
-      el.addEventListener('click', () => {
-        const idx = Number(el.dataset.inspectMission);
-        this.inspected = { zone: 'mission', slotIdx: idx, card: this.state.missions[idx] };
-        if (window.innerWidth <= 1024) this.mobileDrawer = 'right';
-        this.render();
-      });
-    });
-
-    r.querySelectorAll('[data-inspect-adv]').forEach(el => {
-      el.addEventListener('click', (e) => {
+      r.querySelectorAll('[data-inspect-market]').forEach(el => el.addEventListener('click', () => {
+        const slotIdx = Number(el.dataset.inspectMarket);
+        const list = s.market.row.map((c, i) => (c ? { ...c, _slotIdx: i } : null)).filter(Boolean);
+        const listIdx = list.findIndex(c => c._slotIdx === slotIdx);
+        if (listIdx >= 0) this.inspectCardInList('market', list, listIdx, { slotIdx });
+      }));
+      r.querySelectorAll('[data-inspect-hand]').forEach(el => el.addEventListener('click', () => {
+        this.inspectCardInList('hand', human.hand, Number(el.dataset.inspectHand));
+      }));
+      r.querySelectorAll('[data-inspect-inplay]').forEach(el => el.addEventListener('click', () => {
+        this.inspectCardInList('inPlay', human.inPlay, Number(el.dataset.inspectInplay));
+      }));
+      r.querySelectorAll('[data-inspect-ally]').forEach(el => el.addEventListener('click', () => {
+        this.inspectCardInList('ally', human.allies, Number(el.dataset.inspectAlly));
+      }));
+      r.querySelectorAll('[data-inspect-mission]').forEach(el => el.addEventListener('click', () => {
+        this.inspectCardInList('mission', s.missions, Number(el.dataset.inspectMission));
+      }));
+      r.querySelectorAll('[data-inspect-adversary]').forEach(el => el.addEventListener('click', (e) => {
         if (e.target.closest('[data-break-adv]')) return;
-        const uid = el.dataset.inspectAdv;
-        this.inspected = { zone: 'adversary', id: uid, card: this.state.lordRuler.adversaries.find(a => a.uid === uid) };
-        if (window.innerWidth <= 1024) this.mobileDrawer = 'right';
+        this.inspectCardInList('adversary', s.lordRuler.adversaries, Number(el.dataset.inspectAdversary));
+      }));
+      r.querySelector('[data-inspect-char]')?.addEventListener('click', () => {
+        this.inspectCardInList('character', [getCharacterById(human.characterId)], 0);
+      });
+      r.querySelectorAll('[data-inspect-opp-char]').forEach(el => el.addEventListener('click', () => {
+        const opp = s.players[Number(el.dataset.inspectOppChar)];
+        if (opp) this.inspectCardInList('character', [getCharacterById(opp.characterId)], 0, { isOpponent: true });
+      }));
+      r.querySelectorAll('[data-inspect-enemy-ally]').forEach(el => el.addEventListener('click', () => {
+        const [seatStr, aIdxStr] = el.dataset.inspectEnemyAlly.split(':');
+        const opp = s.players[Number(seatStr)];
+        if (opp && opp.allies[Number(aIdxStr)]) {
+          this.inspectCardInList('enemyAlly', opp.allies, Number(aIdxStr), { ownerId: opp.id, ownerSeat: opp.seatIndex });
+        }
+      }));
+      r.querySelectorAll('[data-inspect-log-card]').forEach(el => el.addEventListener('click', () => {
+        const card = this.findCardByDefId(el.dataset.inspectLogCard);
+        if (card) this.inspectCardInList('log', [card], 0);
+      }));
+      r.querySelectorAll('[data-inspect-pile-card]').forEach(el => el.addEventListener('click', (e) => {
+        if (e.target.closest('[data-buy-elim]')) return;
+        const [pile, seatStr, idxStr] = el.dataset.inspectPileCard.split(':');
+        let list = [];
+        let zone = 'discard';
+        if (pile === 'discard') list = human.discard;
+        else if (pile === 'eliminated') list = s.market.eliminated;
+        else if (pile === 'opp_discard') { list = s.players[Number(seatStr)]?.discard || []; zone = 'enemyPublic'; }
+        this.overlayModal = null;
+        this.inspectCardInList(zone, list, Number(idxStr));
+      }));
+
+      // Opponent expand/collapse
+      r.querySelectorAll('[data-toggle-opp]').forEach(el => el.addEventListener('click', () => {
+        const id = el.dataset.toggleOpp;
+        this.expandedOpponents[id] = !this.expandedOpponents[id];
         this.render();
-      });
-    });
+      }));
 
-    // Gameplay Actions
-    r.querySelectorAll('[data-play-hand]').forEach(el => {
-      el.addEventListener('click', () => {
-        const uid = el.dataset.playHand;
-        const card = this.state.player.hand.find(c => c.uid === uid);
-        if (!card) return;
-        let payment = null;
-        if (el.dataset.payIdx !== undefined) {
-          const opts = getPaymentOptionsForMetal(this.state, card.primary?.metal, card.uid);
-          payment = opts[Number(el.dataset.payIdx)];
-        }
-        const res = playCardFromHand(this.state, uid, payment);
-        if (res.ok) this.inspected = null;
-        this.handleEngineResult(res);
-      });
-    });
-
-    r.querySelectorAll('[data-use-as-metal]').forEach(el => {
-      el.addEventListener('click', () => {
-        const res = useCardAsMetal(this.state, el.dataset.useAsMetal, el.dataset.targetMetal);
-        if (res.ok) {
-          if (res.savantEffects) {
-            // Apply Savant cleanly via rules engine by re-importing resolveEffects indirectly or handling here
-            if (res.savantEffects.combat) this.state.player.combat += res.savantEffects.combat;
-            if (res.savantEffects.coins) this.state.player.coins += res.savantEffects.coins;
-            if (res.savantEffects.mission) this.state.player.missionPoints += res.savantEffects.mission;
-            if (res.savantEffects.heal) this.state.player.hp = Math.min(this.state.player.maxHp, this.state.player.hp + res.savantEffects.heal);
-          }
-          this.inspected = null;
-        }
-        this.handleEngineResult(res);
-      });
-    });
-
-    r.querySelectorAll('[data-pay-secondary]').forEach(el => {
-      el.addEventListener('click', () => {
-        const uid = el.dataset.paySecondary;
-        const card = this.state.player.inPlay.find(c => c.uid === uid);
-        if (!card) return;
-        const opts = getPaymentOptionsForMetal(this.state, card.secondary.metal);
-        const payment = opts[Number(el.dataset.payIdx)];
-        const res = paySecondaryMetalOnCard(this.state, uid, payment);
-        this.handleEngineResult(res);
-      });
-    });
-
-    r.querySelectorAll('[data-buy-market]').forEach(el => {
-      el.addEventListener('click', () => {
-        const res = buyMarketCard(this.state, Number(el.dataset.buyMarket));
-        if (res.ok) this.inspected = null;
-        this.handleEngineResult(res);
-      });
-    });
-
-    r.querySelectorAll('[data-buy-t2]').forEach(el => {
-      el.addEventListener('click', () => {
-        const res = buyMarketCard(this.state, Number(el.dataset.buyT2), { useTier2Eliminate: true });
-        if (res.ok) this.inspected = null;
-        this.handleEngineResult(res);
-      });
-    });
-
-    r.querySelectorAll('[data-buy-elim]').forEach(el => {
-      el.addEventListener('click', () => {
-        const res = buyEliminatedCard(this.state, el.dataset.buyElim);
-        if (res.ok) this.overlayModal = null;
-        this.handleEngineResult(res);
-      });
-    });
-
-    r.querySelectorAll('[data-metal-op]').forEach(el => {
-      el.addEventListener('click', () => {
-        const m = el.dataset.metal;
-        const op = el.dataset.metalOp;
-        const res = op === 'burn' ? burnToken(this.state, m) : flareToken(this.state, m);
-        this.handleEngineResult(res);
-      });
-    });
-
-    r.querySelectorAll('[data-refresh-card]').forEach(el => {
-      el.addEventListener('click', () => {
-        const res = refreshMetalWithCard(this.state, el.dataset.refreshCard, el.dataset.metal);
-        this.handleEngineResult(res);
-      });
-    });
-
-    r.querySelectorAll('[data-action="activate-tier"]').forEach(el => {
-      el.addEventListener('click', () => {
-        const res = activateCharacterTier(this.state, Number(el.dataset.tier));
-        this.handleEngineResult(res);
-      });
-    });
-
-    r.querySelectorAll('[data-act-ally]').forEach(el => {
-      el.addEventListener('click', () => {
-        const res = activateAlly(this.state, el.dataset.actAlly);
-        this.handleEngineResult(res);
-      });
-    });
-
-    r.querySelectorAll('[data-act-ally-sec]').forEach(el => {
-      el.addEventListener('click', () => {
-        const res = activateAlly(this.state, el.dataset.actAllySec, { isSecondary: true });
-        this.handleEngineResult(res);
-      });
-    });
-
-    r.querySelectorAll('[data-mission-add]').forEach(el => {
-      el.addEventListener('click', () => {
-        const res = spendMissionPoints(this.state, Number(el.dataset.missionAdd), Number(el.dataset.pts));
-        this.handleEngineResult(res);
-      });
-    });
-
-    r.querySelectorAll('[data-break-adv]').forEach(el => {
-      el.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const res = attackAdversaryShield(this.state, el.dataset.breakAdv);
-        this.handleEngineResult(res);
-      });
-    });
-
-    r.querySelectorAll('[data-action="buy-boxing"]').forEach(el => {
-      el.addEventListener('click', () => this.handleEngineResult(buyBoxing(this.state)));
-    });
-    r.querySelectorAll('[data-action="spend-boxing"]').forEach(el => {
-      el.addEventListener('click', () => this.handleEngineResult(spendBoxing(this.state)));
-    });
-    r.querySelectorAll('[data-action="attack-lr"]').forEach(el => {
-      el.addEventListener('click', () => this.handleEngineResult(attackLordRuler(this.state)));
-    });
-    r.querySelectorAll('[data-action="end-turn"]').forEach(el => {
-      el.addEventListener('click', () => {
-        this.inspected = null;
-        this.mobileDrawer = null;
-        const res = endPlayerTurn(this.state, runLordRulerPhase);
-        this.handleEngineResult(res);
-      });
-    });
-
-    // Pending Choice Resolution
-    r.querySelectorAll('[data-resolve-choice]').forEach(el => {
-      el.addEventListener('click', () => {
-        const ans = JSON.parse(el.dataset.resolveChoice);
-        const res = resolvePendingChoice(this.state, ans);
-        this.handleEngineResult(res);
-      });
-    });
-
-    // UI Helpers, Drawers, Modals, Zoom
-    r.querySelectorAll('[data-action="toggle-left"]').forEach(el => {
-      el.addEventListener('click', () => { this.leftCollapsed = !this.leftCollapsed; this.render(); });
-    });
-    r.querySelectorAll('[data-action="toggle-right"]').forEach(el => {
-      el.addEventListener('click', () => { this.rightCollapsed = !this.rightCollapsed; this.render(); });
-    });
-    r.querySelectorAll('[data-mobile-drawer]').forEach(el => {
-      el.addEventListener('click', () => {
+      // Sidebar & Drawer toggles
+      r.querySelector('[data-action="toggle-left"]')?.addEventListener('click', () => { this.leftCollapsed = !this.leftCollapsed; this.render(); });
+      r.querySelector('[data-action="toggle-right"]')?.addEventListener('click', () => { this.rightCollapsed = !this.rightCollapsed; this.render(); });
+      r.querySelectorAll('[data-mobile-drawer]').forEach(el => el.addEventListener('click', () => {
         const d = el.dataset.mobileDrawer;
         this.mobileDrawer = this.mobileDrawer === d ? null : d;
         this.render();
+      }));
+
+      // Gameplay Actions
+      r.querySelectorAll('[data-buy-slot]').forEach(el => el.addEventListener('click', () => this.handleEngineResult(buyMarketCard(s, Number(el.dataset.buySlot)))));
+      r.querySelectorAll('[data-buy-slot-t2]').forEach(el => el.addEventListener('click', () => this.handleEngineResult(buyMarketCard(s, Number(el.dataset.buySlotT2), { useTier2Eliminate: true }))));
+      r.querySelectorAll('[data-buy-elim]').forEach(el => el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.overlayModal = null;
+        this.handleEngineResult(buyEliminatedCard(s, el.dataset.buyElim));
+      }));
+      r.querySelectorAll('[data-play-hand]').forEach(el => el.addEventListener('click', () => {
+        const uid = el.dataset.playHand;
+        const payIdx = Number(el.dataset.payIdx);
+        const card = human.hand.find(c => c.uid === uid);
+        const payOpt = card?.primary?.metal ? getPaymentOptionsForMetal(s, card.primary.metal)[payIdx] : null;
+        this.handleEngineResult(playCardFromHand(s, uid, payOpt));
+      }));
+      r.querySelectorAll('[data-card-as-metal]').forEach(el => el.addEventListener('click', () => {
+        this.handleEngineResult(playCardSidewaysAsMetal(s, el.dataset.cardAsMetal, el.dataset.metal));
+      }));
+      r.querySelectorAll('[data-refresh-with-card]').forEach(el => el.addEventListener('click', () => {
+        this.handleEngineResult(refreshMetalWithCard(s, el.dataset.refreshWithCard, el.dataset.metal));
+      }));
+      r.querySelectorAll('[data-pay-secondary]').forEach(el => el.addEventListener('click', () => {
+        const uid = el.dataset.paySecondary;
+        const card = human.inPlay.find(c => c.uid === uid);
+        const payOpt = card?.secondary?.metal ? getPaymentOptionsForMetal(s, card.secondary.metal)[Number(el.dataset.payIdx)] : null;
+        this.handleEngineResult(paySecondaryMetalOnCard(s, uid, payOpt));
+      }));
+      r.querySelectorAll('[data-act-ally]').forEach(el => el.addEventListener('click', () => this.handleEngineResult(activateAlly(s, el.dataset.actAlly))));
+      r.querySelectorAll('[data-act-ally-sec]').forEach(el => el.addEventListener('click', () => this.handleEngineResult(activateAlly(s, el.dataset.actAllySec, { isSecondary: true }))));
+      r.querySelectorAll('[data-action="activate-tier"]').forEach(el => el.addEventListener('click', () => this.handleEngineResult(activateCharacterTier(s, Number(el.dataset.tier)))));
+      r.querySelectorAll('[data-spend-mission]').forEach(el => el.addEventListener('click', () => this.handleEngineResult(spendMissionPoints(s, Number(el.dataset.spendMission), 1))));
+      r.querySelectorAll('[data-break-adv]').forEach(el => el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.handleEngineResult(attackAdversaryShield(s, el.dataset.breakAdv));
+      }));
+      r.querySelector('[data-action="attack-lr"]')?.addEventListener('click', () => this.handleEngineResult(attackLordRuler(s)));
+      r.querySelector('[data-action="attack-comp-players"]')?.addEventListener('click', () => this.handleEngineResult(attackCompetitivePlayers(s)));
+      r.querySelectorAll('[data-attack-opp-ally]').forEach(el => el.addEventListener('click', () => {
+        const [seatStr, allyUid] = el.dataset.attackOppAlly.split(':');
+        this.handleEngineResult(attackOpponentAlly(s, Number(seatStr), allyUid));
+      }));
+      r.querySelector('[data-action="buy-boxing"]')?.addEventListener('click', () => this.handleEngineResult(buyBoxing(s)));
+      r.querySelector('[data-action="spend-boxing"]')?.addEventListener('click', () => this.handleEngineResult(spendBoxing(s)));
+      r.querySelector('[data-action="burn-atium"]')?.addEventListener('click', () => this.handleEngineResult(burnAtiumToken(s)));
+
+      // Metal modal & actions
+      r.querySelectorAll('[data-open-metal]').forEach(el => el.addEventListener('click', () => {
+        this.overlayModal = { type: 'metal_action', metalId: el.dataset.openMetal };
+        this.render();
+      }));
+      r.querySelectorAll('[data-exec-burn]').forEach(el => el.addEventListener('click', () => {
+        this.overlayModal = null;
+        this.handleEngineResult(burnToken(s, el.dataset.execBurn));
+      }));
+      r.querySelectorAll('[data-exec-flare]').forEach(el => el.addEventListener('click', () => {
+        this.overlayModal = null;
+        this.handleEngineResult(flareToken(s, el.dataset.execFlare));
+      }));
+
+      // Dominance, Piles, Sense & Replay skip
+      r.querySelectorAll('[data-action="open-dominance"]').forEach(el => el.addEventListener('click', () => {
+        this.overlayModal = { type: 'dominance' };
+        this.render();
+      }));
+      r.querySelectorAll('[data-open-pile]').forEach(el => el.addEventListener('click', () => {
+        this.overlayModal = { type: 'pile', pile: el.dataset.openPile };
+        this.render();
+      }));
+      r.querySelectorAll('[data-open-opp-discard]').forEach(el => el.addEventListener('click', () => {
+        this.overlayModal = { type: 'pile', pile: 'opp_discard', seatIndex: Number(el.dataset.openOppDiscard) };
+        this.render();
+      }));
+      r.querySelector('[data-action="open-sense-modal"]')?.addEventListener('click', () => {
+        this.overlayModal = { type: 'sense_prompt' };
+        this.render();
       });
-    });
-    r.querySelectorAll('[data-action="clear-inspect"]').forEach(el => {
-      el.addEventListener('click', () => { this.inspected = null; this.render(); });
-    });
-    r.querySelectorAll('[data-action="open-dominance"]').forEach(el => {
-      el.addEventListener('click', () => { this.overlayModal = { type: 'dominance' }; this.render(); });
-    });
-    r.querySelectorAll('[data-action="open-pile"]').forEach(el => {
-      el.addEventListener('click', () => { this.overlayModal = { type: 'pile', pile: el.dataset.pile }; this.render(); });
-    });
-    r.querySelectorAll('[data-action="inspect-last-edict"]').forEach(el => {
-      el.addEventListener('click', () => {
-        if (this.state?.lordRuler?.lastEdict) {
-          this.overlayModal = { type: 'zoom', list: [this.state.lordRuler.lastEdict], index: 0 };
+      r.querySelectorAll('[data-cast-sense]').forEach(el => el.addEventListener('click', () => {
+        const [uid, seatStr] = el.dataset.castSense.split(':');
+        this.overlayModal = null;
+        this.handleEngineResult(playOffTurnSense(s, s.humanPlayerIndex, uid, Number(seatStr)));
+      }));
+      r.querySelector('[data-action="skip-replay"]')?.addEventListener('click', () => { this.skipReplayFlag = true; });
+
+      // End Turn (with Non-Blocking Unused Resource Confirmation!)
+      r.querySelector('[data-action="request-end-turn"]')?.addEventListener('click', () => {
+        const hints = getContextualHints(s);
+        if (this.settings.confirmEndTurn && hints.unusedWarnings.length > 0) {
+          this.overlayModal = { type: 'confirm_end_turn', warnings: hints.unusedWarnings };
           this.render();
+        } else {
+          this.executeEndTurnWithEnemySequence();
         }
       });
-    });
-    r.querySelectorAll('[data-action="zoom-inspected"]').forEach(el => {
-      el.addEventListener('click', () => {
-        if (!this.inspected) return;
-        let list = [this.inspected.card];
-        let index = 0;
-        if (this.inspected.zone === 'market') {
-          list = this.state.market.row.filter(Boolean);
-          index = Math.max(0, list.findIndex(c => c.uid === this.inspected.card?.uid));
-        } else if (this.inspected.zone === 'hand') {
-          list = this.state.player.hand;
-          index = Math.max(0, list.findIndex(c => c.uid === this.inspected.id));
+      r.querySelector('[data-action="confirm-end-turn-now"]')?.addEventListener('click', () => {
+        this.overlayModal = null;
+        this.executeEndTurnWithEnemySequence();
+      });
+
+      // Pending Choice Resolver (resumes paused AI turns cleanly if needed!)
+      r.querySelectorAll('[data-resolve-choice]').forEach(el => el.addEventListener('click', async () => {
+        const answer = JSON.parse(el.dataset.resolveChoice);
+        const res = resolvePendingChoice(s, answer);
+        this.handleEngineResult(res);
+        if (isCompetitive(s) && s.pendingChoices.length === 0 && s.status === 'playing') {
+          if (s.resumeAiEndTurnAfterChoice) {
+            s.resumeAiEndTurnAfterChoice = false;
+            endPlayerTurn(s);
+            this.render();
+            await this.continueAiTurnsLoop();
+          } else if (s.activePlayerIndex !== s.humanPlayerIndex) {
+            await this.continueAiTurnsLoop();
+          }
         }
-        this.overlayModal = { type: 'zoom', list, index };
-        this.render();
-      });
-    });
-    r.querySelectorAll('[data-action="zoom-prev"]').forEach(el => el.addEventListener('click', () => this.stepZoom(-1)));
-    r.querySelectorAll('[data-action="zoom-next"]').forEach(el => el.addEventListener('click', () => this.stepZoom(1)));
-    r.querySelectorAll('[data-action="close-modal"]').forEach(el => {
-      el.addEventListener('click', () => { this.overlayModal = null; this.render(); });
-    });
-    r.querySelectorAll('[data-close-modal="true"]').forEach(el => {
-      el.addEventListener('click', (e) => { if (e.target === el) { this.overlayModal = null; this.render(); } });
-    });
+      }));
 
-    r.querySelectorAll('[data-action="toggle-bgm"]').forEach(el => {
-      el.addEventListener('click', () => {
-        this.settings.bgmEnabled = !this.settings.bgmEnabled;
-        saveSettings(this.settings);
-        this.applyGlobalSettings();
-        this.render();
-      });
-    });
-    r.querySelectorAll('[data-action="font-step"]').forEach(el => {
-      el.addEventListener('click', () => {
-        const order = ['sm', 'md', 'lg'];
-        this.settings.fontScale = order[(order.indexOf(this.settings.fontScale || 'md') + 1) % order.length];
-        saveSettings(this.settings);
-        this.applyGlobalSettings();
-        this.render();
-      });
-    });
-
-    r.querySelectorAll('[data-action="export-log"]').forEach(el => {
-      el.addEventListener('click', () => {
-        if (!this.state) return;
-        const txt = exportMatchLogText(this.state);
-        const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = `mistborn-log-turn${this.state.turn}.txt`;
-        a.click();
-        this.showToast('✓ 已匯出完整對戰紀錄文字檔');
-      });
-    });
-
-    // Compendium Events
-    r.querySelectorAll('[data-comp-cat]').forEach(el => {
-      el.addEventListener('click', () => { this.compCat = el.dataset.compCat; this.render(); });
-    });
-    r.querySelectorAll('[data-comp-metal]').forEach(el => {
-      el.addEventListener('click', () => { this.compMetal = el.dataset.compMetal; this.render(); });
-    });
-    const searchEl = r.querySelector('#comp-search-input');
-    if (searchEl) {
-      searchEl.addEventListener('input', (e) => {
-        this.compQuery = e.target.value;
-        const pos = e.target.selectionStart;
-        this.render();
-        const nextInput = this.root.querySelector('#comp-search-input');
-        if (nextInput) { nextInput.focus(); nextInput.setSelectionRange(pos, pos); }
-      });
+      // Export Match Log
+      r.querySelectorAll('[data-action="export-log"]').forEach(el => el.addEventListener('click', () => {
+        this.downloadTextFile(`mistborn-v2-log-T${s.turn}.txt`, exportMatchLogText(s), 'text/plain;charset=utf-8');
+        this.showToast('已匯出完整對戰紀錄！');
+      }));
     }
-    r.querySelectorAll('[data-zoom-comp]').forEach(el => {
-      el.addEventListener('click', () => {
-        const list = this.getCompendiumItems();
-        this.overlayModal = { type: 'zoom', list, index: Number(el.dataset.zoomComp) };
-        this.render();
-      });
-    });
 
-    // Settings Events
-    const bindChk = (id, key) => {
-      const el = r.querySelector(id);
-      if (el) el.addEventListener('change', () => {
-        this.settings[key] = el.checked;
+    // Close modal backdrop
+    r.querySelectorAll('[data-action="close-modal"]').forEach(el => el.addEventListener('click', () => {
+      this.overlayModal = null;
+      this.render();
+    }));
+
+    // Compendium Interactions
+    if (this.screen === 'compendium') {
+      const searchEl = r.querySelector('#comp-search-input');
+      searchEl?.addEventListener('input', (e) => {
+        this.compQuery = e.target.value;
+        this.inspected = null;
+        this.render();
+        const fresh = this.root.querySelector('#comp-search-input');
+        if (fresh) { fresh.focus(); fresh.setSelectionRange(fresh.value.length, fresh.value.length); }
+      });
+      r.querySelectorAll('[data-comp-cat]').forEach(el => el.addEventListener('click', () => {
+        this.compCat = el.dataset.compCat;
+        this.inspected = null;
+        this.render();
+      }));
+      r.querySelectorAll('[data-comp-metal]').forEach(el => el.addEventListener('click', () => {
+        this.compMetal = el.dataset.compMetal;
+        this.inspected = null;
+        this.render();
+      }));
+      r.querySelectorAll('[data-inspect-comp]').forEach(el => el.addEventListener('click', () => {
+        const list = this.getFilteredCompendiumCards();
+        this.inspectCardInList('compendium', list, Number(el.dataset.inspectComp));
+      }));
+    }
+
+    // 5-Category Settings Interactions
+    if (this.screen === 'settings' || this.screen === 'history') {
+      r.querySelectorAll('[data-set-key]').forEach(el => el.addEventListener('click', () => {
+        this.settings[el.dataset.setKey] = el.dataset.setVal;
         saveSettings(this.settings);
         this.applyGlobalSettings();
         this.render();
-      });
-    };
-    bindChk('#set-bgm', 'bgmEnabled');
-    bindChk('#set-sfx', 'sfxEnabled');
-    bindChk('#set-reduced', 'reducedMotion');
-    bindChk('#set-mobile-perf', 'mobilePerfMode');
-
-    const bindRange = (id, key) => {
-      const el = r.querySelector(id);
-      if (el) el.addEventListener('input', () => {
-        this.settings[key] = Number(el.value);
-        saveSettings(this.settings);
-        this.applyGlobalSettings();
-      });
-    };
-    bindRange('#set-bgm-vol', 'bgmVolume');
-    bindRange('#set-sfx-vol', 'sfxVolume');
-
-    r.querySelectorAll('[data-set-fx]').forEach(el => {
-      el.addEventListener('click', () => {
-        this.settings.fxIntensity = el.dataset.setFx;
+      }));
+      r.querySelectorAll('[data-toggle-key]').forEach(el => el.addEventListener('click', () => {
+        const k = el.dataset.toggleKey;
+        this.settings[k] = !this.settings[k];
+        if (k === 'leftCollapsedDefault') this.leftCollapsed = this.settings[k];
+        if (k === 'rightCollapsedDefault') this.rightCollapsed = this.settings[k];
         saveSettings(this.settings);
         this.applyGlobalSettings();
         this.render();
-      });
-    });
-    r.querySelectorAll('[data-set-font]').forEach(el => {
-      el.addEventListener('click', () => {
-        this.settings.fontScale = el.dataset.setFont;
+      }));
+      r.querySelectorAll('[data-range-key]').forEach(el => el.addEventListener('input', (e) => {
+        this.settings[el.dataset.rangeKey] = Number(e.target.value);
         saveSettings(this.settings);
         this.applyGlobalSettings();
-        this.render();
+      }));
+      r.querySelector('[data-action="test-sfx"]')?.addEventListener('click', () => {
+        this.audio.playTestSfx();
+        this.showToast('🔔 已播放鎔金音效測試');
       });
-    });
-
-    const artFile = r.querySelector('#custom-art-file');
-    if (artFile) {
-      artFile.addEventListener('change', () => {
-        const file = artFile.files?.[0];
-        const cardId = r.querySelector('#custom-art-select')?.value;
-        if (!file || !cardId) return;
+      r.querySelectorAll('[data-action="export-all-saves"]').forEach(el => el.addEventListener('click', () => {
+        this.downloadTextFile(`mistborn-v2-backup-${Date.now()}.json`, exportAllSavesJson(), 'application/json;charset=utf-8');
+        this.showToast('已匯出全部存檔與戰績備份！');
+      }));
+      r.querySelector('#import-saves-file')?.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
         const reader = new FileReader();
         reader.onload = () => {
-          this.customArt[cardId] = reader.result;
-          setCustomArtMap(this.customArt);
-          if (saveCustomArt(this.customArt)) {
-            this.showToast(`✓ 已套用【${cardId}】自訂圖片`);
-          } else {
-            this.showToast('⚠ 圖片過大，僅於本次工作階段套用');
-          }
+          const res = importSavesJson(String(reader.result || ''));
+          this.showToast(res.ok ? `✓ 已成功匯入 ${res.count} 筆存檔！` : `⚠ 匯入失敗：${res.reason || '格式錯誤'}`);
           this.render();
         };
-        reader.readAsDataURL(file);
+        reader.readAsText(file);
+      });
+      r.querySelector('#import-custom-art-files')?.addEventListener('change', (e) => {
+        const files = [...(e.target.files || [])];
+        if (!files.length) return;
+        let done = 0;
+        for (const f of files) {
+          const key = f.name.replace(/\.[^.]+$/, '').toLowerCase();
+          const reader = new FileReader();
+          reader.onload = () => {
+            this.customArt[key] = reader.result;
+            done += 1;
+            if (done === files.length) {
+              saveCustomArt(this.customArt);
+              setCustomArtMap(this.customArt);
+              this.showToast(`✓ 已匯入 ${files.length} 張本機卡圖素材！`);
+              this.render();
+            }
+          };
+          reader.readAsDataURL(f);
+        }
+      });
+      r.querySelector('[data-action="clear-custom-art"]')?.addEventListener('click', () => {
+        this.customArt = {};
+        saveCustomArt({});
+        setCustomArtMap({});
+        this.showToast('已清除所有自訂卡圖');
+        this.render();
+      });
+      r.querySelectorAll('[data-clear-save-mode]').forEach(el => el.addEventListener('click', () => {
+        const m = el.dataset.clearSaveMode;
+        clearSave(m);
+        this.showToast(`已清除【${MODE_LABELS[m] || m}】存檔`);
+        this.render();
+      }));
+      r.querySelector('[data-action="reset-settings"]')?.addEventListener('click', () => {
+        this.settings = resetSettingsToDefault();
+        this.applyGlobalSettings();
+        this.showToast('已恢復預設設定（未影響存檔與戰績）');
+        this.render();
+      });
+      r.querySelector('[data-action="clear-stats"]')?.addEventListener('click', () => {
+        clearStats();
+        this.showToast('已清除全部戰績紀錄（未影響進行中存檔）');
+        this.render();
       });
     }
+  }
 
-    r.querySelectorAll('[data-action="reset-custom-art"]').forEach(el => {
-      el.addEventListener('click', () => {
-        this.customArt = {};
-        setCustomArtMap({});
-        saveCustomArt({});
-        this.showToast('✓ 已清除所有自訂卡圖');
-        this.render();
-      });
-    });
-    r.querySelectorAll('[data-action="clear-solo-save"]').forEach(el => {
-      el.addEventListener('click', () => {
-        clearSave('solo');
-        this.showToast('✓ 已清除單人對戰存檔');
-        this.render();
-      });
-    });
+  downloadTextFile(filename, content, mime) {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
   }
 }
