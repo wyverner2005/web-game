@@ -1,0 +1,58 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function ownsAccount(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    match /duelAccounts/{uid}/state/checkpoint {
+      function validCheckpoint() {
+        let checkpoint = request.resource.data;
+        return checkpoint.keys().hasAll(['revision', 'raw', 'updatedAt'])
+          && checkpoint.keys().hasOnly(['revision', 'raw', 'updatedAt'])
+          && checkpoint.revision is int
+          && checkpoint.updatedAt == request.time
+          && (checkpoint.raw == null || (checkpoint.raw is string && checkpoint.raw.size() <= 800000));
+      }
+      allow get: if ownsAccount(uid);
+      allow create: if ownsAccount(uid) && validCheckpoint() && request.resource.data.revision == 1;
+      allow update: if ownsAccount(uid) && validCheckpoint()
+        && request.resource.data.revision == resource.data.revision + 1;
+    }
+    match /duelAccounts/{uid}/results/{matchId} {
+      function validResult() {
+        let result = request.resource.data;
+        return result.keys().hasAll(['completedAt', 'names', 'mode', 'difficulty', 'winner', 'reason', 'scores', 'expansions'])
+          && result.keys().hasOnly(['completedAt', 'names', 'mode', 'difficulty', 'winner', 'reason', 'scores', 'expansions'])
+          && result.completedAt is string && result.completedAt.size() <= 32
+          && result.names is list && result.names.size() == 2
+          && result.names[0] is string && result.names[0].size() <= 80
+          && result.names[1] is string && result.names[1].size() <= 80
+          && result.mode in ['ai', 'pvp'] && result.difficulty in ['easy', 'normal', 'hard']
+          && result.winner in [null, 0, 1] && result.reason is string && result.reason.size() <= 300
+          && result.scores is list && result.scores.size() == 2
+          && result.scores[0] is int && result.scores[1] is int
+          && result.expansions is list && result.expansions.size() <= 3;
+      }
+      allow get, list: if ownsAccount(uid);
+      allow create: if ownsAccount(uid) && validResult();
+    }
+    match /gameAccounts/{uid}/games/{game} {
+      // Updated to include 'civilization-a-new-dawn' alongside existing @game projects.
+      // Strictly restricts read/write access to authenticated account owner (uid).
+      function validGame() {
+        return game in ['santorini', 'age-of-galaxy', 'civilization-a-new-dawn'];
+      }
+      function validSave() {
+        let save = request.resource.data;
+        return save.keys().hasAll(['revision', 'raw', 'updatedAt'])
+          && save.keys().hasOnly(['revision', 'raw', 'updatedAt'])
+          && save.revision is int && save.raw is string && save.raw.size() <= 800000
+          && save.updatedAt == request.time;
+      }
+      allow get: if ownsAccount(uid) && validGame();
+      allow create: if ownsAccount(uid) && validGame() && validSave() && request.resource.data.revision == 1;
+      allow update: if ownsAccount(uid) && validGame() && validSave()
+        && request.resource.data.revision == resource.data.revision + 1;
+    }
+  }
+}
