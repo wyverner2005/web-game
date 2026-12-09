@@ -1,0 +1,32 @@
+<svg class="mb-metal-token  " width="256" height="256" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="鋅 (ZINC)">
+      <defs>
+        <radialGradient id="mt_zinc_n_tedsc_bg" cx="35%" cy="30%" r="72%">
+          <stop offset="0%" stop-color="#CBCBC4"/>
+          <stop offset="100%" stop-color="#95958D"/>
+        </radialGradient>
+        <linearGradient id="mt_zinc_n_tedsc_rim" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#E2E2DC"/>
+          <stop offset="50%" stop-color="#95958D"/>
+          <stop offset="100%" stop-color="#E2E2DC"/>
+        </linearGradient>
+      </defs>
+      <!-- Outer Dark Bezel -->
+      <circle cx="50" cy="50" r="48" fill="#1A1F26" stroke="#0E1217" stroke-width="2"/>
+      <!-- Metallic Rim -->
+      <circle cx="50" cy="50" r="43.5" fill="url(#mt_zinc_n_tedsc_rim)"/>
+      <!-- Inner Face -->
+      <circle cx="50" cy="50" r="39" fill="url(#mt_zinc_n_tedsc_bg)" stroke="rgba(0,0,0,0.35)" stroke-width="2"/>
+      <!-- Subtle Inner Engraved Ring -->
+      <circle cx="50" cy="50" r="35" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1" stroke-dasharray="none"/>
+      <!-- Allomantic Glyph -->
+      <g transform="translate(15,15) scale(0.70)" fill="#7F6C2B" opacity="1">
+        
+        <path d="M 26 30 C 20 52 28 76 50 80 C 72 76 80 52 74 30 C 72 48 64 66 50 69 C 36 66 28 48 26 30 Z"/>
+        <rect x="40" y="23" width="6.5" height="58" rx="2"/>
+        <rect x="53" y="34" width="6.5" height="44" rx="2"/>
+        <circle cx="56.2" cy="23" r="4.5"/>
+      
+      </g>
+      
+      
+    </svg>

@@ -1,0 +1,3807 @@
+{
+  "summary": {
+    "generatedAt": "2026-12-09T04:10:12.115Z",
+    "totalUniqueEntries": 114,
+    "verifiedRulebookOrFaq": 46,
+    "communityReconstructed": 68,
+    "dominanceTracksVerifiedPnP": 6,
+    "pendingPhysicalCardAudit": [
+      {
+        "id": "steelpush",
+        "nameZh": "鋼推",
+        "nameEn": "STEELPUSH",
+        "category": "market_action",
+        "ruleSource": "Rulebook V1 p.6 & cards.yaml"
+      },
+      {
+        "id": "precise_shot",
+        "nameZh": "精準射擊",
+        "nameEn": "PRECISE SHOT",
+        "category": "market_action",
+        "ruleSource": "cards.yaml (cost reconstructed=4)"
+      },
+      {
+        "id": "mercenary",
+        "nameZh": "傭兵",
+        "nameEn": "MERCENARY",
+        "category": "market_ally",
+        "ruleSource": "cards.yaml"
+      },
+      {
+        "id": "coinshot",
+        "nameZh": "射幣手",
+        "nameEn": "COINSHOT",
+        "category": "market_ally",
+        "ruleSource": "cards.yaml"
+      },
+      {
+        "id": "ironpull",
+        "nameZh": "鐵拉",
+        "nameEn": "IRONPULL",
+        "category": "market_action",
+        "ruleSource": "cards.yaml"
+      },
+      {
+        "id": "reposition",
+        "nameZh": "移位換防",
+        "nameEn": "REPOSITION",
+        "category": "market_action",
+        "ruleSource": "cards.yaml (cost reconstructed=3)"
+      },
+      {
+        "id": "lurcher",
+        "nameZh": "拉鐵手",
+        "nameEn": "LURCHER",
+        "category": "market_ally",
+        "ruleSource": "cards.yaml"
+      },
+      {
+        "id": "endure",
+        "nameZh": "堅忍不拔",
+        "nameEn": "ENDURE",
+        "category": "market_action",
+        "ruleSource": "cards.yaml"
+      },
+      {
+        "id": "brawl",
+        "nameZh": "街頭混戰",
+        "nameEn": "BRAWL",
+        "category": "market_action",
+        "ruleSource": "cards.yaml (vial 2 damage)"
+      },
+      {
+        "id": "crushing_blow",
+        "nameZh": "毀滅重擊",
+        "nameEn": "CRUSHING BLOW",
+        "category": "market_action",
+        "ruleSource": "cards.yaml (6 damage + 8 heal)"
+      },
+      {
+        "id": "investigate",
+        "nameZh": "暗中調查",
+        "nameEn": "INVESTIGATE",
+        "category": "market_action",
+        "ruleSource": "cards.yaml (cost reconstructed=2)"
+      },
+      {
+        "id": "spy",
+        "nameZh": "宮廷間諜",
+        "nameEn": "SPY",
+        "category": "market_action",
+        "ruleSource": "cards.yaml"
+      },
+      {
+        "id": "hyperaware",
+        "nameZh": "超覺感知",
+        "nameEn": "HYPERAWARE",
+        "category": "market_action",
+        "ruleSource": "cards.yaml"
+      },
+      {
+        "id": "scout",
+        "nameZh": "斥候",
+        "nameEn": "SCOUT",
+        "category": "market_ally",
+        "ruleSource": "cards.yaml"
+      },
+      {
+        "id": "unveil",
+        "nameZh": "揭露真相",
+        "nameEn": "UNVEIL",
+        "category": "market_action",
+        "ruleSource": "cards.yaml"
+      },
+      {
+        "id": "pierce",
+        "nameZh": "穿透銅雲",
+        "nameEn": "PIERCE",
+        "category": "market_action",
+        "ruleSource": "Rulebook V1 p.19 & cards.yaml"
+      },
+      {
+        "id": "obligator",
+        "nameZh": "教士官",
+        "nameEn": "OBLIGATOR",
+        "category": "market_ally",
+        "ruleSource": "cards.yaml"
+      },
+      {
+        "id": "seeker",
+        "nameZh": "搜尋者",
+        "nameEn": "SEEKER",
+        "category": "market_ally",
+        "ruleSource": "cards.yaml"
+      },
+      {
+        "id": "sneak",
+        "nameZh": "潛行匿蹤",
+        "nameEn": "SNEAK",
+        "category": "market_action",
+        "ruleSource": "cards.yaml"
+      },
+      {
+        "id": "hide",
+        "nameZh": "隱匿掩護",
+        "nameEn": "HIDE",
+        "category": "market_action",
+        "ruleSource": "cards.yaml (vial 2 damage + heal 3 + cloud)"
+      },
+      {
+        "id": "train_in_secret",
+        "nameZh": "秘密苦練",
+        "nameEn": "TRAIN IN SECRET",
+        "category": "market_action",
+        "ruleSource": "cards.yaml (cost reconstructed=4)"
+      },
+      {
+        "id": "strategize",
+        "nameZh": "運籌帷幄",
+        "nameEn": "STRATEGIZE",
+        "category": "market_action",
+        "ruleSource": "cards.yaml"
+      },
+      {
+        "id": "enrage",
+        "nameZh": "激怒群情",
+        "nameEn": "ENRAGE",
+        "category": "market_action",
+        "ruleSource": "cards.yaml (cost reconstructed=2)"
+      },
+      {
+        "id": "inspire",
+        "nameZh": "鼓舞人心",
+        "nameEn": "INSPIRE",
+        "category": "market_action",
+        "ruleSource": "cards.yaml"
+      },
+      {
+        "id": "rebel",
+        "nameZh": "反抗軍",
+        "nameEn": "REBEL",
+        "category": "market_ally",
+        "ruleSource": "cards.yaml"
+      },
+      {
+        "id": "rioter",
+        "nameZh": "煽動者",
+        "nameEn": "RIOTER",
+        "category": "market_ally",
+        "ruleSource": "cards.yaml"
+      },
+      {
+        "id": "pacify",
+        "nameZh": "安撫寧神",
+        "nameEn": "PACIFY",
+        "category": "market_action",
+        "ruleSource": "cards.yaml (train + soothe; vial train)"
+      },
+      {
+        "id": "informant",
+        "nameZh": "線人",
+        "nameEn": "INFORMANT",
+        "category": "market_ally",
+        "ruleSource": "cards.yaml"
+      },
+      {
+        "id": "soother",
+        "nameZh": "安撫者",
+        "nameEn": "SOOTHER",
+        "category": "market_ally",
+        "ruleSource": "cards.yaml"
+      },
+      {
+        "id": "hazekillers",
+        "nameZh": "迷霧殺手",
+        "nameEn": "HAZEKILLERS",
+        "category": "market_ally",
+        "ruleSource": "cards.yaml"
+      },
+      {
+        "id": "noble",
+        "nameZh": "貴族贊助人",
+        "nameEn": "NOBLE",
+        "category": "market_ally",
+        "ruleSource": "cards.yaml"
+      },
+      {
+        "id": "crewleader",
+        "nameZh": "幫派領袖",
+        "nameEn": "CREWLEADER",
+        "category": "market_ally",
+        "ruleSource": "cards.yaml (free draw each turn)"
+      },
+      {
+        "id": "ruin",
+        "nameZh": "滅絕之力",
+        "nameEn": "RUIN",
+        "category": "atium_action",
+        "ruleSource": "cards.yaml (7 damage + push)"
+      },
+      {
+        "id": "preserve",
+        "nameZh": "存留守護",
+        "nameEn": "PRESERVE",
+        "category": "atium_action",
+        "ruleSource": "cards.yaml"
+      },
+      {
+        "id": "keep_venture",
+        "nameZh": "凡圖家族堡壘",
+        "nameEn": "KEEP VENTURE",
+        "category": "mission",
+        "ruleSource": "Rulebook V1 p.4 & cards.yaml"
+      },
+      {
+        "id": "canton_of_orthodoxy",
+        "nameZh": "正統教區",
+        "nameEn": "CANTON OF ORTHODOXY",
+        "category": "mission",
+        "ruleSource": "cards.yaml (S-tier eliminate track)"
+      },
+      {
+        "id": "luthadel_garrison",
+        "nameZh": "路瑟戴爾駐軍營",
+        "nameEn": "LUTHADEL GARRISON",
+        "category": "mission",
+        "ruleSource": "cards.yaml (Combat & shield break track)"
+      },
+      {
+        "id": "luthadel_rooftops",
+        "nameZh": "路瑟戴爾屋脊",
+        "nameEn": "LUTHADEL ROOFTOPS",
+        "category": "mission",
+        "ruleSource": "cards.yaml (Training acceleration track)"
+      },
+      {
+        "id": "skaa_caverns",
+        "nameZh": "司卡地下洞窟",
+        "nameEn": "SKAA CAVERNS",
+        "category": "mission",
+        "ruleSource": "cards.yaml (Refresh & permanent +1 burn)"
+      },
+      {
+        "id": "crew_hideout",
+        "nameZh": "幫派藏身處",
+        "nameEn": "CREW HIDEOUT",
+        "category": "mission",
+        "ruleSource": "Rulebook V1 p.4 & cards.yaml (Healing track)"
+      },
+      {
+        "id": "adv_inq_executioner",
+        "nameZh": "鋼鐵審判官",
+        "nameEn": "INQUISITOR",
+        "category": "lord_ruler_adversary",
+        "ruleSource": "cards.yaml (Inquisitor X/3/3 -> 2X dmg)"
+      },
+      {
+        "id": "adv_koloss_brute",
+        "nameZh": "克羅司巨怪",
+        "nameEn": "KOLOSS",
+        "category": "lord_ruler_adversary",
+        "ruleSource": "cards.yaml (Koloss 5 shield -> 6 dmg)"
+      },
+      {
+        "id": "adv_koloss_raider",
+        "nameZh": "克羅司巨怪",
+        "nameEn": "KOLOSS",
+        "category": "lord_ruler_adversary",
+        "ruleSource": "cards.yaml (Koloss X/4 -> 2X dmg)"
+      },
+      {
+        "id": "adv_obligator_tax",
+        "nameZh": "鋼鐵教士官",
+        "nameEn": "OBLIGATOR",
+        "category": "lord_ruler_adversary",
+        "ruleSource": "Rulebook V1 p.19 Adversary archetype"
+      },
+      {
+        "id": "adv_hazekiller_sq",
+        "nameZh": "迷霧殺手小隊",
+        "nameEn": "HAZEKILLER SQUAD",
+        "category": "lord_ruler_adversary",
+        "ruleSource": "Rulebook V1 p.19 Adversary archetype"
+      },
+      {
+        "id": "adv_canton_warden",
+        "nameZh": "審訊教區典獄長",
+        "nameEn": "CANTON WARDEN",
+        "category": "lord_ruler_adversary",
+        "ruleSource": "Rulebook V1 p.19 Adversary archetype"
+      },
+      {
+        "id": "adv_soother_ministry",
+        "nameZh": "教會安撫官",
+        "nameEn": "MINISTRY SOOTHER",
+        "category": "lord_ruler_adversary",
+        "ruleSource": "Rulebook V1 p.19 Adversary archetype"
+      },
+      {
+        "id": "adv_steel_inquisitor_4",
+        "nameZh": "鋼鐵審判官",
+        "nameEn": "INQUISITOR",
+        "category": "lord_ruler_adversary",
+        "ruleSource": "Rulebook V1 p.19 Adversary archetype"
+      },
+      {
+        "id": "adv_koloss_berserker",
+        "nameZh": "克羅司巨怪",
+        "nameEn": "KOLOSS",
+        "category": "lord_ruler_adversary",
+        "ruleSource": "Rulebook V1 p.19 Adversary archetype"
+      },
+      {
+        "id": "edict_16",
+        "nameZh": "統御主敕令",
+        "nameEn": "EDICT",
+        "category": "lord_ruler_edict",
+        "ruleSource": "Rulebook V1 p.20 Edict structure"
+      },
+      {
+        "id": "edict_17",
+        "nameZh": "統御主敕令",
+        "nameEn": "EDICT",
+        "category": "lord_ruler_edict",
+        "ruleSource": "Rulebook V1 p.20 (1-2 Dominance Up)"
+      },
+      {
+        "id": "edict_18",
+        "nameZh": "統御主敕令",
+        "nameEn": "EDICT",
+        "category": "lord_ruler_edict",
+        "ruleSource": "Rulebook V1 p.20 Edict structure"
+      },
+      {
+        "id": "edict_19",
+        "nameZh": "統御主敕令",
+        "nameEn": "EDICT",
+        "category": "lord_ruler_edict",
+        "ruleSource": "Rulebook V1 p.20 Edict structure"
+      },
+      {
+        "id": "edict_20",
+        "nameZh": "統御主敕令",
+        "nameEn": "EDICT",
+        "category": "lord_ruler_edict",
+        "ruleSource": "Rulebook V1 p.20 Edict structure"
+      },
+      {
+        "id": "edict_21",
+        "nameZh": "統御主敕令",
+        "nameEn": "EDICT",
+        "category": "lord_ruler_edict",
+        "ruleSource": "Rulebook V1 p.20 Edict structure"
+      },
+      {
+        "id": "edict_22",
+        "nameZh": "統御主敕令",
+        "nameEn": "EDICT",
+        "category": "lord_ruler_edict",
+        "ruleSource": "Rulebook V1 p.20 Edict structure"
+      },
+      {
+        "id": "edict_23",
+        "nameZh": "統御主敕令",
+        "nameEn": "EDICT",
+        "category": "lord_ruler_edict",
+        "ruleSource": "Rulebook V1 p.20 (1-2 Dominance Up)"
+      },
+      {
+        "id": "edict_24",
+        "nameZh": "統御主敕令",
+        "nameEn": "EDICT",
+        "category": "lord_ruler_edict",
+        "ruleSource": "Rulebook V1 p.20 Edict structure"
+      },
+      {
+        "id": "edict_26",
+        "nameZh": "統御主敕令",
+        "nameEn": "EDICT",
+        "category": "lord_ruler_edict",
+        "ruleSource": "Rulebook V1 p.20 Edict structure"
+      },
+      {
+        "id": "edict_27",
+        "nameZh": "統御主敕令",
+        "nameEn": "EDICT",
+        "category": "lord_ruler_edict",
+        "ruleSource": "Rulebook V1 p.20 Edict structure"
+      },
+      {
+        "id": "edict_28",
+        "nameZh": "統御主敕令",
+        "nameEn": "EDICT",
+        "category": "lord_ruler_edict",
+        "ruleSource": "Rulebook V1 p.20 Edict structure"
+      },
+      {
+        "id": "edict_29",
+        "nameZh": "統御主敕令",
+        "nameEn": "EDICT",
+        "category": "lord_ruler_edict",
+        "ruleSource": "Rulebook V1 p.20 Edict structure"
+      },
+      {
+        "id": "edict_30",
+        "nameZh": "統御主敕令",
+        "nameEn": "EDICT",
+        "category": "lord_ruler_edict",
+        "ruleSource": "Rulebook V1 p.20 Edict structure"
+      },
+      {
+        "id": "edict_31",
+        "nameZh": "統御主敕令",
+        "nameEn": "EDICT",
+        "category": "lord_ruler_edict",
+        "ruleSource": "Rulebook V1 p.20 (1-2 Dominance Up)"
+      },
+      {
+        "id": "edict_32",
+        "nameZh": "統御主敕令",
+        "nameEn": "EDICT",
+        "category": "lord_ruler_edict",
+        "ruleSource": "Rulebook V1 p.20 Edict structure"
+      },
+      {
+        "id": "edict_33",
+        "nameZh": "統御主敕令",
+        "nameEn": "EDICT",
+        "category": "lord_ruler_edict",
+        "ruleSource": "Rulebook V1 p.20 Edict structure"
+      },
+      {
+        "id": "edict_35",
+        "nameZh": "統御主敕令",
+        "nameEn": "EDICT",
+        "category": "lord_ruler_edict",
+        "ruleSource": "Rulebook V1 p.20 Edict structure"
+      },
+      {
+        "id": "edict_36",
+        "nameZh": "統御主敕令",
+        "nameEn": "EDICT",
+        "category": "lord_ruler_edict",
+        "ruleSource": "Rulebook V1 p.20 Edict structure"
+      }
+    ]
+  },
+  "entries": [
+    {
+      "category": "character",
+      "id": "vin",
+      "cardNo": "H1",
+      "nameZh": "紋",
+      "nameEn": "VIN",
+      "cost": 0,
+      "count": 1,
+      "metal": "pewter",
+      "ability": {
+        "tier1": "回復 1 生命、獲得 1 傷害與 1 金幣",
+        "tier2": "購買市場行動牌時，可立即結算其上方效果（無須燃燒金屬），並將該牌移除。",
+        "tier3": "獲得 3 傷害與 3 任務點"
+      },
+      "timing": "主動啟動（I/III 階須正在燃燒對應金屬；II 階於購買市場行動牌時觸發）",
+      "resolutionOrder": "立即結算",
+      "targetCondition": "自身／市場行動牌",
+      "image": "assets/cards/vin.jpg",
+      "translation": "繁體中文（原創審校）",
+      "ruleSource": "Rulebook V1 p.5, p.13",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "character",
+      "id": "kelsier",
+      "cardNo": "H2",
+      "nameZh": "凱西爾",
+      "nameEn": "KELSIER",
+      "cost": 0,
+      "count": 1,
+      "metal": "steel",
+      "ability": {
+        "tier1": "獲得 2 傷害",
+        "tier2": "購買市場行動牌時，可立即結算其上方效果（無須燃燒金屬），並將該牌移除。",
+        "tier3": "獲得 3 傷害與 3 任務點"
+      },
+      "timing": "主動啟動（I/III 階須正在燃燒對應金屬；II 階於購買市場行動牌時觸發）",
+      "resolutionOrder": "立即結算",
+      "targetCondition": "自身／市場行動牌",
+      "image": "assets/cards/kelsier.jpg",
+      "translation": "繁體中文（原創審校）",
+      "ruleSource": "Rulebook V1 p.13 & Official Tableau",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "character",
+      "id": "shan",
+      "cardNo": "H3",
+      "nameZh": "珊",
+      "nameEn": "SHAN",
+      "cost": 0,
+      "count": 1,
+      "metal": "zinc",
+      "ability": {
+        "tier1": "獲得 2 金幣",
+        "tier2": "購買市場行動牌時，可立即結算其上方效果（無須燃燒金屬），並將該牌移除。",
+        "tier3": "獲得 3 傷害與 3 任務點"
+      },
+      "timing": "主動啟動（I/III 階須正在燃燒對應金屬；II 階於購買市場行動牌時觸發）",
+      "resolutionOrder": "立即結算",
+      "targetCondition": "自身／市場行動牌",
+      "image": "assets/cards/shan.jpg",
+      "translation": "繁體中文（原創審校）",
+      "ruleSource": "Rulebook V1 p.3, p.12, p.13",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "character",
+      "id": "marsh",
+      "cardNo": "H4",
+      "nameZh": "馬許",
+      "nameEn": "MARSH",
+      "cost": 0,
+      "count": 1,
+      "metal": "bronze",
+      "ability": {
+        "tier1": "獲得 1 任務點",
+        "tier2": "購買市場行動牌時，可立即結算其上方效果（無須燃燒金屬），並將該牌移除。",
+        "tier3": "獲得 3 傷害與 3 任務點"
+      },
+      "timing": "主動啟動（I/III 階須正在燃燒對應金屬；II 階於購買市場行動牌時觸發）",
+      "resolutionOrder": "立即結算",
+      "targetCondition": "自身／市場行動牌",
+      "image": "assets/cards/marsh.jpg",
+      "translation": "繁體中文（原創審校）",
+      "ruleSource": "Rulebook V1 p.13 & Official Tableau",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "starter",
+      "id": "funding",
+      "cardNo": "S1",
+      "nameZh": "資金",
+      "nameEn": "FUNDING",
+      "cost": 0,
+      "count": 24,
+      "metal": "neutral",
+      "ability": "獲得 1 金幣（不可作為金屬或用於刷新強燃金屬）。",
+      "timing": "玩家回合自由打出",
+      "resolutionOrder": "立即獲得 1 金幣",
+      "targetCondition": "自身",
+      "image": "assets/cards/starter_funding.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Rulebook V1 p.5, p.11",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "market_action",
+      "id": "soar",
+      "cardNo": "01/82",
+      "nameZh": "飛躍",
+      "nameEn": "SOAR",
+      "cost": 2,
+      "count": 2,
+      "metal": "steel",
+      "defense": null,
+      "ability": {
+        "primary": "從市場移除 1 張卡牌並立即補牌。",
+        "secondary": "獲得 2 金幣，並可從移除堆購買 1 張卡牌。",
+        "offTurn": null,
+        "ongoing": null,
+        "savant": {
+          "type": "mission",
+          "value": 1,
+          "effects": {
+            "mission": 1
+          }
+        }
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/action_steelpush.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "Rulebook V1 p.7 exact diagram",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "market_action",
+      "id": "steelpush",
+      "cardNo": "02/82",
+      "nameZh": "鋼推",
+      "nameEn": "STEELPUSH",
+      "cost": 3,
+      "count": 2,
+      "metal": "steel",
+      "defense": null,
+      "ability": {
+        "primary": "獲得 3 傷害（或推進訓練軌 1 格）。",
+        "secondary": "獲得 2 傷害，並從市場移除 1 張卡牌。",
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/action_steelpush.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "Rulebook V1 p.6 & cards.yaml",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "market_action",
+      "id": "assassinate",
+      "cardNo": "03/82",
+      "nameZh": "暗殺",
+      "nameEn": "ASSASSINATE",
+      "cost": 3,
+      "count": 2,
+      "metal": "steel",
+      "defense": null,
+      "ability": {
+        "primary": "獲得 2 傷害，並從市場移除 1 張卡牌。",
+        "secondary": "擊破任一名爪牙的 1 面護盾（對戰模式為消滅對手盟友）。",
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/action_steelpush.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "Rulebook V1 p.9 & p.19 exact diagram",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "market_action",
+      "id": "precise_shot",
+      "cardNo": "04/82",
+      "nameZh": "精準射擊",
+      "nameEn": "PRECISE SHOT",
+      "cost": 4,
+      "count": 1,
+      "metal": "steel",
+      "defense": null,
+      "ability": {
+        "primary": "獲得 3 傷害，並從市場移除 1 張卡牌。",
+        "secondary": "免費獲得移除堆中 1 張卡牌（放入棄牌堆）。",
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/action_steelpush.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "cards.yaml (cost reconstructed=4)",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "market_action",
+      "id": "maelstrom",
+      "cardNo": "05/82",
+      "nameZh": "鋼鐵風暴",
+      "nameEn": "MAELSTROM",
+      "cost": 6,
+      "count": 1,
+      "metal": "steel",
+      "defense": null,
+      "ability": {
+        "primary": "獲得 5 傷害與 1 枚拳幣。",
+        "secondary": "擊破場上所有爪牙的全部護盾（依官方 FAQ）。",
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/action_steelpush.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "Official FAQ (Maelstrom knocks off all shields) & cards.yaml",
+      "verificationStatus": "verified_faq"
+    },
+    {
+      "category": "market_ally",
+      "id": "mercenary",
+      "cardNo": "06/82",
+      "nameZh": "傭兵",
+      "nameEn": "MERCENARY",
+      "cost": 3,
+      "count": 1,
+      "metal": "steel",
+      "defense": 2,
+      "ability": {
+        "primary": "獲得 1 傷害",
+        "secondary": "燃燒至少 2 鋼時，免費獲得移除堆 1 張卡牌。",
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "長駐場上，燃燒對應金屬時每回合啟動一次",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／爪牙",
+      "image": "assets/cards/kelsier.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "cards.yaml",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "market_ally",
+      "id": "coinshot",
+      "cardNo": "07/82",
+      "nameZh": "射幣手",
+      "nameEn": "COINSHOT",
+      "cost": 5,
+      "count": 1,
+      "metal": "steel",
+      "defense": 3,
+      "ability": {
+        "primary": "獲得 2 傷害",
+        "secondary": "燃燒至少 2 鋼時，擊破 1 面爪牙護盾。",
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "長駐場上，燃燒對應金屬時每回合啟動一次",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／爪牙",
+      "image": "assets/cards/kelsier.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "cards.yaml",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "market_action",
+      "id": "ironpull",
+      "cardNo": "08/82",
+      "nameZh": "鐵拉",
+      "nameEn": "IRONPULL",
+      "cost": 2,
+      "count": 2,
+      "metal": "iron",
+      "defense": null,
+      "ability": {
+        "primary": "獲得 2 傷害，可將棄牌堆 1 張牌置於牌庫頂。",
+        "secondary": null,
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/action_iron.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "cards.yaml",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "market_action",
+      "id": "crash",
+      "cardNo": "09/82",
+      "nameZh": "重墜衝擊",
+      "nameEn": "CRASH",
+      "cost": 4,
+      "count": 2,
+      "metal": "iron",
+      "defense": null,
+      "ability": {
+        "primary": "獲得 2 傷害，可將棄牌堆 1 張牌置於牌庫頂。",
+        "secondary": "抽 1 張牌。",
+        "offTurn": null,
+        "ongoing": null,
+        "savant": {
+          "type": "combat",
+          "value": 2,
+          "effects": {
+            "combat": 2
+          }
+        }
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/action_iron.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "Rulebook V1 p.10 exact diagram",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "market_action",
+      "id": "reposition",
+      "cardNo": "10/82",
+      "nameZh": "移位換防",
+      "nameEn": "REPOSITION",
+      "cost": 3,
+      "count": 1,
+      "metal": "iron",
+      "defense": null,
+      "ability": {
+        "primary": "刷新 1 枚強燃金屬，並選擇獲得 2 傷害或 2 金幣。",
+        "secondary": null,
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/action_iron.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "cards.yaml (cost reconstructed=3)",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "market_action",
+      "id": "rescue",
+      "cardNo": "11/82",
+      "nameZh": "緊急救援",
+      "nameEn": "RESCUE",
+      "cost": 4,
+      "count": 1,
+      "metal": "iron",
+      "defense": null,
+      "ability": {
+        "primary": "獲得 3 傷害與 2 金幣，將至多 3 張棄牌置於牌庫頂。",
+        "secondary": null,
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/action_iron.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "Rulebook V1 p.4 & cards.yaml",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "market_action",
+      "id": "ascendant",
+      "cardNo": "12/82",
+      "nameZh": "飛昇打擊",
+      "nameEn": "ASCENDANT",
+      "cost": 6,
+      "count": 1,
+      "metal": "iron",
+      "defense": null,
+      "ability": {
+        "primary": "獲得 4 傷害，將至多 3 張棄牌置於牌庫頂。",
+        "secondary": "抽 3 張牌。",
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/action_iron.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "Rulebook V1 p.10 (+2 Iron Draw 3) & cards.yaml",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "market_ally",
+      "id": "pickpocket",
+      "cardNo": "13/82",
+      "nameZh": "扒手",
+      "nameEn": "PICKPOCKET",
+      "cost": 2,
+      "count": 1,
+      "metal": "iron",
+      "defense": 2,
+      "ability": {
+        "primary": "獲得 1 金幣",
+        "secondary": "燃燒至少 2 鐵時，將棄牌堆 1 張牌置於牌庫頂。",
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "長駐場上，燃燒對應金屬時每回合啟動一次",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／爪牙",
+      "image": "assets/cards/kelsier.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "Rulebook V1 p.11 exact diagram",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "market_ally",
+      "id": "lurcher",
+      "cardNo": "14/82",
+      "nameZh": "拉鐵手",
+      "nameEn": "LURCHER",
+      "cost": 5,
+      "count": 1,
+      "metal": "iron",
+      "defense": 3,
+      "ability": {
+        "primary": "獲得 2 金幣",
+        "secondary": "燃燒至少 2 鐵時，獲得 2 傷害並拉引 1 張牌。",
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "長駐場上，燃燒對應金屬時每回合啟動一次",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／爪牙",
+      "image": "assets/cards/kelsier.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "cards.yaml",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "market_action",
+      "id": "strike",
+      "cardNo": "15/82",
+      "nameZh": "猛擊",
+      "nameEn": "STRIKE",
+      "cost": 2,
+      "count": 2,
+      "metal": "pewter",
+      "defense": null,
+      "ability": {
+        "primary": "獲得 2 傷害並回復 1 生命。",
+        "secondary": null,
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/vin.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "Rulebook V1 p.16 exact diagram",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "market_action",
+      "id": "survive",
+      "cardNo": "16/82",
+      "nameZh": "求生意志",
+      "nameEn": "SURVIVE",
+      "cost": 4,
+      "count": 2,
+      "metal": "pewter",
+      "defense": null,
+      "ability": {
+        "primary": "獲得 2 傷害並回復 3 生命。",
+        "secondary": "回復 4 生命並抽 1 張牌。",
+        "offTurn": null,
+        "ongoing": null,
+        "savant": {
+          "type": "heal",
+          "value": 2,
+          "effects": {
+            "heal": 2
+          }
+        }
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/vin.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "Rulebook V1 p.8 & Tableau",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "market_action",
+      "id": "endure",
+      "cardNo": "17/82",
+      "nameZh": "堅忍不拔",
+      "nameEn": "ENDURE",
+      "cost": 3,
+      "count": 1,
+      "metal": "pewter",
+      "defense": null,
+      "ability": {
+        "primary": "回復 3 生命並推進訓練軌 1 格。",
+        "secondary": null,
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/vin.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "cards.yaml",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "market_action",
+      "id": "brawl",
+      "cardNo": "18/82",
+      "nameZh": "街頭混戰",
+      "nameEn": "BRAWL",
+      "cost": 4,
+      "count": 1,
+      "metal": "pewter",
+      "defense": null,
+      "ability": {
+        "primary": "獲得 3 傷害與 2 金幣。",
+        "secondary": null,
+        "offTurn": null,
+        "ongoing": null,
+        "savant": {
+          "type": "combat",
+          "value": 2,
+          "effects": {
+            "combat": 2
+          }
+        }
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/vin.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "cards.yaml (vial 2 damage)",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "market_action",
+      "id": "crushing_blow",
+      "cardNo": "19/82",
+      "nameZh": "毀滅重擊",
+      "nameEn": "CRUSHING BLOW",
+      "cost": 6,
+      "count": 1,
+      "metal": "pewter",
+      "defense": null,
+      "ability": {
+        "primary": "獲得 6 傷害並回復 4 生命。",
+        "secondary": "額外回復 4 生命。",
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/vin.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "cards.yaml (6 damage + 8 heal)",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "market_ally",
+      "id": "soldier",
+      "cardNo": "20/82",
+      "nameZh": "士兵",
+      "nameEn": "SOLDIER",
+      "cost": 2,
+      "count": 1,
+      "metal": "pewter",
+      "defense": 2,
+      "ability": {
+        "primary": "獲得 1 傷害",
+        "secondary": null,
+        "offTurn": null,
+        "ongoing": "在場時，敵方傷害須先擊敗此守護者，方可傷及你的生命值。",
+        "savant": null
+      },
+      "timing": "長駐場上，燃燒對應金屬時每回合啟動一次",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／爪牙",
+      "image": "assets/cards/ally_pewterarm.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "Rulebook V1 p.8 exact diagram",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "market_ally",
+      "id": "pewterarm",
+      "cardNo": "21/82",
+      "nameZh": "白鑞打手",
+      "nameEn": "PEWTERARM",
+      "cost": 5,
+      "count": 1,
+      "metal": "pewter",
+      "defense": 3,
+      "ability": {
+        "primary": "獲得 2 傷害",
+        "secondary": null,
+        "offTurn": null,
+        "ongoing": "在場時，對手或統御主須先擊敗此守護者，方可傷害你。",
+        "savant": null
+      },
+      "timing": "長駐場上，燃燒對應金屬時每回合啟動一次",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／爪牙",
+      "image": "assets/cards/ally_pewterarm.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "Rulebook V1 p.9 exact diagram",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "market_action",
+      "id": "investigate",
+      "cardNo": "22/82",
+      "nameZh": "暗中調查",
+      "nameEn": "INVESTIGATE",
+      "cost": 2,
+      "count": 2,
+      "metal": "tin",
+      "defense": null,
+      "ability": {
+        "primary": "獲得 1 任務點與 2 金幣；每處於 1 條任務最低進度額外 +1 金幣。",
+        "secondary": null,
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/action_bronze.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "cards.yaml (cost reconstructed=2)",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "market_action",
+      "id": "eavesdrop",
+      "cardNo": "23/82",
+      "nameZh": "竊聽密談",
+      "nameEn": "EAVESDROP",
+      "cost": 4,
+      "count": 2,
+      "metal": "tin",
+      "defense": null,
+      "ability": {
+        "primary": "於你處於最低進度的每條任務軌推進 1 格（單人若無最低則改獲 2 任務點）。",
+        "secondary": null,
+        "offTurn": "對戰模式回合外減少對手 2 任務點（單人模式對統御主無效，依官方規則 p.20）。",
+        "ongoing": null,
+        "savant": {
+          "type": "coin",
+          "value": 1,
+          "effects": {
+            "coins": 1
+          }
+        }
+      },
+      "timing": "主動或回合外棄牌反應",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/action_bronze.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "Rulebook V1 p.15 exact diagram",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "market_action",
+      "id": "lookout",
+      "cardNo": "24/82",
+      "nameZh": "高塔守望",
+      "nameEn": "LOOKOUT",
+      "cost": 4,
+      "count": 1,
+      "metal": "tin",
+      "defense": null,
+      "ability": {
+        "primary": "獲得 2 任務點。",
+        "secondary": "每處於 1 條任務最高進度抽 1 張牌（至少抽 1 張）。",
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/action_bronze.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "Official Tableau exact card text",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "market_action",
+      "id": "spy",
+      "cardNo": "25/82",
+      "nameZh": "宮廷間諜",
+      "nameEn": "SPY",
+      "cost": 5,
+      "count": 1,
+      "metal": "tin",
+      "defense": null,
+      "ability": {
+        "primary": "獲得 2 任務點並抽 1 張牌；每完成 1 條任務額外抽 1 張牌。",
+        "secondary": null,
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/action_bronze.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "cards.yaml",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "market_action",
+      "id": "hyperaware",
+      "cardNo": "26/82",
+      "nameZh": "超覺感知",
+      "nameEn": "HYPERAWARE",
+      "cost": 6,
+      "count": 1,
+      "metal": "tin",
+      "defense": null,
+      "ability": {
+        "primary": "獲得 3 任務點並抽 1 張牌。",
+        "secondary": "獲得 4 傷害。",
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/action_bronze.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "cards.yaml",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "market_ally",
+      "id": "scout",
+      "cardNo": "27/82",
+      "nameZh": "斥候",
+      "nameEn": "SCOUT",
+      "cost": 2,
+      "count": 1,
+      "metal": "tin",
+      "defense": 2,
+      "ability": {
+        "primary": "獲得 1 任務點",
+        "secondary": null,
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "長駐場上，燃燒對應金屬時每回合啟動一次",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／爪牙",
+      "image": "assets/cards/ally_pewterarm.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "cards.yaml",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "market_ally",
+      "id": "tineye",
+      "cardNo": "28/82",
+      "nameZh": "錫眼",
+      "nameEn": "TINEYE",
+      "cost": 5,
+      "count": 1,
+      "metal": "tin",
+      "defense": 3,
+      "ability": {
+        "primary": "獲得 1 任務點與 2 金幣",
+        "secondary": "燃燒至少 2 錫時，額外獲得 2 任務點。",
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "長駐場上，燃燒對應金屬時每回合啟動一次",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／爪牙",
+      "image": "assets/cards/ally_pewterarm.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "Official Tableau exact card layout",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "market_action",
+      "id": "hunt",
+      "cardNo": "29/82",
+      "nameZh": "追蹤狩獵",
+      "nameEn": "HUNT",
+      "cost": 2,
+      "count": 2,
+      "metal": "bronze",
+      "defense": null,
+      "ability": {
+        "primary": "免費結算市場中 1 張費用 ≤ 3 行動牌的上方效果。",
+        "secondary": null,
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/action_bronze.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "Rulebook V1 p.9 exact diagram",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "market_action",
+      "id": "pursue",
+      "cardNo": "30/82",
+      "nameZh": "緊追不捨",
+      "nameEn": "PURSUE",
+      "cost": 3,
+      "count": 2,
+      "metal": "bronze",
+      "defense": null,
+      "ability": {
+        "primary": "推進訓練軌 1 格並獲得 2 任務點。",
+        "secondary": null,
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/action_bronze.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "Rulebook V1 p.3 & cards.yaml",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "market_action",
+      "id": "infiltrate",
+      "cardNo": "31/82",
+      "nameZh": "秘密滲透",
+      "nameEn": "INFILTRATE",
+      "cost": 3,
+      "count": 1,
+      "metal": "bronze",
+      "defense": null,
+      "ability": {
+        "primary": "推進訓練軌 1 格並獲得 1 金幣。",
+        "secondary": "獲得 2 傷害與 1 任務點。",
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/action_bronze.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "Rulebook V1 p.4 & cards.yaml",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "market_action",
+      "id": "unveil",
+      "cardNo": "32/82",
+      "nameZh": "揭露真相",
+      "nameEn": "UNVEIL",
+      "cost": 5,
+      "count": 1,
+      "metal": "bronze",
+      "defense": null,
+      "ability": {
+        "primary": "獲得 3 任務點。",
+        "secondary": "免費結算市場中 1 張費用 ≤ 6 行動牌的上方效果。",
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/action_bronze.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "cards.yaml",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "market_action",
+      "id": "pierce",
+      "cardNo": "33/82",
+      "nameZh": "穿透銅雲",
+      "nameEn": "PIERCE",
+      "cost": 6,
+      "count": 1,
+      "metal": "bronze",
+      "defense": null,
+      "ability": {
+        "primary": "獲得 3 任務點，並探測市場中 1 張費用 ≤ 5 的行動牌。",
+        "secondary": "再探測市場中 1 張費用 ≤ 6 的行動牌。",
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/action_bronze.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "Rulebook V1 p.19 & cards.yaml",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "market_ally",
+      "id": "obligator",
+      "cardNo": "34/82",
+      "nameZh": "教士官",
+      "nameEn": "OBLIGATOR",
+      "cost": 3,
+      "count": 1,
+      "metal": "bronze",
+      "defense": 2,
+      "ability": {
+        "primary": "探測市場費用 ≤ 3 的行動牌",
+        "secondary": null,
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "長駐場上，燃燒對應金屬時每回合啟動一次",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／爪牙",
+      "image": "assets/cards/marsh.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "cards.yaml",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "market_ally",
+      "id": "seeker",
+      "cardNo": "35/82",
+      "nameZh": "搜尋者",
+      "nameEn": "SEEKER",
+      "cost": 5,
+      "count": 1,
+      "metal": "bronze",
+      "defense": 3,
+      "ability": {
+        "primary": "探測市場費用 ≤ 5 的行動牌",
+        "secondary": "燃燒至少 2 青銅時，額外獲得 2 任務點。",
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "長駐場上，燃燒對應金屬時每回合啟動一次",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／爪牙",
+      "image": "assets/cards/marsh.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "cards.yaml",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "market_action",
+      "id": "coppercloud",
+      "cardNo": "36/82",
+      "nameZh": "銅雲",
+      "nameEn": "COPPERCLOUD",
+      "cost": 2,
+      "count": 2,
+      "metal": "copper",
+      "defense": null,
+      "ability": {
+        "primary": "獲得 1 金幣；若你在任一任務軌處於最低進度，抽 1 張牌。",
+        "secondary": null,
+        "offTurn": "於敵方造成傷害時棄置此牌，使即將承受的傷害減少 3 點。",
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "主動或回合外棄牌反應",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/action_coppercloud.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "Rulebook V1 p.16 exact diagram",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "market_action",
+      "id": "sneak",
+      "cardNo": "37/82",
+      "nameZh": "潛行匿蹤",
+      "nameEn": "SNEAK",
+      "cost": 3,
+      "count": 2,
+      "metal": "copper",
+      "defense": null,
+      "ability": {
+        "primary": "推進訓練軌 1 格並回復 2 生命。",
+        "secondary": null,
+        "offTurn": "於承受傷害時棄置此牌，減少即將承受的傷害 3 點。",
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "主動或回合外棄牌反應",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/action_coppercloud.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "cards.yaml",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "market_action",
+      "id": "hide",
+      "cardNo": "38/82",
+      "nameZh": "隱匿掩護",
+      "nameEn": "HIDE",
+      "cost": 4,
+      "count": 1,
+      "metal": "copper",
+      "defense": null,
+      "ability": {
+        "primary": "回復 3 生命並獲得 1 任務點。",
+        "secondary": null,
+        "offTurn": "於承受傷害時棄置此牌，減少即將承受的傷害 4 點。",
+        "ongoing": null,
+        "savant": {
+          "type": "combat",
+          "value": 2,
+          "effects": {
+            "combat": 2
+          }
+        }
+      },
+      "timing": "主動或回合外棄牌反應",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/action_coppercloud.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "cards.yaml (vial 2 damage + heal 3 + cloud)",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "market_action",
+      "id": "train_in_secret",
+      "cardNo": "39/82",
+      "nameZh": "秘密苦練",
+      "nameEn": "TRAIN IN SECRET",
+      "cost": 4,
+      "count": 1,
+      "metal": "copper",
+      "defense": null,
+      "ability": {
+        "primary": "推進訓練軌 1 格，回復 2 生命，並獲得 1 傷害與 1 任務點。",
+        "secondary": null,
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/action_coppercloud.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "cards.yaml (cost reconstructed=4)",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "market_action",
+      "id": "strategize",
+      "cardNo": "40/82",
+      "nameZh": "運籌帷幄",
+      "nameEn": "STRATEGIZE",
+      "cost": 6,
+      "count": 1,
+      "metal": "copper",
+      "defense": null,
+      "ability": {
+        "primary": "推進訓練軌 1 格、回復 3 生命、抽 1 張牌並獲 2 任務點。",
+        "secondary": "獲得 4 傷害。",
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/action_coppercloud.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "cards.yaml",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "market_ally",
+      "id": "keeper",
+      "cardNo": "41/82",
+      "nameZh": "守望者",
+      "nameEn": "KEEPER",
+      "cost": 2,
+      "count": 1,
+      "metal": "copper",
+      "defense": 2,
+      "ability": {
+        "primary": "下回合開始時額外抽 1 張牌（即使守望者陣亡仍生效）",
+        "secondary": null,
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "長駐場上，燃燒對應金屬時每回合啟動一次",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／爪牙",
+      "image": "assets/cards/ally_pewterarm.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "Official FAQ (Keeper set-aside draw at turn start)",
+      "verificationStatus": "verified_faq"
+    },
+    {
+      "category": "market_ally",
+      "id": "smoker",
+      "cardNo": "42/82",
+      "nameZh": "煙霧人",
+      "nameEn": "SMOKER",
+      "cost": 5,
+      "count": 1,
+      "metal": "copper",
+      "defense": 3,
+      "ability": {
+        "primary": "回復 2 生命",
+        "secondary": null,
+        "offTurn": null,
+        "ongoing": "在場時，每回合統御主或爪牙對你造成的傷害減少 2 點（不影響盟友）。",
+        "savant": null
+      },
+      "timing": "長駐場上，燃燒對應金屬時每回合啟動一次",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／爪牙",
+      "image": "assets/cards/ally_pewterarm.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "Official FAQ (Smoker reduces damage to player only)",
+      "verificationStatus": "verified_faq"
+    },
+    {
+      "category": "market_action",
+      "id": "enrage",
+      "cardNo": "43/82",
+      "nameZh": "激怒群情",
+      "nameEn": "ENRAGE",
+      "cost": 2,
+      "count": 2,
+      "metal": "zinc",
+      "defense": null,
+      "ability": {
+        "primary": "推進訓練軌 1 格，並可免燃燒金屬煽動 1 位盟友。",
+        "secondary": null,
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/shan.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "cards.yaml (cost reconstructed=2)",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "market_action",
+      "id": "inspire",
+      "cardNo": "44/82",
+      "nameZh": "鼓舞人心",
+      "nameEn": "INSPIRE",
+      "cost": 3,
+      "count": 2,
+      "metal": "zinc",
+      "defense": null,
+      "ability": {
+        "primary": "獲得 2 金幣，並可免燃燒金屬煽動 1 位盟友。",
+        "secondary": null,
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/shan.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "cards.yaml",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "market_action",
+      "id": "charm",
+      "cardNo": "45/82",
+      "nameZh": "魅惑交際",
+      "nameEn": "CHARM",
+      "cost": 3,
+      "count": 1,
+      "metal": "zinc",
+      "defense": null,
+      "ability": {
+        "primary": "獲得 2 金幣（作為金屬燃燒時專家額外 +2 金幣）。",
+        "secondary": "額外獲得 3 金幣。",
+        "offTurn": null,
+        "ongoing": null,
+        "savant": {
+          "type": "coin",
+          "value": 2,
+          "effects": {
+            "coins": 2
+          }
+        }
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/shan.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "Official Tableau exact card",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "market_action",
+      "id": "intimidate",
+      "cardNo": "46/82",
+      "nameZh": "威嚇震懾",
+      "nameEn": "INTIMIDATE",
+      "cost": 3,
+      "count": 1,
+      "metal": "zinc",
+      "defense": null,
+      "ability": {
+        "primary": "獲得 3 金幣。",
+        "secondary": "抽 1 張牌並獲得 2 傷害。",
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/shan.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "Rulebook V1 p.6 & cards.yaml",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "market_action",
+      "id": "house_war",
+      "cardNo": "47/82",
+      "nameZh": "家族戰爭",
+      "nameEn": "HOUSE WAR",
+      "cost": 6,
+      "count": 1,
+      "metal": "zinc",
+      "defense": null,
+      "ability": {
+        "primary": "抽 2 張牌並獲得 2 金幣。",
+        "secondary": "獲得 3 任務點，並可將目前傷害池轉換為等量任務點。",
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/shan.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "Official FAQ (House War immediate conversion) & cards.yaml",
+      "verificationStatus": "verified_faq"
+    },
+    {
+      "category": "market_ally",
+      "id": "rebel",
+      "cardNo": "48/82",
+      "nameZh": "反抗軍",
+      "nameEn": "REBEL",
+      "cost": 3,
+      "count": 1,
+      "metal": "zinc",
+      "defense": 2,
+      "ability": {
+        "primary": "免燃燒金屬煽動另 1 位盟友",
+        "secondary": null,
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "長駐場上，燃燒對應金屬時每回合啟動一次",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／爪牙",
+      "image": "assets/cards/shan.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "cards.yaml",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "market_ally",
+      "id": "rioter",
+      "cardNo": "49/82",
+      "nameZh": "煽動者",
+      "nameEn": "RIOTER",
+      "cost": 5,
+      "count": 1,
+      "metal": "zinc",
+      "defense": 3,
+      "ability": {
+        "primary": "獲得 3 金幣",
+        "secondary": "燃燒至少 2 鋅時，額外獲得 2 傷害。",
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "長駐場上，燃燒對應金屬時每回合啟動一次",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／爪牙",
+      "image": "assets/cards/shan.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "cards.yaml",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "market_action",
+      "id": "con",
+      "cardNo": "50/82",
+      "nameZh": "巧計行騙",
+      "nameEn": "CON",
+      "cost": 2,
+      "count": 2,
+      "metal": "brass",
+      "defense": null,
+      "ability": {
+        "primary": "獲得 1 任務點與 1 金幣，可移除 1 張牌。",
+        "secondary": null,
+        "offTurn": null,
+        "ongoing": null,
+        "savant": {
+          "type": "mission",
+          "value": 1,
+          "effects": {
+            "mission": 1
+          }
+        }
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/starter_funding.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "Rulebook V1 p.16 exact diagram",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "market_action",
+      "id": "deceive",
+      "cardNo": "51/82",
+      "nameZh": "欺瞞誘導",
+      "nameEn": "DECEIVE",
+      "cost": 4,
+      "count": 2,
+      "metal": "brass",
+      "defense": null,
+      "ability": {
+        "primary": "獲得 2 金幣，可移除至多 2 張你的卡牌。",
+        "secondary": "獲得 2 任務點。",
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/starter_funding.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "Official Tableau exact card",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "market_action",
+      "id": "subdue",
+      "cardNo": "52/82",
+      "nameZh": "平息鎮壓",
+      "nameEn": "SUBDUE",
+      "cost": 3,
+      "count": 1,
+      "metal": "brass",
+      "defense": null,
+      "ability": {
+        "primary": "可移除至多 2 張你的卡牌。",
+        "secondary": "免費獲得市場中 1 張費用 ≤ 5 的卡牌（放入棄牌堆）。",
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/starter_funding.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "Rulebook V1 p.4 & cards.yaml",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "market_action",
+      "id": "pacify",
+      "cardNo": "53/82",
+      "nameZh": "安撫寧神",
+      "nameEn": "PACIFY",
+      "cost": 4,
+      "count": 1,
+      "metal": "brass",
+      "defense": null,
+      "ability": {
+        "primary": "推進訓練軌 1 格，並可移除 1 張牌。",
+        "secondary": null,
+        "offTurn": null,
+        "ongoing": null,
+        "savant": {
+          "type": "train",
+          "value": "",
+          "effects": {
+            "train": 1
+          }
+        }
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/starter_funding.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "cards.yaml (train + soothe; vial train)",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "market_action",
+      "id": "dominate",
+      "cardNo": "54/82",
+      "nameZh": "情感支配",
+      "nameEn": "DOMINATE",
+      "cost": 6,
+      "count": 1,
+      "metal": "brass",
+      "defense": null,
+      "ability": {
+        "primary": "獲得 3 任務點，並可移除至多 2 張牌。",
+        "secondary": "獲得 3 傷害，並可將目前未花費任務點立即轉換為等量傷害。",
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/starter_funding.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "Official FAQ (Dominate converts mission to combat immediately) & cards.yaml",
+      "verificationStatus": "verified_faq"
+    },
+    {
+      "category": "market_ally",
+      "id": "informant",
+      "cardNo": "55/82",
+      "nameZh": "線人",
+      "nameEn": "INFORMANT",
+      "cost": 3,
+      "count": 1,
+      "metal": "brass",
+      "defense": 2,
+      "ability": {
+        "primary": "獲得 1 任務點並可移除 1 張牌",
+        "secondary": null,
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "長駐場上，燃燒對應金屬時每回合啟動一次",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／爪牙",
+      "image": "assets/cards/shan.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "cards.yaml",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "market_ally",
+      "id": "soother",
+      "cardNo": "56/82",
+      "nameZh": "安撫者",
+      "nameEn": "SOOTHER",
+      "cost": 5,
+      "count": 1,
+      "metal": "brass",
+      "defense": 3,
+      "ability": {
+        "primary": "推進訓練軌 1 格並獲 2 任務點",
+        "secondary": null,
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "長駐場上，燃燒對應金屬時每回合啟動一次",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／爪牙",
+      "image": "assets/cards/shan.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "cards.yaml",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "market_ally",
+      "id": "hazekillers",
+      "cardNo": "57/82",
+      "nameZh": "迷霧殺手",
+      "nameEn": "HAZEKILLERS",
+      "cost": 4,
+      "count": 1,
+      "metal": "neutral",
+      "defense": 4,
+      "ability": {
+        "primary": null,
+        "secondary": null,
+        "offTurn": null,
+        "ongoing": "高防禦守護者（防禦 4）；敵方傷害須先擊敗此牌。",
+        "savant": null
+      },
+      "timing": "長駐場上，燃燒對應金屬時每回合啟動一次",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／爪牙",
+      "image": "assets/cards/ally_pewterarm.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "cards.yaml",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "market_ally",
+      "id": "noble",
+      "cardNo": "58/82",
+      "nameZh": "貴族贊助人",
+      "nameEn": "NOBLE",
+      "cost": 3,
+      "count": 1,
+      "metal": "neutral",
+      "defense": 2,
+      "ability": {
+        "primary": "每回合免費啟動：獲得 1 金幣，下回合額外抽 1 張牌。",
+        "secondary": null,
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "長駐場上，燃燒對應金屬時每回合啟動一次",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／爪牙",
+      "image": "assets/cards/shan.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "cards.yaml",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "market_ally",
+      "id": "crewleader",
+      "cardNo": "59/82",
+      "nameZh": "幫派領袖",
+      "nameEn": "CREWLEADER",
+      "cost": 6,
+      "count": 1,
+      "metal": "neutral",
+      "defense": 2,
+      "ability": {
+        "primary": "每回合免費啟動：立即抽 2 張牌。",
+        "secondary": null,
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "長駐場上，燃燒對應金屬時每回合啟動一次",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／爪牙",
+      "image": "assets/cards/kelsier.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "cards.yaml (free draw each turn)",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "market_ally",
+      "id": "kandra",
+      "cardNo": "60/82",
+      "nameZh": "坎德拉",
+      "nameEn": "KANDRA",
+      "cost": 6,
+      "count": 1,
+      "metal": "atium",
+      "defense": 3,
+      "ability": {
+        "primary": "獲得 3 任務點（可被煽動 RIOT 啟動）",
+        "secondary": "燃燒至少 2 鉵金時，額外獲得 3 任務點。",
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "長駐場上，燃燒對應金屬時每回合啟動一次",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／爪牙",
+      "image": "assets/cards/marsh.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "Rulebook V1 p.9 exact diagram & FAQ (Riot works)",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "market_ally",
+      "id": "inquisitor_ally",
+      "cardNo": "61/82",
+      "nameZh": "審判官盟友",
+      "nameEn": "INQUISITOR",
+      "cost": 6,
+      "count": 1,
+      "metal": "atium",
+      "defense": 3,
+      "ability": {
+        "primary": "獲得 4 傷害（可被煽動 RIOT 啟動）",
+        "secondary": "燃燒至少 2 鉵金時，額外獲得 4 傷害。",
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "長駐場上，燃燒對應金屬時每回合啟動一次",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／爪牙",
+      "image": "assets/cards/adversary_inquisitor.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "Official FAQ (Atium ally activated by Riot) & cards.yaml",
+      "verificationStatus": "verified_faq"
+    },
+    {
+      "category": "atium_action",
+      "id": "confrontation",
+      "cardNo": "62/82",
+      "nameZh": "最終對決",
+      "nameEn": "CONFRONTATION",
+      "cost": 9,
+      "count": 1,
+      "metal": "atium",
+      "defense": null,
+      "ability": {
+        "primary": "結算移除堆中 1 張行動牌的上方效果（無須額外燃燒金屬）。",
+        "secondary": "你立即贏得遊戲！（合計於此牌投入 4 枚鉵金）",
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/edict_lord_ruler.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "Rulebook V1 p.17 exact diagram (4 Atium -> You Win)",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "atium_action",
+      "id": "ruin",
+      "cardNo": "63/82",
+      "nameZh": "滅絕之力",
+      "nameEn": "RUIN",
+      "cost": 8,
+      "count": 1,
+      "metal": "atium",
+      "defense": null,
+      "ability": {
+        "primary": "獲得 7 傷害，並從市場移除 1 張卡牌。",
+        "secondary": "額外獲得 5 傷害並擊破 1 面爪牙護盾。",
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/edict_lord_ruler.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "cards.yaml (7 damage + push)",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "atium_action",
+      "id": "preserve",
+      "cardNo": "64/82",
+      "nameZh": "存留守護",
+      "nameEn": "PRESERVE",
+      "cost": 8,
+      "count": 1,
+      "metal": "atium",
+      "defense": null,
+      "ability": {
+        "primary": "獲得 4 任務點、回復 6 生命並刷新全部強燃金屬。",
+        "secondary": "額外獲得 4 任務點並抽 2 張牌。",
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/mission_kredik_shaw.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "cards.yaml",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "atium_action",
+      "id": "balance",
+      "cardNo": "65/82",
+      "nameZh": "和諧平衡",
+      "nameEn": "BALANCE",
+      "cost": 8,
+      "count": 1,
+      "metal": "atium",
+      "defense": null,
+      "ability": {
+        "primary": "獲得 4 傷害與 4 任務點。",
+        "secondary": "抽 2 張牌並獲得 3 金幣。",
+        "offTurn": null,
+        "ongoing": null,
+        "savant": null
+      },
+      "timing": "打出並支付金屬時立即結算",
+      "resolutionOrder": "依上而下（須先啟動主能力方可啟動次級能力）",
+      "targetCondition": "自身／市場／棄牌堆／爪牙",
+      "image": "assets/cards/action_bronze.jpg",
+      "translation": "繁體中文（保留英文原名）",
+      "ruleSource": "Rulebook V1 p.4 exact card (8 cost Atium: 4 Combat + 4 Mission)",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "mission",
+      "id": "kredik_shaw",
+      "cardNo": "M1/8",
+      "nameZh": "克雷迪克·肖宮",
+      "nameEn": "KREDIK SHAW",
+      "cost": 12,
+      "count": 1,
+      "metal": "neutral",
+      "ability": {
+        "checkpoints": [
+          {
+            "step": 4,
+            "reward": {
+              "type": "draw",
+              "value": 2,
+              "effect": {
+                "draw": 2
+              }
+            },
+            "firstBonus": {
+              "type": "combat",
+              "value": 2,
+              "effect": {
+                "combat": 2
+              }
+            }
+          },
+          {
+            "step": 7,
+            "reward": {
+              "type": "draw",
+              "value": 2,
+              "effect": {
+                "draw": 2
+              }
+            },
+            "firstBonus": {
+              "type": "heal",
+              "value": 2,
+              "effect": {
+                "heal": 2
+              }
+            }
+          },
+          {
+            "step": 10,
+            "reward": {
+              "type": "draw",
+              "value": 2,
+              "effect": {
+                "draw": 2
+              }
+            },
+            "firstBonus": {
+              "type": "coin",
+              "value": 2,
+              "effect": {
+                "coins": 2
+              }
+            }
+          }
+        ],
+        "topReward": "每回合結束時額外抽 1 張牌",
+        "firstTopBonus": "立即抽 2 張牌"
+      },
+      "timing": "分配任務點抵達對應格數時立即觸發",
+      "resolutionOrder": "標準中段獎勵 → 首位獎勵（單人皆享首位獎勵）→ 12 格登頂獎勵",
+      "targetCondition": "單人玩家",
+      "image": "assets/cards/mission_kredik_shaw.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Rulebook V1 p.3, p.4 & cards.yaml",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "mission",
+      "id": "keep_venture",
+      "cardNo": "M2/8",
+      "nameZh": "凡圖家族堡壘",
+      "nameEn": "KEEP VENTURE",
+      "cost": 12,
+      "count": 1,
+      "metal": "neutral",
+      "ability": {
+        "checkpoints": [
+          {
+            "step": 3,
+            "reward": {
+              "type": "coin",
+              "value": 2,
+              "effect": {
+                "coins": 2
+              }
+            },
+            "firstBonus": {
+              "type": "coin",
+              "value": 1,
+              "effect": {
+                "coins": 1
+              }
+            }
+          },
+          {
+            "step": 6,
+            "reward": {
+              "type": "coin",
+              "value": 2,
+              "effect": {
+                "coins": 2
+              }
+            },
+            "firstBonus": {
+              "type": "coin",
+              "value": 1,
+              "effect": {
+                "coins": 1
+              }
+            }
+          },
+          {
+            "step": 9,
+            "reward": {
+              "type": "coin",
+              "value": 2,
+              "effect": {
+                "coins": 2
+              }
+            },
+            "firstBonus": {
+              "type": "coin",
+              "value": 2,
+              "effect": {
+                "coins": 2
+              }
+            }
+          }
+        ],
+        "topReward": "每回合開始獲得 2 金幣",
+        "firstTopBonus": "立即獲得 3 金幣"
+      },
+      "timing": "分配任務點抵達對應格數時立即觸發",
+      "resolutionOrder": "標準中段獎勵 → 首位獎勵（單人皆享首位獎勵）→ 12 格登頂獎勵",
+      "targetCondition": "單人玩家",
+      "image": "assets/cards/shan.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Rulebook V1 p.4 & cards.yaml",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "mission",
+      "id": "canton_of_orthodoxy",
+      "cardNo": "M3/8",
+      "nameZh": "正統教區",
+      "nameEn": "CANTON OF ORTHODOXY",
+      "cost": 12,
+      "count": 1,
+      "metal": "neutral",
+      "ability": {
+        "checkpoints": [
+          {
+            "step": 3,
+            "reward": {
+              "type": "eliminate",
+              "value": 1,
+              "effect": {
+                "soothe": 1
+              }
+            },
+            "firstBonus": {
+              "type": "eliminate",
+              "value": 1,
+              "effect": {
+                "soothe": 1
+              }
+            }
+          },
+          {
+            "step": 6,
+            "reward": {
+              "type": "eliminate",
+              "value": 1,
+              "effect": {
+                "soothe": 1
+              }
+            },
+            "firstBonus": {
+              "type": "coin",
+              "value": 1,
+              "effect": {
+                "coins": 1
+              }
+            }
+          },
+          {
+            "step": 9,
+            "reward": {
+              "type": "eliminate",
+              "value": 2,
+              "effect": {
+                "soothe": 2
+              }
+            },
+            "firstBonus": {
+              "type": "eliminate",
+              "value": 1,
+              "effect": {
+                "soothe": 1
+              }
+            }
+          }
+        ],
+        "topReward": "可移除至多 2 張卡牌並抽 1 張牌",
+        "firstTopBonus": "額外移除 1 張牌"
+      },
+      "timing": "分配任務點抵達對應格數時立即觸發",
+      "resolutionOrder": "標準中段獎勵 → 首位獎勵（單人皆享首位獎勵）→ 12 格登頂獎勵",
+      "targetCondition": "單人玩家",
+      "image": "assets/cards/edict_lord_ruler.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "cards.yaml (S-tier eliminate track)",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "mission",
+      "id": "luthadel_garrison",
+      "cardNo": "M4/8",
+      "nameZh": "路瑟戴爾駐軍營",
+      "nameEn": "LUTHADEL GARRISON",
+      "cost": 12,
+      "count": 1,
+      "metal": "neutral",
+      "ability": {
+        "checkpoints": [
+          {
+            "step": 4,
+            "reward": {
+              "type": "combat",
+              "value": 2,
+              "effect": {
+                "combat": 2
+              }
+            },
+            "firstBonus": {
+              "type": "combat",
+              "value": 1,
+              "effect": {
+                "combat": 1
+              }
+            }
+          },
+          {
+            "step": 8,
+            "reward": {
+              "type": "combat",
+              "value": 3,
+              "effect": {
+                "combat": 3
+              }
+            },
+            "firstBonus": {
+              "type": "combat",
+              "value": 2,
+              "effect": {
+                "combat": 2
+              }
+            }
+          }
+        ],
+        "topReward": "每回合開始獲得 2 傷害",
+        "firstTopBonus": "立即擊破 1 面爪牙護盾（或 3 傷害）"
+      },
+      "timing": "分配任務點抵達對應格數時立即觸發",
+      "resolutionOrder": "標準中段獎勵 → 首位獎勵（單人皆享首位獎勵）→ 12 格登頂獎勵",
+      "targetCondition": "單人玩家",
+      "image": "assets/cards/action_steelpush.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "cards.yaml (Combat & shield break track)",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "mission",
+      "id": "pits_of_hathsin",
+      "cardNo": "M5/8",
+      "nameZh": "海辛深坑",
+      "nameEn": "PITS OF HATHSIN",
+      "cost": 12,
+      "count": 1,
+      "metal": "neutral",
+      "ability": {
+        "checkpoints": [
+          {
+            "step": 4,
+            "reward": {
+              "type": "coin",
+              "value": 1,
+              "effect": {
+                "coins": 1
+              }
+            },
+            "firstBonus": {
+              "type": "coin",
+              "value": 1,
+              "effect": {
+                "coins": 1
+              }
+            }
+          },
+          {
+            "step": 8,
+            "reward": {
+              "type": "combat",
+              "value": 2,
+              "effect": {
+                "combat": 2
+              }
+            },
+            "firstBonus": {
+              "type": "heal",
+              "value": 2,
+              "effect": {
+                "heal": 2
+              }
+            }
+          }
+        ],
+        "topReward": "立即獲得 1 枚鉵金指示物",
+        "firstTopBonus": "首位登頂額外獲得 1 枚鉵金"
+      },
+      "timing": "分配任務點抵達對應格數時立即觸發",
+      "resolutionOrder": "標準中段獎勵 → 首位獎勵（單人皆享首位獎勵）→ 12 格登頂獎勵",
+      "targetCondition": "單人玩家",
+      "image": "assets/cards/mission_kredik_shaw.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Rulebook V1 p.14 (exact diagram)",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "mission",
+      "id": "luthadel_rooftops",
+      "cardNo": "M6/8",
+      "nameZh": "路瑟戴爾屋脊",
+      "nameEn": "LUTHADEL ROOFTOPS",
+      "cost": 12,
+      "count": 1,
+      "metal": "neutral",
+      "ability": {
+        "checkpoints": [
+          {
+            "step": 4,
+            "reward": {
+              "type": "train",
+              "value": "",
+              "effect": {
+                "train": 1
+              }
+            },
+            "firstBonus": {
+              "type": "coin",
+              "value": 1,
+              "effect": {
+                "coins": 1
+              }
+            }
+          },
+          {
+            "step": 8,
+            "reward": {
+              "type": "train",
+              "value": "",
+              "effect": {
+                "train": 1
+              }
+            },
+            "firstBonus": {
+              "type": "draw",
+              "value": 1,
+              "effect": {
+                "draw": 1
+              }
+            }
+          }
+        ],
+        "topReward": "立即推進訓練軌 2 格",
+        "firstTopBonus": "額外推進訓練軌 1 格"
+      },
+      "timing": "分配任務點抵達對應格數時立即觸發",
+      "resolutionOrder": "標準中段獎勵 → 首位獎勵（單人皆享首位獎勵）→ 12 格登頂獎勵",
+      "targetCondition": "單人玩家",
+      "image": "assets/cards/action_iron.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "cards.yaml (Training acceleration track)",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "mission",
+      "id": "skaa_caverns",
+      "cardNo": "M7/8",
+      "nameZh": "司卡地下洞窟",
+      "nameEn": "SKAA CAVERNS",
+      "cost": 12,
+      "count": 1,
+      "metal": "neutral",
+      "ability": {
+        "checkpoints": [
+          {
+            "step": 4,
+            "reward": {
+              "type": "refresh",
+              "value": "",
+              "effect": {
+                "refresh": 1
+              }
+            },
+            "firstBonus": {
+              "type": "coin",
+              "value": 1,
+              "effect": {
+                "coins": 1
+              }
+            }
+          },
+          {
+            "step": 8,
+            "reward": {
+              "type": "refresh",
+              "value": "",
+              "effect": {
+                "refresh": 1
+              }
+            },
+            "firstBonus": {
+              "type": "heal",
+              "value": 2,
+              "effect": {
+                "heal": 2
+              }
+            }
+          }
+        ],
+        "topReward": "每回合可額外燃燒 1 枚金屬指示物",
+        "firstTopBonus": "立即刷新 1 枚強燃金屬"
+      },
+      "timing": "分配任務點抵達對應格數時立即觸發",
+      "resolutionOrder": "標準中段獎勵 → 首位獎勵（單人皆享首位獎勵）→ 12 格登頂獎勵",
+      "targetCondition": "單人玩家",
+      "image": "assets/cards/action_coppercloud.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "cards.yaml (Refresh & permanent +1 burn)",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "mission",
+      "id": "crew_hideout",
+      "cardNo": "M8/8",
+      "nameZh": "幫派藏身處",
+      "nameEn": "CREW HIDEOUT",
+      "cost": 12,
+      "count": 1,
+      "metal": "neutral",
+      "ability": {
+        "checkpoints": [
+          {
+            "step": 3,
+            "reward": {
+              "type": "heal",
+              "value": 2,
+              "effect": {
+                "heal": 2
+              }
+            },
+            "firstBonus": {
+              "type": "heal",
+              "value": 1,
+              "effect": {
+                "heal": 1
+              }
+            }
+          },
+          {
+            "step": 6,
+            "reward": {
+              "type": "heal",
+              "value": 3,
+              "effect": {
+                "heal": 3
+              }
+            },
+            "firstBonus": {
+              "type": "heal",
+              "value": 1,
+              "effect": {
+                "heal": 1
+              }
+            }
+          },
+          {
+            "step": 9,
+            "reward": {
+              "type": "heal",
+              "value": 3,
+              "effect": {
+                "heal": 3
+              }
+            },
+            "firstBonus": {
+              "type": "coin",
+              "value": 1,
+              "effect": {
+                "coins": 1
+              }
+            }
+          }
+        ],
+        "topReward": "立即回復 6 點生命值",
+        "firstTopBonus": "額外回復 2 點生命值"
+      },
+      "timing": "分配任務點抵達對應格數時立即觸發",
+      "resolutionOrder": "標準中段獎勵 → 首位獎勵（單人皆享首位獎勵）→ 12 格登頂獎勵",
+      "targetCondition": "單人玩家",
+      "image": "assets/cards/action_coppercloud.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Rulebook V1 p.4 & cards.yaml (Healing track)",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "lord_ruler_adversary",
+      "id": "adv_inq_seeker",
+      "cardNo": "L01/36",
+      "nameZh": "鋼鐵審判官",
+      "nameEn": "INQUISITOR",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": [
+        "1",
+        "2",
+        "3"
+      ],
+      "ability": "若你的訓練軌已超過 II 階，回合開始時不得推進訓練進度。",
+      "timing": "抽到後下回合起生效，直至所有護盾由左至右擊破",
+      "resolutionOrder": "護盾由左至右依序擊破",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/adversary_inquisitor.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Rulebook V1 p.19 exact diagram",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "lord_ruler_adversary",
+      "id": "adv_inq_hunter",
+      "cardNo": "L02/36",
+      "nameZh": "鋼鐵審判官",
+      "nameEn": "INQUISITOR",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": [
+        "X",
+        "3"
+      ],
+      "ability": "回合結束時，須擊敗 1 位你的盟友，否則承受 4 點傷害。",
+      "timing": "抽到後下回合起生效，直至所有護盾由左至右擊破",
+      "resolutionOrder": "護盾由左至右依序擊破",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/adversary_inquisitor.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Rulebook V1 p.19 exact diagram",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "lord_ruler_adversary",
+      "id": "adv_inq_executioner",
+      "cardNo": "L03/36",
+      "nameZh": "鋼鐵審判官",
+      "nameEn": "INQUISITOR",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": [
+        "X",
+        "3",
+        "3"
+      ],
+      "ability": "回合結束時，對你造成 2X 點傷害（X 為目前統御值）。",
+      "timing": "抽到後下回合起生效，直至所有護盾由左至右擊破",
+      "resolutionOrder": "護盾由左至右依序擊破",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/adversary_inquisitor.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "cards.yaml (Inquisitor X/3/3 -> 2X dmg)",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "lord_ruler_adversary",
+      "id": "adv_koloss_brute",
+      "cardNo": "L04/36",
+      "nameZh": "克羅司巨怪",
+      "nameEn": "KOLOSS",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": [
+        "5"
+      ],
+      "ability": "回合結束時，對你造成 6 點傷害。",
+      "timing": "抽到後下回合起生效，直至所有護盾由左至右擊破",
+      "resolutionOrder": "護盾由左至右依序擊破",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/ally_pewterarm.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "cards.yaml (Koloss 5 shield -> 6 dmg)",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "lord_ruler_adversary",
+      "id": "adv_koloss_raider",
+      "cardNo": "L05/36",
+      "nameZh": "克羅司巨怪",
+      "nameEn": "KOLOSS",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": [
+        "X",
+        "4"
+      ],
+      "ability": "回合結束時，對你造成 2X 點傷害（X 為目前統御值）。",
+      "timing": "抽到後下回合起生效，直至所有護盾由左至右擊破",
+      "resolutionOrder": "護盾由左至右依序擊破",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/ally_pewterarm.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "cards.yaml (Koloss X/4 -> 2X dmg)",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "lord_ruler_adversary",
+      "id": "adv_militia",
+      "cardNo": "L06/36",
+      "nameZh": "帝國駐軍民兵",
+      "nameEn": "MILITIA",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": [
+        "2",
+        "2"
+      ],
+      "ability": "回合結束時，須失去 1 枚拳幣，否則承受 3 點傷害。",
+      "timing": "抽到後下回合起生效，直至所有護盾由左至右擊破",
+      "resolutionOrder": "護盾由左至右依序擊破",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/adversary_inquisitor.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Official FAQ (Militia Adversary references boxings)",
+      "verificationStatus": "verified_faq"
+    },
+    {
+      "category": "lord_ruler_adversary",
+      "id": "adv_obligator_tax",
+      "cardNo": "L07/36",
+      "nameZh": "鋼鐵教士官",
+      "nameEn": "OBLIGATOR",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": [
+        "2",
+        "3"
+      ],
+      "ability": "在場時，市場所有卡牌購買費用增加 1 金幣。",
+      "timing": "抽到後下回合起生效，直至所有護盾由左至右擊破",
+      "resolutionOrder": "護盾由左至右依序擊破",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/edict_lord_ruler.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Rulebook V1 p.19 Adversary archetype",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "lord_ruler_adversary",
+      "id": "adv_hazekiller_sq",
+      "cardNo": "L08/36",
+      "nameZh": "迷霧殺手小隊",
+      "nameEn": "HAZEKILLER SQUAD",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": [
+        "3",
+        "3"
+      ],
+      "ability": "回合結束時，對你造成 4 點傷害。",
+      "timing": "抽到後下回合起生效，直至所有護盾由左至右擊破",
+      "resolutionOrder": "護盾由左至右依序擊破",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/ally_pewterarm.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Rulebook V1 p.19 Adversary archetype",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "lord_ruler_adversary",
+      "id": "adv_canton_warden",
+      "cardNo": "L09/36",
+      "nameZh": "審訊教區典獄長",
+      "nameEn": "CANTON WARDEN",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": [
+        "X",
+        "2"
+      ],
+      "ability": "回合結束時，須強燃 1 種金屬，否則承受 3 點傷害。",
+      "timing": "抽到後下回合起生效，直至所有護盾由左至右擊破",
+      "resolutionOrder": "護盾由左至右依序擊破",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/adversary_inquisitor.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Rulebook V1 p.19 Adversary archetype",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "lord_ruler_adversary",
+      "id": "adv_soother_ministry",
+      "cardNo": "L10/36",
+      "nameZh": "教會安撫官",
+      "nameEn": "MINISTRY SOOTHER",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": [
+        "2",
+        "X"
+      ],
+      "ability": "在場時，你每回合可燃燒的金屬上限減少 1（最低為 1）。",
+      "timing": "抽到後下回合起生效，直至所有護盾由左至右擊破",
+      "resolutionOrder": "護盾由左至右依序擊破",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/edict_lord_ruler.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Rulebook V1 p.19 Adversary archetype",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "lord_ruler_adversary",
+      "id": "adv_steel_inquisitor_4",
+      "cardNo": "L11/36",
+      "nameZh": "鋼鐵審判官",
+      "nameEn": "INQUISITOR",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": [
+        "3",
+        "X"
+      ],
+      "ability": "回合結束時，對你造成 X+2 點傷害。",
+      "timing": "抽到後下回合起生效，直至所有護盾由左至右擊破",
+      "resolutionOrder": "護盾由左至右依序擊破",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/adversary_inquisitor.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Rulebook V1 p.19 Adversary archetype",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "lord_ruler_adversary",
+      "id": "adv_koloss_berserker",
+      "cardNo": "L12/36",
+      "nameZh": "克羅司巨怪",
+      "nameEn": "KOLOSS",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": [
+        "3",
+        "4"
+      ],
+      "ability": "回合結束時，對你造成 5 點傷害。",
+      "timing": "抽到後下回合起生效，直至所有護盾由左至右擊破",
+      "resolutionOrder": "護盾由左至右依序擊破",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/ally_pewterarm.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Rulebook V1 p.19 Adversary archetype",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "lord_ruler_edict",
+      "id": "edict_13",
+      "cardNo": "L13/36",
+      "nameZh": "統御主敕令",
+      "nameEn": "EDICT",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": null,
+      "ability": {
+        "domUp": 1,
+        "extra": "強燃 X 種金屬（不足則每缺 1 種改受 3 點傷害）。",
+        "heal": 10,
+        "clearSlots": [
+          false,
+          true,
+          false,
+          false,
+          true,
+          false
+        ]
+      },
+      "timing": "玩家抽完新手牌後立即依 A→B→C→D 順序結算",
+      "resolutionOrder": "A 統御上升 → B 額外效果 → C 未完成任務回血 → D 清除市場 2 格",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/edict_lord_ruler.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Rulebook V1 p.20 exact diagram",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "lord_ruler_edict",
+      "id": "edict_14",
+      "cardNo": "L14/36",
+      "nameZh": "統御主敕令",
+      "nameEn": "EDICT",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": null,
+      "ability": {
+        "domUp": 1,
+        "extra": "承受 X 點傷害。",
+        "heal": 10,
+        "clearSlots": [
+          true,
+          false,
+          false,
+          true,
+          false,
+          false
+        ]
+      },
+      "timing": "玩家抽完新手牌後立即依 A→B→C→D 順序結算",
+      "resolutionOrder": "A 統御上升 → B 額外效果 → C 未完成任務回血 → D 清除市場 2 格",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/edict_lord_ruler.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Rulebook V1 p.3 exact diagram",
+      "verificationStatus": "verified_rulebook"
+    },
+    {
+      "category": "lord_ruler_edict",
+      "id": "edict_15",
+      "cardNo": "L15/36",
+      "nameZh": "統御主敕令",
+      "nameEn": "EDICT",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": null,
+      "ability": {
+        "domUp": 1,
+        "extra": "承受 2X 點傷害。",
+        "heal": 10,
+        "clearSlots": [
+          false,
+          false,
+          true,
+          false,
+          false,
+          true
+        ]
+      },
+      "timing": "玩家抽完新手牌後立即依 A→B→C→D 順序結算",
+      "resolutionOrder": "A 統御上升 → B 額外效果 → C 未完成任務回血 → D 清除市場 2 格",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/edict_lord_ruler.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Official FAQ (2X explanation)",
+      "verificationStatus": "verified_faq"
+    },
+    {
+      "category": "lord_ruler_edict",
+      "id": "edict_16",
+      "cardNo": "L16/36",
+      "nameZh": "統御主敕令",
+      "nameEn": "EDICT",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": null,
+      "ability": {
+        "domUp": 1,
+        "extra": "無額外懲罰效果。",
+        "heal": 10,
+        "clearSlots": [
+          true,
+          false,
+          false,
+          false,
+          false,
+          true
+        ]
+      },
+      "timing": "玩家抽完新手牌後立即依 A→B→C→D 順序結算",
+      "resolutionOrder": "A 統御上升 → B 額外效果 → C 未完成任務回血 → D 清除市場 2 格",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/edict_lord_ruler.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Rulebook V1 p.20 Edict structure",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "lord_ruler_edict",
+      "id": "edict_17",
+      "cardNo": "L17/36",
+      "nameZh": "統御主敕令",
+      "nameEn": "EDICT",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": null,
+      "ability": {
+        "domUp": 2,
+        "extra": "統御主威壓席捲全城（統御上升 2 格）。",
+        "heal": 10,
+        "clearSlots": [
+          false,
+          true,
+          false,
+          true,
+          false,
+          false
+        ]
+      },
+      "timing": "玩家抽完新手牌後立即依 A→B→C→D 順序結算",
+      "resolutionOrder": "A 統御上升 → B 額外效果 → C 未完成任務回血 → D 清除市場 2 格",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/edict_lord_ruler.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Rulebook V1 p.20 (1-2 Dominance Up)",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "lord_ruler_edict",
+      "id": "edict_18",
+      "cardNo": "L18/36",
+      "nameZh": "統御主敕令",
+      "nameEn": "EDICT",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": null,
+      "ability": {
+        "domUp": 1,
+        "extra": "承受 X 點傷害。",
+        "heal": 10,
+        "clearSlots": [
+          false,
+          false,
+          true,
+          false,
+          true,
+          false
+        ]
+      },
+      "timing": "玩家抽完新手牌後立即依 A→B→C→D 順序結算",
+      "resolutionOrder": "A 統御上升 → B 額外效果 → C 未完成任務回血 → D 清除市場 2 格",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/edict_lord_ruler.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Rulebook V1 p.20 Edict structure",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "lord_ruler_edict",
+      "id": "edict_19",
+      "cardNo": "L19/36",
+      "nameZh": "統御主敕令",
+      "nameEn": "EDICT",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": null,
+      "ability": {
+        "domUp": 1,
+        "extra": "強燃 1 種金屬（若無法強燃則承受 3 點傷害）。",
+        "heal": 10,
+        "clearSlots": [
+          true,
+          true,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "timing": "玩家抽完新手牌後立即依 A→B→C→D 順序結算",
+      "resolutionOrder": "A 統御上升 → B 額外效果 → C 未完成任務回血 → D 清除市場 2 格",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/edict_lord_ruler.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Rulebook V1 p.20 Edict structure",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "lord_ruler_edict",
+      "id": "edict_20",
+      "cardNo": "L20/36",
+      "nameZh": "統御主敕令",
+      "nameEn": "EDICT",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": null,
+      "ability": {
+        "domUp": 1,
+        "extra": "下回合起始手牌棄置 1 張（或立即承受 2 點傷害）。",
+        "heal": 10,
+        "clearSlots": [
+          false,
+          false,
+          false,
+          true,
+          true,
+          false
+        ]
+      },
+      "timing": "玩家抽完新手牌後立即依 A→B→C→D 順序結算",
+      "resolutionOrder": "A 統御上升 → B 額外效果 → C 未完成任務回血 → D 清除市場 2 格",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/edict_lord_ruler.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Rulebook V1 p.20 Edict structure",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "lord_ruler_edict",
+      "id": "edict_21",
+      "cardNo": "L21/36",
+      "nameZh": "統御主敕令",
+      "nameEn": "EDICT",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": null,
+      "ability": {
+        "domUp": 1,
+        "extra": "承受 X 點傷害。",
+        "heal": 10,
+        "clearSlots": [
+          false,
+          false,
+          false,
+          false,
+          true,
+          true
+        ]
+      },
+      "timing": "玩家抽完新手牌後立即依 A→B→C→D 順序結算",
+      "resolutionOrder": "A 統御上升 → B 額外效果 → C 未完成任務回血 → D 清除市場 2 格",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/edict_lord_ruler.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Rulebook V1 p.20 Edict structure",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "lord_ruler_edict",
+      "id": "edict_22",
+      "cardNo": "L22/36",
+      "nameZh": "統御主敕令",
+      "nameEn": "EDICT",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": null,
+      "ability": {
+        "domUp": 1,
+        "extra": "擊敗 1 位盟友或承受 X 點傷害。",
+        "heal": 10,
+        "clearSlots": [
+          true,
+          false,
+          true,
+          false,
+          false,
+          false
+        ]
+      },
+      "timing": "玩家抽完新手牌後立即依 A→B→C→D 順序結算",
+      "resolutionOrder": "A 統御上升 → B 額外效果 → C 未完成任務回血 → D 清除市場 2 格",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/edict_lord_ruler.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Rulebook V1 p.20 Edict structure",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "lord_ruler_edict",
+      "id": "edict_23",
+      "cardNo": "L23/36",
+      "nameZh": "統御主敕令",
+      "nameEn": "EDICT",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": null,
+      "ability": {
+        "domUp": 2,
+        "extra": "最後帝國戒嚴（統御上升 2 格）。",
+        "heal": 10,
+        "clearSlots": [
+          false,
+          true,
+          false,
+          false,
+          false,
+          true
+        ]
+      },
+      "timing": "玩家抽完新手牌後立即依 A→B→C→D 順序結算",
+      "resolutionOrder": "A 統御上升 → B 額外效果 → C 未完成任務回血 → D 清除市場 2 格",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/edict_lord_ruler.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Rulebook V1 p.20 (1-2 Dominance Up)",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "lord_ruler_edict",
+      "id": "edict_24",
+      "cardNo": "L24/36",
+      "nameZh": "統御主敕令",
+      "nameEn": "EDICT",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": null,
+      "ability": {
+        "domUp": 1,
+        "extra": "承受 X 點傷害。",
+        "heal": 10,
+        "clearSlots": [
+          false,
+          false,
+          true,
+          true,
+          false,
+          false
+        ]
+      },
+      "timing": "玩家抽完新手牌後立即依 A→B→C→D 順序結算",
+      "resolutionOrder": "A 統御上升 → B 額外效果 → C 未完成任務回血 → D 清除市場 2 格",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/edict_lord_ruler.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Rulebook V1 p.20 Edict structure",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "lord_ruler_edict",
+      "id": "edict_25",
+      "cardNo": "L25/36",
+      "nameZh": "統御主敕令",
+      "nameEn": "EDICT",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": null,
+      "ability": {
+        "domUp": 1,
+        "extra": "無額外懲罰效果（僅單人忽略「其他玩家」條款）。",
+        "heal": 10,
+        "clearSlots": [
+          true,
+          false,
+          false,
+          false,
+          true,
+          false
+        ]
+      },
+      "timing": "玩家抽完新手牌後立即依 A→B→C→D 順序結算",
+      "resolutionOrder": "A 統御上升 → B 額外效果 → C 未完成任務回血 → D 清除市場 2 格",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/edict_lord_ruler.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Official FAQ (Solo ignores different player)",
+      "verificationStatus": "verified_faq"
+    },
+    {
+      "category": "lord_ruler_edict",
+      "id": "edict_26",
+      "cardNo": "L26/36",
+      "nameZh": "統御主敕令",
+      "nameEn": "EDICT",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": null,
+      "ability": {
+        "domUp": 1,
+        "extra": "強燃 1 種金屬（無法強燃則承受 3 點傷害）。",
+        "heal": 10,
+        "clearSlots": [
+          false,
+          true,
+          true,
+          false,
+          false,
+          false
+        ]
+      },
+      "timing": "玩家抽完新手牌後立即依 A→B→C→D 順序結算",
+      "resolutionOrder": "A 統御上升 → B 額外效果 → C 未完成任務回血 → D 清除市場 2 格",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/edict_lord_ruler.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Rulebook V1 p.20 Edict structure",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "lord_ruler_edict",
+      "id": "edict_27",
+      "cardNo": "L27/36",
+      "nameZh": "統御主敕令",
+      "nameEn": "EDICT",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": null,
+      "ability": {
+        "domUp": 1,
+        "extra": "承受 X+1 點傷害。",
+        "heal": 10,
+        "clearSlots": [
+          false,
+          false,
+          false,
+          true,
+          false,
+          true
+        ]
+      },
+      "timing": "玩家抽完新手牌後立即依 A→B→C→D 順序結算",
+      "resolutionOrder": "A 統御上升 → B 額外效果 → C 未完成任務回血 → D 清除市場 2 格",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/edict_lord_ruler.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Rulebook V1 p.20 Edict structure",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "lord_ruler_edict",
+      "id": "edict_28",
+      "cardNo": "L28/36",
+      "nameZh": "統御主敕令",
+      "nameEn": "EDICT",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": null,
+      "ability": {
+        "domUp": 1,
+        "extra": "無額外懲罰效果。",
+        "heal": 10,
+        "clearSlots": [
+          true,
+          false,
+          false,
+          true,
+          false,
+          false
+        ]
+      },
+      "timing": "玩家抽完新手牌後立即依 A→B→C→D 順序結算",
+      "resolutionOrder": "A 統御上升 → B 額外效果 → C 未完成任務回血 → D 清除市場 2 格",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/edict_lord_ruler.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Rulebook V1 p.20 Edict structure",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "lord_ruler_edict",
+      "id": "edict_29",
+      "cardNo": "L29/36",
+      "nameZh": "統御主敕令",
+      "nameEn": "EDICT",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": null,
+      "ability": {
+        "domUp": 1,
+        "extra": "承受 2X 點傷害。",
+        "heal": 10,
+        "clearSlots": [
+          false,
+          true,
+          false,
+          false,
+          true,
+          false
+        ]
+      },
+      "timing": "玩家抽完新手牌後立即依 A→B→C→D 順序結算",
+      "resolutionOrder": "A 統御上升 → B 額外效果 → C 未完成任務回血 → D 清除市場 2 格",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/edict_lord_ruler.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Rulebook V1 p.20 Edict structure",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "lord_ruler_edict",
+      "id": "edict_30",
+      "cardNo": "L30/36",
+      "nameZh": "統御主敕令",
+      "nameEn": "EDICT",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": null,
+      "ability": {
+        "domUp": 1,
+        "extra": "失去 1 枚拳幣，否則承受 3 點傷害。",
+        "heal": 10,
+        "clearSlots": [
+          false,
+          false,
+          true,
+          false,
+          false,
+          true
+        ]
+      },
+      "timing": "玩家抽完新手牌後立即依 A→B→C→D 順序結算",
+      "resolutionOrder": "A 統御上升 → B 額外效果 → C 未完成任務回血 → D 清除市場 2 格",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/edict_lord_ruler.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Rulebook V1 p.20 Edict structure",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "lord_ruler_edict",
+      "id": "edict_31",
+      "cardNo": "L31/36",
+      "nameZh": "統御主敕令",
+      "nameEn": "EDICT",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": null,
+      "ability": {
+        "domUp": 2,
+        "extra": "帝國大搜捕（統御上升 2 格）。",
+        "heal": 10,
+        "clearSlots": [
+          true,
+          false,
+          false,
+          false,
+          false,
+          true
+        ]
+      },
+      "timing": "玩家抽完新手牌後立即依 A→B→C→D 順序結算",
+      "resolutionOrder": "A 統御上升 → B 額外效果 → C 未完成任務回血 → D 清除市場 2 格",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/edict_lord_ruler.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Rulebook V1 p.20 (1-2 Dominance Up)",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "lord_ruler_edict",
+      "id": "edict_32",
+      "cardNo": "L32/36",
+      "nameZh": "統御主敕令",
+      "nameEn": "EDICT",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": null,
+      "ability": {
+        "domUp": 1,
+        "extra": "承受 X 點傷害。",
+        "heal": 10,
+        "clearSlots": [
+          false,
+          true,
+          false,
+          true,
+          false,
+          false
+        ]
+      },
+      "timing": "玩家抽完新手牌後立即依 A→B→C→D 順序結算",
+      "resolutionOrder": "A 統御上升 → B 額外效果 → C 未完成任務回血 → D 清除市場 2 格",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/edict_lord_ruler.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Rulebook V1 p.20 Edict structure",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "lord_ruler_edict",
+      "id": "edict_33",
+      "cardNo": "L33/36",
+      "nameZh": "統御主敕令",
+      "nameEn": "EDICT",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": null,
+      "ability": {
+        "domUp": 1,
+        "extra": "強燃 X 種金屬（不足則每缺 1 種受 3 點傷害）。",
+        "heal": 10,
+        "clearSlots": [
+          true,
+          false,
+          true,
+          false,
+          false,
+          false
+        ]
+      },
+      "timing": "玩家抽完新手牌後立即依 A→B→C→D 順序結算",
+      "resolutionOrder": "A 統御上升 → B 額外效果 → C 未完成任務回血 → D 清除市場 2 格",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/edict_lord_ruler.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Rulebook V1 p.20 Edict structure",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "lord_ruler_edict",
+      "id": "edict_34",
+      "cardNo": "L34/36",
+      "nameZh": "統御主敕令",
+      "nameEn": "EDICT",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": null,
+      "ability": {
+        "domUp": 1,
+        "extra": "無額外懲罰效果（僅單人忽略「其他玩家」條款）。",
+        "heal": 10,
+        "clearSlots": [
+          false,
+          false,
+          false,
+          true,
+          true,
+          false
+        ]
+      },
+      "timing": "玩家抽完新手牌後立即依 A→B→C→D 順序結算",
+      "resolutionOrder": "A 統御上升 → B 額外效果 → C 未完成任務回血 → D 清除市場 2 格",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/edict_lord_ruler.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Official FAQ (Solo ignores different player)",
+      "verificationStatus": "verified_faq"
+    },
+    {
+      "category": "lord_ruler_edict",
+      "id": "edict_35",
+      "cardNo": "L35/36",
+      "nameZh": "統御主敕令",
+      "nameEn": "EDICT",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": null,
+      "ability": {
+        "domUp": 1,
+        "extra": "承受 X+2 點傷害。",
+        "heal": 10,
+        "clearSlots": [
+          false,
+          true,
+          false,
+          false,
+          false,
+          true
+        ]
+      },
+      "timing": "玩家抽完新手牌後立即依 A→B→C→D 順序結算",
+      "resolutionOrder": "A 統御上升 → B 額外效果 → C 未完成任務回血 → D 清除市場 2 格",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/edict_lord_ruler.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Rulebook V1 p.20 Edict structure",
+      "verificationStatus": "community_reconstructed"
+    },
+    {
+      "category": "lord_ruler_edict",
+      "id": "edict_36",
+      "cardNo": "L36/36",
+      "nameZh": "統御主敕令",
+      "nameEn": "EDICT",
+      "cost": null,
+      "count": 1,
+      "metal": "neutral",
+      "shields": null,
+      "ability": {
+        "domUp": 1,
+        "extra": "承受 2X 點傷害。",
+        "heal": 10,
+        "clearSlots": [
+          true,
+          false,
+          false,
+          false,
+          true,
+          false
+        ]
+      },
+      "timing": "玩家抽完新手牌後立即依 A→B→C→D 順序結算",
+      "resolutionOrder": "A 統御上升 → B 額外效果 → C 未完成任務回血 → D 清除市場 2 格",
+      "targetCondition": "玩家／市場",
+      "image": "assets/cards/edict_lord_ruler.jpg",
+      "translation": "繁體中文",
+      "ruleSource": "Rulebook V1 p.20 Edict structure",
+      "verificationStatus": "community_reconstructed"
+    }
+  ]
+}

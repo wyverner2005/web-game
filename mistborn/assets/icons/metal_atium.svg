@@ -1,0 +1,33 @@
+<svg class="mb-metal-token  " width="256" height="256" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="鉵金 (ATIUM)">
+      <defs>
+        <radialGradient id="mt_atium_n_ondna_bg" cx="35%" cy="30%" r="72%">
+          <stop offset="0%" stop-color="#272C33"/>
+          <stop offset="100%" stop-color="#111418"/>
+        </radialGradient>
+        <linearGradient id="mt_atium_n_ondna_rim" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#555E68"/>
+          <stop offset="50%" stop-color="#111418"/>
+          <stop offset="100%" stop-color="#555E68"/>
+        </linearGradient>
+      </defs>
+      <!-- Outer Dark Bezel -->
+      <circle cx="50" cy="50" r="48" fill="#1A1F26" stroke="#0E1217" stroke-width="2"/>
+      <!-- Metallic Rim -->
+      <circle cx="50" cy="50" r="43.5" fill="url(#mt_atium_n_ondna_rim)"/>
+      <!-- Inner Face -->
+      <circle cx="50" cy="50" r="39" fill="url(#mt_atium_n_ondna_bg)" stroke="rgba(0,0,0,0.35)" stroke-width="2"/>
+      <!-- Subtle Inner Engraved Ring -->
+      <circle cx="50" cy="50" r="35" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1" stroke-dasharray="none"/>
+      <!-- Allomantic Glyph -->
+      <g transform="translate(15,15) scale(0.70)" fill="#DDE6EE" opacity="1">
+        
+        <path d="M 76 30 C 66 19 47 18 34 28 C 20 39 19 59 31 72 C 43 84 64 84 76 71 C 63 76 48 75 39 65 C 30 56 31 41 40 33 C 49 26 64 26 76 30 Z"/>
+        <path d="M 21 76 L 77 20 L 81 24 L 25 80 Z"/>
+        <path d="M 54 14 L 58 29 L 51 28 Z"/>
+        <path d="M 85 52 L 70 55 L 71 48 Z"/>
+        <circle cx="51" cy="50" r="6"/>
+      
+      </g>
+      
+      
+    </svg>

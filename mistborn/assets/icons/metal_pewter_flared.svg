@@ -1,0 +1,36 @@
+<svg class="mb-metal-token is-flared " width="256" height="256" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="白鑞 (PEWTER) 已強燃">
+      <defs>
+        <radialGradient id="mt_pewter_f_mkay8_bg" cx="35%" cy="30%" r="72%">
+          <stop offset="0%" stop-color="#2B2F36"/>
+          <stop offset="100%" stop-color="#12151A"/>
+        </radialGradient>
+        <linearGradient id="mt_pewter_f_mkay8_rim" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#3C424B"/>
+          <stop offset="50%" stop-color="#12151A"/>
+          <stop offset="100%" stop-color="#3C424B"/>
+        </linearGradient>
+      </defs>
+      <!-- Outer Dark Bezel -->
+      <circle cx="50" cy="50" r="48" fill="#0A0C0F" stroke="#050608" stroke-width="2"/>
+      <!-- Metallic Rim -->
+      <circle cx="50" cy="50" r="43.5" fill="url(#mt_pewter_f_mkay8_rim)"/>
+      <!-- Inner Face -->
+      <circle cx="50" cy="50" r="39" fill="url(#mt_pewter_f_mkay8_bg)" stroke="#5A121D" stroke-width="2"/>
+      <!-- Subtle Inner Engraved Ring -->
+      <circle cx="50" cy="50" r="35" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1" stroke-dasharray="4 3"/>
+      <!-- Allomantic Glyph -->
+      <g transform="translate(15,15) scale(0.70)" fill="#D64157" opacity="0.88">
+        
+        <path d="M 62 22 C 78 30 82 52 72 68 C 60 85 36 86 24 72 C 35 77 52 75 61 62 C 69 50 67 34 57 25 Z"/>
+        <path d="M 22 25 L 77 73 L 72 78 L 19 31 Z"/>
+        <path d="M 33 43 L 49 27 L 53 31 L 37 47 Z"/>
+        <circle cx="44" cy="56" r="4.5"/>
+        <circle cx="30" cy="57" r="3.8"/>
+      
+      </g>
+      
+        <!-- Flared dark scorch ring -->
+        <circle cx="50" cy="50" r="44" fill="none" stroke="#A9283B" stroke-width="3" stroke-dasharray="10 6" opacity="0.75"/>
+      
+      
+    </svg>

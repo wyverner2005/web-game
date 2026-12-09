@@ -1,0 +1,35 @@
+<svg class="mb-metal-token is-flared " width="256" height="256" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="銅 (COPPER) 已強燃">
+      <defs>
+        <radialGradient id="mt_copper_f_yiwtm_bg" cx="35%" cy="30%" r="72%">
+          <stop offset="0%" stop-color="#2B2F36"/>
+          <stop offset="100%" stop-color="#12151A"/>
+        </radialGradient>
+        <linearGradient id="mt_copper_f_yiwtm_rim" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#3C424B"/>
+          <stop offset="50%" stop-color="#12151A"/>
+          <stop offset="100%" stop-color="#3C424B"/>
+        </linearGradient>
+      </defs>
+      <!-- Outer Dark Bezel -->
+      <circle cx="50" cy="50" r="48" fill="#0A0C0F" stroke="#050608" stroke-width="2"/>
+      <!-- Metallic Rim -->
+      <circle cx="50" cy="50" r="43.5" fill="url(#mt_copper_f_yiwtm_rim)"/>
+      <!-- Inner Face -->
+      <circle cx="50" cy="50" r="39" fill="url(#mt_copper_f_yiwtm_bg)" stroke="#5D2B10" stroke-width="2"/>
+      <!-- Subtle Inner Engraved Ring -->
+      <circle cx="50" cy="50" r="35" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1" stroke-dasharray="4 3"/>
+      <!-- Allomantic Glyph -->
+      <g transform="translate(15,15) scale(0.70)" fill="#D87A45" opacity="0.88">
+        
+        <path d="M 24 38 C 22 58 34 76 54 78 C 72 80 83 66 80 50 C 74 63 62 69 49 67 C 37 65 29 54 30 41 Z"/>
+        <path d="M 30 24 L 68 62 L 62 67 L 25 29 Z"/>
+        <path d="M 55 18 C 66 24 72 36 69 49 C 65 38 60 31 50 26 Z"/>
+        <circle cx="44" cy="27" r="4.5"/>
+      
+      </g>
+      
+        <!-- Flared dark scorch ring -->
+        <circle cx="50" cy="50" r="44" fill="none" stroke="#B55828" stroke-width="3" stroke-dasharray="10 6" opacity="0.75"/>
+      
+      
+    </svg>

@@ -1,0 +1,35 @@
+<svg class="mb-metal-token is-flared " width="256" height="256" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="錫 (TIN) 已強燃">
+      <defs>
+        <radialGradient id="mt_tin_f_vti9t_bg" cx="35%" cy="30%" r="72%">
+          <stop offset="0%" stop-color="#2B2F36"/>
+          <stop offset="100%" stop-color="#12151A"/>
+        </radialGradient>
+        <linearGradient id="mt_tin_f_vti9t_rim" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#3C424B"/>
+          <stop offset="50%" stop-color="#12151A"/>
+          <stop offset="100%" stop-color="#3C424B"/>
+        </linearGradient>
+      </defs>
+      <!-- Outer Dark Bezel -->
+      <circle cx="50" cy="50" r="48" fill="#0A0C0F" stroke="#050608" stroke-width="2"/>
+      <!-- Metallic Rim -->
+      <circle cx="50" cy="50" r="43.5" fill="url(#mt_tin_f_vti9t_rim)"/>
+      <!-- Inner Face -->
+      <circle cx="50" cy="50" r="39" fill="url(#mt_tin_f_vti9t_bg)" stroke="#5A121D" stroke-width="2"/>
+      <!-- Subtle Inner Engraved Ring -->
+      <circle cx="50" cy="50" r="35" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1" stroke-dasharray="4 3"/>
+      <!-- Allomantic Glyph -->
+      <g transform="translate(15,15) scale(0.70)" fill="#D64157" opacity="0.88">
+        
+        <circle cx="50" cy="18" r="5"/>
+        <rect x="46.5" y="27" width="7" height="39" rx="2"/>
+        <path d="M 29 53 C 23 66 32 82 50 82 C 68 82 77 66 71 53 C 71 64 62 73 50 73 C 38 73 29 64 29 53 Z"/>
+        <path d="M 37 46 C 32 55 38 66 50 66 C 62 66 68 55 63 46 C 62 54 57 59 50 59 C 43 59 38 54 37 46 Z"/>
+      
+      </g>
+      
+        <!-- Flared dark scorch ring -->
+        <circle cx="50" cy="50" r="44" fill="none" stroke="#A9283B" stroke-width="3" stroke-dasharray="10 6" opacity="0.75"/>
+      
+      
+    </svg>

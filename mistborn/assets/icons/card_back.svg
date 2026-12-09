@@ -1,0 +1,149 @@
+<svg class="mb-card-back-svg" viewBox="0 0 500 700" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="cb_mist" cx="50%" cy="50%" r="72%">
+          <stop offset="0%" stop-color="#334354"/>
+          <stop offset="55%" stop-color="#19222C"/>
+          <stop offset="100%" stop-color="#0B0F14"/>
+        </radialGradient>
+        <linearGradient id="cb_silver" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#D5DFE7"/>
+          <stop offset="50%" stop-color="#6F8296"/>
+          <stop offset="100%" stop-color="#C4A36A"/>
+        </linearGradient>
+      </defs>
+      <!-- Base obsidian mist field -->
+      <rect width="500" height="700" rx="26" fill="url(#cb_mist)"/>
+      <!-- Swirling Luthadel mists & stained-glass filigree -->
+      <g opacity="0.22" fill="none" stroke="#9EB4C8" stroke-width="2">
+        <path d="M 30 110 C 120 40 380 40 470 110"/>
+        <path d="M 30 145 C 140 70 360 70 470 145"/>
+        <path d="M 30 590 C 120 660 380 660 470 590"/>
+        <path d="M 30 555 C 140 630 360 630 470 555"/>
+        <circle cx="250" cy="350" r="220" stroke-dasharray="6 6"/>
+        <circle cx="250" cy="350" r="245" stroke-dasharray="2 8"/>
+      </g>
+      <!-- Gothic outer frame -->
+      <rect x="18" y="18" width="464" height="664" rx="18" fill="none" stroke="url(#cb_silver)" stroke-width="3.5"/>
+      <rect x="28" y="28" width="444" height="644" rx="12" fill="none" stroke="rgba(213,223,231,0.28)" stroke-width="1.2"/>
+      <!-- Corner Gothic Diamonds -->
+      <g fill="#C4A36A" opacity="0.85">
+        <polygon points="48,48 56,56 48,64 40,56"/>
+        <polygon points="452,48 460,56 452,64 444,56"/>
+        <polygon points="48,636 56,644 48,652 40,644"/>
+        <polygon points="452,636 460,644 452,652 444,644"/>
+      </g>
+      <!-- Top & Bottom Allomantic Crest Lines -->
+      <text x="250" y="96" text-anchor="middle" fill="#D5DFE7" font-family="'Cinzel', serif" font-size="26" font-weight="700" letter-spacing="8" opacity="0.85">MISTBORN</text>
+      <text x="250" y="124" text-anchor="middle" fill="#C4A36A" font-family="'Noto Serif TC', 'Noto Serif CJK TC', serif" font-size="15" font-weight="700" letter-spacing="6" opacity="0.82">迷霧之子</text>
+      <text x="250" y="608" text-anchor="middle" fill="#8296AA" font-family="'Cinzel', serif" font-size="13" letter-spacing="5" opacity="0.72">THE FINAL EMPIRE</text>
+
+      <!-- 8-Metal Allomantic Wheel -->
+      <circle cx="250" cy="350" r="190" fill="#10151C" stroke="url(#cb_silver)" stroke-width="4"/>
+      
+      <path d="M 225.5 290.9 L 181.9 185.5 A 178 178 0 0 1 318.1 185.5 L 274.5 290.9 A 64 64 0 0 0 225.5 290.9 Z"
+            fill="#C4C0BA" stroke="#10151C" stroke-width="5"/>
+      <g transform="translate(226.0, 202.0) scale(0.48)" fill="#B51F35">
+        
+        <path d="M 62 22 C 78 30 82 52 72 68 C 60 85 36 86 24 72 C 35 77 52 75 61 62 C 69 50 67 34 57 25 Z"/>
+        <path d="M 22 25 L 77 73 L 72 78 L 19 31 Z"/>
+        <path d="M 33 43 L 49 27 L 53 31 L 37 47 Z"/>
+        <circle cx="44" cy="56" r="4.5"/>
+        <circle cx="30" cy="57" r="3.8"/>
+      
+      </g>
+    
+      <path d="M 274.5 290.9 L 318.1 185.5 A 178 178 0 0 1 414.5 281.9 L 309.1 325.5 A 64 64 0 0 0 274.5 290.9 Z"
+            fill="#BA384B" stroke="#10151C" stroke-width="5"/>
+      <g transform="translate(313.7, 238.3) scale(0.48)" fill="#2A2C31">
+        
+        <circle cx="50" cy="18" r="5"/>
+        <rect x="46.5" y="27" width="7" height="39" rx="2"/>
+        <path d="M 29 53 C 23 66 32 82 50 82 C 68 82 77 66 71 53 C 71 64 62 73 50 73 C 38 73 29 64 29 53 Z"/>
+        <path d="M 37 46 C 32 55 38 66 50 66 C 62 66 68 55 63 46 C 62 54 57 59 50 59 C 43 59 38 54 37 46 Z"/>
+      
+      </g>
+    
+      <path d="M 309.1 325.5 L 414.5 281.9 A 178 178 0 0 1 414.5 418.1 L 309.1 374.5 A 64 64 0 0 0 309.1 325.5 Z"
+            fill="#4DA184" stroke="#10151C" stroke-width="5"/>
+      <g transform="translate(350.0, 326.0) scale(0.48)" fill="#CE6328">
+        
+        <path d="M 20 46 C 22 72 38 82 56 80 C 74 78 83 62 80 43 C 76 58 66 68 52 69 C 38 70 28 60 25 45 Z"/>
+        <path d="M 35 20 L 42 20 L 40 62 L 35 60 Z"/>
+        <path d="M 48 16 L 54 16 L 53 66 L 47 66 Z"/>
+        <path d="M 60 24 L 67 26 L 62 63 L 57 62 Z"/>
+        <circle cx="50" cy="40" r="4"/>
+      
+      </g>
+    
+      <path d="M 309.1 374.5 L 414.5 418.1 A 178 178 0 0 1 318.1 514.5 L 274.5 409.1 A 64 64 0 0 0 309.1 374.5 Z"
+            fill="#D47139" stroke="#10151C" stroke-width="5"/>
+      <g transform="translate(313.7, 413.7) scale(0.48)" fill="#246652">
+        
+        <path d="M 24 38 C 22 58 34 76 54 78 C 72 80 83 66 80 50 C 74 63 62 69 49 67 C 37 65 29 54 30 41 Z"/>
+        <path d="M 30 24 L 68 62 L 62 67 L 25 29 Z"/>
+        <path d="M 55 18 C 66 24 72 36 69 49 C 65 38 60 31 50 26 Z"/>
+        <circle cx="44" cy="27" r="4.5"/>
+      
+      </g>
+    
+      <path d="M 274.5 409.1 L 318.1 514.5 A 178 178 0 0 1 181.9 514.5 L 225.5 409.1 A 64 64 0 0 0 274.5 409.1 Z"
+            fill="#CBCBC4" stroke="#10151C" stroke-width="5"/>
+      <g transform="translate(226.0, 450.0) scale(0.48)" fill="#7F6C2B">
+        
+        <path d="M 26 30 C 20 52 28 76 50 80 C 72 76 80 52 74 30 C 72 48 64 66 50 69 C 36 66 28 48 26 30 Z"/>
+        <rect x="40" y="23" width="6.5" height="58" rx="2"/>
+        <rect x="53" y="34" width="6.5" height="44" rx="2"/>
+        <circle cx="56.2" cy="23" r="4.5"/>
+      
+      </g>
+    
+      <path d="M 225.5 409.1 L 181.9 514.5 A 178 178 0 0 1 85.5 418.1 L 190.9 374.5 A 64 64 0 0 0 225.5 409.1 Z"
+            fill="#CFB55F" stroke="#10151C" stroke-width="5"/>
+      <g transform="translate(138.3, 413.7) scale(0.48)" fill="#F3EEE0">
+        
+        <path d="M 50 26 A 24 24 0 1 0 50 74 A 24 24 0 1 0 50 26 Z M 50 34 A 16 16 0 1 1 50 66 A 16 16 0 1 1 50 34 Z"/>
+        <rect x="46.5" y="14" width="7" height="72" rx="2"/>
+        <path d="M 22 38 L 36 45 L 33 50 L 19 43 Z"/>
+        <path d="M 78 38 L 64 45 L 67 50 L 81 43 Z"/>
+        <circle cx="31" cy="29" r="4"/>
+        <circle cx="69" cy="29" r="4"/>
+      
+      </g>
+    
+      <path d="M 190.9 374.5 L 85.5 418.1 A 178 178 0 0 1 85.5 281.9 L 190.9 325.5 A 64 64 0 0 0 190.9 374.5 Z"
+            fill="#4C8DC0" stroke="#10151C" stroke-width="5"/>
+      <g transform="translate(102.0, 326.0) scale(0.48)" fill="#ECF2F8">
+        
+        <path d="M 74 28 C 62 18 42 18 30 30 C 18 42 18 62 30 74 C 42 84 62 84 74 72 C 62 76 47 75 38 66 C 29 57 29 43 38 34 C 47 26 62 25 74 28 Z"/>
+        <path d="M 50 35 L 74 53 L 69 59 L 46 41 Z"/>
+        <path d="M 57 23 L 63 23 L 61 48 L 55 46 Z"/>
+        <circle cx="71" cy="40" r="4.2"/>
+      
+      </g>
+    
+      <path d="M 190.9 325.5 L 85.5 281.9 A 178 178 0 0 1 181.9 185.5 L 225.5 290.9 A 64 64 0 0 0 190.9 325.5 Z"
+            fill="#D8E1E9" stroke="#10151C" stroke-width="5"/>
+      <g transform="translate(138.3, 238.3) scale(0.48)" fill="#205B8E">
+        
+        <path d="M 28 32 C 42 20 64 22 74 36 C 84 50 80 70 64 80 C 71 67 72 52 64 41 C 56 32 42 30 32 36 Z"/>
+        <path d="M 19 22 L 56 59 L 51 64 L 14 27 Z"/>
+        <path d="M 33 17 L 39 19 L 33 44 L 27 42 Z"/>
+        <circle cx="48" cy="50" r="4.5"/>
+      
+      </g>
+    
+      <circle cx="250" cy="350" r="179" fill="none" stroke="rgba(213,223,231,0.45)" stroke-width="2"/>
+
+      <!-- Center Atium Core -->
+      <circle cx="250" cy="350" r="68" fill="#141920" stroke="#D5DFE7" stroke-width="4"/>
+      <circle cx="250" cy="350" r="59" fill="#0B0E12" stroke="rgba(196,163,106,0.55)" stroke-width="1.5"/>
+      <g transform="translate(205, 305) scale(0.90)" fill="#DCE6F0">
+        
+        <path d="M 76 30 C 66 19 47 18 34 28 C 20 39 19 59 31 72 C 43 84 64 84 76 71 C 63 76 48 75 39 65 C 30 56 31 41 40 33 C 49 26 64 26 76 30 Z"/>
+        <path d="M 21 76 L 77 20 L 81 24 L 25 80 Z"/>
+        <path d="M 54 14 L 58 29 L 51 28 Z"/>
+        <path d="M 85 52 L 70 55 L 71 48 Z"/>
+        <circle cx="51" cy="50" r="6"/>
+      
+      </g>
+    </svg>

@@ -1,0 +1,32 @@
+<svg class="mb-metal-token  " width="256" height="256" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="鋼 (STEEL)">
+      <defs>
+        <radialGradient id="mt_steel_n_emr5j_bg" cx="35%" cy="30%" r="72%">
+          <stop offset="0%" stop-color="#D8E1E9"/>
+          <stop offset="100%" stop-color="#9EB0C0"/>
+        </radialGradient>
+        <linearGradient id="mt_steel_n_emr5j_rim" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#EDF3F8"/>
+          <stop offset="50%" stop-color="#9EB0C0"/>
+          <stop offset="100%" stop-color="#EDF3F8"/>
+        </linearGradient>
+      </defs>
+      <!-- Outer Dark Bezel -->
+      <circle cx="50" cy="50" r="48" fill="#1A1F26" stroke="#0E1217" stroke-width="2"/>
+      <!-- Metallic Rim -->
+      <circle cx="50" cy="50" r="43.5" fill="url(#mt_steel_n_emr5j_rim)"/>
+      <!-- Inner Face -->
+      <circle cx="50" cy="50" r="39" fill="url(#mt_steel_n_emr5j_bg)" stroke="rgba(0,0,0,0.35)" stroke-width="2"/>
+      <!-- Subtle Inner Engraved Ring -->
+      <circle cx="50" cy="50" r="35" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1" stroke-dasharray="none"/>
+      <!-- Allomantic Glyph -->
+      <g transform="translate(15,15) scale(0.70)" fill="#205B8E" opacity="1">
+        
+        <path d="M 28 32 C 42 20 64 22 74 36 C 84 50 80 70 64 80 C 71 67 72 52 64 41 C 56 32 42 30 32 36 Z"/>
+        <path d="M 19 22 L 56 59 L 51 64 L 14 27 Z"/>
+        <path d="M 33 17 L 39 19 L 33 44 L 27 42 Z"/>
+        <circle cx="48" cy="50" r="4.5"/>
+      
+      </g>
+      
+      
+    </svg>
