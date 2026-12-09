@@ -76,7 +76,8 @@
   const $ = id => document.getElementById(id);
   const getE = () => window.GwentEngine;
   const getAI = () => window.GwentAI;
-  const isDesktop = () => window.innerWidth >= 1024;
+  const isDesktop = () => window.innerWidth >= 1024 && window.innerHeight > 540;
+  const getMob = () => window.GWENT_MOBILE;
 
   function escapeHtml(str) {
     return String(str)
@@ -168,6 +169,7 @@
 
   function openLogDrawer() {
     if (QI) QI.hide(true);
+    if (getMob()) { getMob().hideCardDetail(false); getMob().hideTargetBanner(); }
     $("log-drawer-backdrop").classList.remove("hidden");
     $("log-drawer").classList.remove("hidden");
   }
@@ -843,6 +845,10 @@
         if (isMulliganSwapping) return;
         if (AUDIO) AUDIO.playSfx("select");
         if (QI) QI.hide(true);
+        if (mulliganSelectedUid === uid && !isDesktop()) {
+          openInspector(groupItems, idx, "開局手牌");
+          return;
+        }
         mulliganSelectedUid = uid;
         lastMulliganNewUid = null;
         // Update selection in-place WITHOUT rebuilding DOM (preserves dblclick & focus!)
@@ -994,6 +1000,13 @@
       if (mode === "row") {
         const ra = rowOrder[da.row] ?? 9;
         const rb = rowOrder[db.row] ?? 9;
+        if (ra !== rb) return ra - rb;
+        return (db.strength || 0) - (da.strength || 0);
+      }
+      if (mode === "type") {
+        const rank = d => (d.hero ? 0 : d.type === "unit" ? 1 : d.type === "weather" ? 2 : 3);
+        const ra = rank(da);
+        const rb = rank(db);
         if (ra !== rb) return ra - rb;
         return (db.strength || 0) - (da.strength || 0);
       }
@@ -1405,10 +1418,12 @@
         turnEl.textContent = state.pendingAction.type === "agile_revive" ? "請選復活戰列" : "請選擇目標單位";
         turnEl.classList.add("is-player");
       } else if (state.activeSide === "player") {
-        turnEl.textContent = a.passed ? "你的回合（對手已 Pass）" : "輪到你出牌";
+        const diff = pTotal - aTotal;
+        const diffTag = diff > 0 ? `・領先 ${diff}` : diff < 0 ? `・落後 ${-diff}` : "";
+        turnEl.textContent = a.passed ? `對手已 Pass${diffTag}` : `輪到你出牌${diffTag}`;
         turnEl.classList.add("is-player");
       } else {
-        turnEl.textContent = "對手思考中…";
+        turnEl.textContent = "對手正在思考…";
         turnEl.classList.add("is-ai");
       }
     } else if (state.phase === "mulligan") {
@@ -1515,7 +1530,7 @@
 
           return `
             <button type="button"
-              class="board-card ${def.hero ? "is-hero" : ""} ${card.isDecoy ? "is-decoy" : ""}"
+              class="board-card ${def.hero ? "is-hero" : ""} ${card.isDecoy ? "is-decoy" : ""} ${state.lastAiAction && state.lastAiAction.cardId === card.cardId && state.lastAiAction.round === state.round && (side === "ai" || def.abilities.includes("spy")) && idx === row.cards.length - 1 ? "is-ai-recent" : ""}"
               data-board-side="${side}"
               data-board-row="${rk}"
               data-board-uid="${card.uid}"
@@ -1583,9 +1598,21 @@
               return;
             }
 
-            // Otherwise: strictly inspect via shared Card Quick Info!
+            // Otherwise: strictly inspect via unified Mobile Sheet/Pane or Desktop Quick Info!
             if (AUDIO) AUDIO.playSfx("select");
-            if (QI) {
+            if (!isDesktop() && getMob()) {
+              getMob().showCardDetail({
+                badge: bSide === "player" ? "我方場上卡牌" : "敵方場上卡牌",
+                def,
+                state,
+                side: bSide,
+                rowKey: bRow,
+                cardObj,
+                effectiveStrength: cardObj.isDecoy ? null : eff,
+                isDecoy: !!cardObj.isDecoy,
+                onInspect: openBigForRow
+              });
+            } else if (QI) {
               QI.show(btn, {
                 def,
                 state,
@@ -1753,12 +1780,12 @@
         if (selectedHandUid === uid) {
           selectedHandUid = null;
           if (QI) QI.hide(true);
+          if (getMob()) { getMob().hideCardDetail(false); getMob().hideTargetBanner(); }
         } else {
           selectedHandUid = uid;
           if (isDesktop()) {
             showHandQuickInfo(btn, cardObj, true);
           } else {
-            // On mobile, inline strip + bottom bar show summary & play; Quick Info can also open cleanly without obscuring hand
             if (QI) QI.hide(true);
           }
         }
@@ -1766,6 +1793,38 @@
         applyPreviewHighlights(ctx);
         const leaderReadyNow = isPlayerTurn && E.canUseLeader(state, "player").ok;
         renderMobileSelectionAndBottomBar(ctx, leaderReadyNow, isPlayerTurn);
+        if (!isDesktop() && getMob()) {
+          if (selectedHandUid && ctx && ctx.card) {
+            const d = ctx.def;
+            const needsTarget = ctx.canPlayNow && (d.row === "agile" || d.abilities.includes("decoy") || (d.type === "special" && d.abilities.includes("horn")));
+            if (needsTarget) {
+              const targetTitle = d.abilities.includes("decoy") ? "誘餌：選擇我方場上單位" : d.row === "agile" ? `敏捷：${d.nameZh}` : "指揮官號角：選擇戰列";
+              const targetSub = d.abilities.includes("decoy") ? "點擊發光的非英雄單位回收至手牌" : d.row === "agile" ? "點擊發光的近戰或遠程列部署" : "點擊發光的我方戰列吹響號角";
+              getMob().showTargetBanner(targetTitle, targetSub, () => {
+                selectedHandUid = null;
+                applyPreviewHighlights(getActivePreviewContext());
+                renderMobileSelectionAndBottomBar(getActivePreviewContext(), leaderReadyNow, isPlayerTurn);
+              });
+            } else {
+              getMob().hideTargetBanner();
+              getMob().showCardDetail({
+                badge: "手牌能力與戰力預測",
+                def: d,
+                state,
+                preview: ctx.preview,
+                canPlay: ctx.canPlayNow,
+                reason: ctx.reason,
+                actionLabel: ctx.canPlayNow ? "確認出牌" : (isPlayerTurn ? "無法打出" : "等待回合"),
+                actionDisabled: !ctx.canPlayNow,
+                onAction: () => triggerPlaySelectedCard(ctx.card.uid),
+                onInspect: () => openHandInspector(ctx.card.uid)
+              });
+            }
+          } else {
+            getMob().hideCardDetail(false);
+            getMob().hideTargetBanner();
+          }
+        }
       });
 
       // Desktop Hover: Strictly Read-Only Quick Info + Lightweight Highlights (ZERO row rebuilds! Section 11.3)
@@ -2033,6 +2092,7 @@
   function executePlayerCardPlay(uid, options) {
     const E = getE();
     if (!state || !E || isBusy) return;
+    if (getMob()) { getMob().hideCardDetail(false); getMob().hideTargetBanner(); }
     isBusy = true;
     if (QI) QI.hide(true);
     const savedRects = FX ? FX.captureBoardRects() : null;
@@ -2123,6 +2183,42 @@
         if (AUDIO) AUDIO.playSfx("select");
         const check = isPlayerTurn ? E.canPlayCard(state, "player", card) : { ok: false };
         const needsTarget = def.row === "agile" || def.abilities.includes("decoy") || (def.type === "special" && def.abilities.includes("horn"));
+        if (!isDesktop()) {
+          if (selectedHandUid === card.uid) {
+            openBig();
+            return;
+          }
+          selectedHandUid = card.uid;
+          grid.querySelectorAll("[data-fh-idx]").forEach(n => {
+            n.classList.toggle("is-selected", Number(n.dataset.fhIdx) === idx);
+          });
+          const fhBar = $("full-hand-selected-bar");
+          if (fhBar) {
+            const absText = DATA.getAbilityListForCard(def).map(a => `${a.nameZh}：${a.descZh}`).join("｜");
+            $("fh-sel-name").textContent = `${def.nameZh}${def.type === "unit" ? `（戰力 ${def.strength}）` : ""}`;
+            $("fh-sel-desc").textContent = absText || (DATA.ROWS[def.row] ? DATA.ROWS[def.row].nameZh : "特殊牌");
+            const playBtn = $("btn-fh-play");
+            playBtn.disabled = false;
+            if (isPlayerTurn && check.ok) {
+              playBtn.textContent = needsTarget ? "選取並指定目標" : "確認出牌";
+              playBtn.onclick = () => {
+                $("full-hand-modal").classList.add("hidden");
+                triggerPlaySelectedCard(card.uid);
+              };
+            } else {
+              playBtn.textContent = "選取返回戰場";
+              playBtn.onclick = () => {
+                $("full-hand-modal").classList.add("hidden");
+                applyPreviewHighlights(getActivePreviewContext());
+                renderHand();
+              };
+            }
+            $("btn-fh-inspect").onclick = () => openBig();
+            fhBar.classList.remove("hidden");
+          }
+          applyPreviewHighlights(getActivePreviewContext());
+          return;
+        }
         if (QI) {
           QI.show(el, {
             def,
@@ -2271,6 +2367,7 @@
     $("inspect-next").classList.toggle("hidden", !multi);
 
     $("inspect-modal").classList.remove("hidden");
+    if (!isDesktop() && getMob()) getMob().pushModalHistoryState("inspect");
     renderInspectDetails(clampedStart);
 
     requestAnimationFrame(() => {
@@ -2546,6 +2643,22 @@
       else { actionLabel = "發動領袖能力"; actionDisabled = false; }
     }
 
+    if (!isDesktop() && getMob()) {
+      getMob().showCardDetail({
+        badge: isPlayer ? "我方領袖" : "敵方領袖",
+        def,
+        state,
+        side,
+        preview,
+        actionLabel,
+        actionDisabled,
+        onAction: () => {
+          if (!actionDisabled) activatePlayerLeader();
+        },
+        onInspect: openBig
+      });
+      return;
+    }
     QI.show(anchorEl, {
       def,
       state,
@@ -3475,6 +3588,28 @@
     });
     $("btn-return-setup").addEventListener("click", returnToSetup);
   }
+
+  // ==================== PUBLIC BRIDGE FOR MOBILE-UI (v2.2) ====================
+  window.GwentUI = {
+    clearSelection: () => {
+      if (selectedHandUid) {
+        selectedHandUid = null;
+        if (state) {
+          const E = getE();
+          const ctx = getActivePreviewContext();
+          applyPreviewHighlights(ctx);
+          const isPlayerTurn = state.phase === "playing" && state.activeSide === "player" && !state.players.player.passed && !state.pendingAction;
+          const leaderReadyNow = isPlayerTurn && E && E.canUseLeader(state, "player").ok;
+          renderMobileSelectionAndBottomBar(ctx, leaderReadyNow, isPlayerTurn);
+        }
+      }
+      if (getMob()) getMob().hideTargetBanner();
+    },
+    saveSnapshot: () => {
+      if (state && state.phase !== "match_end") saveMatchSnapshot();
+    },
+    openGrave: side => openGraveViewer(side)
+  };
 
   // ==================== BOOTSTRAP ====================
   hydrateCssAssets();

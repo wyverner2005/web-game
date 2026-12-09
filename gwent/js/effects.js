@@ -14,12 +14,13 @@ window.GwentEffects = (function () {
       ? window.matchMedia("(prefers-reduced-motion: reduce)")
       : null;
 
+  const IS_MOBILE_INIT = typeof window !== "undefined" && (window.innerWidth < 1024 || window.innerHeight <= 540);
   const DEFAULT_PREFS = {
     weatherAnimations: true,
     cardAnimations: true,
     abilityEffects: true,
     speed: "normal", // 'normal' | 'fast' | 'instant'
-    quality: "high"  // 'high' | 'medium' | 'low' | 'off'
+    quality: IS_MOBILE_INIT ? "medium" : "high" // 'high' | 'medium' | 'low' | 'off'
   };
 
   let prefs = loadPrefs();

@@ -1,0 +1,1340 @@
+/* ==========================================================================
+   GWENT v2.2 — Mobile Immersion (css/mobile.css)
+   Dedicated responsive styles for Mobile Portrait (390x844) & Mobile Landscape
+   (844x390) without regressing Desktop v2.1 Classic Battlefield (>=1024px).
+   ========================================================================== */
+
+:root {
+  --app-vh: 100dvh;
+  --app-vw: 100vw;
+}
+
+/* Global horizontal overflow guard & touch behavior (keep pinch-to-zoom accessible!) */
+html,
+body {
+  max-width: 100vw;
+  overflow-x: clip;
+}
+
+button,
+a,
+.hand-card,
+.board-card,
+.picker-card,
+.battle-row,
+.faction-card {
+  touch-action: manipulation;
+}
+
+/* Top Toolbar: Beyond the Sky Portal Link (Left of Settings) */
+.tb-portal {
+  text-decoration: none;
+  background: linear-gradient(180deg, rgba(84, 71, 49, 0.92), rgba(45, 37, 25, 0.95));
+  border-color: rgba(223, 198, 139, 0.62);
+  color: var(--gold-bright);
+  font-weight: 800;
+}
+.tb-portal:hover {
+  background: linear-gradient(180deg, rgba(114, 95, 62, 0.96), rgba(62, 50, 32, 0.96));
+  border-color: var(--gold-bright);
+  color: #FFF4D6;
+}
+
+/* Hide mobile-only v2.2 elements on Desktop */
+.landscape-quick-row,
+.mobile-landscape-pane,
+.mobile-sheet-backdrop,
+.mobile-card-sheet,
+.mobile-target-banner {
+  display: none;
+}
+
+/* AI Recently Played Card Golden Highlight (Section 7) */
+.board-card.is-ai-recent {
+  border-color: #F6DC93 !important;
+  box-shadow: 0 0 0 2px rgba(246, 220, 147, 0.72), 0 0 14px rgba(223, 198, 139, 0.55);
+  animation: gwAiRecentPulse 1.8s ease-out 1;
+}
+@keyframes gwAiRecentPulse {
+  0%   { transform: scale(1.06); box-shadow: 0 0 0 3px rgba(255, 232, 160, 0.95), 0 0 22px rgba(235, 195, 100, 0.85); }
+  100% { transform: scale(1);    box-shadow: 0 0 0 2px rgba(246, 220, 147, 0.72), 0 0 14px rgba(223, 198, 139, 0.55); }
+}
+
+/* Dim non-legal targets during special card targeting (Section 3) */
+body.is-targeting-mode .battle-row:not(.is-valid-target):not(.has-valid-unit) {
+  opacity: 0.45;
+  filter: saturate(0.65);
+  transition: opacity 0.16s ease;
+}
+body.is-targeting-mode .battle-row.has-valid-unit .board-card:not(.is-decoy-target) {
+  opacity: 0.42;
+}
+
+/* ==========================================================================
+   MOBILE & TABLET SHARED FIXES (<1024px OR Short Landscape Phone)
+   ========================================================================== */
+body[data-viewport-mode="mobile-portrait"],
+body[data-viewport-mode="mobile-landscape"] {
+  --toolbar-h: 36px;
+}
+
+body[data-viewport-mode="mobile-portrait"].in-match,
+body[data-viewport-mode="mobile-landscape"].in-match {
+  height: 100svh;
+  height: 100dvh;
+  height: var(--app-vh, 100dvh);
+  overflow: hidden;
+}
+
+/* Keep top toolbar clean & non-overflowing on narrow phones during active match */
+@media (max-width: 440px) {
+  body.in-match #btn-beyond-sky {
+    display: none;
+  }
+  .top-toolbar {
+    padding-left: max(6px, env(safe-area-inset-left));
+    padding-right: max(6px, env(safe-area-inset-right));
+    gap: 4px;
+  }
+  .toolbar-left,
+  .toolbar-right {
+    gap: 4px;
+  }
+  .tb-btn {
+    padding: 0 7px;
+    font-size: 11.5px;
+    min-height: 28px;
+  }
+  .brand-mini {
+    font-size: 12px;
+    padding-right: 2px;
+  }
+}
+
+/* Reduce expensive backdrop-filter & heavy shadows on mobile for smooth 60fps (Section 8) */
+body[data-viewport-mode="mobile-portrait"] .modal-backdrop,
+body[data-viewport-mode="mobile-landscape"] .modal-backdrop {
+  backdrop-filter: none;
+  background: rgba(10, 9, 6, 0.88);
+}
+body[data-viewport-mode="mobile-portrait"] .modal-panel,
+body[data-viewport-mode="mobile-landscape"] .modal-panel {
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.78);
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Low-quality / reduced-motion overrides (Section 8) */
+body[data-fx-quality="low"] .fx-weather-canvas,
+body[data-fx-quality="off"] .fx-weather-canvas {
+  opacity: 0.35;
+}
+body[data-fx-quality="off"] .fx-weather-canvas {
+  display: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .board-card.is-ai-recent,
+  .hand-card,
+  .picker-card,
+  .mobile-card-sheet,
+  .mobile-landscape-pane {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ==========================================================================
+   CRITICAL FIX: MODALS ON MOBILE (MULLIGAN, INSPECT, PICKER, FULL HAND)
+   Fixes flexbox min-height:0 overflow where card grid covered action buttons!
+   ========================================================================== */
+body[data-viewport-mode="mobile-portrait"] .modal-mulligan,
+body[data-viewport-mode="mobile-landscape"] .modal-mulligan,
+body[data-viewport-mode="mobile-portrait"] .modal-inspect,
+body[data-viewport-mode="mobile-landscape"] .modal-inspect,
+body[data-viewport-mode="mobile-portrait"] #picker-modal .modal-panel,
+body[data-viewport-mode="mobile-landscape"] #picker-modal .modal-panel,
+body[data-viewport-mode="mobile-portrait"] #full-hand-modal .modal-panel,
+body[data-viewport-mode="mobile-landscape"] #full-hand-modal .modal-panel {
+  max-height: calc(var(--app-vh, 92dvh) - 18px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 12px;
+}
+
+body[data-viewport-mode="mobile-portrait"] .modal-head,
+body[data-viewport-mode="mobile-landscape"] .modal-head,
+body[data-viewport-mode="mobile-portrait"] .modal-foot,
+body[data-viewport-mode="mobile-landscape"] .modal-foot,
+body[data-viewport-mode="mobile-portrait"] .mulligan-selected-bar,
+body[data-viewport-mode="mobile-landscape"] .mulligan-selected-bar,
+body[data-viewport-mode="mobile-portrait"] .sort-bar,
+body[data-viewport-mode="mobile-landscape"] .sort-bar,
+body[data-viewport-mode="mobile-portrait"] .inspect-top-bar,
+body[data-viewport-mode="mobile-landscape"] .inspect-top-bar,
+body[data-viewport-mode="mobile-portrait"] .inspect-bottom-bar,
+body[data-viewport-mode="mobile-landscape"] .inspect-bottom-bar {
+  flex-shrink: 0;
+}
+
+/* Scrollable inner containers inside modals */
+body[data-viewport-mode="mobile-portrait"] .mulligan-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 2px 2px 6px 0;
+}
+
+body[data-viewport-mode="mobile-portrait"] .mulligan-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+@media (min-width: 600px) and (max-width: 1023px) {
+  body[data-viewport-mode="mobile-portrait"] .mulligan-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 9px;
+  }
+}
+
+body[data-viewport-mode="mobile-portrait"] .mulligan-selected-bar,
+body[data-viewport-mode="mobile-portrait"] #picker-confirm-bar,
+body[data-viewport-mode="mobile-portrait"] #full-hand-selected-bar {
+  margin-top: 8px;
+  padding: 9px 10px;
+  background: var(--surface-parchment);
+  color: var(--ink-dark);
+  border: 1.5px solid #A48854;
+  gap: 8px;
+}
+body[data-viewport-mode="mobile-portrait"] .mulligan-sel-info strong {
+  color: #1D150A;
+  font-size: 14.5px;
+}
+body[data-viewport-mode="mobile-portrait"] .mulligan-sel-info span {
+  color: #3E2E1A;
+  font-size: 12.5px;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+body[data-viewport-mode="mobile-portrait"] .mulligan-sel-btns {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+body[data-viewport-mode="mobile-portrait"] .mulligan-sel-btns button {
+  min-height: 44px;
+}
+body[data-viewport-mode="mobile-portrait"] .mulligan-sel-btns .btn-ghost-sm {
+  color: #2A1D0E;
+  border-color: #8A7144;
+  background: rgba(255, 250, 238, 0.72);
+  padding: 0 12px;
+}
+
+body[data-viewport-mode="mobile-portrait"] #btn-finish-mulligan {
+  min-height: 44px;
+}
+
+/* Picker & Full Hand grids scroll cleanly */
+body[data-viewport-mode="mobile-portrait"] .card-picker-grid,
+body[data-viewport-mode="mobile-landscape"] .card-picker-grid,
+body[data-viewport-mode="mobile-portrait"] .full-hand-grid,
+body[data-viewport-mode="mobile-landscape"] .full-hand-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 2px 2px 6px 0;
+}
+
+/* Big Card Inspector Modal on Mobile Portrait */
+body[data-viewport-mode="mobile-portrait"] .inspect-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding-right: 2px;
+}
+body[data-viewport-mode="mobile-portrait"] .modal-inspect {
+  --slide-w: min(215px, 58vw);
+}
+body[data-viewport-mode="mobile-portrait"] .inspect-bottom-bar button {
+  min-height: 44px;
+}
+
+/* Big Card Inspector Modal on Mobile Landscape (Horizontal 2-Zone) */
+body[data-viewport-mode="mobile-landscape"] .modal-inspect {
+  max-width: min(96vw, 880px);
+  width: min(96vw, 880px);
+  height: calc(var(--app-vh, 94dvh) - 12px);
+  --slide-w: clamp(145px, 24vw, 195px);
+  padding: 8px 12px;
+  gap: 6px;
+}
+body[data-viewport-mode="mobile-landscape"] .inspect-stage {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: clamp(175px, 31vw, 240px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: stretch;
+  overflow: hidden;
+}
+body[data-viewport-mode="mobile-landscape"] .inspect-carousel-wrap {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  min-height: 0;
+}
+body[data-viewport-mode="mobile-landscape"] .inspect-details {
+  overflow-y: auto;
+  min-height: 0;
+  -webkit-overflow-scrolling: touch;
+  padding: 10px 12px;
+}
+body[data-viewport-mode="mobile-landscape"] .inspect-keywords-col {
+  display: none;
+}
+body[data-viewport-mode="mobile-landscape"] .inspect-bottom-bar {
+  padding-top: 6px;
+}
+body[data-viewport-mode="mobile-landscape"] .inspect-bottom-bar button {
+  min-height: 38px;
+}
+
+/* ==========================================================================
+   SECTION 4: HOME & FACTION SELECTION (2x2 PORTRAIT / 4-COL LANDSCAPE)
+   ========================================================================== */
+body[data-viewport-mode="mobile-portrait"] .setup-screen {
+  padding: 10px max(10px, env(safe-area-inset-right)) max(22px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+}
+body[data-viewport-mode="mobile-portrait"] .setup-header {
+  margin-bottom: 10px;
+}
+body[data-viewport-mode="mobile-portrait"] .setup-title {
+  font-size: 1.55rem;
+}
+body[data-viewport-mode="mobile-portrait"] .faction-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px;
+}
+body[data-viewport-mode="mobile-portrait"] .faction-card {
+  padding: 10px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+  min-height: 112px;
+}
+body[data-viewport-mode="mobile-portrait"] .faction-card-top {
+  gap: 7px;
+  align-items: center;
+}
+body[data-viewport-mode="mobile-portrait"] .faction-card-shield {
+  width: 30px;
+  height: 34px;
+  flex-shrink: 0;
+}
+body[data-viewport-mode="mobile-portrait"] .faction-card-zh {
+  font-size: 0.96rem;
+}
+body[data-viewport-mode="mobile-portrait"] .faction-card-en {
+  font-size: 0.68rem;
+}
+body[data-viewport-mode="mobile-portrait"] .faction-card .faction-leader-row {
+  display: none;
+}
+body[data-viewport-mode="mobile-portrait"] .faction-card .faction-perk-box {
+  font-size: 0.74rem;
+  line-height: 1.32;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  padding: 5px 6px;
+}
+body[data-viewport-mode="mobile-portrait"] .faction-card.selected {
+  border: 2px solid var(--gold-bright);
+  box-shadow: 0 0 0 2px rgba(223, 198, 139, 0.38), 0 6px 18px rgba(0, 0, 0, 0.65);
+}
+body[data-viewport-mode="mobile-portrait"] #btn-start-match {
+  min-height: 48px;
+  font-size: 1.05rem;
+}
+
+/* Mobile Landscape Setup Screen: 4-Column Factions */
+body[data-viewport-mode="mobile-landscape"] .setup-screen {
+  padding: 8px max(12px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+body[data-viewport-mode="mobile-landscape"] .setup-header {
+  margin-bottom: 8px;
+}
+body[data-viewport-mode="mobile-landscape"] .setup-emblem-row {
+  display: none;
+}
+body[data-viewport-mode="mobile-landscape"] .setup-title {
+  font-size: 1.35rem;
+}
+body[data-viewport-mode="mobile-landscape"] .faction-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 8px;
+}
+body[data-viewport-mode="mobile-landscape"] .faction-card {
+  padding: 8px;
+  gap: 5px;
+}
+body[data-viewport-mode="mobile-landscape"] .faction-card .faction-leader-row {
+  display: none;
+}
+body[data-viewport-mode="mobile-landscape"] .faction-card .faction-perk-box {
+  font-size: 0.72rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  padding: 4px 5px;
+}
+
+/* ==========================================================================
+   SECTION 2.1: MOBILE PORTRAIT BATTLEFIELD (390x844, 375x667, 430x932)
+   ========================================================================== */
+body[data-viewport-mode="mobile-portrait"] .game-layout {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+body[data-viewport-mode="mobile-portrait"] .board-column {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 2px max(4px, env(safe-area-inset-right)) 0 max(4px, env(safe-area-inset-left));
+  gap: 2px;
+}
+
+/* Replace old narrow strip with dedicated Parchment Bottom Sheet */
+body[data-viewport-mode="mobile-portrait"] #selection-info-strip {
+  display: none !important;
+}
+
+/* Enlarged Total Score Orbs (24-28px) & Compact HUD */
+body[data-viewport-mode="mobile-portrait"] .hud-bar {
+  flex: 0 0 auto;
+  padding: 3px 6px;
+  min-height: 44px;
+}
+body[data-viewport-mode="mobile-portrait"] .hud-bar .total-score-orb {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  font-size: 24px;
+  line-height: 1;
+}
+body[data-viewport-mode="mobile-portrait"] .hud-bar .leader-mini {
+  width: 28px;
+  height: 40px;
+}
+body[data-viewport-mode="mobile-portrait"] .hud-bar .counter-btn {
+  min-height: 28px;
+  padding: 2px 7px;
+}
+
+/* Maximize 6 Battle Rows Area + Compact 34px Row Sidebar */
+body[data-viewport-mode="mobile-portrait"] .tabletop-arena {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px;
+}
+body[data-viewport-mode="mobile-portrait"] .half-board {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+body[data-viewport-mode="mobile-portrait"] .battle-row {
+  flex: 1 1 0;
+  min-height: 54px;
+}
+body[data-viewport-mode="mobile-portrait"] .row-sidebar {
+  width: 34px;
+  min-width: 34px;
+  padding: 2px 1px;
+  gap: 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+body[data-viewport-mode="mobile-portrait"] .row-score {
+  font-size: 13px;
+  min-width: 24px;
+  height: 20px;
+  line-height: 20px;
+}
+body[data-viewport-mode="mobile-portrait"] .row-label-wrap {
+  gap: 0;
+}
+body[data-viewport-mode="mobile-portrait"] .row-type-icon {
+  width: 15px;
+  height: 15px;
+}
+body[data-viewport-mode="mobile-portrait"] .row-type-text {
+  display: none;
+}
+body[data-viewport-mode="mobile-portrait"] .row-horn-slot {
+  width: 22px;
+  height: 16px;
+}
+body[data-viewport-mode="mobile-portrait"] .row-lane {
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  padding: 2px 4px;
+  gap: 4px;
+}
+body[data-viewport-mode="mobile-portrait"] .row-lane::-webkit-scrollbar {
+  display: none;
+}
+body[data-viewport-mode="mobile-portrait"] .board-card {
+  height: calc(100% - 2px);
+  width: auto;
+  aspect-ratio: 309 / 444;
+  flex-shrink: 0;
+}
+
+/* Concise Center Status & Weather Strip */
+body[data-viewport-mode="mobile-portrait"] .center-strip {
+  flex: 0 0 auto;
+  min-height: 26px;
+  padding: 2px 6px;
+  gap: 6px;
+}
+body[data-viewport-mode="mobile-portrait"] .turn-status {
+  font-size: 12px;
+  font-weight: 800;
+}
+body[data-viewport-mode="mobile-portrait"] .ticker-chip {
+  max-width: 34vw;
+  font-size: 11px;
+  padding: 2px 7px;
+}
+
+/* Hand Zone (120-136px card tray, horizontal scroll, lifted selected card) */
+body[data-viewport-mode="mobile-portrait"] .hand-zone {
+  flex: 0 0 auto;
+  padding: 2px 4px 3px;
+}
+body[data-viewport-mode="mobile-portrait"] .hand-zone-header {
+  min-height: 24px;
+  margin-bottom: 2px;
+}
+body[data-viewport-mode="mobile-portrait"] .btn-expand-hand {
+  min-height: 26px;
+  padding: 2px 9px;
+  font-size: 11.5px;
+}
+body[data-viewport-mode="mobile-portrait"] .hand-tray {
+  height: clamp(110px, 15.2dvh, 134px);
+  min-height: 106px;
+  padding: 8px 4px 4px;
+  gap: 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  align-items: flex-end;
+}
+body[data-viewport-mode="mobile-portrait"] .hand-card {
+  height: calc(100% - 8px);
+  width: auto;
+  aspect-ratio: 309 / 444;
+  flex: 0 0 auto;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+body[data-viewport-mode="mobile-portrait"] .hand-card.is-selected {
+  transform: translateY(-7px);
+  border: 2px solid #F6DC93;
+  box-shadow: 0 0 0 2px rgba(246, 220, 147, 0.55), 0 6px 16px rgba(0, 0, 0, 0.8);
+  z-index: 6;
+}
+
+/* Fixed Bottom Action Bar (>=44x44 touch targets + iPhone Home Indicator safe-area) */
+body[data-viewport-mode="mobile-portrait"] .mobile-bottom-bar {
+  position: relative;
+  flex: 0 0 auto;
+  display: grid !important;
+  grid-template-columns: 1fr 1.55fr 1fr;
+  gap: 6px;
+  padding: 5px max(6px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+  background: linear-gradient(180deg, #241E16 0%, #14120D 100%);
+  border-top: 1px solid var(--gold-bronze);
+}
+body[data-viewport-mode="mobile-portrait"] .bottom-bar-btn {
+  min-height: 46px;
+  min-width: 44px;
+  padding: 4px 6px;
+}
+
+/* Short phones like iPhone SE (375x667) */
+@media (max-height: 700px) {
+  body[data-viewport-mode="mobile-portrait"] .hud-bar {
+    min-height: 38px;
+    padding: 2px 5px;
+  }
+  body[data-viewport-mode="mobile-portrait"] .hud-bar .total-score-orb {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    font-size: 20px;
+  }
+  body[data-viewport-mode="mobile-portrait"] .battle-row {
+    min-height: 46px;
+  }
+  body[data-viewport-mode="mobile-portrait"] .hand-tray {
+    height: 98px;
+    min-height: 94px;
+  }
+}
+
+/* ==========================================================================
+   SECTION 2.2: MOBILE LANDSCAPE IMMERSION MODE (844x390, 932x430)
+   Witcher 3 Three-Column Layout: Left HUD | Center 6 Rows+Hand | Right Sheet
+   ========================================================================== */
+body[data-viewport-mode="mobile-landscape"] .top-toolbar {
+  --toolbar-h: 30px;
+  min-height: 30px;
+  padding-left: max(8px, env(safe-area-inset-left));
+  padding-right: max(8px, env(safe-area-inset-right));
+}
+body[data-viewport-mode="mobile-landscape"] .tb-btn {
+  min-height: 24px;
+  padding: 0 7px;
+  font-size: 11px;
+}
+
+body[data-viewport-mode="mobile-landscape"] .game-layout {
+  display: grid !important;
+  grid-template-columns: clamp(148px, 20vw, 178px) minmax(0, 1fr) auto;
+  gap: 5px;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  padding: 3px max(6px, env(safe-area-inset-right)) max(3px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+}
+
+/* Hide Portrait-only HUDs & Desktop right column */
+body[data-viewport-mode="mobile-landscape"] #ai-hud,
+body[data-viewport-mode="mobile-landscape"] #player-hud,
+body[data-viewport-mode="mobile-landscape"] #mobile-bottom-bar,
+body[data-viewport-mode="mobile-landscape"] #selection-info-strip,
+body[data-viewport-mode="mobile-landscape"] #desktop-right-panel {
+  display: none !important;
+}
+
+/* Left Column: Compact Witcher 3 Player/Opponent Panel */
+body[data-viewport-mode="mobile-landscape"] #desktop-left-panel {
+  display: flex !important;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px;
+  background: rgba(20, 18, 13, 0.92);
+  border: 1px solid var(--gold-dim);
+  border-radius: 8px;
+}
+body[data-viewport-mode="mobile-landscape"] .classic-side-block {
+  padding: 4px 5px;
+  gap: 3px;
+}
+body[data-viewport-mode="mobile-landscape"] .classic-side-top {
+  gap: 5px;
+}
+body[data-viewport-mode="mobile-landscape"] .classic-shield {
+  width: 20px;
+  height: 23px;
+}
+body[data-viewport-mode="mobile-landscape"] .classic-faction-name {
+  font-size: 11px;
+  line-height: 1.15;
+}
+body[data-viewport-mode="mobile-landscape"] .classic-sub-badges {
+  gap: 3px;
+}
+body[data-viewport-mode="mobile-landscape"] .diff-badge,
+body[data-viewport-mode="mobile-landscape"] .classic-perk-text {
+  font-size: 9.5px;
+}
+body[data-viewport-mode="mobile-landscape"] .classic-leader-score-row {
+  gap: 6px;
+}
+body[data-viewport-mode="mobile-landscape"] .classic-leader-thumb {
+  width: 34px;
+  height: 49px;
+}
+body[data-viewport-mode="mobile-landscape"] .classic-leader-thumb .leader-mini-tag {
+  font-size: 8.5px;
+  padding: 0 3px;
+}
+body[data-viewport-mode="mobile-landscape"] .total-score-orb.orb-lg {
+  width: 34px;
+  height: 34px;
+  font-size: 19px;
+}
+body[data-viewport-mode="mobile-landscape"] .classic-hand-chip {
+  font-size: 10.5px;
+  padding: 1px 5px;
+}
+body[data-viewport-mode="mobile-landscape"] .classic-round-box {
+  padding: 3px 5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+body[data-viewport-mode="mobile-landscape"] .classic-round-box .round-pill,
+body[data-viewport-mode="mobile-landscape"] .classic-round-box .score-diff-indicator {
+  font-size: 10px;
+  padding: 1px 5px;
+}
+body[data-viewport-mode="mobile-landscape"] .classic-left-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-top: 2px;
+}
+body[data-viewport-mode="mobile-landscape"] .btn-leader-action,
+body[data-viewport-mode="mobile-landscape"] .btn-pass-lg {
+  min-height: 32px;
+  padding: 3px 4px;
+  font-size: 10.5px;
+  line-height: 1.1;
+}
+body[data-viewport-mode="mobile-landscape"] .landscape-quick-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  margin-top: 2px;
+}
+.ls-mini-btn {
+  min-height: 26px;
+  padding: 2px 3px;
+  border-radius: 5px;
+  background: rgba(45, 38, 28, 0.85);
+  border: 1px solid var(--gold-dim);
+  color: var(--text-parchment);
+  font-size: 10px;
+  font-weight: 700;
+}
+.ls-mini-btn:hover {
+  border-color: var(--gold-bright);
+  color: var(--gold-bright);
+}
+
+/* Center Column in Landscape: 6 Dynamic Battle Rows + Bottom Hand Strip */
+body[data-viewport-mode="mobile-landscape"] .board-column {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  overflow: hidden;
+  padding: 0;
+}
+body[data-viewport-mode="mobile-landscape"] .tabletop-arena {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 3px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+body[data-viewport-mode="mobile-landscape"] .half-board {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+body[data-viewport-mode="mobile-landscape"] .battle-row {
+  flex: 1 1 0;
+  min-height: 38px;
+}
+body[data-viewport-mode="mobile-landscape"] .row-sidebar {
+  width: 34px;
+  min-width: 34px;
+  padding: 1px;
+  gap: 1px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+body[data-viewport-mode="mobile-landscape"] .row-score {
+  font-size: 11.5px;
+  min-width: 22px;
+  height: 16px;
+  line-height: 16px;
+}
+body[data-viewport-mode="mobile-landscape"] .row-type-text {
+  display: none;
+}
+body[data-viewport-mode="mobile-landscape"] .row-type-icon {
+  width: 13px;
+  height: 13px;
+}
+body[data-viewport-mode="mobile-landscape"] .row-horn-slot {
+  display: none;
+}
+body[data-viewport-mode="mobile-landscape"] .row-lane {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 1px 4px;
+  gap: 3px;
+  scrollbar-width: none;
+}
+body[data-viewport-mode="mobile-landscape"] .row-lane::-webkit-scrollbar {
+  display: none;
+}
+body[data-viewport-mode="mobile-landscape"] .board-card {
+  height: calc(100% - 2px);
+  width: auto;
+  aspect-ratio: 309 / 444;
+  flex-shrink: 0;
+}
+body[data-viewport-mode="mobile-landscape"] .center-strip {
+  flex: 0 0 auto;
+  min-height: 20px;
+  padding: 1px 6px;
+}
+body[data-viewport-mode="mobile-landscape"] .center-strip .round-pill,
+body[data-viewport-mode="mobile-landscape"] .center-strip .turn-status,
+body[data-viewport-mode="mobile-landscape"] .center-strip .ticker-chip {
+  font-size: 10.5px;
+  padding: 1px 6px;
+}
+body[data-viewport-mode="mobile-landscape"] .hand-zone {
+  flex: 0 0 auto;
+  padding: 2px 4px;
+}
+body[data-viewport-mode="mobile-landscape"] .hand-zone-header {
+  min-height: 18px;
+  margin-bottom: 1px;
+}
+body[data-viewport-mode="mobile-landscape"] .hand-zone-label,
+body[data-viewport-mode="mobile-landscape"] .btn-expand-hand {
+  font-size: 10.5px;
+  min-height: 20px;
+  padding: 1px 7px;
+}
+body[data-viewport-mode="mobile-landscape"] .hand-tray {
+  height: clamp(74px, 21dvh, 96px);
+  padding: 4px 3px 2px;
+  gap: 5px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  align-items: flex-end;
+}
+body[data-viewport-mode="mobile-landscape"] .hand-card {
+  height: calc(100% - 4px);
+  width: auto;
+  aspect-ratio: 309 / 444;
+  flex: 0 0 auto;
+}
+body[data-viewport-mode="mobile-landscape"] .hand-card.is-selected {
+  transform: translateY(-4px);
+  border: 2px solid #F6DC93;
+  box-shadow: 0 0 0 2px rgba(246, 220, 147, 0.55);
+}
+
+/* Right Collapsible Parchment Panel in Landscape Mode */
+body[data-viewport-mode="mobile-landscape"] .mobile-landscape-pane {
+  display: flex;
+  flex-direction: column;
+  width: clamp(210px, 27vw, 256px);
+  min-height: 0;
+  background: var(--surface-parchment);
+  color: var(--ink-dark);
+  border: 1.5px solid var(--gold-bronze);
+  border-radius: 8px;
+  overflow: hidden;
+  transition: width 0.18s ease, opacity 0.16s ease;
+}
+body[data-viewport-mode="mobile-landscape"] .mobile-landscape-pane.is-collapsed {
+  width: 0;
+  border-width: 0;
+  opacity: 0;
+  pointer-events: none;
+  margin: 0;
+}
+.mlp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 8px;
+  background: linear-gradient(180deg, #33271B, #211A12);
+  border-bottom: 1px solid var(--gold-bronze);
+  flex-shrink: 0;
+}
+.mlp-badge {
+  font-family: var(--font-serif);
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--gold-bright);
+}
+.mlp-close {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(23, 22, 16, 0.75);
+  border: 1px solid var(--gold-dim);
+  color: var(--text-parchment);
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.mlp-body {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mlp-actions {
+  flex-shrink: 0;
+  display: flex;
+  gap: 6px;
+  padding: 6px 8px;
+  background: rgba(33, 25, 15, 0.1);
+  border-top: 1px solid #C4B089;
+}
+.mlp-actions button {
+  min-height: 36px;
+  font-size: 12px;
+  flex: 1;
+}
+
+/* ==========================================================================
+   SECTION 5: MULLIGAN IN MOBILE LANDSCAPE (5x2 GRID + RIGHT DETAIL + BOTTOM-RIGHT FINISH)
+   ========================================================================== */
+body[data-viewport-mode="mobile-landscape"] .modal-mulligan {
+  width: min(96vw, 880px);
+  max-width: 880px;
+  height: calc(var(--app-vh, 94dvh) - 12px);
+  padding: 8px 12px;
+  gap: 6px;
+}
+body[data-viewport-mode="mobile-landscape"] .modal-mulligan .modal-head {
+  margin-bottom: 0;
+  padding-bottom: 5px;
+}
+body[data-viewport-mode="mobile-landscape"] .modal-mulligan .modal-title {
+  font-size: 0.98rem;
+}
+body[data-viewport-mode="mobile-landscape"] .modal-mulligan .modal-sub {
+  display: none;
+}
+body[data-viewport-mode="mobile-landscape"] .mulligan-body {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(210px, 28vw, 260px);
+  gap: 10px;
+  overflow: hidden;
+}
+body[data-viewport-mode="mobile-landscape"] .mulligan-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  min-height: 0;
+  overflow: hidden;
+}
+body[data-viewport-mode="mobile-landscape"] .mulligan-grid .picker-card {
+  height: 100%;
+  min-height: 0;
+}
+body[data-viewport-mode="mobile-landscape"] .mulligan-grid .picker-card-art-wrap {
+  flex: 1 1 0;
+  min-height: 0;
+  aspect-ratio: auto;
+}
+body[data-viewport-mode="mobile-landscape"] .mulligan-grid .picker-card-foot {
+  padding: 2px 3px;
+}
+body[data-viewport-mode="mobile-landscape"] .mulligan-grid .picker-card-name {
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body[data-viewport-mode="mobile-landscape"] .mulligan-grid .picker-card-meta {
+  display: none;
+}
+body[data-viewport-mode="mobile-landscape"] .mulligan-detail-pane {
+  display: flex !important;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--surface-parchment);
+  color: var(--ink-dark);
+  border: 1.5px solid var(--gold-bronze);
+}
+body[data-viewport-mode="mobile-landscape"] .mul-parchment-head {
+  padding: 6px 8px;
+  gap: 7px;
+}
+body[data-viewport-mode="mobile-landscape"] .mul-detail-art-wrap {
+  width: 44px;
+  height: 63px;
+}
+body[data-viewport-mode="mobile-landscape"] .mul-detail-name {
+  font-size: 13px;
+}
+body[data-viewport-mode="mobile-landscape"] .mul-detail-meta {
+  font-size: 10.5px;
+}
+body[data-viewport-mode="mobile-landscape"] .mul-parchment-body {
+  padding: 6px 8px;
+  font-size: 11.5px;
+  overflow-y: auto;
+}
+body[data-viewport-mode="mobile-landscape"] .mul-detail-actions {
+  padding: 6px 8px;
+  gap: 6px;
+}
+body[data-viewport-mode="mobile-landscape"] .mul-detail-actions button {
+  min-height: 34px;
+  font-size: 11.5px;
+  padding: 4px 8px;
+}
+body[data-viewport-mode="mobile-landscape"] .mulligan-selected-bar {
+  display: none !important;
+}
+body[data-viewport-mode="mobile-landscape"] .modal-mulligan .modal-foot {
+  margin-top: 0;
+  padding-top: 6px;
+  display: flex;
+  justify-content: flex-end;
+}
+body[data-viewport-mode="mobile-landscape"] #btn-finish-mulligan {
+  width: auto;
+  min-width: 210px;
+  min-height: 36px;
+  padding: 6px 16px;
+  font-size: 13px;
+}
+
+/* ==========================================================================
+   SECTION 3: PORTRAIT COLLAPSIBLE PARCHMENT BOTTOM SHEET & TARGET BANNER
+   ========================================================================== */
+body[data-viewport-mode="mobile-portrait"] .mobile-sheet-backdrop {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 52;
+  background: rgba(8, 7, 5, 0.36);
+}
+body[data-viewport-mode="mobile-portrait"] .mobile-sheet-backdrop.hidden {
+  display: none;
+}
+
+body[data-viewport-mode="mobile-portrait"] .mobile-card-sheet {
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  left: max(6px, env(safe-area-inset-left));
+  right: max(6px, env(safe-area-inset-right));
+  bottom: calc(58px + env(safe-area-inset-bottom));
+  max-height: 54dvh;
+  z-index: 55;
+  background: var(--surface-parchment);
+  color: var(--ink-dark);
+  border: 2px solid var(--gold-bronze);
+  border-radius: 14px 14px 10px 10px;
+  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.78);
+  overflow: hidden;
+  transition: transform 0.2s ease, opacity 0.18s ease;
+}
+body[data-viewport-mode="mobile-portrait"] .mobile-card-sheet.hidden {
+  display: none;
+}
+
+.mobile-sheet-handle {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 0 5px;
+  background: linear-gradient(180deg, #33271B, #241C13);
+  border-bottom: 1px solid var(--gold-bronze);
+  cursor: grab;
+  touch-action: none;
+}
+.sheet-grip {
+  width: 40px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(223, 198, 139, 0.65);
+}
+
+.mobile-sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 10px 12px;
+}
+
+.ms-card-row {
+  display: flex;
+  gap: 11px;
+  align-items: flex-start;
+}
+.ms-thumb-wrap {
+  position: relative;
+  flex: 0 0 76px;
+  width: 76px;
+  aspect-ratio: 309 / 444;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #171610;
+  border: 1.5px solid var(--gold-bronze);
+}
+.ms-thumb-wrap.is-hero {
+  border-color: var(--gold-bright);
+}
+.ms-thumb-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.ms-info-col {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.ms-title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+.ms-card-name {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 16px;
+  font-weight: 900;
+  color: #1D150A;
+  line-height: 1.25;
+}
+.ms-close-inline {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: rgba(45, 34, 21, 0.14);
+  border: 1px solid #9B8151;
+  color: #2E2110;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.ms-meta-line {
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #5D4A31;
+}
+.ms-pred-box {
+  margin-top: 6px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: rgba(33, 25, 15, 0.92);
+  color: var(--text-parchment);
+  font-size: 13px;
+  font-weight: 700;
+  border: 1px solid var(--gold-bronze);
+}
+.ms-pred-box.is-pos { color: #A6DDA9; }
+.ms-pred-box.is-neg { color: #F0A39B; }
+.ms-abilities {
+  margin-top: 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 14px;
+  line-height: 1.42;
+  color: #2D2112;
+}
+.ms-ab-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.ms-ab-item img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.ms-ab-kw {
+  font-weight: 900;
+  color: var(--crimson-keyword);
+}
+.ms-buff-chips {
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ms-buff-chip {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #DCCAA8;
+  color: #2E2110;
+  border: 1px solid #AE9464;
+}
+
+.mobile-sheet-actions {
+  flex-shrink: 0;
+  display: flex;
+  gap: 8px;
+  padding: 8px 12px 10px;
+  background: rgba(33, 25, 15, 0.08);
+  border-top: 1px solid #C4B089;
+}
+.mobile-sheet-actions button {
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 800;
+  border-radius: 8px;
+}
+.ms-btn-inspect {
+  padding: 0 14px;
+  background: rgba(45, 34, 21, 0.14);
+  border: 1.5px solid #8A7144;
+  color: #2A1D0E;
+}
+.ms-btn-play {
+  flex: 1;
+  background: linear-gradient(180deg, #C7AC70 0%, #8E7340 100%);
+  border: 1.5px solid #E4D4AF;
+  color: #171610;
+}
+.ms-btn-play:disabled {
+  opacity: 0.5;
+}
+
+/* Compact Landscape Parchment Content overrides */
+body[data-viewport-mode="mobile-landscape"] .ms-thumb-wrap {
+  flex: 0 0 48px;
+  width: 48px;
+}
+body[data-viewport-mode="mobile-landscape"] .ms-card-name {
+  font-size: 13.5px;
+}
+body[data-viewport-mode="mobile-landscape"] .ms-meta-line {
+  font-size: 11.5px;
+}
+body[data-viewport-mode="mobile-landscape"] .ms-abilities {
+  font-size: 12px;
+  line-height: 1.35;
+}
+body[data-viewport-mode="mobile-landscape"] .ms-pred-box {
+  font-size: 11.5px;
+  padding: 4px 6px;
+}
+
+/* Mobile Special-Card Targeting Banner (Section 3) */
+body[data-viewport-mode="mobile-portrait"] .mobile-target-banner,
+body[data-viewport-mode="mobile-landscape"] .mobile-target-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  position: fixed;
+  left: max(8px, env(safe-area-inset-left));
+  right: max(8px, env(safe-area-inset-right));
+  bottom: calc(60px + env(safe-area-inset-bottom));
+  z-index: 54;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(26, 21, 14, 0.96);
+  border: 2px solid var(--gold-bright);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.8);
+}
+body[data-viewport-mode="mobile-landscape"] .mobile-target-banner {
+  bottom: max(8px, env(safe-area-inset-bottom));
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  min-width: 300px;
+  max-width: 72vw;
+}
+body[data-viewport-mode="mobile-portrait"] .mobile-target-banner.hidden,
+body[data-viewport-mode="mobile-landscape"] .mobile-target-banner.hidden {
+  display: none;
+}
+.mtb-text {
+  min-width: 0;
+  flex: 1;
+}
+.mtb-text strong {
+  display: block;
+  font-size: 13.5px;
+  color: var(--gold-bright);
+}
+.mtb-text span {
+  display: block;
+  font-size: 12px;
+  color: var(--text-parchment);
+}
+.btn-mtb-cancel {
+  min-height: 40px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: rgba(138, 36, 36, 0.9);
+  border: 1px solid #E2978F;
+  color: #FFF5F2;
+  font-size: 13px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
