@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * GWENT v2.1 — Classic Battlefield UI Controller
+ * GWENT v2.3 — Battlefield Focus & Classic Desktop UI Controller
  * Witcher 3 Classic Tabletop (12% | 80% | 8%), Shared Parchment Quick Info,
  * 5x2 Large-Screen Mulligan, Near-Fullscreen Horizontal Big Inspector,
  * Lightweight Hover Preview (zero row DOM rebuilds), and Strict Inspect vs Play Separation.
@@ -54,6 +54,9 @@
   let currentPickerMode = null;
   let isBusy = false;
   let aiTurnTimer = null;
+  let matchEpoch = 0;
+  let lastTurnSide = null;
+  let lastRowCardUids = {};
   let gameIconsHydrated = false;
   let draggingUid = null;
   let lastBannerTurnKey = "";
@@ -428,7 +431,11 @@
   }
 
   function returnToSetup() {
+    matchEpoch++;
+    lastTurnSide = null;
+    lastRowCardUids = {};
     clearAiTimer();
+    if (getMob()) { getMob().hideCardDetail(false); getMob().hideTargetBanner(); }
     closeLogDrawer();
     if (QI) QI.hide(true);
     if (FX) {
@@ -707,9 +714,13 @@
       return;
     }
 
+    matchEpoch++;
+    lastTurnSide = null;
+    lastRowCardUids = {};
     clearAiTimer();
     closeLogDrawer();
     if (QI) QI.hide(true);
+    if (getMob()) { getMob().hideCardDetail(false); getMob().hideTargetBanner(); }
     if (FX) FX.skipAll();
     isBusy = false;
     isMulliganSwapping = false;
@@ -747,9 +758,13 @@
       return;
     }
 
+    matchEpoch++;
+    lastTurnSide = null;
+    lastRowCardUids = {};
     clearAiTimer();
     closeLogDrawer();
     if (QI) QI.hide(true);
+    if (getMob()) { getMob().hideCardDetail(false); getMob().hideTargetBanner(); }
     isBusy = false;
     isMulliganSwapping = false;
     selectedHandUid = null;
@@ -1297,6 +1312,144 @@
       : `<span class="grave-empty-glyph">墓</span><span class="pile-count-badge" id="${countId}">0</span>`;
   }
 
+  // ==================== AUTHORITATIVE TURN UI STATE (v2.3 Section 11.2) ====================
+  function getTurnUIState() {
+    const E = getE();
+    if (!state || !E) {
+      return {
+        isPlaying: false, canAct: false, leaderReadyNow: false,
+        isAnimating: false, hasPlayerPending: false,
+        centerText: "", centerClass: "",
+        waitLabel: "等待中", waitSub: ""
+      };
+    }
+    const p = state.players.player;
+    const a = state.players.ai;
+    const isPlaying = state.phase === "playing";
+    const hasPlayerPending = !!(state.pendingAction && state.pendingAction.side === "player");
+    const isAnimating = isPlaying && isBusy;
+    const canAct = isPlaying && state.activeSide === "player" && !p.passed && !state.pendingAction && !isBusy;
+    const leaderReadyNow = canAct && E.canUseLeader(state, "player").ok;
+
+    let centerText = "";
+    let centerClass = "";
+    let waitLabel = "等待對手";
+    let waitSub = "AI 正在出牌…";
+
+    if (isPlaying) {
+      if (hasPlayerPending) {
+        centerText = state.pendingAction.type === "agile_revive" ? "請選復活戰列" : "請選擇目標單位";
+        centerClass = "is-player";
+      } else if (isAnimating) {
+        centerText = "動畫結算中…";
+        centerClass = "is-ai";
+        waitLabel = "動畫結算中…";
+        waitSub = "請稍候";
+      } else if (canAct) {
+        const diff = E.getTotalScore(state, "player") - E.getTotalScore(state, "ai");
+        const diffTag = diff > 0 ? `・+${diff}` : diff < 0 ? `・${diff}` : "";
+        centerText = a.passed ? `對手已 Pass${diffTag}` : `輪到你出牌${diffTag}`;
+        centerClass = "is-player";
+      } else if (p.passed) {
+        centerText = "你已 Pass・對手行動";
+        centerClass = "is-ai";
+        waitLabel = "本局已 Pass";
+        waitSub = "等待對手結束";
+      } else {
+        centerText = "對手思考中…";
+        centerClass = "is-ai";
+        waitLabel = "等待對手";
+        waitSub = "AI 正在出牌…";
+      }
+    } else if (state.phase === "mulligan") {
+      centerText = "開局換牌";
+    } else if (state.phase === "choose_first") {
+      centerText = "決定先手";
+    } else if (state.phase === "round_end") {
+      centerText = "本局結算";
+    } else if (state.phase === "match_end") {
+      centerText = "對決結束";
+    }
+
+    return {
+      isPlaying, canAct, leaderReadyNow, isAnimating, hasPlayerPending,
+      centerText, centerClass, waitLabel, waitSub
+    };
+  }
+
+  function enterMobileTargetingMode(cardObj) {
+    if (!state || !cardObj || !getMob()) return;
+    const d = DATA.getCardDef(cardObj.cardId);
+    selectedHandUid = cardObj.uid;
+    const ctx = getActivePreviewContext();
+    const tState = getTurnUIState();
+    applyPreviewHighlights(ctx);
+    renderMobileSelectionAndBottomBar(ctx, tState.leaderReadyNow, tState.canAct);
+    const targetTitle = d.abilities.includes("decoy")
+      ? "誘餌：選擇我方場上單位"
+      : d.row === "agile" ? `敏捷：${d.nameZh}` : "指揮官號角：選擇戰列";
+    const targetSub = d.abilities.includes("decoy")
+      ? "點擊發光的非英雄單位回收至手牌"
+      : d.row === "agile" ? "點擊發光的近戰或遠程列部署" : "點擊發光的我方戰列吹響號角";
+    getMob().showTargetBanner(targetTitle, targetSub, () => {
+      selectedHandUid = null;
+      const nextCtx = getActivePreviewContext();
+      const nextTurn = getTurnUIState();
+      applyPreviewHighlights(nextCtx);
+      renderMobileSelectionAndBottomBar(nextCtx, nextTurn.leaderReadyNow, nextTurn.canAct);
+    });
+  }
+
+  function buildMobileHandBrowserItems() {
+    const E = getE();
+    if (!state || !E) return [];
+    const sorted = sortHandCards(state.players.player.hand, trayHandSort);
+    return sorted.map(card => {
+      const def = DATA.getCardDef(card.cardId);
+      return {
+        uid: card.uid,
+        handUid: card.uid,
+        def,
+        state,
+        badge: "手牌能力與預測",
+        onInspect: () => openHandInspector(card.uid),
+        getLivePayload: () => {
+          const tState = getTurnUIState();
+          const check = tState.canAct ? E.canPlayCard(state, "player", card) : { ok: false, reason: tState.waitLabel };
+          const preview = E.previewPlayCard(state, "player", card.uid);
+          const canPlayNow = tState.canAct && check.ok;
+          const needsTarget = def.row === "agile" || def.abilities.includes("decoy") || (def.type === "special" && def.abilities.includes("horn"));
+          let actionLabel = "確認出牌";
+          if (!tState.canAct) actionLabel = tState.waitLabel;
+          else if (!check.ok) actionLabel = "無法打出";
+          else if (needsTarget) actionLabel = def.abilities.includes("decoy") ? "指定目標單位" : "選擇部署戰列";
+          return {
+            state,
+            preview,
+            canPlay: canPlayNow,
+            reason: check.reason || "",
+            actionLabel,
+            actionDisabled: !canPlayNow,
+            onAction: () => {
+              if (!canPlayNow) return;
+              if (needsTarget) enterMobileTargetingMode(card);
+              else triggerPlaySelectedCard(card.uid);
+            }
+          };
+        }
+      };
+    });
+  }
+
+  function scrollHandCardIntoView(uid) {
+    const tray = $("player-hand");
+    if (!tray || !uid) return;
+    const btn = tray.querySelector(`.hand-card[data-hand-uid="${uid}"]`);
+    if (btn && typeof btn.scrollIntoView === "function") {
+      try { btn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" }); } catch (e) {}
+    }
+  }
+
   function renderBoard() {
     const E = getE();
     if (!state || !E) return;
@@ -1324,8 +1477,9 @@
     $("ai-grave-count").textContent = a.grave.length;
     $("ai-total-score").textContent = aTotal;
     $("ai-total-score").classList.toggle("leading", aTotal > pTotal);
+    const turnUI = getTurnUIState();
     $("ai-passed-badge").classList.toggle("hidden", !a.passed);
-    $("ai-hud").classList.toggle("active-turn", state.phase === "playing" && state.activeSide === "ai");
+    $("ai-hud").classList.toggle("active-turn", turnUI.isPlaying && !turnUI.isAnimating && state.activeSide === "ai");
     renderGems($("ai-gems"), a.gems);
 
     const aLeaderDef = DATA.getCardDef(a.leaderId);
@@ -1341,13 +1495,13 @@
     $("player-total-score").textContent = pTotal;
     $("player-total-score").classList.toggle("leading", pTotal > aTotal);
     $("player-passed-badge").classList.toggle("hidden", !p.passed);
-    $("player-hud").classList.toggle("active-turn", state.phase === "playing" && state.activeSide === "player");
+    $("player-hud").classList.toggle("active-turn", turnUI.isPlaying && !turnUI.isAnimating && state.activeSide === "player");
     renderGems($("player-gems"), p.gems);
 
     const pLeaderDef = DATA.getCardDef(p.leaderId);
     const leaderCheck = E.canUseLeader(state, "player");
-    const canAct = state.phase === "playing" && state.activeSide === "player" && !p.passed && !state.pendingAction && !isBusy;
-    const leaderReadyNow = canAct && leaderCheck.ok;
+    const canAct = turnUI.canAct;
+    const leaderReadyNow = turnUI.leaderReadyNow;
 
     $("player-leader-img").src = DATA.getCardThumb(pLeaderDef);
     $("btn-player-leader").classList.toggle("used", p.leaderUsed);
@@ -1413,28 +1567,8 @@
     $("desktop-round-info").textContent = `第 ${state.round} 局`;
     const turnEl = $("turn-status");
     turnEl.classList.remove("is-player", "is-ai");
-    if (state.phase === "playing") {
-      if (state.pendingAction && state.pendingAction.side === "player") {
-        turnEl.textContent = state.pendingAction.type === "agile_revive" ? "請選復活戰列" : "請選擇目標單位";
-        turnEl.classList.add("is-player");
-      } else if (state.activeSide === "player") {
-        const diff = pTotal - aTotal;
-        const diffTag = diff > 0 ? `・領先 ${diff}` : diff < 0 ? `・落後 ${-diff}` : "";
-        turnEl.textContent = a.passed ? `對手已 Pass${diffTag}` : `輪到你出牌${diffTag}`;
-        turnEl.classList.add("is-player");
-      } else {
-        turnEl.textContent = "對手正在思考…";
-        turnEl.classList.add("is-ai");
-      }
-    } else if (state.phase === "mulligan") {
-      turnEl.textContent = "開局換牌";
-    } else if (state.phase === "choose_first") {
-      turnEl.textContent = "決定先手";
-    } else if (state.phase === "round_end") {
-      turnEl.textContent = "本局結算";
-    } else if (state.phase === "match_end") {
-      turnEl.textContent = "對決結束";
-    }
+    turnEl.textContent = turnUI.centerText;
+    if (turnUI.centerClass) turnEl.classList.add(turnUI.centerClass);
 
     renderWeatherStrip();
     renderAllRows();
@@ -1512,6 +1646,11 @@
 
         const lane = $(`lane-${side}-${rk}`);
         const prevScroll = lane.scrollLeft;
+        const rowUidKey = `${side}:${rk}`;
+        const prevUids = lastRowCardUids[rowUidKey] || [];
+        const curUids = row.cards.map(c => c.uid);
+        const hasNewCard = curUids.some(u => !prevUids.includes(u));
+        lastRowCardUids[rowUidKey] = curUids;
 
         // Dynamic card density so crowded rows stay readable (Section 4)
         lane.classList.toggle("density-tight", row.cards.length >= 9 && row.cards.length < 13);
@@ -1542,7 +1681,11 @@
             </button>
           `;
         }).join("");
-        lane.scrollLeft = prevScroll;
+        if (hasNewCard && !isDesktop() && lane.scrollWidth > lane.clientWidth) {
+          lane.scrollLeft = lane.scrollWidth;
+        } else {
+          lane.scrollLeft = prevScroll;
+        }
 
         // Bind strict inspect vs Decoy target play on each board card (Section 7 & 11.4!)
         lane.querySelectorAll(".board-card").forEach(btn => {
@@ -1601,16 +1744,37 @@
             // Otherwise: strictly inspect via unified Mobile Sheet/Pane or Desktop Quick Info!
             if (AUDIO) AUDIO.playSfx("select");
             if (!isDesktop() && getMob()) {
-              getMob().showCardDetail({
-                badge: bSide === "player" ? "我方場上卡牌" : "敵方場上卡牌",
-                def,
-                state,
-                side: bSide,
-                rowKey: bRow,
-                cardObj,
-                effectiveStrength: cardObj.isDecoy ? null : eff,
-                isDecoy: !!cardObj.isDecoy,
-                onInspect: openBigForRow
+              const rowCards = state.players[bSide].rows[bRow].cards;
+              const rowBrowserItems = rowCards.map((c, cIdx) => {
+                const d = DATA.getCardDef(c.cardId);
+                const eVal = E.getCardEffectiveStrength(state, bSide, bRow, c);
+                return {
+                  uid: c.uid,
+                  badge: bSide === "player" ? "我方場上卡牌" : "敵方場上卡牌",
+                  def: d,
+                  state,
+                  side: bSide,
+                  rowKey: bRow,
+                  cardObj: c,
+                  effectiveStrength: c.isDecoy ? null : eVal,
+                  isDecoy: !!c.isDecoy,
+                  onInspect: () => {
+                    const groupItems = rowCards.map(rc => {
+                      const rd = DATA.getCardDef(rc.cardId);
+                      const reVal = E.getCardEffectiveStrength(state, bSide, bRow, rc);
+                      return { def: rd, effectiveStrength: rc.isDecoy ? null : reVal, isDecoy: !!rc.isDecoy };
+                    });
+                    const sideZh = bSide === "player" ? "我方" : "對手";
+                    const rowZh = DATA.ROWS[bRow] ? DATA.ROWS[bRow].nameZh : "";
+                    openInspector(groupItems, cIdx, `${sideZh}${rowZh}`);
+                  }
+                };
+              });
+              getMob().openCardBrowser({
+                source: "board",
+                items: rowBrowserItems,
+                startIndex: bIdx,
+                badge: bSide === "player" ? "我方場上卡牌" : "敵方場上卡牌"
               });
             } else if (QI) {
               QI.show(btn, {
@@ -1794,35 +1958,16 @@
         const leaderReadyNow = isPlayerTurn && E.canUseLeader(state, "player").ok;
         renderMobileSelectionAndBottomBar(ctx, leaderReadyNow, isPlayerTurn);
         if (!isDesktop() && getMob()) {
+          getMob().hideTargetBanner();
           if (selectedHandUid && ctx && ctx.card) {
-            const d = ctx.def;
-            const needsTarget = ctx.canPlayNow && (d.row === "agile" || d.abilities.includes("decoy") || (d.type === "special" && d.abilities.includes("horn")));
-            if (needsTarget) {
-              const targetTitle = d.abilities.includes("decoy") ? "誘餌：選擇我方場上單位" : d.row === "agile" ? `敏捷：${d.nameZh}` : "指揮官號角：選擇戰列";
-              const targetSub = d.abilities.includes("decoy") ? "點擊發光的非英雄單位回收至手牌" : d.row === "agile" ? "點擊發光的近戰或遠程列部署" : "點擊發光的我方戰列吹響號角";
-              getMob().showTargetBanner(targetTitle, targetSub, () => {
-                selectedHandUid = null;
-                applyPreviewHighlights(getActivePreviewContext());
-                renderMobileSelectionAndBottomBar(getActivePreviewContext(), leaderReadyNow, isPlayerTurn);
-              });
-            } else {
-              getMob().hideTargetBanner();
-              getMob().showCardDetail({
-                badge: "手牌能力與戰力預測",
-                def: d,
-                state,
-                preview: ctx.preview,
-                canPlay: ctx.canPlayNow,
-                reason: ctx.reason,
-                actionLabel: ctx.canPlayNow ? "確認出牌" : (isPlayerTurn ? "無法打出" : "等待回合"),
-                actionDisabled: !ctx.canPlayNow,
-                onAction: () => triggerPlaySelectedCard(ctx.card.uid),
-                onInspect: () => openHandInspector(ctx.card.uid)
-              });
-            }
+            getMob().openCardBrowser({
+              source: "hand",
+              items: buildMobileHandBrowserItems(),
+              startUid: ctx.card.uid,
+              badge: "手牌能力與預測"
+            });
           } else {
             getMob().hideCardDetail(false);
-            getMob().hideTargetBanner();
           }
         }
       });
@@ -1916,19 +2061,26 @@
 
     $("btn-clear-selected").classList.remove("hidden");
 
+    const turnUI = getTurnUIState();
     if (!canAct && state.phase === "playing") {
       strip.classList.add("hidden");
       primaryBtn.disabled = true;
-      primaryLabel.textContent = "等待對手行動";
-      primarySub.textContent = state.players.player.passed ? "本局已 Pass" : "AI 正在出牌…";
+      primaryLabel.textContent = turnUI.waitLabel;
+      primarySub.textContent = turnUI.waitSub;
       return;
     }
 
     if (!ctx || !selectedHandUid) {
       strip.classList.add("hidden");
-      primaryBtn.disabled = true;
-      primaryLabel.textContent = "請選擇手牌";
-      primarySub.textContent = "點牌即預覽效果";
+      if (!isDesktop() && getMob() && getMob().isImmersionMode()) {
+        primaryBtn.disabled = false;
+        primaryLabel.textContent = `展開手牌（${state.players.player.hand.length} 張）`;
+        primarySub.textContent = "點此展開並選擇手牌";
+      } else {
+        primaryBtn.disabled = true;
+        primaryLabel.textContent = "請選擇手牌";
+        primarySub.textContent = "點牌即預覽效果";
+      }
       return;
     }
 
@@ -1966,17 +2118,17 @@
       primaryLabel.textContent = "無法打出";
       primarySub.textContent = ctx.reason;
     } else if (def.row === "agile") {
-      primaryBtn.disabled = true;
+      primaryBtn.disabled = false;
       primaryBtn.classList.add("is-targeting");
-      primaryLabel.textContent = "選擇戰列";
+      primaryLabel.textContent = "選擇部署戰列";
       primarySub.textContent = "點擊發光的近戰或遠程列";
     } else if (def.abilities.includes("decoy")) {
-      primaryBtn.disabled = true;
+      primaryBtn.disabled = false;
       primaryBtn.classList.add("is-targeting");
-      primaryLabel.textContent = "選擇回收單位";
+      primaryLabel.textContent = "指定回收目標";
       primarySub.textContent = "點擊發光的我方場上單位";
     } else if (def.type === "special" && def.abilities.includes("horn")) {
-      primaryBtn.disabled = true;
+      primaryBtn.disabled = false;
       primaryBtn.classList.add("is-targeting");
       primaryLabel.textContent = "選擇號角戰列";
       primarySub.textContent = "點擊發光的我方戰列";
@@ -2383,7 +2535,13 @@
     if (!r) return;
 
     const handTray = $("player-hand");
-    if (handTray) handTray.scrollLeft = r.handLeft;
+    if (handTray) {
+      if (selectedHandUid && selectedHandUid !== r.selectedHandUid) {
+        scrollHandCardIntoView(selectedHandUid);
+      } else {
+        handTray.scrollLeft = r.handLeft;
+      }
+    }
     if (r.modalScroll && r.modalScroll.el) {
       r.modalScroll.el.scrollTop = r.modalScroll.scrollTop;
       r.modalScroll.el.scrollLeft = r.modalScroll.scrollLeft;
@@ -2451,6 +2609,9 @@
     $("inspect-counter").textContent = `${prefix}${idx + 1} / ${total}`;
 
     updateInspectActiveClasses(idx);
+    if (!isDesktop() && getMob() && getMob().isDetailOpen()) {
+      getMob().syncFromInspector(idx);
+    }
 
     $("inspect-name-zh").textContent = def.nameZh;
     $("inspect-name-en").textContent = def.nameEn;
@@ -2907,6 +3068,7 @@
   async function afterStateChange(opts = {}) {
     const E = getE();
     const AI = getAI();
+    const myEpoch = matchEpoch;
     clearAiTimer();
 
     if (!state || !E) {
@@ -2929,22 +3091,31 @@
     renderBoard();
     updateBgmMood();
 
-    if (!opts.skipFx && FX && events.length > 0) {
-      await FX.playEvents(events, {
-        savedRects: opts.savedRects || null,
-        factions: {
-          player: state.players.player.factionId,
-          ai: state.players.ai.factionId
-        }
-      });
+    try {
+      if (!opts.skipFx && FX && events.length > 0) {
+        await FX.playEvents(events, {
+          savedRects: opts.savedRects || null,
+          factions: {
+            player: state.players.player.factionId,
+            ai: state.players.ai.factionId
+          }
+        });
+      }
+    } finally {
+      if (myEpoch === matchEpoch) {
+        isBusy = false;
+      }
     }
 
-    if (!state || $("game-screen").classList.contains("hidden")) {
-      isBusy = false;
+    if (myEpoch !== matchEpoch || !state || $("game-screen").classList.contains("hidden")) {
       return;
     }
 
-    isBusy = false;
+    if (getMob() && state.phase === "playing" && state.activeSide !== lastTurnSide) {
+      lastTurnSide = state.activeSide;
+      getMob().onTurnSideChanged(state.activeSide);
+    }
+
     renderBoard();
 
     if (state.phase === "choose_first") {
@@ -2981,16 +3152,18 @@
       const thinkDelay = FX ? Math.round(520 * FX.speedScale()) : 300;
       aiTurnTimer = setTimeout(async () => {
         aiTurnTimer = null;
-        if (!state || state.phase !== "playing" || state.activeSide !== "ai" || $("game-screen").classList.contains("hidden")) return;
+        if (myEpoch !== matchEpoch || !state || state.phase !== "playing" || state.activeSide !== "ai" || $("game-screen").classList.contains("hidden")) return;
         isBusy = true;
         renderBoard();
 
         const chosen = AI.chooseAction(state);
-        if (chosen && chosen.type === "card" && chosen.def && FX && !FX.isOff()) {
-          await FX.showAiCardShowcase(chosen.def);
-        }
-        if (!state || state.phase !== "playing" || state.activeSide !== "ai" || $("game-screen").classList.contains("hidden")) {
-          isBusy = false;
+        try {
+          if (chosen && chosen.type === "card" && chosen.def && FX && !FX.isOff()) {
+            await FX.showAiCardShowcase(chosen.def);
+          }
+        } catch (e) {}
+        if (myEpoch !== matchEpoch || !state || state.phase !== "playing" || state.activeSide !== "ai" || $("game-screen").classList.contains("hidden")) {
+          if (myEpoch === matchEpoch) isBusy = false;
           return;
         }
 
@@ -3124,10 +3297,9 @@
     });
     window.addEventListener("resize", () => {
       if (QI) QI.reposition();
-      if (state && !state.matchOver) {
-        const isPlayerTurn = state.phase === "playing" && state.activeTurn === "player" && !aiBusy && !state.pendingAction;
-        const leaderReadyNow = getE().canUseLeader(state, "player").ok && isPlayerTurn;
-        renderMobileSelectionAndBottomBar(getActivePreviewContext(), leaderReadyNow, isPlayerTurn);
+      if (state && state.phase !== "match_end") {
+        const tUI = getTurnUIState();
+        renderMobileSelectionAndBottomBar(getActivePreviewContext(), tUI.leaderReadyNow, tUI.canAct);
       }
     });
 
@@ -3420,7 +3592,22 @@
         openPendingActionUI();
         return;
       }
-      if (selectedHandUid) triggerPlaySelectedCard(selectedHandUid);
+      if (!selectedHandUid && !isDesktop() && getMob() && getMob().isImmersionMode()) {
+        getMob().setImmersionMode(false, true);
+        const tUI = getTurnUIState();
+        renderMobileSelectionAndBottomBar(getActivePreviewContext(), tUI.leaderReadyNow, tUI.canAct);
+        return;
+      }
+      if (selectedHandUid) {
+        const card = state.players.player.hand.find(c => c.uid === selectedHandUid);
+        const def = card && DATA.getCardDef(card.cardId);
+        const needsTarget = def && (def.row === "agile" || def.abilities.includes("decoy") || (def.type === "special" && def.abilities.includes("horn")));
+        if (!isDesktop() && needsTarget && getMob()) {
+          enterMobileTargetingMode(card);
+        } else {
+          triggerPlaySelectedCard(selectedHandUid);
+        }
+      }
     });
     $("btn-mobile-pass").addEventListener("click", openPassConfirmModal);
 
@@ -3589,24 +3776,39 @@
     $("btn-return-setup").addEventListener("click", returnToSetup);
   }
 
-  // ==================== PUBLIC BRIDGE FOR MOBILE-UI (v2.2) ====================
+  // ==================== PUBLIC BRIDGE FOR MOBILE-UI (v2.3) ====================
   window.GwentUI = {
+    onBrowserSelect: (source, item) => {
+      if (!state || !item) return;
+      if (source === "hand" && item.handUid) {
+        selectedHandUid = item.handUid;
+        scrollHandCardIntoView(item.handUid);
+        const ctx = getActivePreviewContext();
+        const tUI = getTurnUIState();
+        applyPreviewHighlights(ctx);
+        renderMobileSelectionAndBottomBar(ctx, tUI.leaderReadyNow, tUI.canAct);
+      }
+    },
     clearSelection: () => {
       if (selectedHandUid) {
         selectedHandUid = null;
         if (state) {
-          const E = getE();
           const ctx = getActivePreviewContext();
+          const tUI = getTurnUIState();
           applyPreviewHighlights(ctx);
-          const isPlayerTurn = state.phase === "playing" && state.activeSide === "player" && !state.players.player.passed && !state.pendingAction;
-          const leaderReadyNow = isPlayerTurn && E && E.canUseLeader(state, "player").ok;
-          renderMobileSelectionAndBottomBar(ctx, leaderReadyNow, isPlayerTurn);
+          renderMobileSelectionAndBottomBar(ctx, tUI.leaderReadyNow, tUI.canAct);
         }
       }
       if (getMob()) getMob().hideTargetBanner();
     },
     saveSnapshot: () => {
       if (state && state.phase !== "match_end") saveMatchSnapshot();
+    },
+    refreshBottomBar: () => {
+      if (state && state.phase !== "match_end") {
+        const tUI = getTurnUIState();
+        renderMobileSelectionAndBottomBar(getActivePreviewContext(), tUI.leaderReadyNow, tUI.canAct);
+      }
     },
     openGrave: side => openGraveViewer(side)
   };

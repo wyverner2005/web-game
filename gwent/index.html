@@ -3,13 +3,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>GWENT v2.2 — Mobile Immersion 行動沉浸版｜巫師 3 經典昆特牌</title>
-  <meta name="description" content="GWENT v2.2 Mobile Immersion 行動沉浸版：保留電腦版經典三欄戰場，新增手機直向戰場、手機橫向三欄沉浸模式、統一羊皮紙觸控卡牌介紹、5×2 橫向換牌與 iOS Safari 全面優化。">
+  <title>GWENT v2.3 — Battlefield Focus 戰場聚焦版｜巫師 3 經典昆特牌</title>
+  <meta name="description" content="GWENT v2.3 Battlefield Focus 戰場聚焦版：放大手機戰場與場上卡牌、精簡上下 HUD 與操作列、羊皮紙 Bottom Sheet 左右滑動切牌、沉浸戰場模式、戰場縮放與桌面版字體放大優化。">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet"></noscript>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23171610'/><path d='M16 4l9 4v8c0 6-4 10-9 12-5-2-9-6-9-12V8l9-4z' fill='%23B49A62'/></svg>">
+  <meta name="theme-color" content="#171610">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="GWENT 昆特牌">
+  <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/effects.css">
   <link rel="stylesheet" href="css/mobile.css">
@@ -38,7 +43,7 @@
     <!-- ========== TOP UTILITY TOOLBAR ========== -->
     <header id="top-toolbar" class="top-toolbar" role="banner">
       <div class="toolbar-left">
-        <span class="brand-mini">GWENT <small>v2.2</small></span>
+        <span class="brand-mini">GWENT <small>v2.3</small></span>
         <div class="fs-group desktop-only-flex" id="font-size-ctrl" role="group" aria-label="字體大小">
           <button type="button" class="tb-btn fs-btn" data-fs="0.9" aria-label="縮小字體">A-</button>
           <button type="button" class="tb-btn fs-btn" data-fs="1" aria-label="標準字體">A</button>
@@ -54,10 +59,10 @@
       <div class="toolbar-right">
         <button type="button" id="btn-fullscreen" class="tb-btn desktop-only-flex" title="切換全螢幕模式">⛶ 全螢幕</button>
         <a href="https://wyverner2005.github.io/beyond-the-sky/" id="btn-beyond-sky" class="tb-btn tb-portal" title="前往天空之外入口網">天空之外</a>
-        <button type="button" id="btn-open-settings" class="tb-btn" title="音效與特效設定">⚙ 設定</button>
+        <button type="button" id="btn-open-settings" class="tb-btn tb-icon-mobile" title="音效與特效設定" aria-label="設定">⚙<span class="tb-label"> 設定</span></button>
         <button type="button" id="btn-open-rules" class="tb-btn desktop-only-flex">規則</button>
-        <button type="button" id="btn-open-log" class="tb-btn tb-game-only hidden mobile-only-flex">紀錄</button>
-        <button type="button" id="btn-tools-menu" class="tb-btn mobile-only-flex" aria-label="工具選單">☰ 選單</button>
+        <button type="button" id="btn-open-log" class="tb-btn tb-icon-mobile tb-game-only hidden mobile-only-flex" title="戰鬥紀錄" aria-label="戰鬥紀錄">📜<span class="tb-label"> 紀錄</span></button>
+        <button type="button" id="btn-tools-menu" class="tb-btn tb-icon-mobile mobile-only-flex" title="工具選單" aria-label="工具選單">☰<span class="tb-label"> 選單</span></button>
         <button type="button" id="gwent-home-btn" class="tb-btn tb-home desktop-only-flex" title="返回首頁">首頁</button>
       </div>
     </header>
@@ -76,7 +81,7 @@
             <img data-src="assets/icons/deck_shield_monsters.webp" alt="怪物" class="mini-shield" width="34" height="38" decoding="async">
           </div>
           <h1 class="setup-title">昆特牌 GWENT</h1>
-          <p class="setup-subtitle">v2.2 Mobile Immersion 行動沉浸版・巫師 3 經典規則單人對戰</p>
+          <p class="setup-subtitle">v2.3 Battlefield Focus 戰場聚焦版・巫師 3 經典規則單人對戰</p>
         </header>
 
         <!-- Resume Unfinished Match Banner -->
@@ -430,8 +435,10 @@
               </div>
               <div class="hand-header-right">
                 <span id="hand-drag-hint" class="hand-drag-hint desktop-only-inline">懸停看能力・點擊或拖曳出牌</span>
+                <button type="button" id="btn-board-zoom" class="btn-hz-mini mobile-only-flex" title="切換戰場縮放">100%</button>
+                <button type="button" id="btn-toggle-immersion" class="btn-hz-mini mobile-only-flex" title="收合／展開手牌">收合</button>
                 <button type="button" id="btn-cancel-selection" class="btn-ghost-xs hidden">取消選取</button>
-                <button type="button" id="btn-expand-hand" class="btn-expand-hand">展開全部手牌</button>
+                <button type="button" id="btn-expand-hand" class="btn-expand-hand">全部手牌</button>
               </div>
             </div>
             <div id="player-hand" class="hand-tray" aria-label="你的手牌"></div>
@@ -457,6 +464,11 @@
         <!-- ===== MOBILE LANDSCAPE RIGHT COLLAPSIBLE PARCHMENT PANEL (v2.2) ===== -->
         <aside id="mobile-landscape-pane" class="mobile-landscape-pane is-collapsed" aria-label="卡牌能力介紹">
           <div class="mlp-head">
+            <div class="sheet-nav-group" id="mlp-nav-group">
+              <button type="button" id="mlp-prev" class="sheet-nav-btn" aria-label="上一張卡">‹</button>
+              <span class="sheet-nav-counter" id="mlp-counter">1 / 1</span>
+              <button type="button" id="mlp-next" class="sheet-nav-btn" aria-label="下一張卡">›</button>
+            </div>
             <span class="mlp-badge" id="mlp-badge">卡牌資訊</span>
             <button type="button" id="btn-mlp-close" class="mlp-close" aria-label="收合卡牌介紹">✕</button>
           </div>
@@ -781,6 +793,18 @@
                 <button type="button" class="seg-btn" data-fs-opt="1.15">大 (A+)</button>
               </div>
             </div>
+            <div class="setting-row">
+              <span>手機戰場縮放</span>
+              <div class="seg-group" id="set-zoom-group">
+                <button type="button" class="seg-btn" data-zoom="100">100%</button>
+                <button type="button" class="seg-btn" data-zoom="125">125%</button>
+                <button type="button" class="seg-btn" data-zoom="150">150%</button>
+              </div>
+            </div>
+            <label class="setting-row">
+              <span>AI 行動時自動收合手牌</span>
+              <input type="checkbox" id="set-auto-collapse-hand" class="toggle-input">
+            </label>
           </div>
         </div>
         <div class="modal-foot">
@@ -902,7 +926,17 @@
   <div id="mobile-sheet-backdrop" class="mobile-sheet-backdrop hidden" aria-hidden="true"></div>
   <section id="mobile-card-sheet" class="mobile-card-sheet hidden" role="dialog" aria-label="卡牌能力介紹">
     <div id="mobile-sheet-handle" class="mobile-sheet-handle" aria-label="向下滑動收合">
-      <span class="sheet-grip"></span>
+      <div class="sheet-handle-left">
+        <button type="button" id="ms-expand-toggle" class="sheet-mini-ctrl" title="切換面板高度" aria-label="展開或精簡面板">⇕</button>
+      </div>
+      <div class="sheet-nav-group" id="ms-nav-group">
+        <button type="button" id="ms-prev" class="sheet-nav-btn" aria-label="上一張卡">‹</button>
+        <span class="sheet-nav-counter" id="ms-counter">1 / 1</span>
+        <button type="button" id="ms-next" class="sheet-nav-btn" aria-label="下一張卡">›</button>
+      </div>
+      <div class="sheet-handle-right">
+        <button type="button" id="ms-close-top" class="sheet-mini-ctrl" aria-label="關閉介紹">✕</button>
+      </div>
     </div>
     <div id="mobile-sheet-body" class="mobile-sheet-body"></div>
     <div id="mobile-sheet-actions" class="mobile-sheet-actions"></div>
@@ -919,5 +953,12 @@
 
   <script defer src="js/ui.js"></script>
   <script defer src="js/mobile-ui.js"></script>
+  <script>
+    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+      window.addEventListener("load", function () {
+        navigator.serviceWorker.register("./sw.js").catch(function () {});
+      });
+    }
+  </script>
 </body>
 </html>

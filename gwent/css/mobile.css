@@ -1338,3 +1338,403 @@ body[data-viewport-mode="mobile-landscape"] .mobile-target-banner.hidden {
   font-weight: 800;
   flex-shrink: 0;
 }
+
+/* ==========================================================================
+   GWENT v2.3 — BATTLEFIELD FOCUS & DESKTOP TYPOGRAPHY UPGRADE
+   ========================================================================== */
+
+/* ---------- DESKTOP FONT SIZE IMPROVEMENT (>=1024px) ---------- */
+@media (min-width: 1024px) and (min-height: 541px) {
+  body[data-font-scale="0.9"]  { --fs-scale: 1.0; }
+  body[data-font-scale="1"]    { --fs-scale: 1.12; }
+  body[data-font-scale="1.15"] { --fs-scale: 1.26; }
+
+  .brand-mini { font-size: 15px; }
+  .brand-mini small { font-size: 11.5px; }
+  .tb-btn { font-size: calc(12.5px * var(--fs-scale)); min-height: 28px; padding: 0 11px; }
+
+  .classic-faction-name { font-size: calc(14px * var(--fs-scale)); }
+  .diff-badge, .classic-perk-text { font-size: calc(11.5px * var(--fs-scale)); }
+  .classic-hand-chip { font-size: calc(12.5px * var(--fs-scale)); }
+  .classic-round-box .round-pill,
+  .classic-round-box .score-diff-indicator { font-size: calc(12.5px * var(--fs-scale)); }
+  .btn-leader-action,
+  .btn-pass-lg { font-size: calc(13px * var(--fs-scale)); }
+
+  .row-score { font-size: calc(15.5px * var(--fs-scale)); }
+  .row-type-text { font-size: calc(11.5px * var(--fs-scale)); }
+  .turn-status, .ticker-chip { font-size: calc(12.5px * var(--fs-scale)); }
+
+  .hand-zone-label { font-size: calc(13px * var(--fs-scale)); }
+  .mini-sort-pill, .btn-expand-hand, .hand-drag-hint { font-size: calc(12px * var(--fs-scale)); }
+
+  .pile-label { font-size: calc(12px * var(--fs-scale)); }
+  .btn-log-drawer-toggle { font-size: calc(12.5px * var(--fs-scale)); }
+  .log-item { font-size: calc(13px * var(--fs-scale)); line-height: 1.5; }
+
+  .card-quick-info { width: 348px; }
+  .qi-title { font-size: calc(15px * var(--fs-scale)); }
+  .qi-meta { font-size: calc(12px * var(--fs-scale)); }
+  .qi-ab-text { font-size: calc(13px * var(--fs-scale)); line-height: 1.48; }
+}
+
+/* ---------- SHARED SHEET NAV BAR (‹ 3 / 10 ›) ---------- */
+.sheet-nav-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sheet-nav-group.is-single .sheet-nav-btn {
+  opacity: 0.25;
+  pointer-events: none;
+}
+.sheet-nav-btn {
+  min-width: 34px;
+  min-height: 30px;
+  border-radius: 6px;
+  background: rgba(23, 22, 16, 0.78);
+  border: 1px solid var(--gold-dim);
+  color: var(--gold-bright);
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.sheet-nav-btn:disabled {
+  opacity: 0.3;
+}
+.sheet-nav-counter {
+  font-family: var(--font-serif);
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--gold-bright);
+  min-width: 44px;
+  text-align: center;
+}
+.sheet-mini-ctrl {
+  min-width: 32px;
+  min-height: 30px;
+  border-radius: 6px;
+  background: rgba(23, 22, 16, 0.72);
+  border: 1px solid var(--gold-dim);
+  color: var(--text-parchment);
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Gentle card-switch slide transitions */
+@keyframes msSlideNext {
+  from { opacity: 0.45; transform: translateX(18px); }
+  to   { opacity: 1;    transform: translateX(0); }
+}
+@keyframes msSlidePrev {
+  from { opacity: 0.45; transform: translateX(-18px); }
+  to   { opacity: 1;    transform: translateX(0); }
+}
+.ms-slide-next { animation: msSlideNext 0.16s ease-out; }
+.ms-slide-prev { animation: msSlidePrev 0.16s ease-out; }
+
+/* Compact Hand Header Mini Controls */
+.btn-hz-mini {
+  min-height: 24px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(36, 30, 21, 0.9);
+  border: 1px solid var(--gold-dim);
+  color: var(--gold-bright);
+  font-size: 11px;
+  font-weight: 800;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ---------- P0: COMPACT TOP TOOLBAR (MOBILE PORTRAIT) ---------- */
+body[data-viewport-mode="mobile-portrait"] {
+  --toolbar-h: 34px;
+}
+body[data-viewport-mode="mobile-portrait"] .top-toolbar {
+  min-height: 34px;
+  padding: env(safe-area-inset-top) max(6px, env(safe-area-inset-right)) 0 max(6px, env(safe-area-inset-left));
+}
+body[data-viewport-mode="mobile-portrait"] .tb-icon-mobile .tb-label {
+  display: none;
+}
+body[data-viewport-mode="mobile-portrait"] .tb-icon-mobile,
+body[data-viewport-mode="mobile-portrait"] #btn-quick-mute {
+  min-width: 36px;
+  min-height: 30px;
+  padding: 0 7px;
+  font-size: 14px;
+  background: rgba(36, 30, 22, 0.72);
+  border-color: rgba(180, 154, 98, 0.28);
+}
+
+/* ---------- P0: COMPACT ENEMY & PLAYER HUD (40-46px SINGLE ROW) ---------- */
+body[data-viewport-mode="mobile-portrait"] .hud-bar {
+  min-height: 40px;
+  max-height: 46px;
+  padding: 2px 6px;
+  gap: 6px;
+  border-radius: 7px;
+  transition: box-shadow 0.18s ease, border-color 0.18s ease;
+}
+body[data-viewport-mode="mobile-portrait"] .hud-bar.active-turn {
+  border-color: var(--gold-bright);
+  box-shadow: inset 0 0 0 1px rgba(223, 198, 139, 0.55), 0 0 10px rgba(223, 198, 139, 0.22);
+}
+body[data-viewport-mode="mobile-portrait"] .hud-shield {
+  width: 20px;
+  height: 23px;
+}
+body[data-viewport-mode="mobile-portrait"] .hud-faction {
+  font-size: 12px;
+  line-height: 1.1;
+}
+body[data-viewport-mode="mobile-portrait"] .hud-meta {
+  gap: 1px;
+}
+body[data-viewport-mode="mobile-portrait"] .hud-counters {
+  gap: 4px;
+}
+body[data-viewport-mode="mobile-portrait"] .hud-counters .counter-chip,
+body[data-viewport-mode="mobile-portrait"] .hud-counters .counter-btn {
+  font-size: 11px;
+  padding: 1px 5px;
+  min-height: 20px;
+}
+body[data-viewport-mode="mobile-portrait"] .hud-bar .leader-mini {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1.5px solid var(--gold-bronze);
+  padding: 0;
+}
+body[data-viewport-mode="mobile-portrait"] .hud-bar .leader-mini img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+body[data-viewport-mode="mobile-portrait"] .hud-bar .leader-mini .leader-mini-tag {
+  display: none;
+}
+body[data-viewport-mode="mobile-portrait"] .hud-bar .leader-mini.ready-glow {
+  border-color: #FFE49B;
+  box-shadow: 0 0 0 2px rgba(255, 228, 155, 0.55), 0 0 10px rgba(235, 195, 100, 0.75);
+}
+body[data-viewport-mode="mobile-portrait"] .hud-bar .total-score-orb {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  font-size: 21px;
+}
+
+/* ---------- P0: ENLARGED BOARD CARDS, SMALLER BADGES, LEFT-ALIGNED LANES ---------- */
+body[data-viewport-mode="mobile-portrait"] .tabletop-arena {
+  padding: 2px;
+  gap: 2px;
+}
+body[data-viewport-mode="mobile-portrait"] .battle-row {
+  min-height: 62px;
+}
+body[data-viewport-mode="mobile-portrait"] .row-sidebar {
+  width: 30px;
+  min-width: 30px;
+  padding: 1px;
+  gap: 1px;
+}
+body[data-viewport-mode="mobile-portrait"] .row-score {
+  font-size: 12.5px;
+  min-width: 22px;
+  height: 18px;
+  line-height: 18px;
+}
+body[data-viewport-mode="mobile-portrait"] .row-type-icon {
+  width: 14px;
+  height: 14px;
+}
+body[data-viewport-mode="mobile-portrait"] .row-horn-slot {
+  width: 18px;
+  height: 14px;
+}
+
+/* Left-aligned lanes, no card shrinking on crowded rows! */
+body[data-viewport-mode="mobile-portrait"] .row-lane,
+body[data-viewport-mode="mobile-landscape"] .row-lane {
+  justify-content: flex-start !important;
+  gap: 4px;
+  padding: 2px 4px;
+}
+body[data-viewport-mode="mobile-portrait"] .row-lane.density-crowded .board-card,
+body[data-viewport-mode="mobile-landscape"] .row-lane.density-crowded .board-card {
+  margin-left: 0 !important;
+}
+body[data-viewport-mode="mobile-portrait"] .board-card {
+  height: calc(100% - 2px);
+  width: auto;
+  min-width: 44px;
+  aspect-ratio: 309 / 444;
+  flex: 0 0 auto;
+}
+body[data-viewport-mode="mobile-portrait"] .board-card .card-str-pill,
+body[data-viewport-mode="mobile-landscape"] .board-card .card-str-pill {
+  top: 2px;
+  left: 2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  font-size: 10.5px;
+  border-width: 1px;
+}
+body[data-viewport-mode="mobile-portrait"] .board-card .card-ab-badge,
+body[data-viewport-mode="mobile-landscape"] .board-card .card-ab-badge,
+body[data-viewport-mode="mobile-portrait"] .board-card .board-ab-icon,
+body[data-viewport-mode="mobile-landscape"] .board-card .board-ab-icon {
+  width: 13px;
+  height: 13px;
+  bottom: 2px;
+  right: 2px;
+}
+
+/* ---------- P0: STREAMLINED CENTER BATTLELINE (NO TRUNCATED TICKER) ---------- */
+body[data-viewport-mode="mobile-portrait"] .center-strip {
+  min-height: 22px;
+  padding: 1px 6px;
+  justify-content: space-between;
+}
+body[data-viewport-mode="mobile-portrait"] #live-ticker-chip {
+  display: none;
+}
+
+/* ---------- P0: ZERO-WASTE HAND ZONE & STREAMLINED 2-BUTTON BOTTOM BAR ---------- */
+body[data-viewport-mode="mobile-portrait"] .hand-zone {
+  padding: 1px 4px 2px;
+}
+body[data-viewport-mode="mobile-portrait"] .hand-zone-header {
+  min-height: 22px;
+  margin-bottom: 0;
+  padding: 0 2px;
+}
+body[data-viewport-mode="mobile-portrait"] .hand-tray {
+  height: clamp(98px, 13.4dvh, 120px);
+  min-height: 92px;
+  padding: 5px 3px 2px;
+  gap: 5px;
+}
+body[data-viewport-mode="mobile-portrait"] .hand-card {
+  height: calc(100% - 5px);
+}
+
+/* Remove duplicate Leader button from bottom bar (now in Player HUD!) */
+body[data-viewport-mode="mobile-portrait"] #btn-mobile-leader {
+  display: none !important;
+}
+body[data-viewport-mode="mobile-portrait"] .mobile-bottom-bar {
+  grid-template-columns: 1.65fr 1fr;
+  padding: 4px max(6px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+  gap: 6px;
+}
+body[data-viewport-mode="mobile-portrait"] .bottom-bar-btn {
+  min-height: 44px;
+  padding: 4px 8px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+body[data-viewport-mode="mobile-portrait"] .bottom-bar-btn .bar-btn-sub {
+  display: none;
+}
+/* Avoid duplicate Confirm Play buttons when Bottom Sheet is open (Section 8) */
+body[data-viewport-mode="mobile-portrait"].is-sheet-open #btn-mobile-primary {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+/* ---------- P1: IMMERSION BATTLEFIELD MODE (COLLAPSIBLE HAND) ---------- */
+body[data-viewport-mode="mobile-portrait"].is-immersion-mode #player-hand {
+  display: none !important;
+}
+body[data-viewport-mode="mobile-portrait"].is-immersion-mode .hand-zone {
+  padding: 2px 4px;
+  background: rgba(24, 19, 13, 0.92);
+  border-top: 1px solid var(--gold-dim);
+}
+body[data-viewport-mode="mobile-portrait"].is-immersion-mode .hand-zone-header {
+  min-height: 28px;
+}
+body[data-viewport-mode="mobile-portrait"].is-immersion-mode #btn-toggle-immersion {
+  background: linear-gradient(180deg, #C7AC70 0%, #8E7340 100%);
+  color: #171610;
+  border-color: #E4D4AF;
+  padding: 2px 10px;
+}
+body[data-viewport-mode="mobile-portrait"].is-immersion-mode .battle-row {
+  min-height: 76px;
+}
+
+/* ---------- P1: BATTLEFIELD ZOOM (100% / 125% / 150% WITHOUT CSS TRANSFORM) ---------- */
+body[data-viewport-mode="mobile-portrait"][data-board-zoom="125"] .tabletop-arena,
+body[data-viewport-mode="mobile-portrait"][data-board-zoom="150"] .tabletop-arena,
+body[data-viewport-mode="mobile-landscape"][data-board-zoom="125"] .tabletop-arena,
+body[data-viewport-mode="mobile-landscape"][data-board-zoom="150"] .tabletop-arena {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+}
+body[data-viewport-mode="mobile-portrait"][data-board-zoom="125"] .battle-row {
+  flex: 0 0 78px;
+  min-height: 78px;
+}
+body[data-viewport-mode="mobile-portrait"][data-board-zoom="150"] .battle-row {
+  flex: 0 0 96px;
+  min-height: 96px;
+}
+body[data-viewport-mode="mobile-landscape"][data-board-zoom="125"] .battle-row {
+  flex: 0 0 54px;
+  min-height: 54px;
+}
+body[data-viewport-mode="mobile-landscape"][data-board-zoom="150"] .battle-row {
+  flex: 0 0 68px;
+  min-height: 68px;
+}
+
+/* ---------- P1: BOTTOM SHEET HANDLE NAV & COMPACT/EXPANDED HEIGHT ---------- */
+body[data-viewport-mode="mobile-portrait"] .mobile-card-sheet {
+  bottom: calc(54px + env(safe-area-inset-bottom));
+  max-height: 46dvh;
+}
+body[data-viewport-mode="mobile-portrait"] .mobile-card-sheet.is-expanded {
+  max-height: 70dvh;
+}
+body[data-viewport-mode="mobile-portrait"] .mobile-sheet-handle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 8px;
+}
+body[data-viewport-mode="mobile-portrait"] .mobile-sheet-body {
+  padding: 8px 10px;
+}
+body[data-viewport-mode="mobile-portrait"] .ms-thumb-wrap {
+  flex: 0 0 68px;
+  width: 68px;
+}
+body[data-viewport-mode="mobile-portrait"] .mobile-sheet-actions {
+  padding: 6px 10px 8px;
+}
+
+/* Landscape Pane Nav */
+body[data-viewport-mode="mobile-landscape"] .mlp-head {
+  gap: 4px;
+  padding: 4px 6px;
+}
+body[data-viewport-mode="mobile-landscape"] .mlp-badge {
+  display: none;
+}
