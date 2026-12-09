@@ -1,0 +1,9 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Butterfly Hero Kingdom × CHAD's Civilization</title>
+<style>html,body{margin:0;height:100%;background:#111}nav{height:52px;display:flex;gap:8px;align-items:center;padding:0 10px;background:#1a1a2e}button{flex:1;height:40px;border:0;border-radius:10px;background:#2a2a44;color:#ddd;font-size:16px;cursor:pointer}button.active{background:#c9a227;color:#111;font-weight:700}iframe{width:100%;height:calc(100% - 52px);border:0;display:block}</style></head>
+<body><nav><button id="b1" class="active">🦋 Butterfly Hero Kingdom</button><button id="b2">🏛️ CHAD's Civilization</button></nav>
+<iframe id="f" src="https://chris-butterfly-hero-kingdom.web.app/index.html"></iframe>
+<script>const f=document.getElementById('f'),b1=document.getElementById('b1'),b2=document.getElementById('b2');
+function go(url,btn){f.src=url;b1.classList.toggle('active',btn===b1);b2.classList.toggle('active',btn===b2)}
+b1.onclick=()=>go('https://chris-butterfly-hero-kingdom.web.app/index.html',b1);
+b2.onclick=()=>go('https://chad-s-civilization.web.app/',b2);</script></body></html>
