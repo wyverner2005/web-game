@@ -1,0 +1,2760 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>花磚物語 Azul — 原版擴充 ＆ 對決版 典藏合輯</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Inter:wght@400;500;600;700;800&family=Noto+Serif+TC:wght@600;700;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-main: #121a24;
+      --bg-panel: #1a2433;
+      --bg-elevated: #233145;
+      --border-gold: rgba(218, 175, 96, 0.46);
+      --text-main: #f7eedc;
+      --text-muted: #b7c3d4;
+      --gold: #e5b34c;
+      --slot-bg: rgba(9, 14, 22, 0.55);
+      --slot-border: rgba(218, 175, 96, 0.25);
+      --sun-bg: rgba(245, 180, 50, 0.14);
+      --moon-bg: rgba(30, 58, 138, 0.34);
+      --bg-glow-1: rgba(218, 165, 75, 0.13);
+      --bg-glow-2: rgba(30, 86, 150, 0.18);
+    }
+    body.theme-parchment {
+      --bg-main: #e9dcc2;
+      --bg-panel: #f6ecd7;
+      --bg-elevated: #ead9b9;
+      --border-gold: rgba(139, 94, 38, 0.42);
+      --text-main: #2a1d12;
+      --text-muted: #6c553b;
+      --gold: #b47818;
+      --slot-bg: rgba(139, 94, 38, 0.12);
+      --slot-border: rgba(139, 94, 38, 0.32);
+      --sun-bg: rgba(234, 179, 8, 0.18);
+      --moon-bg: rgba(30, 64, 175, 0.14);
+      --bg-glow-1: rgba(218, 165, 75, 0.18);
+      --bg-glow-2: rgba(160, 115, 58, 0.14);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html { font-size: 16px; }
+    html.font-md { font-size: 15px; }
+    html.font-lg { font-size: 16.5px; }
+    html.font-xl { font-size: 18px; }
+    html, body {
+      margin: 0; padding: 0;
+      background-color: var(--bg-main);
+      background-image:
+        radial-gradient(ellipse at top, var(--bg-glow-1), transparent 58%),
+        radial-gradient(ellipse at bottom, var(--bg-glow-2), transparent 64%);
+      color: var(--text-main);
+      font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+      min-height: 100dvh;
+      transition: background-color 0.35s ease, color 0.25s ease;
+    }
+    .font-classical { font-family: 'Cinzel', 'Noto Serif TC', Georgia, serif; }
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-gold);
+      box-shadow: inset 0 1px 0 rgba(255, 238, 200, 0.08), 0 4px 14px rgba(0, 0, 0, 0.28);
+      transition: background-color 0.3s ease, border-color 0.3s ease;
+    }
+    .elevated {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-gold);
+      transition: background-color 0.25s ease, border-color 0.25s ease;
+    }
+    .pb-nav { padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px)); }
+    .bottom-nav { padding-bottom: env(safe-area-inset-bottom, 0px); }
+
+    /* Widescreen 3-Column Tabletop Mode */
+    body.layout-wide #app { max-width: 1560px !important; }
+    body.layout-wide #board-grid {
+      display: grid;
+      grid-template-columns: minmax(310px, 1.15fr) minmax(330px, 1fr) minmax(310px, 1.15fr);
+      gap: 12px;
+      align-items: start;
+    }
+    body.layout-wide #wide-my-side,
+    body.layout-wide #wide-opp-side { display: flex; flex-direction: column; gap: 10px; }
+    body.layout-wide #mobile-my-board-wrap,
+    body.layout-wide #mobile-opp-hud-wrap { display: none; }
+
+    /* Authentic Original 5 Azul Tiles */
+    .az-tile {
+      position: relative; border-radius: 6px; overflow: hidden;
+      display: flex; align-items: center; justify-content: center; user-select: none;
+      transition: transform 0.14s ease, box-shadow 0.14s ease, opacity 0.14s ease;
+      box-shadow: inset 0 1px 1px rgba(255,255,255,0.42), inset 0 -2px 3px rgba(0,0,0,0.35), 0 2px 5px rgba(0,0,0,0.42);
+    }
+    .az-tile svg { width: 100%; height: 100%; display: block; }
+    .az-tile.selectable { cursor: pointer; }
+    .az-tile.selectable:hover { transform: translateY(-2px) scale(1.06); z-index: 5; }
+    .az-tile.selected {
+      transform: translateY(-2px) scale(1.08);
+      box-shadow: 0 0 0 2.5px #fde047, 0 6px 14px rgba(250, 204, 21, 0.45);
+      z-index: 10;
+    }
+    .az-tile.dimmed { opacity: 0.38; filter: saturate(0.55); }
+    .az-tile.ghost { opacity: 0.3; filter: saturate(0.58); }
+    .az-tile.newly-placed {
+      animation: tilePop 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+      box-shadow: 0 0 0 2px #fde047;
+    }
+    @keyframes tilePop {
+      0% { transform: scale(0.55); opacity: 0.2; }
+      65% { transform: scale(1.12); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes targetPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.45); }
+      50% { box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.12); }
+    }
+
+    /* Classic Factory Discs */
+    .factory-disc {
+      position: relative; border-radius: 50%; aspect-ratio: 1;
+      background: radial-gradient(circle at 35% 30%, rgba(255,245,220,0.14), rgba(10,16,26,0.68) 72%);
+      border: 2px solid var(--border-gold);
+      box-shadow: inset 0 0 10px rgba(0,0,0,0.35), 0 4px 10px rgba(0,0,0,0.3);
+      display: flex; flex-wrap: wrap; align-content: center; justify-content: center;
+      gap: 3px; padding: 15%;
+    }
+    body.theme-parchment .factory-disc {
+      background: radial-gradient(circle at 35% 30%, #fffaf0, #e4d1af 78%);
+    }
+    .factory-disc.has-selection { border-color: #fbbf24; box-shadow: 0 0 0 2px rgba(251,191,36,0.45); }
+    .factory-disc.empty { opacity: 0.35; border-style: dashed; }
+    .factory-disc .az-tile { width: 44%; aspect-ratio: 1; }
+    .factory-disc.five-tiles .az-tile { width: 31%; aspect-ratio: 1; }
+    .factory-num {
+      position: absolute; top: -7px; left: 50%; transform: translateX(-50%);
+      font-size: 10px; font-weight: 800; padding: 0 6px; border-radius: 999px;
+      background: var(--bg-elevated); border: 1px solid var(--border-gold);
+      color: var(--text-muted); line-height: 1.4; pointer-events: none;
+    }
+    .factory-power-badge {
+      position: absolute; bottom: -7px; left: 50%; transform: translateX(-50%);
+      font-size: 9px; font-weight: 900; padding: 1px 6px; border-radius: 999px;
+      background: linear-gradient(180deg, #b45309, #78350f); color: #fef3c7;
+      border: 1px solid #fbbf24; line-height: 1.3; white-space: nowrap;
+    }
+    .center-pool {
+      background: var(--slot-bg); border: 1.5px dashed var(--border-gold);
+      border-radius: 14px; min-height: 56px; padding: 8px;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+    }
+    .center-pool.has-selection { border-style: solid; border-color: #fbbf24; }
+    .center-pool .az-tile { width: clamp(32px, 8.5vw, 39px); height: clamp(32px, 8.5vw, 39px); }
+
+    /* Classic 5x5 Board */
+    .azul-board-split { display: grid; grid-template-columns: minmax(0,1fr) 16px minmax(0,1fr); gap: 4px; align-items: center; }
+    .pattern-row-btn {
+      display: grid; grid-template-columns: repeat(5, minmax(0,1fr));
+      gap: 3px; padding: 2px; border-radius: 7px; border: 1.5px solid transparent;
+      background: transparent; width: 100%;
+    }
+    .pattern-row-btn.legal-target { cursor: pointer; border-color: #fbbf24; background: rgba(251,191,36,0.15); animation: targetPulse 1.4s infinite; }
+    .slot-cell, .wall-cell {
+      aspect-ratio: 1; border-radius: 5px; border: 1px solid var(--slot-border);
+      background: var(--slot-bg); display: flex; align-items: center; justify-content: center;
+      overflow: hidden; position: relative;
+    }
+    .slot-cell.unused { visibility: hidden; }
+    .slot-cell .az-tile, .wall-cell .az-tile { width: 100%; height: 100%; border-radius: 4px; }
+    .wall-grid { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 3px; padding: 2px; }
+    .wall-cell.highlight-dest { border-color: #fde047; box-shadow: inset 0 0 0 1.5px #fde047; }
+    .wall-x2-badge {
+      position: absolute; bottom: 1px; right: 1px; z-index: 4;
+      font-size: 9px; font-weight: 950; line-height: 1; padding: 1px 3px; border-radius: 4px;
+      background: rgba(180,83,9,0.92); color: #fef08a; border: 1px solid #fde047;
+    }
+    .floor-line-btn {
+      width: 100%; display: grid; grid-template-columns: repeat(7, minmax(0,1fr));
+      gap: 4px; padding: 6px; border-radius: 10px;
+      border: 1.5px solid var(--slot-border); background: var(--slot-bg);
+    }
+    .floor-line-btn.legal-target, .floor-duel-btn.legal-target { cursor: pointer; border-color: #fb7185; background: rgba(244,63,94,0.14); }
+    .floor-slot { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+    .floor-penalty-tag { font-size: 10px; font-weight: 800; color: #fb7185; line-height: 1; }
+    .floor-penalty-tag.zero-pen { color: #34d399; }
+    .floor-tile-box { width: 100%; aspect-ratio: 1; border-radius: 5px; border: 1px dashed var(--slot-border); background: rgba(0,0,0,0.18); overflow: hidden; }
+    .floor-tile-box .az-tile { width: 100%; height: 100%; border-radius: 4px; }
+    .mini-wall { display: grid; grid-template-columns: repeat(5, 8px); gap: 2px; }
+    .mini-wall-dot { width: 8px; height: 8px; border-radius: 2px; background: rgba(255,255,255,0.12); }
+
+    /* Duel Sun/Moon Factories & Dome */
+    .duel-factory { border-radius: 14px; border: 1.5px solid var(--border-gold); overflow: hidden; background: var(--bg-elevated); display: flex; flex-direction: column; }
+    .duel-factory.large-fac { border-color: rgba(251, 191, 36, 0.8); }
+    .sun-zone { background: var(--sun-bg); padding: 6px; border-bottom: 1px dashed var(--border-gold); min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; }
+    .moon-zone { background: var(--moon-bg); padding: 6px; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 5px; }
+    .duel-factory .az-tile { width: clamp(28px, 7.6vw, 35px); height: clamp(28px, 7.6vw, 35px); }
+    .moon-stack { display: flex; align-items: center; gap: 3px; }
+    .moon-under-pip { width: 14px; height: 14px; border-radius: 4px; opacity: 0.65; overflow: hidden; border: 1px solid rgba(255,255,255,0.25); }
+    .bonus-chip { width: 30px; height: 30px; border-radius: 999px; border: 2px solid #fbbf24; display: inline-flex; align-items: center; justify-content: center; overflow: hidden; }
+    .bonus-chip.selectable { cursor: pointer; animation: targetPulse 1.5s infinite; }
+    .bonus-chip.facedown { background: repeating-linear-gradient(45deg, #1e293b, #1e293b 4px, #334155 4px, #334155 8px); border-color: rgba(148,163,184,0.6); font-size: 11px; color: #cbd5e1; font-weight: 900; }
+    .dome-plate-card { border-radius: 10px; padding: 4px; border: 1.5px solid var(--border-gold); background: var(--bg-elevated); display: grid; grid-template-columns: repeat(2,1fr); gap: 3px; cursor: pointer; }
+    .dome-plate-card.selected { border-color: #fde047; box-shadow: 0 0 0 2px rgba(253,224,71,0.55); }
+    .dome-mini-cell { width: 24px; height: 24px; border-radius: 4px; overflow: hidden; border: 1px solid rgba(255,255,255,0.18); background: var(--slot-bg); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 900; }
+    .duel-pattern-row { display: grid; grid-template-columns: 18px repeat(6, minmax(0,1fr)); gap: 3px; align-items: center; padding: 2px 3px; border-radius: 6px; border: 1.5px solid transparent; width: 100%; background: transparent; }
+    .duel-pattern-row.legal-target { cursor: pointer; border-color: #fbbf24; background: rgba(251,191,36,0.15); animation: targetPulse 1.4s infinite; }
+    .p-slot { aspect-ratio: 1; border-radius: 4px; border: 1px solid var(--slot-border); background: var(--slot-bg); overflow: hidden; }
+    .p-slot.unused { visibility: hidden; }
+    .p-slot .az-tile { width: 100%; height: 100%; border-radius: 3px; }
+    .dome-3x3 { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 5px; }
+    .dome-slot-box { aspect-ratio: 1; border-radius: 8px; border: 1.5px dashed var(--slot-border); background: var(--slot-bg); padding: 3px; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 2px; }
+    .dome-slot-box.placed { border-style: solid; border-color: var(--border-gold); background: rgba(255,255,255,0.04); }
+    .dome-slot-box.plate-target { cursor: pointer; border-style: solid; border-color: #38bdf8; background: rgba(56,189,248,0.16); animation: targetPulse 1.3s infinite; }
+    .dome-cell { aspect-ratio: 1; border-radius: 4px; border: 1px solid rgba(255,255,255,0.14); background: rgba(0,0,0,0.22); overflow: hidden; display: flex; align-items: center; justify-content: center; }
+    .dome-cell .az-tile { width: 100%; height: 100%; border-radius: 3px; }
+    .floor-duel-btn { width: 100%; display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 4px; padding: 5px; border-radius: 9px; border: 1.5px solid var(--slot-border); background: var(--slot-bg); }
+
+    /* Summer Pavilion Diamond Tiles & 7 Stars */
+    .sp-star-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .sp-star-card {
+      border-radius: 10px; padding: 6px; border: 1.5px solid var(--slot-border);
+      background: var(--slot-bg); display: flex; flex-direction: column; gap: 4px;
+    }
+    .sp-star-card.center-star { grid-column: 1 / -1; border-color: rgba(251, 191, 36, 0.55); }
+    .sp-star-card.completed { border-color: #34d399; background: rgba(16, 185, 129, 0.12); }
+    .sp-slots-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; }
+    .sp-slot {
+      aspect-ratio: 1; border-radius: 6px; border: 1px solid var(--slot-border);
+      background: rgba(0, 0, 0, 0.25); display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 900; color: var(--text-muted); position: relative; overflow: hidden;
+    }
+    .sp-slot.can-place {
+      cursor: pointer; border-color: #fbbf24; color: #fde047;
+      background: rgba(251, 191, 36, 0.18); animation: targetPulse 1.4s infinite;
+    }
+    .sp-slot.can-place:hover { background: rgba(251, 191, 36, 0.34); transform: scale(1.06); }
+    .sp-slot .az-tile { width: 100%; height: 100%; border-radius: 4px; }
+    .sp-pool-pill {
+      display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px;
+      border-radius: 999px; border: 1px solid var(--border-gold); background: var(--bg-elevated);
+      font-size: 12px; font-weight: 900;
+    }
+    .sp-pool-pill.is-wild { border-color: #fde047; box-shadow: 0 0 8px rgba(253, 224, 71, 0.35); }
+
+    /* Azul 2: Stained Glass of Sintra */
+    .sintra-strips-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; }
+    .sintra-strip {
+      border-radius: 7px; border: 1.5px solid var(--slot-border); background: var(--slot-bg);
+      padding: 2px; display: flex; flex-direction: column; gap: 2px; align-items: center;
+      position: relative;
+    }
+    .sintra-strip.has-glazier { border-color: #38bdf8; box-shadow: 0 0 8px rgba(56, 189, 248, 0.35); }
+    .sintra-strip.legal-target { cursor: pointer; border-color: #fbbf24; background: rgba(251, 191, 36, 0.16); animation: targetPulse 1.4s infinite; }
+    .sintra-strip.done { opacity: 0.35; border-style: dashed; }
+    .sintra-pane { width: 100%; aspect-ratio: 1; border-radius: 4px; border: 1px solid rgba(255,255,255,0.16); overflow: hidden; }
+    .sintra-pane .az-tile { width: 100%; height: 100%; border-radius: 3px; }
+    .glazier-badge { font-size: 10px; line-height: 1; font-weight: 900; color: #7dd3fc; }
+
+    /* Azul 4: Queen's Garden Hex Board */
+    .qg-hex-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+    .qg-hex-cell {
+      aspect-ratio: 1; border-radius: 10px; border: 1.5px dashed var(--slot-border);
+      background: var(--slot-bg); display: flex; align-items: center; justify-content: center;
+      overflow: hidden; position: relative; font-size: 10px; font-weight: 800; color: var(--text-muted);
+    }
+    .qg-hex-cell.filled { border-style: solid; border-color: var(--border-gold); }
+    .qg-hex-cell.can-place { cursor: pointer; border-style: solid; border-color: #fbbf24; background: rgba(251, 191, 36, 0.18); animation: targetPulse 1.4s infinite; }
+    .qg-hex-cell .az-tile { width: 100%; height: 100%; border-radius: 8px; }
+
+    .sheet-backdrop { transition: opacity 0.2s ease; }
+    .sheet-panel { transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
+    #fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: 60; overflow: hidden; }
+    .fx-float-up {
+      position: absolute; left: 50%; top: 42%; transform: translateX(-50%);
+      padding: 0.35rem 0.9rem; border-radius: 999px; border: 1.5px solid var(--gold);
+      background: var(--bg-panel); color: var(--gold); font-weight: 900; font-size: 0.95rem;
+      white-space: nowrap; box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+      animation: fxFloat 1.15s ease-out forwards;
+    }
+    @keyframes fxFloat {
+      0% { transform: translate(-50%, 16px) scale(0.9); opacity: 0; }
+      18% { opacity: 1; }
+      100% { transform: translate(-50%, -58px) scale(1.04); opacity: 0; }
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-amber-500/30" data-skin="classic">
+  <div id="fx-layer" aria-hidden="true"></div>
+
+  <div id="app" class="max-w-lg mx-auto min-h-[100dvh] flex flex-col relative">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 panel border-x-0 border-t-0 px-3 py-2 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <div id="app-logo" class="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-400 via-blue-600 to-amber-500 border border-amber-200/70 flex items-center justify-center text-white font-classical font-black text-xs shrink-0 shadow">
+          AZ
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <h1 id="app-title" class="text-sm font-classical font-black tracking-wide truncate">花磚物語・全系列典藏</h1>
+            <span id="round-badge" class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/40 shrink-0">待機</span>
+          </div>
+          <p id="turn-indicator" class="text-[12px] truncate" style="color:var(--text-muted)">原版全擴充 ＆ 純雙人對決版・手機好讀典藏</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btn-layout-mode" type="button" title="切換手機版／大螢幕三欄桌遊版" class="hidden md:flex px-2 h-8 rounded-lg elevated items-center justify-center gap-1 text-xs font-black hover:border-amber-400 active:scale-95 transition">🖥️ 大螢幕</button>
+        <button id="btn-font-scale" type="button" title="切換字體大小" class="px-2 h-8 rounded-lg elevated flex items-center justify-center text-xs font-black hover:opacity-90 active:scale-95 transition">A</button>
+        <button id="btn-sound" type="button" title="音效開關" class="w-8 h-8 rounded-lg elevated flex items-center justify-center text-sm hover:opacity-90 active:scale-95 transition">🔊</button>
+        <button id="btn-theme" type="button" title="切換深色宮殿／白瓷亮色模式" class="w-8 h-8 rounded-lg elevated flex items-center justify-center text-sm hover:opacity-90 active:scale-95 transition">🌓</button>
+        <button id="btn-home" type="button" class="px-2.5 h-8 rounded-lg bg-gradient-to-b from-amber-400 to-amber-600 text-stone-950 font-black text-xs hover:brightness-110 active:scale-95 transition border border-amber-200/50">首頁</button>
+      </div>
+    </header>
+
+    <!-- Utility Strip -->
+    <nav id="azul-utility" aria-label="快速工具列" class="mx-2.5 mt-2 flex flex-wrap items-center justify-between gap-1.5 text-xs">
+      <div class="flex items-center gap-1.5">
+        <button id="btn-open-rules" type="button" class="elevated rounded-lg px-2.5 py-1.5 font-bold hover:border-amber-400 active:scale-95 transition">📖 規則說明</button>
+        <button id="btn-status-modal" type="button" class="elevated rounded-lg px-2.5 py-1.5 font-bold hover:border-amber-400 active:scale-95 transition">🎒 <span id="status-btn-label">花磚袋</span></button>
+      </div>
+      <div id="skin-badge" class="text-[11px] font-bold px-2.5 py-1 rounded-lg elevated truncate max-w-[190px]" style="color:var(--gold)">🏛️ 原版標準對角配置</div>
+    </nav>
+
+    <div id="toast-container" class="fixed top-14 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none flex flex-col gap-1.5"></div>
+
+    <main class="flex-1 px-2.5 pt-2 pb-nav flex flex-col gap-2">
+      <!-- UNIFIED SETUP LOBBY -->
+      <section id="view-setup" class="flex flex-col gap-2.5">
+        <!-- Hero Banner -->
+        <div class="panel rounded-2xl p-3.5 text-center relative overflow-hidden">
+          <div class="flex justify-center gap-1.5 mb-2.5" id="setup-tile-showcase"></div>
+          <h2 id="setup-hero-title" class="text-lg font-classical font-black tracking-wide mb-1">花磚物語 Azul・全系列合輯</h2>
+          <p id="setup-hero-desc" class="text-xs leading-relaxed" style="color:var(--text-muted)">
+            一套整合「一代原版＋全部擴充」與「花磚物語：對決」，採用原版五色經典花磚圖示。
+          </p>
+        </div>
+
+        <!-- Master Edition Switcher -->
+        <div class="panel rounded-2xl p-3 flex flex-col gap-3">
+          <div>
+            <div class="text-xs font-black mb-1.5" style="color:var(--gold)">1. 選擇遊戲版本</div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5" id="edition-selector">
+              <button type="button" data-edition="classic" class="ed-opt elevated rounded-xl p-2 text-left transition border-2 border-amber-400">
+                <div class="font-black text-xs">🏛️ 1代・全擴充</div>
+                <div class="text-[10px] mt-0.5" style="color:var(--text-muted)">經典／水晶／百搭／特工</div>
+              </button>
+              <button type="button" data-edition="sintra" class="ed-opt elevated rounded-xl p-2 text-left transition">
+                <div class="font-black text-xs">🪟 2代・琉璃之光</div>
+                <div class="text-[10px] mt-0.5" style="color:var(--text-muted)">8條彩繪窗・工匠移動</div>
+              </button>
+              <button type="button" data-edition="summer" class="ed-opt elevated rounded-xl p-2 text-left transition">
+                <div class="font-black text-xs">☀️ 3代・夏日行宮</div>
+                <div class="text-[10px] mt-0.5" style="color:var(--text-muted)">6色菱磚・7座六芒星</div>
+              </button>
+              <button type="button" data-edition="garden" class="ed-opt elevated rounded-xl p-2 text-left transition">
+                <div class="font-black text-xs">🌿 4代・皇后花園</div>
+                <div class="text-[10px] mt-0.5" style="color:var(--text-muted)">色＋圖案雙重配對</div>
+              </button>
+              <button type="button" data-edition="duel" class="ed-opt elevated rounded-xl p-2 text-left transition col-span-2 sm:col-span-2">
+                <div class="font-black text-xs">🌙 花磚物語：對決（Azul Duel）</div>
+                <div class="text-[10px] mt-0.5" style="color:var(--text-muted)">純2人5輪・3×3穹頂與日月堆疊卡位</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Classic Expansion Options -->
+          <div id="classic-options-block" class="flex flex-col gap-3">
+            <div>
+              <div class="text-xs font-black mb-1.5" style="color:var(--gold)">2. 選擇玩家牆面（含馬賽克水晶擴充）</div>
+              <div class="grid grid-cols-2 gap-2" id="board-selector">
+                <button type="button" data-board="classic" class="board-opt elevated rounded-xl p-2 text-left transition border-2 border-amber-400">
+                  <div class="font-black text-xs">🏛️ 經典彩牆</div>
+                  <div class="text-[11px] mt-0.5" style="color:var(--text-muted)">原版標準對角配置</div>
+                </button>
+                <button type="button" data-board="crystal_x2" class="board-opt elevated rounded-xl p-2 text-left transition">
+                  <div class="font-black text-xs">💎 水晶・×2 加倍面</div>
+                  <div class="text-[11px] mt-0.5" style="color:var(--text-muted)">5 格雙倍分＋新地板軌</div>
+                </button>
+                <button type="button" data-board="crystal_star" class="board-opt elevated rounded-xl p-2 text-left transition">
+                  <div class="font-black text-xs">🌟 水晶・高分放射面</div>
+                  <div class="text-[11px] mt-0.5" style="color:var(--text-muted)">橫+3 / 直+10 / 全色+12</div>
+                </button>
+                <button type="button" data-board="gray" class="board-opt elevated rounded-xl p-2 text-left transition">
+                  <div class="font-black text-xs">🧱 進階自由灰牆</div>
+                  <div class="text-[11px] mt-0.5" style="color:var(--text-muted)">空白牆面・同行不重複</div>
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <div class="text-xs font-black mb-1.5" style="color:var(--gold)">3. 勾選擴充模組（可複選）</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button type="button" id="toggle-joker" class="elevated rounded-xl p-2.5 text-left transition flex items-center justify-between gap-2">
+                  <div>
+                    <div class="font-black text-xs">🃏 百搭花磚（Joker）</div>
+                    <div class="text-[11px] mt-0.5" style="color:var(--text-muted)">+10 塊萬能磚（不計全色分）</div>
+                  </div>
+                  <span id="badge-joker" class="shrink-0 whitespace-nowrap text-[11px] font-black px-2 py-0.5 rounded-full bg-black/30">關閉</span>
+                </button>
+                <button type="button" id="toggle-special-fac" class="elevated rounded-xl p-2.5 text-left transition flex items-center justify-between gap-2">
+                  <div>
+                    <div class="font-black text-xs">🍫 特殊工廠（巧克力）</div>
+                    <div class="text-[11px] mt-0.5" style="color:var(--text-muted)">增產5磚／黏著／防摔／分流／磁吸</div>
+                  </div>
+                  <span id="badge-special-fac" class="shrink-0 whitespace-nowrap text-[11px] font-black px-2 py-0.5 rounded-full bg-black/30">關閉</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Duel Summary Callout -->
+          <div id="duel-options-block" class="hidden elevated rounded-xl p-3 text-xs leading-relaxed">
+            <div class="font-black mb-1" style="color:var(--gold)">🌙 辛特拉日夜星穹・對決規則亮點</div>
+            <p style="color:var(--text-muted)">固定 5 輪制・開局 5 分。每輪拿 2 片可旋轉 2×2 穹頂板塊、利用太陽與月亮堆疊順序卡位、清空小工廠搶紅利片補磚，終局依隨機 3 片計分片決勝負。</p>
+          </div>
+
+          <!-- Summer Pavilion Summary Callout -->
+          <div id="summer-options-block" class="hidden elevated rounded-xl p-3 text-xs leading-relaxed">
+            <div class="font-black mb-1" style="color:var(--gold)">☀️ 花磚物語 3：夏日行宮規則亮點</div>
+            <p style="color:var(--text-muted)">固定 6 輪制・6 色菱形花磚，每輪依序輪替百搭色（紫→綠→橘→黃→藍→紅）。先從工廠拿磚（可順拿 1 塊當輪百搭）收入儲磚庫，再輪流花費 1–6 磚拚砌 7 座六芒星，完成 1–4 數字全覆蓋與整座星芒奪高分！</p>
+          </div>
+
+          <!-- Sintra Summary Callout -->
+          <div id="sintra-options-block" class="hidden elevated rounded-xl p-3 text-xs leading-relaxed">
+            <div class="font-black mb-1" style="color:var(--gold)">🪟 花磚物語 2：琉璃之光規則亮點</div>
+            <p style="color:var(--text-muted)">固定 6 輪制・8 條雙面彩繪玻璃窗條。拿取玻璃片後只能放入「工匠所在處或右側」對應顏色的窗條，填滿 5 格即翻面計分並連動右側已完成窗條！也可花 1 回合將工匠重設回最左側。</p>
+          </div>
+
+          <!-- Queen's Garden Summary Callout -->
+          <div id="garden-options-block" class="hidden elevated rounded-xl p-3 text-xs leading-relaxed">
+            <div class="font-black mb-1" style="color:var(--gold)">🌿 花磚物語 4：皇后花園規則亮點</div>
+            <p style="color:var(--text-muted)">固定 4 輪制・每塊花園磚同時具備「顏色」與「圖案（1–6點）」。可從展示盤拿取同色或同圖案全部花磚收入儲磚區，再支付對應點數鋪上花園連成群組，每輪依隨機計分目標結算！</p>
+          </div>
+
+          <!-- Players & Difficulty -->
+          <div>
+            <div class="text-xs font-black mb-1.5" style="color:var(--gold)">對戰人數與 AI 難度</div>
+            <div id="classic-mode-row" class="grid grid-cols-4 gap-1.5 mb-2">
+              <button type="button" data-mode="ai2" class="mode-opt elevated rounded-xl py-2 px-1 text-center text-xs font-bold transition border-2 border-amber-400">2人 AI</button>
+              <button type="button" data-mode="ai3" class="mode-opt elevated rounded-xl py-2 px-1 text-center text-xs font-bold transition">3人 AI</button>
+              <button type="button" data-mode="ai4" class="mode-opt elevated rounded-xl py-2 px-1 text-center text-xs font-bold transition">4人 AI</button>
+              <button type="button" data-mode="pvp2" class="mode-opt elevated rounded-xl py-2 px-1 text-center text-xs font-bold transition">2人同機</button>
+            </div>
+            <div id="duel-mode-row" class="hidden grid grid-cols-2 gap-2 mb-2">
+              <button type="button" data-dmode="ai" class="dmode-opt elevated rounded-xl py-2 text-center text-xs font-bold transition border-2 border-amber-400">👤 單人對戰 AI</button>
+              <button type="button" data-dmode="pvp" class="dmode-opt elevated rounded-xl py-2 text-center text-xs font-bold transition">🤝 雙人同機對決</button>
+            </div>
+            <div id="diff-selector" class="grid grid-cols-3 gap-2">
+              <button type="button" data-diff="easy" class="diff-opt elevated rounded-xl py-1.5 text-center text-xs font-bold transition">學徒</button>
+              <button type="button" data-diff="medium" class="diff-opt elevated rounded-xl py-1.5 text-center text-xs font-bold transition border-2 border-amber-400">匠師</button>
+              <button type="button" data-diff="hard" class="diff-opt elevated rounded-xl py-1.5 text-center text-xs font-bold transition">大師</button>
+            </div>
+          </div>
+
+          <button id="btn-start-game" type="button" class="w-full py-3 rounded-xl bg-gradient-to-b from-amber-400 to-amber-600 text-stone-950 font-black text-sm shadow-lg hover:brightness-110 active:scale-[0.98] transition border border-amber-200/60">
+            ✨ 開始鋪設花磚
+          </button>
+        </div>
+
+        <div id="setup-history-panel" class="panel rounded-2xl p-3.5 hidden">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-xs font-black" style="color:var(--gold)">🏆 近期典藏戰績</h3>
+            <button id="btn-clear-history" type="button" class="text-[11px] text-rose-400 font-bold hover:underline">清除</button>
+          </div>
+          <ol id="setup-history-list" class="flex flex-col gap-1.5 text-xs"></ol>
+        </div>
+      </section>
+
+      <!-- TAB 1: UNIFIED TABLETOP -->
+      <section id="view-board" class="hidden flex-col gap-2">
+        <div id="board-grid" class="flex flex-col gap-2">
+          <aside id="wide-my-side" class="hidden" aria-label="我方板圖"></aside>
+          <div id="board-center" class="flex flex-col gap-2 min-w-0">
+            <div id="duel-tablets-strip" class="hidden panel rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-1.5 text-[11px]"></div>
+            <div id="mobile-opp-hud-wrap" class="panel rounded-xl px-2.5 py-2"></div>
+
+            <!-- Duel Dome Market (Visible only in Duel edition) -->
+            <div id="duel-dome-market" class="hidden panel rounded-xl p-2.5 flex flex-col gap-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-black font-classical" style="color:var(--gold)">🏛️ 穹頂板塊市集（每輪拿 2 片）</span>
+                <button id="btn-draw-blind-dome" type="button" class="px-2 py-1 rounded-lg elevated text-[11px] font-bold hover:border-amber-400 active:scale-95 transition">🎲 扣1分盲抽</button>
+              </div>
+              <div id="dome-market-row" class="flex items-center justify-around gap-2"></div>
+            </div>
+
+            <!-- Summer Pavilion Wild & Bonus Supply Strip -->
+            <div id="summer-supply-strip" class="hidden panel rounded-xl p-2.5 flex flex-col gap-2"></div>
+
+            <!-- Factories Area (Adapts to Classic, Duel, or Summer) -->
+            <div id="factories-panel" class="panel rounded-xl p-2.5 flex flex-col gap-2.5"></div>
+
+            <!-- Action Selection Bar -->
+            <div id="selection-bar" class="hidden panel rounded-xl px-3 py-2 border-amber-400/90 bg-amber-500/10 flex flex-col gap-2">
+              <div class="flex items-center justify-between gap-2">
+                <div id="selection-text" class="text-xs font-bold leading-snug"></div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button id="btn-rotate-plate" type="button" class="hidden px-2.5 py-1 rounded-lg bg-sky-500/25 border border-sky-400 text-sky-200 text-xs font-black">↻ 旋轉</button>
+                  <button id="btn-cancel-selection" type="button" class="px-2.5 py-1 rounded-lg elevated text-xs font-black">取消</button>
+                </div>
+              </div>
+              <div id="moon-order-picker" class="hidden flex items-center flex-wrap gap-1.5 text-[11px] pt-1 border-t border-amber-500/25"></div>
+            </div>
+
+            <div id="mobile-my-board-wrap"></div>
+
+            <section id="azul-activity" class="panel rounded-xl px-2.5 py-2" aria-label="對局紀錄">
+              <div id="azul-last-action" class="text-xs font-semibold truncate" aria-live="polite"></div>
+              <details id="azul-action-history" class="text-xs mt-1">
+                <summary class="cursor-pointer py-0.5 font-bold" style="color:var(--text-muted)">展開對局紀錄</summary>
+                <ol id="azul-action-list" class="grid gap-1 max-h-48 overflow-y-auto mt-1.5 pr-1 text-[11px]"></ol>
+              </details>
+            </section>
+          </div>
+          <aside id="wide-opp-side" class="hidden" aria-label="對手板圖"></aside>
+        </div>
+      </section>
+
+      <section id="view-my-board" class="hidden flex-col gap-2.5"></section>
+      <section id="view-opponents" class="hidden flex-col gap-2.5"></section>
+    </main>
+
+    <nav id="bottom-nav-bar" class="hidden fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-lg z-30 panel border-x-0 border-b-0 bottom-nav">
+      <div class="grid grid-cols-3 h-14">
+        <button data-tab="board" type="button" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-amber-400 font-bold text-[12px]">
+          <span id="nav-board-ico" class="text-base leading-none">🏛️</span><span id="nav-board-lbl">工廠廣場</span>
+        </button>
+        <button data-tab="my-board" type="button" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-[12px]" style="color:var(--text-muted)">
+          <span class="text-base leading-none">🎨</span><span id="nav-my-lbl">我的牆面</span>
+        </button>
+        <button data-tab="opponents" type="button" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-[12px]" style="color:var(--text-muted)">
+          <span class="text-base leading-none">⚔️</span><span id="nav-opp-lbl">對手牆面</span>
+        </button>
+      </div>
+    </nav>
+
+    <div id="info-sheet" class="fixed inset-0 z-40 hidden">
+      <div id="info-sheet-backdrop" class="sheet-backdrop absolute inset-0 bg-black/75 opacity-0"></div>
+      <div id="info-sheet-panel" class="sheet-panel absolute bottom-0 left-1/2 -translate-x-1/2 w-full max-w-lg panel rounded-t-2xl p-4 pb-6 translate-y-full max-h-[88dvh] overflow-y-auto">
+        <div class="w-10 h-1 rounded-full bg-amber-300/35 mx-auto mb-3"></div>
+        <div id="info-sheet-content"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // ==========================================
+      // 1. SHARED ASSETS: ORIGINAL 5 AZUL TILES
+      // ==========================================
+      const COLORS = ['blue', 'yellow', 'red', 'black', 'teal'];
+      const COLOR_META = {
+        blue:   { name: '純藍', hex: '#0284c7' },
+        yellow: { name: '黃橘花', hex: '#f59e0b' },
+        red:    { name: '純紅', hex: '#dc2626' },
+        black:  { name: '黑青花', hex: '#22d3ee' },
+        teal:   { name: '白藍雪花', hex: '#e0f2fe' },
+        joker:  { name: '百搭金磚', hex: '#facc15' },
+        first:  { name: '起始「1」', hex: '#e2e8f0' }
+      };
+
+      const SP_COLORS = ['purple', 'green', 'orange', 'yellow', 'blue', 'red'];
+      const SP_META = {
+        purple: { name: '紫晶', fill: '#7e22ce', stroke: '#d8b4fe', bonus: 20 },
+        green:  { name: '翠綠', fill: '#15803d', stroke: '#86efac', bonus: 18 },
+        orange: { name: '琥珀橘', fill: '#ea580c', stroke: '#fdba74', bonus: 17 },
+        yellow: { name: '金黃', fill: '#eab308', stroke: '#fef08a', bonus: 16 },
+        blue:   { name: '鈷藍', fill: '#0284c7', stroke: '#7dd3fc', bonus: 15 },
+        red:    { name: '緋紅', fill: '#dc2626', stroke: '#fca5a5', bonus: 14 },
+        center: { name: '中央七彩星', fill: '#f59e0b', stroke: '#fde047', bonus: 12 }
+      };
+      const SP_STARS = ['center', 'purple', 'green', 'orange', 'yellow', 'blue', 'red'];
+
+      function spDiamondSVG(color) {
+        if (color === 'first') return tileSVG('first');
+        const m = SP_META[color] || SP_META.blue;
+        return `<svg viewBox="0 0 64 64" aria-hidden="true">
+          <rect width="64" height="64" rx="8" fill="#0f172a" fill-opacity="0.35"/>
+          <polygon points="32,4 58,32 32,60 6,32" fill="${m.fill}" stroke="${m.stroke}" stroke-width="2.6"/>
+          <polygon points="32,12 49,32 32,52 15,32" fill="#ffffff" fill-opacity="0.16" stroke="${m.stroke}" stroke-opacity="0.65" stroke-width="1.2"/>
+          <polygon points="32,20 41,32 32,44 23,32" fill="${m.fill}" stroke="#ffffff" stroke-opacity="0.55" stroke-width="1.2"/>
+          <polygon points="32,4 58,32 32,32 6,32" fill="#ffffff" fill-opacity="0.15"/>
+        </svg>`;
+      }
+
+      // Azul 2: Sintra translucent stained glass panes (uses original 5 hues)
+      const SINTRA_COLORS = ['blue', 'yellow', 'red', 'black', 'teal'];
+      const SINTRA_FLOOR = [-1, -1, -2, -2, -2, -3, -3, -4];
+      const SINTRA_STRIP_PTS = [1, 2, 2, 2, 3, 3, 4, 4];
+
+      function sintraGlassSVG(color) {
+        if (color === 'first') return tileSVG('first');
+        const map = {
+          blue:   { a: '#0ea5e9', b: '#1d4ed8', s: '#bae6fd' },
+          yellow: { a: '#fde047', b: '#d97706', s: '#fef9c3' },
+          red:    { a: '#f87171', b: '#b91c1c', s: '#fecaca' },
+          black:  { a: '#475569', b: '#0f172a', s: '#cbd5e1' },
+          teal:   { a: '#f8fafc', b: '#38bdf8', s: '#e0f2fe' }
+        };
+        const m = map[color] || map.blue;
+        return `<svg viewBox="0 0 64 64" aria-hidden="true">
+          <rect width="64" height="64" rx="8" fill="${m.b}"/>
+          <polygon points="8,8 56,8 32,32" fill="${m.a}" opacity="0.72"/>
+          <polygon points="8,56 56,56 32,32" fill="${m.a}" opacity="0.45"/>
+          <polygon points="8,8 8,56 32,32" fill="#ffffff" opacity="0.18"/>
+          <rect x="4" y="4" width="56" height="56" rx="6" fill="none" stroke="${m.s}" stroke-width="2.4"/>
+          <circle cx="32" cy="32" r="10" fill="${m.a}" stroke="${m.s}" stroke-width="2"/>
+        </svg>`;
+      }
+
+      // Azul 4: Queen's Garden (6 colors x 6 symbols/costs 1..6)
+      const QG_COLORS = ['blue', 'green', 'yellow', 'red', 'purple', 'orange'];
+      const QG_COLOR_META = {
+        blue:   { name: '藍', fill: '#0284c7', stroke: '#bae6fd' },
+        green:  { name: '綠', fill: '#15803d', stroke: '#bbf7d0' },
+        yellow: { name: '黃', fill: '#ca8a04', stroke: '#fef08a' },
+        red:    { name: '紅', fill: '#b91c1c', stroke: '#fecaca' },
+        purple: { name: '紫', fill: '#7e22ce', stroke: '#e9d5ff' },
+        orange: { name: '橘', fill: '#c2410c', stroke: '#fed7aa' }
+      };
+      const QG_SYMBOLS = [
+        { cost: 1, icon: '🌳', name: '樹(1)' },
+        { cost: 2, icon: '🐦', name: '鳥(2)' },
+        { cost: 3, icon: '🦋', name: '蝶(3)' },
+        { cost: 4, icon: '🌺', name: '花(4)' },
+        { cost: 5, icon: '⛲', name: '泉(5)' },
+        { cost: 6, icon: '🏛️', name: '亭(6)' }
+      ];
+
+      function qgHexSVG(tile) {
+        if (!tile) return '';
+        const m = QG_COLOR_META[tile.color] || QG_COLOR_META.blue;
+        const sym = QG_SYMBOLS[tile.cost - 1];
+        return `<svg viewBox="0 0 64 64" aria-hidden="true">
+          <polygon points="32,3 59,17 59,47 32,61 5,47 5,17" fill="${m.fill}" stroke="${m.stroke}" stroke-width="2.6"/>
+          <polygon points="32,9 53,20 53,44 32,55 11,44 11,20" fill="#ffffff" fill-opacity="0.12"/>
+          <text x="32" y="34" text-anchor="middle" font-size="22">${sym.icon}</text>
+          <circle cx="32" cy="49" r="8" fill="#0f172a" fill-opacity="0.72"/>
+          <text x="32" y="53" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="900" fill="#fef08a">${tile.cost}</text>
+        </svg>`;
+      }
+
+      const SKIN_INFO = {
+        classic: { label: '🏛️ 原版標準對角配置', logo: 'AZ', desc: '採用原版五色經典花磚，體驗最純粹的埃武拉王宮鋪磚策略。' },
+        crystal: { label: '💎 水晶琉璃聖殿', logo: 'CM', desc: '《馬賽克水晶》進階圖板：支援 ×2 雙倍連線格與高分放射牆面。' },
+        choco:   { label: '🍫 可可金箔工坊', logo: 'MC', desc: '《巧克力大師》特殊工廠變體：啟用 5 種工廠特殊能力。' },
+        royal:   { label: '🃏 皇家彩釉密室', logo: 'JK', desc: '結合自由灰牆或百搭金磚的進階策略變化。' },
+        duel:    { label: '🌙 辛特拉日夜星穹', logo: 'AD', desc: '《花磚物語：對決》純雙人 5 輪制：3×3 穹頂板塊、日月堆疊卡位與紅利片爭奪。' },
+        summer:  { label: '☀️ 夏日行宮', logo: 'SP', desc: '《花磚物語 3：夏日行宮》6 輪制：6 色菱形花磚、每輪輪替百搭色與 7 座六芒星鋪設。' },
+        sintra:  { label: '🪟 2代・琉璃之光', logo: 'SG', desc: '《花磚物語 2：琉璃之光》6 輪制：8 條雙面彩繪玻璃窗與工匠向右移動鋪設。' },
+        garden:  { label: '🌿 4代・皇后花園', logo: 'QG', desc: '《花磚物語 4：皇后花園》4 輪制：六角形顏色＋圖案雙重屬性配對與群組計分。' }
+      };
+
+      function tileSVG(color) {
+        if (color === 'blue') {
+          return `<svg viewBox="0 0 64 64" aria-hidden="true">
+            <rect width="64" height="64" rx="8" fill="#0066b3"/>
+            <path d="M0,40 L64,22 L64,56 Q64,64 56,64 L8,64 Q0,64 0,56 Z" fill="#004a85" opacity="0.55"/>
+            <path d="M8,4 H56 Q60,4 60,10 V22 Q32,31 4,22 V10 Q4,4 8,4 Z" fill="#ffffff" opacity="0.22"/>
+            <rect x="2.5" y="2.5" width="59" height="59" rx="6" fill="none" stroke="#60b6f5" stroke-opacity="0.6" stroke-width="1.6"/>
+            <rect x="5" y="5" width="54" height="54" rx="5" fill="none" stroke="#002b54" stroke-opacity="0.32" stroke-width="1.2"/>
+          </svg>`;
+        }
+        if (color === 'yellow') {
+          return `<svg viewBox="0 0 64 64" aria-hidden="true">
+            <rect width="64" height="64" rx="8" fill="#f3ad12"/>
+            <path d="M0,42 L64,24 L64,56 Q64,64 56,64 L8,64 Q0,64 0,56 Z" fill="#d98906" opacity="0.45"/>
+            <rect x="3" y="3" width="58" height="58" rx="6" fill="none" stroke="#fff3b0" stroke-opacity="0.72" stroke-width="1.6"/>
+            <path d="M4,18 Q14,16 18,4 L4,4 Z" fill="#d63b17" opacity="0.9"/><path d="M60,18 Q50,16 46,4 L60,4 Z" fill="#d63b17" opacity="0.9"/>
+            <path d="M4,46 Q14,48 18,60 L4,60 Z" fill="#d63b17" opacity="0.9"/><path d="M60,46 Q50,48 46,60 L60,60 Z" fill="#d63b17" opacity="0.9"/>
+            <circle cx="9.5" cy="9.5" r="2.1" fill="#ffd23f"/><circle cx="54.5" cy="9.5" r="2.1" fill="#ffd23f"/>
+            <circle cx="9.5" cy="54.5" r="2.1" fill="#ffd23f"/><circle cx="54.5" cy="54.5" r="2.1" fill="#ffd23f"/>
+            <polygon points="32,7 36,24 57,32 36,40 32,57 28,40 7,32 28,24" fill="#d63b17"/>
+            <polygon points="15,15 29,26 49,15 38,29 49,49 29,38 15,49 26,29" fill="#e85d1a" opacity="0.92"/>
+            <circle cx="32" cy="32" r="9.5" fill="#f7be1e" stroke="#b92b12" stroke-width="2"/>
+            <polygon points="32,24 34.5,29.5 40,32 34.5,34.5 32,40 29.5,34.5 24,32 29.5,29.5" fill="#c82d14"/>
+            <circle cx="32" cy="32" r="2.4" fill="#ffe680"/>
+            <path d="M8,5 H56 Q59,5 59,10 V19 Q32,26 5,19 V10 Q5,5 8,5 Z" fill="#ffffff" opacity="0.16"/>
+          </svg>`;
+        }
+        if (color === 'red') {
+          return `<svg viewBox="0 0 64 64" aria-hidden="true">
+            <rect width="64" height="64" rx="8" fill="#c91d24"/>
+            <path d="M0,40 L64,22 L64,56 Q64,64 56,64 L8,64 Q0,64 0,56 Z" fill="#940e15" opacity="0.55"/>
+            <path d="M8,4 H56 Q60,4 60,10 V22 Q32,31 4,22 V10 Q4,4 8,4 Z" fill="#ffffff" opacity="0.2"/>
+            <rect x="2.5" y="2.5" width="59" height="59" rx="6" fill="none" stroke="#ff8a8e" stroke-opacity="0.52" stroke-width="1.6"/>
+            <rect x="5" y="5" width="54" height="54" rx="5" fill="none" stroke="#59060b" stroke-opacity="0.35" stroke-width="1.2"/>
+          </svg>`;
+        }
+        if (color === 'black') {
+          return `<svg viewBox="0 0 64 64" aria-hidden="true">
+            <rect width="64" height="64" rx="8" fill="#171b22"/>
+            <path d="M0,42 L64,24 L64,56 Q64,64 56,64 L8,64 Q0,64 0,56 Z" fill="#090b0f" opacity="0.6"/>
+            <rect x="3" y="3" width="58" height="58" rx="6" fill="none" stroke="#475569" stroke-opacity="0.58" stroke-width="1.4"/>
+            <rect x="7" y="7" width="50" height="50" rx="4" fill="none" stroke="#22b8cf" stroke-width="1.6" stroke-dasharray="6 3"/>
+            <polygon points="32,8 56,32 32,56 8,32" fill="none" stroke="#2dd4e6" stroke-width="2.2"/>
+            <circle cx="13" cy="13" r="2.6" fill="#22b8cf"/><circle cx="51" cy="13" r="2.6" fill="#22b8cf"/>
+            <circle cx="13" cy="51" r="2.6" fill="#22b8cf"/><circle cx="51" cy="51" r="2.6" fill="#22b8cf"/>
+            <path d="M32,14 Q38,24 50,32 Q38,40 32,50 Q26,40 14,32 Q26,24 32,14 Z" fill="#134e5e" stroke="#67e8f9" stroke-width="1.8"/>
+            <polygon points="32,20 44,32 32,44 20,32" fill="#0f172a" stroke="#22d3ee" stroke-width="1.8"/>
+            <circle cx="32" cy="32" r="5" fill="#22d3ee"/><circle cx="32" cy="32" r="2.2" fill="#0f172a"/>
+            <path d="M8,5 H56 Q59,5 59,10 V19 Q32,26 5,19 V10 Q5,5 8,5 Z" fill="#ffffff" opacity="0.1"/>
+          </svg>`;
+        }
+        if (color === 'teal') {
+          return `<svg viewBox="0 0 64 64" aria-hidden="true">
+            <rect width="64" height="64" rx="8" fill="#f4f8fc"/>
+            <path d="M0,42 L64,24 L64,56 Q64,64 56,64 L8,64 Q0,64 0,56 Z" fill="#dbe8f5" opacity="0.55"/>
+            <rect x="2.5" y="2.5" width="59" height="59" rx="6" fill="none" stroke="#93c5fd" stroke-width="1.6"/>
+            <circle cx="11" cy="11" r="3" fill="none" stroke="#38a1db" stroke-width="1.8"/><circle cx="53" cy="11" r="3" fill="none" stroke="#38a1db" stroke-width="1.8"/>
+            <circle cx="11" cy="53" r="3" fill="none" stroke="#38a1db" stroke-width="1.8"/><circle cx="53" cy="53" r="3" fill="none" stroke="#38a1db" stroke-width="1.8"/>
+            <g stroke="#2488c9" stroke-width="2.6" stroke-linecap="round">
+              <line x1="32" y1="8" x2="32" y2="56"/><line x1="8" y1="32" x2="56" y2="32"/>
+              <line x1="15" y1="15" x2="49" y2="49"/><line x1="49" y1="15" x2="15" y2="49"/>
+            </g>
+            <path d="M27,13 L32,8 L37,13 M27,51 L32,56 L37,51 M13,27 L8,32 L13,37 M51,27 L56,32 L51,37" fill="none" stroke="#2488c9" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <polygon points="32,17 36,28 47,32 36,36 32,47 28,36 17,32 28,28" fill="#5cb8eb" stroke="#1b74b3" stroke-width="1.5"/>
+            <circle cx="32" cy="32" r="5" fill="#ffffff" stroke="#1b74b3" stroke-width="2"/>
+            <circle cx="32" cy="32" r="2" fill="#2488c9"/>
+          </svg>`;
+        }
+        if (color === 'joker') {
+          return `<svg viewBox="0 0 64 64" aria-hidden="true">
+            <rect width="64" height="64" rx="8" fill="#fdf6e3"/>
+            <path d="M4,4 H32 V32 H4 Z" fill="#0284c7" opacity="0.22"/><path d="M32,4 H60 V32 H32 Z" fill="#f59e0b" opacity="0.28"/>
+            <path d="M4,32 H32 V60 H4 Z" fill="#dc2626" opacity="0.24"/><path d="M32,32 H60 V60 H32 Z" fill="#0f172a" opacity="0.24"/>
+            <rect x="3" y="3" width="58" height="58" rx="6" fill="none" stroke="#d97706" stroke-width="3"/>
+            <polygon points="32,9 38,26 55,32 38,38 32,55 26,38 9,32 26,26" fill="#fbbf24" stroke="#92400e" stroke-width="2"/>
+            <circle cx="32" cy="32" r="9" fill="#ffffff" stroke="#b45309" stroke-width="2"/>
+            <text x="32" y="37" text-anchor="middle" font-family="Cinzel, Georgia, serif" font-size="15" font-weight="900" fill="#92400e">★</text>
+          </svg>`;
+        }
+        return `<svg viewBox="0 0 64 64" aria-hidden="true">
+          <rect width="64" height="64" rx="8" fill="#fafcff"/>
+          <rect x="3" y="3" width="58" height="58" rx="6" fill="none" stroke="#1e5aa8" stroke-width="3"/>
+          <circle cx="32" cy="32" r="17" fill="#eff6ff" stroke="#1e5aa8" stroke-width="1.8"/>
+          <text x="32" y="42" text-anchor="middle" font-family="Cinzel, Georgia, serif" font-size="30" font-weight="900" fill="#174587">1</text>
+        </svg>`;
+      }
+
+      const Sound = (() => {
+        let ctx = null, enabled = true;
+        function ensure() {
+          if (!enabled) return null;
+          if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) ctx = new AC(); }
+          if (ctx && ctx.state === 'suspended') ctx.resume();
+          return ctx;
+        }
+        function tone(f, d, t = 'triangle', v = 0.12, delay = 0) {
+          const c = ensure(); if (!c) return;
+          const now = c.currentTime + delay;
+          const o = c.createOscillator(), g = c.createGain();
+          o.type = t; o.frequency.setValueAtTime(f, now);
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.exponentialRampToValueAtTime(v, now + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + d);
+          o.connect(g); g.connect(c.destination);
+          o.start(now); o.stop(now + d + 0.02);
+        }
+        return {
+          setEnabled(v) { enabled = v; },
+          select() { tone(680, 0.08, 'sine', 0.1); },
+          place() { tone(440, 0.07, 'triangle', 0.14); tone(660, 0.11, 'sine', 0.12, 0.04); },
+          plate() { tone(360, 0.08, 'sine', 0.12); tone(540, 0.12, 'triangle', 0.12, 0.05); },
+          floor() { tone(210, 0.14, 'sawtooth', 0.08); tone(155, 0.18, 'triangle', 0.1, 0.05); },
+          score() { tone(523.25, 0.1, 'sine', 0.12); tone(659.25, 0.12, 'sine', 0.12, 0.07); tone(783.99, 0.18, 'sine', 0.13, 0.14); },
+          win() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, 0.25, 'triangle', 0.13, i * 0.1)); }
+        };
+      })();
+
+      // ==========================================
+      // 2. PREFERENCES & DYNAMIC SKIN RESOLUTION
+      // ==========================================
+      const PREF_KEY = 'azul_ultimate_prefs_v1';
+      const HIST_KEY = 'azul_ultimate_hist_v1';
+      let prefs = {
+        theme: 'dark', fontScale: 'md', sound: true, wide: false,
+        edition: 'classic', // 'classic' | 'duel'
+        board: 'classic', joker: false, specialFac: false,
+        mode: 'ai2', duelMode: 'ai', diff: 'medium'
+      };
+      try { const s = JSON.parse(localStorage.getItem(PREF_KEY) || 'null'); if (s) prefs = { ...prefs, ...s }; } catch (_) {}
+      function savePrefs() { try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch (_) {} }
+      function loadHist() { try { return JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); } catch (_) { return []; } }
+      function saveHist(e) { try { const l = loadHist(); l.unshift(e); localStorage.setItem(HIST_KEY, JSON.stringify(l.slice(0, 14))); } catch (_) {} }
+
+      function resolveSkin() {
+        const ed = game ? game.edition : prefs.edition;
+        if (ed === 'duel') return 'duel';
+        if (ed === 'summer') return 'summer';
+        if (ed === 'sintra') return 'sintra';
+        if (ed === 'garden') return 'garden';
+        const b = game ? game.board : prefs.board;
+        const sf = game ? game.specialFac : prefs.specialFac;
+        const jk = game ? game.joker : prefs.joker;
+        if (b === 'crystal_x2' || b === 'crystal_star') return 'crystal';
+        if (sf) return 'choco';
+        if (b === 'gray' || jk) return 'royal';
+        return 'classic';
+      }
+
+      function applySkinAndPrefs() {
+        const skin = resolveSkin();
+        document.body.dataset.skin = 'classic';
+        document.body.classList.toggle('theme-parchment', prefs.theme === 'parchment');
+        document.documentElement.classList.remove('font-md', 'font-lg', 'font-xl');
+        document.documentElement.classList.add('font-' + prefs.fontScale);
+        document.body.classList.toggle('layout-wide', !!prefs.wide);
+        Sound.setEnabled(prefs.sound);
+
+        const info = SKIN_INFO[skin];
+        document.getElementById('skin-badge').textContent = info.label;
+        document.getElementById('app-logo').textContent = info.logo;
+        document.getElementById('btn-sound').textContent = prefs.sound ? '🔊' : '🔇';
+        document.getElementById('btn-font-scale').textContent = prefs.fontScale === 'md' ? 'A' : (prefs.fontScale === 'lg' ? 'A+' : 'A++');
+        document.getElementById('btn-layout-mode').textContent = prefs.wide ? '📱 手機版' : '🖥️ 大螢幕';
+
+        // Setup UI states
+        const ed = prefs.edition;
+        const isDuel = ed === 'duel', isSummer = ed === 'summer', isSintra = ed === 'sintra', isGarden = ed === 'garden';
+        document.getElementById('classic-options-block').classList.toggle('hidden', ed !== 'classic');
+        document.getElementById('duel-options-block').classList.toggle('hidden', !isDuel);
+        document.getElementById('summer-options-block').classList.toggle('hidden', !isSummer);
+        document.getElementById('sintra-options-block').classList.toggle('hidden', !isSintra);
+        document.getElementById('garden-options-block').classList.toggle('hidden', !isGarden);
+        document.getElementById('classic-mode-row').classList.toggle('hidden', isDuel);
+        document.getElementById('duel-mode-row').classList.toggle('hidden', !isDuel);
+        document.getElementById('diff-selector').classList.toggle('hidden', isDuel ? prefs.duelMode === 'pvp' : prefs.mode === 'pvp2');
+        const titles = { classic: '花磚物語 1：原版與全擴充', sintra: '花磚物語 2：琉璃之光', summer: '花磚物語 3：夏日行宮', garden: '花磚物語 4：皇后花園', duel: '花磚物語：對決 Azul Duel' };
+        const btnTxt = { classic: '✨ 開始鋪設花磚', sintra: '🪟 開始琉璃之光（6 輪制）', summer: '☀️ 開始夏日行宮（6 輪制）', garden: '🌿 開始皇后花園（4 輪制）', duel: '🌙 開始雙人對決（5 輪制）' };
+        document.getElementById('setup-hero-title').textContent = titles[ed] || titles.classic;
+        document.getElementById('setup-hero-desc').textContent = info.desc;
+        document.getElementById('btn-start-game').textContent = btnTxt[ed] || btnTxt.classic;
+
+        document.querySelectorAll('.ed-opt').forEach(b => { const on = b.dataset.edition === prefs.edition; b.classList.toggle('border-2', on); b.classList.toggle('border-amber-400', on); });
+        document.querySelectorAll('.board-opt').forEach(b => { const on = b.dataset.board === prefs.board; b.classList.toggle('border-2', on); b.classList.toggle('border-amber-400', on); });
+        document.querySelectorAll('.mode-opt').forEach(b => { const on = b.dataset.mode === prefs.mode; b.classList.toggle('border-2', on); b.classList.toggle('border-amber-400', on); });
+        document.querySelectorAll('.dmode-opt').forEach(b => { const on = b.dataset.dmode === prefs.duelMode; b.classList.toggle('border-2', on); b.classList.toggle('border-amber-400', on); });
+        document.querySelectorAll('.diff-opt').forEach(b => { const on = b.dataset.diff === prefs.diff; b.classList.toggle('border-2', on); b.classList.toggle('border-amber-400', on); });
+
+        const tj = document.getElementById('toggle-joker'), bj = document.getElementById('badge-joker');
+        tj.classList.toggle('border-2', prefs.joker); tj.classList.toggle('border-amber-400', prefs.joker);
+        bj.textContent = prefs.joker ? '已開啟' : '關閉';
+        bj.className = `shrink-0 whitespace-nowrap text-[11px] font-black px-2 py-0.5 rounded-full ${prefs.joker ? 'bg-amber-400 text-stone-950' : 'bg-black/30'}`;
+
+        const tf = document.getElementById('toggle-special-fac'), bf = document.getElementById('badge-special-fac');
+        tf.classList.toggle('border-2', prefs.specialFac); tf.classList.toggle('border-amber-400', prefs.specialFac);
+        bf.textContent = prefs.specialFac ? '已開啟' : '關閉';
+        bf.className = `shrink-0 whitespace-nowrap text-[11px] font-black px-2 py-0.5 rounded-full ${prefs.specialFac ? 'bg-amber-400 text-stone-950' : 'bg-black/30'}`;
+
+        // Update tile showcase
+        if (isSintra) {
+          facPanel.classList.remove('hidden');
+          const bCol = game.roundBonusColors[game.round - 1];
+          const colsClass = game.factoryCount <= 5 ? 'grid-cols-3' : (game.factoryCount <= 7 ? 'grid-cols-4' : 'grid-cols-3 sm:grid-cols-5');
+          const discs = game.factories.map((disc, idx) => {
+            const isSelSrc = sel && sel.sourceType === 'factory' && sel.factoryIdx === idx;
+            const tiles = disc.map(c => {
+              const isS = isSelSrc && sel.color === c;
+              return `<button type="button" class="az-tile ${canAct ? 'selectable' : ''} ${isS ? 'selected' : ''} ${sel && !isS ? 'dimmed' : ''}" ${canAct ? `data-sintra-pick="factory" data-fi="${idx}" data-col="${c}"` : 'disabled'}>${sintraGlassSVG(c)}</button>`;
+            }).join('');
+            return `<div class="factory-disc w-full max-w-[106px] ${!disc.length ? 'empty' : ''} ${isSelSrc ? 'has-selection' : ''}"><span class="factory-num">${idx + 1}</span>${tiles}</div>`;
+          }).join('');
+          const cTiles = game.center.length ? game.center.map(t => {
+            if (t === 'first') return `<div class="az-tile">${tileSVG('first')}</div>`;
+            const isS = sel && sel.sourceType === 'center' && sel.color === t;
+            return `<button type="button" class="az-tile ${canAct ? 'selectable' : ''} ${isS ? 'selected' : ''} ${sel && !isS ? 'dimmed' : ''}" ${canAct ? `data-sintra-pick="center" data-fi="-1" data-col="${t}"` : 'disabled'}>${sintraGlassSVG(t)}</button>`;
+          }).join('') : `<span class="text-xs mx-auto py-2" style="color:var(--text-muted)">中央空</span>`;
+          facPanel.innerHTML = `
+            <div class="flex justify-between items-center"><span class="text-xs font-black font-classical" style="color:var(--gold)">🪟 玻璃工坊</span><span class="text-[11px] font-bold">本輪加分色：<strong style="color:var(--gold)">${COLOR_META[bCol].name}</strong></span></div>
+            <div class="grid ${colsClass} gap-3 justify-items-center">${discs}</div>
+            <div class="pt-1.5 border-t border-amber-500/20"><div class="center-pool">${cTiles}</div></div>`;
+          if (sel && canAct) {
+            selBar.classList.remove('hidden'); rotBtn.classList.add('hidden'); moonPicker.classList.add('hidden');
+            document.getElementById('selection-text').innerHTML = `已選 <span style="color:var(--gold)">${COLOR_META[sel.color].name}玻璃</span> — 請點擊工匠位置或右側高亮窗條`;
+          } else selBar.classList.add('hidden');
+
+          const opps = game.players.filter(p => p.id !== focusIdx);
+          document.getElementById('mobile-opp-hud-wrap').innerHTML = `<div class="flex flex-col gap-1.5">${opps.map(opp => `<button type="button" data-jump-opponents="1" class="w-full flex justify-between items-center rounded-lg px-2 py-1 elevated"><span class="text-xs font-black">${opp.name}（工匠在 #${opp.glazier + 1}）</span><span class="font-classical font-black text-base" style="color:var(--gold)">${opp.score} 分</span></button>`).join('')}</div>`;
+          const myH = renderSintraPlayerBoard(focusP, canAct && game.currentPlayer === focusIdx);
+          const oppH = opps.map(p => renderSintraPlayerBoard(p, false)).join('');
+          document.getElementById('mobile-my-board-wrap').innerHTML = myH;
+          document.getElementById('wide-my-side').innerHTML = myH;
+          document.getElementById('wide-opp-side').innerHTML = oppH;
+          document.getElementById('view-my-board').innerHTML = myH;
+          document.getElementById('view-opponents').innerHTML = oppH;
+        } else if (isGarden) {
+          facPanel.classList.remove('hidden');
+          const tgt = game.roundTargets[game.round - 1];
+          const allM = game.market.flat();
+          const availCols = [...new Set(allM.map(t => t.color))];
+          const availCosts = [...new Set(allM.map(t => t.cost))].sort((a, b) => a - b);
+          facPanel.innerHTML = `
+            <div class="flex justify-between items-center"><span class="text-xs font-black font-classical" style="color:var(--gold)">🌿 花園展示盤</span><span class="text-[11px] font-bold">本輪加分：${QG_COLOR_META[tgt.color].name}色 / ${QG_SYMBOLS[tgt.cost - 1].name}</span></div>
+            <div class="grid grid-cols-2 gap-2">${game.market.map((d, i) => `<div class="elevated rounded-xl p-2 flex flex-wrap gap-1.5 justify-center min-h-[50px]">${d.length ? d.map(t => `<div class="w-9 h-9 az-tile">${qgHexSVG(t)}</div>`).join('') : '<span class="text-[10px]" style="color:var(--text-muted)">空</span>'}</div>`).join('')}</div>
+            ${canAct && allM.length ? `<div class="pt-1.5 border-t border-amber-500/20 flex flex-col gap-1.5">
+              <div class="flex items-center gap-1 flex-wrap text-[11px]"><span style="color:var(--text-muted)">按顏色全拿：</span>${availCols.map(c => `<button type="button" data-qg-draft="color" data-val="${c}" class="px-2 py-0.5 rounded-lg elevated font-bold hover:border-amber-400">${QG_COLOR_META[c].name}色</button>`).join('')}</div>
+              <div class="flex items-center gap-1 flex-wrap text-[11px]"><span style="color:var(--text-muted)">按圖案全拿：</span>${availCosts.map(c => `<button type="button" data-qg-draft="cost" data-val="${c}" class="px-2 py-0.5 rounded-lg elevated font-bold hover:border-amber-400">${QG_SYMBOLS[c - 1].name}</button>`).join('')}</div>
+            </div>` : ''}`;
+          if (sel && sel.type === 'place' && canAct) {
+            selBar.classList.remove('hidden'); rotBtn.classList.add('hidden'); moonPicker.classList.add('hidden');
+            document.getElementById('selection-text').innerHTML = `已選暫存六角磚 — 請點擊下方 <span style="color:var(--gold)">高亮花園空格</span> 鋪設`;
+          } else selBar.classList.add('hidden');
+
+          const opps = game.players.filter(p => p.id !== focusIdx);
+          document.getElementById('mobile-opp-hud-wrap').innerHTML = `<div class="flex flex-col gap-1.5">${opps.map(opp => `<button type="button" data-jump-opponents="1" class="w-full flex justify-between items-center rounded-lg px-2 py-1 elevated"><span class="text-xs font-black">${opp.name}（暫存 ${opp.storage.length}・葉×${opp.jokers}）</span><span class="font-classical font-black text-base" style="color:var(--gold)">${opp.score} 分</span></button>`).join('')}</div>`;
+          const myH = renderGardenPlayerBoard(focusP, canAct && game.currentPlayer === focusIdx);
+          const oppH = opps.map(p => renderGardenPlayerBoard(p, false)).join('');
+          document.getElementById('mobile-my-board-wrap').innerHTML = myH;
+          document.getElementById('wide-my-side').innerHTML = myH;
+          document.getElementById('wide-opp-side').innerHTML = oppH;
+          document.getElementById('view-my-board').innerHTML = myH;
+          document.getElementById('view-opponents').innerHTML = oppH;
+        } else if (isSummer) {
+          document.getElementById('setup-tile-showcase').innerHTML = SP_COLORS.map(c => `<div class="w-9 h-9 az-tile">${spDiamondSVG(c)}</div>`).join('');
+        } else if (isSintra) {
+          document.getElementById('setup-tile-showcase').innerHTML = SINTRA_COLORS.map(c => `<div class="w-9 h-9 az-tile">${sintraGlassSVG(c)}</div>`).join('');
+        } else if (isGarden) {
+          document.getElementById('setup-tile-showcase').innerHTML = QG_COLORS.map((c, i) => `<div class="w-9 h-9 az-tile">${qgHexSVG({ color: c, cost: i + 1 })}</div>`).join('');
+        } else {
+          const showTiles = (ed === 'classic' && prefs.joker) ? [...COLORS, 'joker'] : COLORS;
+          document.getElementById('setup-tile-showcase').innerHTML = showTiles.map(c => `<div class="w-9 h-9 az-tile">${tileSVG(c)}</div>`).join('');
+        }
+      }
+
+      // ==========================================
+      // 3. CONSTANTS FOR CLASSIC & DUEL ENGINES
+      // ==========================================
+      const CLASSIC_WALL = [
+        ['blue', 'yellow', 'red', 'black', 'teal'],
+        ['teal', 'blue', 'yellow', 'red', 'black'],
+        ['black', 'teal', 'blue', 'yellow', 'red'],
+        ['red', 'black', 'teal', 'blue', 'yellow'],
+        ['yellow', 'red', 'black', 'teal', 'blue']
+      ];
+      const CRYSTAL_X2_SPEC = [
+        [null, 'blue', null, null, null],
+        [null, null, null, 'yellow', null],
+        ['red', null, null, null, null],
+        [null, null, 'black', null, null],
+        [null, null, null, null, 'teal']
+      ];
+      const CRYSTAL_STAR_WALL = [
+        ['yellow', 'red', 'black', 'blue', 'teal'],
+        ['blue', 'teal', 'yellow', 'red', 'black'],
+        ['red', 'black', 'teal', 'yellow', 'blue'],
+        ['teal', 'blue', 'red', 'black', 'yellow'],
+        ['black', 'yellow', 'blue', 'teal', 'red']
+      ];
+      const FLOOR_CLASSIC = [-1, -1, -2, -2, -2, -3, -3];
+      const FLOOR_CRYSTAL = [-1, 0, -1, -2, -1, -2, -3];
+      const FLOOR_DUEL = [-1, -2, -2, -3, -3];
+
+      const FACTORY_POWERS = [
+        { id: 'plus1', label: '➕5 增產', desc: '開局改放 5 塊花磚' },
+        { id: 'sticky', label: '📌 黏著留盤', desc: '拿磚後剩餘留在原工廠不進中央' },
+        { id: 'shield', label: '🛡️ 免摔護盾', desc: '首位拿磚者獲得 1 次免費抵銷地板扣分' },
+        { id: 'split', label: '🔀 左右分流', desc: '剩餘花磚分送到左右相鄰工廠而非中央' },
+        { id: 'magnet_blue', label: '🧲 吸純藍', color: 'blue', desc: '開局從相鄰工廠各吸取 1 塊純藍' },
+        { id: 'magnet_yellow', label: '🧲 吸黃橘', color: 'yellow', desc: '開局從相鄰工廠各吸取 1 塊黃橘花' },
+        { id: 'magnet_red', label: '🧲 吸純紅', color: 'red', desc: '開局從相鄰工廠各吸取 1 塊純紅' },
+        { id: 'magnet_black', label: '🧲 吸黑青', color: 'black', desc: '開局從相鄰工廠各吸取 1 塊黑青花' },
+        { id: 'magnet_teal', label: '🧲 吸雪花', color: 'teal', desc: '開局從相鄰工廠各吸取 1 塊白藍雪花' }
+      ];
+
+      const SCORING_TABLETS = [
+        { id: 'rows', name: '完整橫列', desc: '每完成 1 條 6 格橫列 +5 分', calc: p => { let n = 0; for (let r = 0; r < 6; r++) if (p.wall[r].every(Boolean)) n++; return n * 5; } },
+        { id: 'cols', name: '完整直行', desc: '每完成 1 條 6 格直行 +5 分', calc: p => { let n = 0; for (let c = 0; c < 6; c++) { let ok = true; for (let r = 0; r < 6; r++) if (!p.wall[r][c]) ok = false; if (ok) n++; } return n * 5; } },
+        { id: 'diag', name: '主副斜線', desc: '每完成 1 條 6 格大對角線 +6 分', calc: p => { let n = 0, d1 = true, d2 = true; for (let i = 0; i < 6; i++) { if (!p.wall[i][i]) d1 = false; if (!p.wall[i][5 - i]) d2 = false; } return (d1 ? 6 : 0) + (d2 ? 6 : 0); } },
+        { id: 'plates', name: '圓滿穹頂', desc: '每填滿 1 整片 2×2 穹頂板塊 +2 分', calc: p => { let n = 0; for (let pr = 0; pr < 3; pr++) for (let pc = 0; pc < 3; pc++) { const r0 = pr*2, c0 = pc*2; if (p.wall[r0][c0] && p.wall[r0][c0+1] && p.wall[r0+1][c0] && p.wall[r0+1][c0+1]) n++; } return n * 2; } },
+        { id: 'color5', name: '五色齊聚', desc: '牆面每種顏色達 5 枚以上 +5 分', calc: p => { let n = 0; COLORS.forEach(col => { let cnt = 0; for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++) if (p.wall[r][c] === col) cnt++; if (cnt >= 5) n++; }); return n * 5; } },
+        { id: 'chips', name: '紅利典藏', desc: '每剩餘 2 枚紅利片 +2 分', calc: p => Math.floor(p.bonusChips.length / 2) * 2 }
+      ];
+
+      let game = null;
+      let activeTab = 'board';
+      let aiTimer = null;
+
+      function shuffle(a) {
+        const r = a.slice();
+        for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; }
+        return r;
+      }
+
+      function addLog(text) {
+        if (!game) return;
+        game.lastAction = text;
+        game.log.unshift({ round: game.round, text });
+        if (game.log.length > 70) game.log.pop();
+      }
+
+      // ==========================================
+      // 4. GAME INITIALIZATION (CLASSIC OR DUEL)
+      // ==========================================
+      function startNewGame() {
+        clearTimeout(aiTimer);
+        if (prefs.edition === 'duel') startDuelGame();
+        else if (prefs.edition === 'summer') startSummerGame();
+        else if (prefs.edition === 'sintra') startSintraGame();
+        else if (prefs.edition === 'garden') startGardenGame();
+        else startClassicGame();
+        applySkinAndPrefs();
+        activeTab = 'board';
+        showView('board');
+        renderAll();
+        scheduleAIIfNeeded();
+      }
+
+      function startClassicGame() {
+        const players = [];
+        let fc = 5;
+        const mk = (id, name, isAI) => ({
+          id, name, isAI, score: 0, patternLines: [[], [], [], [], []],
+          wall: Array.from({ length: 5 }, () => Array(5).fill(null)),
+          floor: [], shield: false, lastPlaced: []
+        });
+        if (prefs.mode === 'ai2') { players.push(mk(0, '你', false), mk(1, 'AI 工匠', true)); fc = 5; }
+        else if (prefs.mode === 'ai3') { players.push(mk(0, '你', false), mk(1, 'AI 里斯本', true), mk(2, 'AI 波爾圖', true)); fc = 7; }
+        else if (prefs.mode === 'ai4') { players.push(mk(0, '你', false), mk(1, 'AI 里斯本', true), mk(2, 'AI 波爾圖', true), mk(3, 'AI 埃武拉', true)); fc = 9; }
+        else { players.push(mk(0, '玩家 1', false), mk(1, '玩家 2', false)); fc = 5; }
+
+        const bag = [];
+        COLORS.forEach(c => { for (let i = 0; i < 20; i++) bag.push(c); });
+        if (prefs.joker) for (let i = 0; i < 10; i++) bag.push('joker');
+
+        game = {
+          edition: 'classic', board: prefs.board, joker: prefs.joker, specialFac: prefs.specialFac,
+          mode: prefs.mode, diff: prefs.diff, round: 1, phase: 'playing', players,
+          factoryCount: fc, factoryPowers: prefs.specialFac ? shuffle(FACTORY_POWERS).slice(0, fc) : Array(fc).fill(null),
+          shieldUsedThisRound: Array(fc).fill(false), factories: [], center: [],
+          bag: shuffle(bag), discard: [], currentPlayer: Math.floor(Math.random() * players.length),
+          nextStarter: 0, selection: null, log: [], lastAction: '新局開始！'
+        };
+        classicRefillFactories();
+        addLog(`第 1 輪開始，由 ${game.players[game.currentPlayer].name} 先手。`);
+      }
+
+      function startDuelGame() {
+        const mk = (id, name, isAI) => ({
+          id, name, isAI, score: 5, tokensLeft: 2, chipsTakenThisRound: 0, bonusChips: [],
+          domeGrid: Array.from({ length: 3 }, () => Array(3).fill(null)),
+          patternLines: [[], [], [], [], [], []],
+          wall: Array.from({ length: 6 }, () => Array(6).fill(null)),
+          floor: [], hasFirstMarker: false, lastPlaced: []
+        });
+        const players = prefs.duelMode === 'ai'
+          ? [mk(0, '你（白晝）', false), mk(1, 'AI（星夜）', true)]
+          : [mk(0, '玩家 1（白晝）', false), mk(1, '玩家 2（星夜）', false)];
+        const bag = []; COLORS.forEach(c => { for (let i = 0; i < 15; i++) bag.push(c); });
+        const chipDeck = []; COLORS.forEach(c => { for (let i = 0; i < 4; i++) chipDeck.push(c); });
+        const domeDeck = [];
+        for (let i = 0; i < 18; i++) {
+          const c = shuffle(COLORS);
+          domeDeck.push({ id: i + 1, cells: i % 3 === 0 ? [c[0], c[1], 'wild', c[2]] : [c[0], c[1], c[2], c[3]] });
+        }
+
+        game = {
+          edition: 'duel', mode: prefs.duelMode, diff: prefs.diff, round: 1, phase: 'playing',
+          players, bag: shuffle(bag), tower: [], chipDeck: shuffle(chipDeck),
+          domeDeck: shuffle(domeDeck), domeMarket: [], tablets: shuffle(SCORING_TABLETS).slice(0, 3),
+          factories: [], currentPlayer: Math.floor(Math.random() * 2), nextStarter: 0,
+          selection: null, log: [], lastAction: '雙人對決開始！'
+        };
+        players.forEach(p => { p.domeGrid[1][1] = game.domeDeck.pop(); });
+        duelRefillRound();
+        addLog(`第 1 輪開始，${game.players[game.currentPlayer].name} 先手（中央已置起始穹頂）。`);
+      }
+
+      // ==========================================
+      // 5. CLASSIC ENGINE LOGIC
+      // ==========================================
+      function classicDraw() {
+        if (!game.bag.length) {
+          if (!game.discard.length) return null;
+          game.bag = shuffle(game.discard); game.discard = [];
+          addLog('花磚袋已空，棄磚盒重新洗入袋中。');
+        }
+        return game.bag.pop();
+      }
+      function classicRefillFactories() {
+        game.factories = [];
+        game.shieldUsedThisRound = Array(game.factoryCount).fill(false);
+        for (let i = 0; i < game.factoryCount; i++) {
+          const pwr = game.factoryPowers[i];
+          const qty = (pwr && pwr.id === 'plus1') ? 5 : 4;
+          const d = []; for (let k = 0; k < qty; k++) { const t = classicDraw(); if (t) d.push(t); }
+          game.factories.push(d);
+        }
+        for (let i = 0; i < game.factoryCount; i++) {
+          const pwr = game.factoryPowers[i];
+          if (pwr && pwr.color) {
+            [(i - 1 + game.factoryCount) % game.factoryCount, (i + 1) % game.factoryCount].forEach(adj => {
+              const idx = game.factories[adj].indexOf(pwr.color);
+              if (idx !== -1) { game.factories[adj].splice(idx, 1); game.factories[i].push(pwr.color); }
+            });
+          }
+        }
+        game.center = ['first']; game.selection = null;
+      }
+      function classicFixedTemplate() { return game.board === 'classic' ? CLASSIC_WALL : (game.board === 'crystal_star' ? CRYSTAL_STAR_WALL : null); }
+      function classicFloorPen() { return (game.board === 'crystal_x2' || game.board === 'crystal_star') ? FLOOR_CRYSTAL : FLOOR_CLASSIC; }
+      function classicLegalCols(p, r, col) {
+        const fixed = classicFixedTemplate();
+        if (fixed) {
+          if (col === 'joker') { const a = []; for (let c = 0; c < 5; c++) if (!p.wall[r][c]) a.push(c); return a; }
+          const c = fixed[r].indexOf(col); return p.wall[r][c] ? [] : [c];
+        }
+        if (col !== 'joker' && p.wall[r].some(cell => cell && cell.color === col)) return [];
+        const a = [];
+        for (let c = 0; c < 5; c++) {
+          if (p.wall[r][c]) continue;
+          if (game.board === 'crystal_x2' && CRYSTAL_X2_SPEC[r][c] && col !== 'joker' && CRYSTAL_X2_SPEC[r][c] !== col) continue;
+          if (col !== 'joker') {
+            let dup = false; for (let y = 0; y < 5; y++) if (p.wall[y][c] && p.wall[y][c].color === col) dup = true;
+            if (dup) continue;
+          }
+          a.push(c);
+        }
+        return a;
+      }
+      function classicLineEff(line) { return line.find(t => t !== 'joker') || (line.length ? 'joker' : null); }
+      function classicCanPlaceRow(p, r, col) {
+        const line = p.patternLines[r];
+        if (line.length >= r + 1) return false;
+        const lc = classicLineEff(line);
+        if (lc && lc !== 'joker' && col !== 'joker' && lc !== col) return false;
+        return classicLegalCols(p, r, col === 'joker' ? (lc || 'joker') : col).length > 0;
+      }
+      function classicAdjScore(wall, r, c) {
+        let h = 1, v = 1;
+        for (let x = c - 1; x >= 0 && wall[r][x]; x--) h++;
+        for (let x = c + 1; x < 5 && wall[r][x]; x++) h++;
+        for (let y = r - 1; y >= 0 && wall[y][c]; y--) v++;
+        for (let y = r + 1; y < 5 && wall[y][c]; y++) v++;
+        let base = (h === 1 && v === 1) ? 1 : ((h > 1 && v > 1) ? h + v : Math.max(h, v));
+        if (game.board === 'crystal_x2' && CRYSTAL_X2_SPEC[r][c]) base *= 2;
+        return base;
+      }
+      function classicBestCol(p, r, col) {
+        const cols = classicLegalCols(p, r, col); if (!cols.length) return -1;
+        let bc = cols[0], bp = -1;
+        cols.forEach(c => { const pts = classicAdjScore(p.wall, r, c); if (pts > bp) { bp = pts; bc = c; } });
+        return bc;
+      }
+      function classicExecuteMove(pIdx, st, fi, col, targetRow) {
+        const p = game.players[pIdx];
+        let taken = 0, tookFirst = false, shieldGained = false;
+        if (st === 'factory') {
+          const disc = game.factories[fi], rem = [];
+          disc.forEach(t => { if (t === col) taken++; else rem.push(t); });
+          const pwr = game.factoryPowers[fi];
+          if (pwr && pwr.id === 'sticky') game.factories[fi] = rem;
+          else if (pwr && pwr.id === 'split' && rem.length) {
+            game.factories[fi] = [];
+            const l = (fi - 1 + game.factoryCount) % game.factoryCount, ri = (fi + 1) % game.factoryCount;
+            const grp = {}; rem.forEach(t => { grp[t] = grp[t] || []; grp[t].push(t); });
+            Object.values(grp).forEach((g, idx) => game.factories[idx % 2 === 0 ? l : ri].push(...g));
+          } else { game.factories[fi] = []; game.center.push(...rem); }
+          if (pwr && pwr.id === 'shield' && !game.shieldUsedThisRound[fi]) { game.shieldUsedThisRound[fi] = true; p.shield = true; shieldGained = true; }
+        } else {
+          const rem = [];
+          game.center.forEach(t => { if (t === col) taken++; else if (t === 'first') tookFirst = true; else rem.push(t); });
+          game.center = rem;
+        }
+        if (!taken) return;
+        if (tookFirst) { game.nextStarter = pIdx; if (p.floor.length < 7) p.floor.push('first'); }
+        let ov = 0;
+        if (targetRow === 'floor') ov = taken;
+        else {
+          const line = p.patternLines[targetRow], toL = Math.min(targetRow + 1 - line.length, taken);
+          for (let i = 0; i < toL; i++) line.push(col);
+          ov = taken - toL;
+        }
+        let blocked = 0;
+        for (let i = 0; i < ov; i++) {
+          if (p.shield) { p.shield = false; blocked++; game.discard.push(col); }
+          else if (p.floor.length < 7) p.floor.push(col);
+          else game.discard.push(col);
+        }
+        addLog(`${p.name} 從${st === 'factory' ? `工廠 ${fi + 1}` : '中央'}拿 ${taken} 塊${COLOR_META[col].name} → ${targetRow === 'floor' ? '地板' : `第 ${targetRow + 1} 列`}${shieldGained ? '（獲護盾）' : ''}`);
+        if (targetRow === 'floor' || (ov - blocked) > 0) Sound.floor(); else Sound.place();
+        game.selection = null;
+        const anyLeft = game.factories.some(d => d.length > 0) || game.center.some(t => t !== 'first');
+        if (!anyLeft) classicEndOfRound();
+        else { game.currentPlayer = (game.currentPlayer + 1) % game.players.length; renderAll(); scheduleAIIfNeeded(); }
+      }
+      function classicEndOfRound() {
+        const pen = classicFloorPen(), report = []; let end = false;
+        game.players.forEach(p => {
+          p.lastPlaced = []; p.shield = false; let gained = 0; const notes = [];
+          for (let r = 0; r < 5; r++) {
+            const line = p.patternLines[r];
+            if (line.length === r + 1) {
+              const eff = classicLineEff(line), c = classicBestCol(p, r, eff);
+              if (c !== -1) {
+                const isJ = eff === 'joker';
+                const wCol = isJ ? (classicFixedTemplate() ? classicFixedTemplate()[r][c] : (CRYSTAL_X2_SPEC[r][c] || 'joker')) : eff;
+                p.wall[r][c] = { color: wCol, isJoker: isJ }; p.lastPlaced.push({ r, c });
+                const pts = classicAdjScore(p.wall, r, c); gained += pts;
+                notes.push(`${isJ ? '百搭' : COLOR_META[wCol].name}(+${pts})`);
+                let kept = false;
+                line.forEach(t => { if (!kept && ((isJ && t === 'joker') || (!isJ && t === eff))) kept = true; else game.discard.push(t); });
+              } else line.forEach(t => game.discard.push(t));
+              p.patternLines[r] = [];
+            }
+          }
+          let fp = 0; p.floor.forEach((t, i) => { if (i < pen.length) fp += pen[i]; if (t !== 'first') game.discard.push(t); });
+          p.floor = [];
+          const prev = p.score; p.score = Math.max(0, p.score + gained + fp);
+          for (let r = 0; r < 5; r++) if (p.wall[r].every(Boolean)) end = true;
+          report.push({ name: p.name, gained, penalty: fp, net: p.score - prev, total: p.score, notes });
+        });
+        Sound.score();
+        if (end) {
+          game.phase = 'gameover';
+          const isStar = game.board === 'crystal_star', rv = isStar ? 3 : 2, cv = isStar ? 10 : 7, colv = isStar ? 12 : 10;
+          const results = game.players.map(p => {
+            let rows = 0, cols = 0, fc = 0;
+            for (let r = 0; r < 5; r++) if (p.wall[r].every(Boolean)) rows++;
+            for (let c = 0; c < 5; c++) { let ok = true; for (let r = 0; r < 5; r++) if (!p.wall[r][c]) ok = false; if (ok) cols++; }
+            COLORS.forEach(col => { let cnt = 0; for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) if (p.wall[r][c] && !p.wall[r][c].isJoker && p.wall[r][c].color === col) cnt++; if (cnt === 5) fc++; });
+            const base = p.score; p.score = base + rows * rv + cols * cv + fc * colv;
+            return { name: p.name, baseScore: base, parts: [{ n: '橫列', v: rows * rv }, { n: '直行', v: cols * cv }, { n: '全色', v: fc * colv }], rows, finalScore: p.score };
+          }).sort((a, b) => b.finalScore - a.finalScore || b.rows - a.rows);
+          Sound.win();
+          saveHist({ date: new Date().toLocaleDateString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }), tag: SKIN_INFO[resolveSkin()].label.split(' ')[0], winner: results[0].name, summary: results.map(r => `${r.name} ${r.finalScore}`).join(' / ') });
+          renderAll(); showGameOverModal(results);
+        } else {
+          const fin = game.round; game.round++; game.currentPlayer = game.nextStarter; classicRefillFactories();
+          renderAll(); showFloatFX(`第 ${fin} 輪貼磚結算`); showRoundSummaryModal(fin, report);
+        }
+      }
+
+      // ==========================================
+      // 6. DUEL ENGINE LOGIC
+      // ==========================================
+      function duelDraw() {
+        if (!game.bag.length) {
+          if (!game.tower.length) return null;
+          game.bag = shuffle(game.tower); game.tower = [];
+        }
+        return game.bag.pop();
+      }
+      function duelEmptyDomes(p) { let n = 0; for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) if (!p.domeGrid[r][c]) n++; return n; }
+      function duelRefillRound() {
+        game.players.forEach(p => { p.tokensLeft = Math.min(2, duelEmptyDomes(p)); p.chipsTakenThisRound = 0; p.hasFirstMarker = false; });
+        while (game.domeMarket.length < 3 && game.domeDeck.length) game.domeMarket.push(game.domeDeck.pop());
+        game.factories = [];
+        for (let i = 0; i < 5; i++) {
+          const lg = i === 0, sun = [];
+          for (let k = 0; k < (lg ? 5 : 4); k++) { const t = duelDraw(); if (t) sun.push(t); }
+          game.factories.push({ id: i, isLarge: lg, sun, moon: [], hasFirstMarker: lg, bonusChip: (!lg && game.chipDeck.length) ? game.chipDeck.pop() : null, chipRevealed: false });
+        }
+        game.selection = null;
+      }
+      function duelSpecAt(p, r, c) { const pl = p.domeGrid[Math.floor(r / 2)][Math.floor(c / 2)]; return pl ? pl.cells[(r % 2) * 2 + (c % 2)] : null; }
+      function duelLegalCols(p, r, col) {
+        const a = [];
+        for (let c = 0; c < 6; c++) { if (!p.wall[r][c]) { const sp = duelSpecAt(p, r, c); if (sp === col || sp === 'wild') a.push(c); } }
+        return a;
+      }
+      function duelCanPlaceRow(p, r, col) {
+        const line = p.patternLines[r];
+        if (line.length >= r + 1 || (line.length && line[0] !== col)) return false;
+        if (p.domeGrid[Math.floor(r / 2)].every(Boolean) && !duelLegalCols(p, r, col).length) return false;
+        return true;
+      }
+      function duelHasAction(p) {
+        if (p.tokensLeft > 0 && duelEmptyDomes(p) > 0 && (game.domeMarket.length || game.domeDeck.length)) return true;
+        if (game.factories.some(f => f.sun.length || f.moon.length)) return true;
+        if (p.chipsTakenThisRound < 2 && game.factories.some(f => f.chipRevealed && f.bonusChip)) return true;
+        return false;
+      }
+      function duelRevealChips() {
+        game.factories.forEach(f => { if (!f.isLarge && f.bonusChip && !f.chipRevealed && !f.sun.length && !f.moon.length) f.chipRevealed = true; });
+      }
+      function duelAdvance() {
+        game.selection = null;
+        const next = 1 - game.currentPlayer;
+        if (duelHasAction(game.players[next])) game.currentPlayer = next;
+        else if (!duelHasAction(game.players[game.currentPlayer])) { duelEndOfRound(); return; }
+        renderAll(); scheduleAIIfNeeded();
+      }
+      function duelPlaceDome(pIdx, pr, pc) {
+        const sel = game.selection, p = game.players[pIdx];
+        if (!sel || sel.type !== 'dome' || p.domeGrid[pr][pc] || p.tokensLeft <= 0) return;
+        p.domeGrid[pr][pc] = { id: sel.plate.id, cells: sel.plate.cells.slice() };
+        p.tokensLeft--;
+        if (!sel.isBlind) game.domeMarket.splice(sel.marketIdx, 1);
+        Sound.plate(); addLog(`${p.name} 放置了穹頂板塊於 (${pr + 1},${pc + 1})。`);
+        duelAdvance();
+      }
+      function duelPlaceTiles(p, cnt, col, target, tookFirst, src) {
+        let ov = 0;
+        if (target === 'floor') ov = cnt;
+        else { const line = p.patternLines[target], toL = Math.min(target + 1 - line.length, cnt); for (let i = 0; i < toL; i++) line.push(col); ov = cnt - toL; }
+        for (let i = 0; i < ov; i++) { if (p.floor.length < 5) p.floor.push(col); else game.tower.push(col); }
+        addLog(`${p.name} 從${src}拿 ${cnt} 塊${COLOR_META[col].name} → ${target === 'floor' ? '地板' : `R${target + 1}`}${tookFirst ? '（起始1 -2分）' : ''}`);
+        if (target === 'floor' || ov > 0) Sound.floor(); else Sound.place();
+      }
+      function duelSunMove(pIdx, fi, col, topMoon, target) {
+        const p = game.players[pIdx], f = game.factories[fi];
+        const taken = f.sun.filter(c => c === col), rem = f.sun.filter(c => c !== col);
+        if (!taken.length) return;
+        f.sun = [];
+        if (rem.length) f.moon.push(...rem.filter(c => c !== topMoon), ...rem.filter(c => c === topMoon));
+        duelRevealChips(); duelPlaceTiles(p, taken.length, col, target, false, `工廠 ${fi + 1} 太陽區`); duelAdvance();
+      }
+      function duelMoonMove(pIdx, col, target) {
+        const p = game.players[pIdx]; let cnt = 0, tookFirst = false;
+        game.factories.forEach(f => {
+          if (f.moon.length && f.moon[f.moon.length - 1] === col) {
+            f.moon.pop(); cnt++;
+            if (f.isLarge && f.hasFirstMarker) { f.hasFirstMarker = false; tookFirst = true; }
+          }
+        });
+        if (!cnt) return;
+        duelRevealChips();
+        if (tookFirst) { game.nextStarter = pIdx; p.hasFirstMarker = true; }
+        duelPlaceTiles(p, cnt, col, target, tookFirst, '月亮頂層'); duelAdvance();
+      }
+      function duelTakeChip(pIdx, fi) {
+        const p = game.players[pIdx], f = game.factories[fi];
+        if (!f || !f.chipRevealed || !f.bonusChip || p.chipsTakenThisRound >= 2) return;
+        const c = f.bonusChip; f.bonusChip = null; f.chipRevealed = false;
+        p.bonusChips.push(c); p.chipsTakenThisRound++; Sound.select();
+        addLog(`${p.name} 搶得${COLOR_META[c].name}紅利片！`); duelAdvance();
+      }
+      function duelAdj(wall, r, c) {
+        let h = 1, v = 1;
+        for (let x = c - 1; x >= 0 && wall[r][x]; x--) h++;
+        for (let x = c + 1; x < 6 && wall[r][x]; x++) h++;
+        for (let y = r - 1; y >= 0 && wall[y][c]; y--) v++;
+        for (let y = r + 1; y < 6 && wall[y][c]; y++) v++;
+        return (h === 1 && v === 1) ? 1 : ((h > 1 && v > 1) ? h + v : Math.max(h, v));
+      }
+      function duelEndOfRound() {
+        const report = [];
+        game.players.forEach(p => {
+          p.lastPlaced = []; let gained = 0; const notes = [];
+          for (let r = 0; r < 6; r++) {
+            const line = p.patternLines[r]; let usedChip = false;
+            if (line.length === r && line.length > 0 && duelLegalCols(p, r, line[0]).length) {
+              const col = line[0], m = [];
+              p.bonusChips.forEach((c, idx) => { if (c === col) m.push(idx); });
+              if (m.length >= 2) { p.bonusChips.splice(m[1], 1); p.bonusChips.splice(m[0], 1); line.push(col); usedChip = true; }
+              else if (p.bonusChips.length >= 3) { p.bonusChips.splice(0, 3); line.push(col); usedChip = true; }
+            }
+            if (line.length === r + 1) {
+              const col = line[0], cols = duelLegalCols(p, r, col);
+              if (cols.length) {
+                let bc = cols[0], bp = -1;
+                cols.forEach(c => { const pts = duelAdj(p.wall, r, c); if (pts > bp) { bp = pts; bc = c; } });
+                p.wall[r][bc] = col; p.lastPlaced.push({ r, c: bc }); gained += bp;
+                notes.push(`${COLOR_META[col].name}(+${bp}${usedChip ? '・紅利' : ''})`);
+                for (let k = 1; k < r + 1; k++) game.tower.push(col);
+                p.patternLines[r] = [];
+              }
+            }
+          }
+          let fp = 0; p.floor.forEach((t, i) => { if (i < FLOOR_DUEL.length) fp += FLOOR_DUEL[i]; game.tower.push(t); });
+          p.floor = []; if (p.hasFirstMarker) fp -= 2;
+          const prev = p.score; p.score = Math.max(0, p.score + gained + fp);
+          report.push({ name: p.name, gained, penalty: fp, net: p.score - prev, total: p.score, notes });
+        });
+        Sound.score();
+        if (game.round >= 5) {
+          game.phase = 'gameover';
+          const results = game.players.map(p => {
+            const base = p.score, parts = game.tablets.map(t => ({ n: t.name, v: t.calc(p) }));
+            p.score = base + parts.reduce((s, x) => s + x.v, 0);
+            return { name: p.name, baseScore: base, parts, hasFirst: p.hasFirstMarker, finalScore: p.score };
+          }).sort((a, b) => b.finalScore - a.finalScore || (b.hasFirst ? 1 : -1));
+          Sound.win();
+          saveHist({ date: new Date().toLocaleDateString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }), tag: '🌙', winner: results[0].name, summary: results.map(r => `${r.name} ${r.finalScore}`).join(' vs ') });
+          renderAll(); showGameOverModal(results);
+        } else {
+          const fin = game.round; game.round++; game.currentPlayer = game.nextStarter; duelRefillRound();
+          renderAll(); showFloatFX(`第 ${fin} 輪穹頂結算`); showRoundSummaryModal(fin, report);
+        }
+      }
+
+
+      // ==========================================
+      // 6B. SUMMER PAVILION ENGINE LOGIC
+      // ==========================================
+      function startSummerGame() {
+        const players = []; let fc = 5;
+        const mk = (id, name, isAI) => {
+          const stars = {};
+          SP_STARS.forEach(st => { stars[st] = Array(6).fill(null); });
+          return { id, name, isAI, score: 5, pool: [], stars, passed: false, bonusPicks: 0, claimedBonuses: {}, lastPlaced: null };
+        };
+        if (prefs.mode === 'ai2') { players.push(mk(0, '你', false), mk(1, 'AI 工匠', true)); fc = 5; }
+        else if (prefs.mode === 'ai3') { players.push(mk(0, '你', false), mk(1, 'AI 里斯本', true), mk(2, 'AI 波爾圖', true)); fc = 7; }
+        else if (prefs.mode === 'ai4') { players.push(mk(0, '你', false), mk(1, 'AI 里斯本', true), mk(2, 'AI 波爾圖', true), mk(3, 'AI 埃武拉', true)); fc = 9; }
+        else { players.push(mk(0, '玩家 1', false), mk(1, '玩家 2', false)); fc = 5; }
+
+        const bag = []; SP_COLORS.forEach(c => { for (let i = 0; i < 22; i++) bag.push(c); });
+        game = {
+          edition: 'summer', mode: prefs.mode, diff: prefs.diff, round: 1, phase: 'drafting', // 'drafting' | 'tiling' | 'gameover'
+          players, factoryCount: fc, factories: [], center: [], supply: [],
+          bag: shuffle(bag), tower: [], currentPlayer: Math.floor(Math.random() * players.length),
+          nextStarter: 0, selection: null, log: [], lastAction: '夏日行宮開局！第 1 輪百搭色：紫晶。'
+        };
+        spRefillSupply();
+        spRefillFactories();
+        addLog(`第 1 輪（百搭：${SP_META[spWild()].name}），由 ${game.players[game.currentPlayer].name} 先手拿磚。`);
+      }
+
+      function spWild() { return SP_COLORS[(game.round - 1) % 6]; }
+      function spDraw() {
+        if (!game.bag.length) {
+          if (!game.tower.length) return null;
+          game.bag = shuffle(game.tower); game.tower = [];
+          addLog('花磚袋已空，棄磚塔洗回袋中。');
+        }
+        return game.bag.pop();
+      }
+      function spRefillSupply() {
+        while (game.supply.length < 10) { const t = spDraw(); if (!t) break; game.supply.push(t); }
+      }
+      function spRefillFactories() {
+        game.factories = [];
+        for (let i = 0; i < game.factoryCount; i++) {
+          const d = []; for (let k = 0; k < 4; k++) { const t = spDraw(); if (t) d.push(t); }
+          game.factories.push(d);
+        }
+        game.center = ['first'];
+        game.players.forEach(p => { p.passed = false; p.bonusPicks = 0; p.lastPlaced = null; });
+      }
+
+      function spDraft(pIdx, st, fi, col) {
+        if (!game || game.phase !== 'drafting') return;
+        const p = game.players[pIdx], wild = spWild();
+        let taken = [], tookFirst = false;
+        const srcArr = st === 'factory' ? game.factories[fi] : game.center;
+        const nonWilds = srcArr.filter(t => t !== 'first' && t !== wild);
+
+        if (col === wild) {
+          // Official rule: can only pick wild directly if NO non-wild tiles exist in this source, and take only 1 wild
+          if (nonWilds.length > 0) return;
+          const idx = srcArr.indexOf(wild);
+          if (idx === -1) return;
+          srcArr.splice(idx, 1);
+          taken.push(wild);
+          if (st === 'center' && srcArr.includes('first')) {
+            srcArr.splice(srcArr.indexOf('first'), 1); tookFirst = true;
+          }
+          if (st === 'factory') { game.center.push(...srcArr); game.factories[fi] = []; }
+        } else {
+          const rem = [];
+          let tookWildBonus = false;
+          srcArr.forEach(t => {
+            if (t === col) taken.push(t);
+            else if (t === wild && !tookWildBonus) { taken.push(t); tookWildBonus = true; }
+            else if (t === 'first') tookFirst = true;
+            else rem.push(t);
+          });
+          if (st === 'factory') { game.factories[fi] = []; game.center.push(...rem); }
+          else game.center = rem;
+        }
+        if (!taken.length) return;
+        p.pool.push(...taken);
+        if (tookFirst) {
+          game.nextStarter = pIdx;
+          p.score = Math.max(0, p.score - taken.length);
+        }
+        Sound.place();
+        addLog(`${p.name} 從${st === 'factory' ? `工廠 ${fi + 1}` : '中央'}拿 ${taken.length} 磚（含${SP_META[col].name}${taken.includes(wild) && col !== wild ? '+1百搭' : ''}）${tookFirst ? `，起始扣 ${taken.length} 分` : ''}`);
+
+        const anyLeft = game.factories.some(d => d.length > 0) || game.center.some(t => t !== 'first');
+        if (!anyLeft) {
+          game.phase = 'tiling';
+          game.currentPlayer = game.nextStarter;
+          addLog(`第 ${game.round} 輪拿磚結束！進入【六芒星鋪磚階段】，由 ${game.players[game.currentPlayer].name} 開始。`);
+        } else {
+          game.currentPlayer = (game.currentPlayer + 1) % game.players.length;
+        }
+        renderAll(); scheduleAIIfNeeded();
+      }
+
+      // Check if player can place onto starId at slotIdx (0..5, cost = slotIdx + 1)
+      function spFindPayment(p, starId, slotIdx) {
+        if (p.stars[starId][slotIdx]) return null;
+        const cost = slotIdx + 1, wild = spWild();
+        const counts = {}; SP_COLORS.forEach(c => counts[c] = 0);
+        p.pool.forEach(c => counts[c]++);
+        const wildCnt = counts[wild];
+
+        if (starId !== 'center') {
+          const targetCol = starId;
+          if (targetCol === wild) {
+            return wildCnt >= cost ? { color: wild, useColor: cost, useWild: 0 } : null;
+          }
+          if (counts[targetCol] < 1) return null; // Must have at least 1 matching non-wild tile
+          if (counts[targetCol] + wildCnt < cost) return null;
+          const useColor = Math.min(counts[targetCol], cost);
+          return { color: targetCol, useColor, useWild: cost - useColor };
+        } else {
+          // Center star: each slot 1..6 must be a DIFFERENT color not yet in center star
+          const usedCols = new Set(p.stars.center.filter(Boolean));
+          let best = null;
+          SP_COLORS.forEach(col => {
+            if (usedCols.has(col)) return;
+            if (col === wild) {
+              if (wildCnt >= cost && (!best || best.useWild > 0)) best = { color: col, useColor: cost, useWild: 0 };
+            } else if (counts[col] >= 1 && counts[col] + wildCnt >= cost) {
+              const uc = Math.min(counts[col], cost), uw = cost - uc;
+              if (!best || uw < best.useWild) best = { color: col, useColor: uc, useWild: uw };
+            }
+          });
+          return best;
+        }
+      }
+
+      function spPlaceOnStar(pIdx, starId, slotIdx) {
+        const p = game.players[pIdx];
+        if (game.phase !== 'tiling' || p.passed || p.bonusPicks > 0) return;
+        const pay = spFindPayment(p, starId, slotIdx);
+        if (!pay) return;
+        const wild = spWild();
+        const removeColor = (col, n) => {
+          for (let i = 0; i < n; i++) {
+            const idx = p.pool.indexOf(col);
+            if (idx !== -1) p.pool.splice(idx, 1);
+          }
+        };
+        removeColor(pay.color, pay.useColor);
+        removeColor(wild, pay.useWild);
+        // 1 tile goes to star; cost-1 go to tower
+        let kept = false;
+        for (let i = 0; i < pay.useColor; i++) { if (!kept) kept = true; else game.tower.push(pay.color); }
+        for (let i = 0; i < pay.useWild; i++) game.tower.push(wild);
+
+        p.stars[starId][slotIdx] = pay.color;
+        p.lastPlaced = { starId, slotIdx };
+
+        // Score contiguous ring around the 6-slot star
+        const arr = p.stars[starId];
+        let pts = 1;
+        if (arr.every(Boolean)) pts = 6;
+        else {
+          let l = (slotIdx + 5) % 6; while (arr[l]) { pts++; l = (l + 5) % 6; }
+          let r = (slotIdx + 1) % 6; while (arr[r]) { pts++; r = (r + 1) % 6; }
+        }
+        p.score += pts;
+
+        // Check landmark bonus: completing slots 0 & 1 of a colored star = Pillar (+1 free tile); slots 2 & 3 = Statue (+2 free tiles)
+        let bonusGained = 0;
+        if (starId !== 'center') {
+          if (arr[0] && arr[1] && !p.claimedBonuses[starId + '_p']) { p.claimedBonuses[starId + '_p'] = true; bonusGained += 1; }
+          if (arr[2] && arr[3] && !p.claimedBonuses[starId + '_s']) { p.claimedBonuses[starId + '_s'] = true; bonusGained += 2; }
+        }
+        Sound.score();
+        addLog(`${p.name} 在【${SP_META[starId].name}】格 ${slotIdx + 1} 鋪上${SP_META[pay.color].name}（+${pts}分${bonusGained ? `，觸發圍成獎勵 +${bonusGained} 磚！` : ''}）`);
+
+        if (bonusGained > 0 && game.supply.length > 0) {
+          p.bonusPicks = Math.min(bonusGained, game.supply.length);
+          renderAll();
+          if (p.isAI) scheduleAIIfNeeded();
+          return;
+        }
+        spAdvanceTiling();
+      }
+
+      function spPickBonusTile(pIdx, supplyIdx) {
+        const p = game.players[pIdx];
+        if (p.bonusPicks <= 0 || supplyIdx < 0 || supplyIdx >= game.supply.length) return;
+        const c = game.supply.splice(supplyIdx, 1)[0];
+        p.pool.push(c);
+        p.bonusPicks--;
+        Sound.select();
+        addLog(`${p.name} 從獎勵供應區免費拿取 1 塊${SP_META[c].name}。`);
+        if (p.bonusPicks === 0) {
+          spRefillSupply();
+          spAdvanceTiling();
+        } else {
+          renderAll();
+          if (p.isAI) scheduleAIIfNeeded();
+        }
+      }
+
+      function spPassTiling(pIdx) {
+        const p = game.players[pIdx];
+        if (game.phase !== 'tiling' || p.passed) return;
+        p.passed = true;
+        // Keep up to 4 tiles; excess discarded for -1 pt each
+        let lost = 0;
+        while (p.pool.length > 4) {
+          const drop = p.pool.pop();
+          game.tower.push(drop);
+          lost++;
+        }
+        if (lost > 0) p.score = Math.max(0, p.score - lost);
+        Sound.select();
+        addLog(`${p.name} 結束本輪鋪磚（保留 ${p.pool.length} 磚${lost ? `，棄 ${lost} 磚扣 ${lost} 分` : ''}）。`);
+        spAdvanceTiling();
+      }
+
+      function spAdvanceTiling() {
+        if (game.players.every(p => p.passed)) {
+          if (game.round >= 6) {
+            spFinishGame();
+          } else {
+            const fin = game.round;
+            game.round++;
+            game.phase = 'drafting';
+            game.currentPlayer = game.nextStarter;
+            spRefillFactories();
+            spRefillSupply();
+            addLog(`進入第 ${game.round}/6 輪（新百搭色：${SP_META[spWild()].name}），${game.players[game.currentPlayer].name} 先手。`);
+            renderAll(); showFloatFX(`第 ${game.round} 輪・百搭：${SP_META[spWild()].name}`);
+            scheduleAIIfNeeded();
+          }
+          return;
+        }
+        let next = (game.currentPlayer + 1) % game.players.length;
+        while (game.players[next].passed) next = (next + 1) % game.players.length;
+        game.currentPlayer = next;
+        renderAll(); scheduleAIIfNeeded();
+      }
+
+      function spFinishGame() {
+        game.phase = 'gameover';
+        const results = game.players.map(p => {
+          const base = p.score;
+          let starBonus = 0, numBonus = 0;
+          SP_STARS.forEach(st => { if (p.stars[st].every(Boolean)) starBonus += SP_META[st].bonus; });
+          [0, 1, 2, 3].forEach((idx, i) => {
+            if (SP_STARS.every(st => !!p.stars[st][idx])) numBonus += (i + 1) * 4;
+          });
+          const handPen = -p.pool.length;
+          p.score = Math.max(0, base + starBonus + numBonus + handPen);
+          return { name: p.name, baseScore: base, parts: [{ n: '星芒', v: starBonus }, { n: '全數字', v: numBonus }, { n: '餘磚', v: handPen }], finalScore: p.score };
+        }).sort((a, b) => b.finalScore - a.finalScore);
+        Sound.win();
+        saveHist({ date: new Date().toLocaleDateString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }), tag: '☀️', winner: results[0].name, summary: results.map(r => `${r.name} ${r.finalScore}`).join(' / ') });
+        renderAll(); showGameOverModal(results);
+      }
+
+      function runSummerAI(pIdx) {
+        const p = game.players[pIdx];
+        if (game.phase === 'drafting') {
+          const wild = spWild(), opts = [];
+          game.factories.forEach((d, fi) => {
+            if (!d.length) return;
+            const nonW = [...new Set(d.filter(c => c !== wild))];
+            if (nonW.length) nonW.forEach(c => opts.push({ st: 'factory', fi, c, cnt: d.filter(x => x === c).length + (d.includes(wild) ? 1 : 0) }));
+            else if (d.includes(wild)) opts.push({ st: 'factory', fi, c: wild, cnt: 1 });
+          });
+          const cNonW = [...new Set(game.center.filter(c => c !== 'first' && c !== wild))];
+          if (cNonW.length) cNonW.forEach(c => opts.push({ st: 'center', fi: -1, c, cnt: game.center.filter(x => x === c).length + (game.center.includes(wild) ? 1 : 0) }));
+          else if (game.center.includes(wild)) opts.push({ st: 'center', fi: -1, c: wild, cnt: 1 });
+          if (!opts.length) return;
+          opts.sort((a, b) => b.cnt - a.cnt);
+          const pick = game.diff === 'easy' ? opts[Math.floor(Math.random() * opts.length)] : opts[0];
+          spDraft(pIdx, pick.st, pick.fi, pick.c);
+          return;
+        }
+        if (game.phase === 'tiling') {
+          if (p.bonusPicks > 0) {
+            spPickBonusTile(pIdx, Math.floor(Math.random() * game.supply.length));
+            return;
+          }
+          // Try placing highest-cost affordable slot first
+          const cands = [];
+          SP_STARS.forEach(st => {
+            for (let s = 0; s < 6; s++) {
+              const pay = spFindPayment(p, st, s);
+              if (pay) cands.push({ st, s, score: (s + 1) * 2 + (st === 'center' ? 1 : 2) - pay.useWild * 0.5 });
+            }
+          });
+          if (cands.length) {
+            cands.sort((a, b) => b.score - a.score);
+            spPlaceOnStar(pIdx, cands[0].st, cands[0].s);
+          } else {
+            spPassTiling(pIdx);
+          }
+        }
+      }
+
+
+      // ==========================================
+      // 6C. AZUL 2: STAINED GLASS OF SINTRA ENGINE
+      // ==========================================
+      function startSintraGame() {
+        const players = []; let fc = 5;
+        const mkStrip = () => {
+          const sideA = Array.from({ length: 5 }, () => SINTRA_COLORS[Math.floor(Math.random() * 5)]);
+          const sideB = Array.from({ length: 5 }, () => SINTRA_COLORS[Math.floor(Math.random() * 5)]);
+          return { sideA, sideB, flipped: false, completed: false, filled: Array(5).fill(null) };
+        };
+        const mk = (id, name, isAI) => ({
+          id, name, isAI, score: 0, glazier: 0,
+          strips: Array.from({ length: 8 }, mkStrip),
+          broken: 0, lastStrip: -1
+        });
+        if (prefs.mode === 'ai2') { players.push(mk(0, '你', false), mk(1, 'AI 工匠', true)); fc = 5; }
+        else if (prefs.mode === 'ai3') { players.push(mk(0, '你', false), mk(1, 'AI 里斯本', true), mk(2, 'AI 波爾圖', true)); fc = 7; }
+        else if (prefs.mode === 'ai4') { players.push(mk(0, '你', false), mk(1, 'AI 里斯本', true), mk(2, 'AI 波爾圖', true), mk(3, 'AI 埃武拉', true)); fc = 9; }
+        else { players.push(mk(0, '玩家 1', false), mk(1, '玩家 2', false)); fc = 5; }
+
+        const bag = []; SINTRA_COLORS.forEach(c => { for (let i = 0; i < 20; i++) bag.push(c); });
+        const roundBonusColors = Array.from({ length: 6 }, () => SINTRA_COLORS[Math.floor(Math.random() * 5)]);
+        game = {
+          edition: 'sintra', mode: prefs.mode, diff: prefs.diff, round: 1, phase: 'playing',
+          players, factoryCount: fc, factories: [], center: [],
+          bag: shuffle(bag), tower: [], roundBonusColors,
+          currentPlayer: Math.floor(Math.random() * players.length), nextStarter: 0,
+          selection: null, log: [], lastAction: '琉璃之光開局！將玻璃片鋪到工匠位置或右側的窗條。'
+        };
+        sintraRefill();
+        addLog(`第 1/6 輪（加分色：${COLOR_META[roundBonusColors[0]].name}），${game.players[game.currentPlayer].name} 先手。`);
+      }
+
+      function sintraDraw() {
+        if (!game.bag.length) {
+          if (!game.tower.length) return null;
+          game.bag = shuffle(game.tower); game.tower = [];
+        }
+        return game.bag.pop();
+      }
+      function sintraRefill() {
+        game.factories = [];
+        for (let i = 0; i < game.factoryCount; i++) {
+          const d = []; for (let k = 0; k < 4; k++) { const t = sintraDraw(); if (t) d.push(t); }
+          game.factories.push(d);
+        }
+        game.center = ['first'];
+        game.selection = null;
+      }
+      function sintraPattern(strip) { return strip.flipped ? strip.sideB : strip.sideA; }
+      function sintraCanPlaceStrip(p, idx, col) {
+        if (idx < p.glazier) return false;
+        const st = p.strips[idx];
+        if (st.completed) return false;
+        const pat = sintraPattern(st);
+        return pat.some((need, i) => !st.filled[i] && need === col);
+      }
+      function sintraResetGlazier(pIdx) {
+        const p = game.players[pIdx];
+        const firstOpen = p.strips.findIndex(st => !st.completed);
+        p.glazier = firstOpen === -1 ? 0 : firstOpen;
+        game.selection = null;
+        Sound.plate();
+        addLog(`${p.name} 將工匠移回最左側第 ${p.glazier + 1} 窗條。`);
+        game.currentPlayer = (game.currentPlayer + 1) % game.players.length;
+        renderAll(); scheduleAIIfNeeded();
+      }
+      function sintraExecuteMove(pIdx, stType, fi, col, targetIdx) {
+        const p = game.players[pIdx];
+        let taken = 0, tookFirst = false;
+        if (stType === 'factory') {
+          const rem = [];
+          game.factories[fi].forEach(t => { if (t === col) taken++; else rem.push(t); });
+          game.factories[fi] = []; game.center.push(...rem);
+        } else {
+          const rem = [];
+          game.center.forEach(t => { if (t === col) taken++; else if (t === 'first') tookFirst = true; else rem.push(t); });
+          game.center = rem;
+        }
+        if (!taken) return;
+        if (tookFirst) { game.nextStarter = pIdx; p.broken = Math.min(SINTRA_FLOOR.length, p.broken + 1); }
+
+        let overflow = taken, scoredMsg = '';
+        if (targetIdx !== 'broken') {
+          const strip = p.strips[targetIdx], pat = sintraPattern(strip);
+          p.glazier = targetIdx; p.lastStrip = targetIdx;
+          for (let i = 0; i < 5 && overflow > 0; i++) {
+            if (!strip.filled[i] && pat[i] === col) { strip.filled[i] = col; overflow--; }
+          }
+          // Check if strip is now complete (5 panes)
+          if (strip.filled.every(Boolean)) {
+            const bonusCol = game.roundBonusColors[game.round - 1];
+            const bonusMatch = strip.filled.filter(c => c === bonusCol).length;
+            let chainPts = SINTRA_STRIP_PTS[targetIdx];
+            for (let j = targetIdx + 1; j < 8; j++) {
+              if (p.strips[j].flipped || p.strips[j].completed) chainPts += SINTRA_STRIP_PTS[j];
+            }
+            const totalGain = chainPts + bonusMatch;
+            p.score += totalGain;
+            strip.filled.forEach(c => game.tower.push(c));
+            strip.filled = Array(5).fill(null);
+            if (!strip.flipped) strip.flipped = true;
+            else strip.completed = true;
+            scoredMsg = `，完成窗條 +${totalGain} 分！`;
+            Sound.score();
+          } else {
+            Sound.place();
+          }
+        } else {
+          Sound.floor();
+        }
+        if (overflow > 0) {
+          p.broken = Math.min(SINTRA_FLOOR.length, p.broken + overflow);
+          for (let i = 0; i < overflow; i++) game.tower.push(col);
+        }
+        addLog(`${p.name} 拿 ${taken} 片${COLOR_META[col].name}玻璃 → ${targetIdx === 'broken' ? '破玻璃區' : `窗條 ${targetIdx + 1}`}${scoredMsg}`);
+        game.selection = null;
+
+        const anyLeft = game.factories.some(d => d.length > 0) || game.center.some(t => t !== 'first');
+        if (!anyLeft) {
+          // End of Sintra round: apply broken glass penalties
+          const report = game.players.map(pl => {
+            let pen = 0;
+            for (let k = 0; k < pl.broken; k++) pen += SINTRA_FLOOR[k];
+            const prev = pl.score;
+            pl.score = Math.max(0, pl.score + pen);
+            pl.broken = 0;
+            return { name: pl.name, gained: 0, penalty: pen, net: pl.score - prev, total: pl.score, notes: ['破玻璃結算'] };
+          });
+          if (game.round >= 6) {
+            game.phase = 'gameover';
+            const results = game.players.map(pl => {
+              const comp = pl.strips.filter(s => s.completed).length;
+              const flip = pl.strips.filter(s => s.flipped && !s.completed).length;
+              const bonus = comp * 6 + flip * 2;
+              const base = pl.score; pl.score = base + bonus;
+              return { name: pl.name, baseScore: base, parts: [{ n: '雙面完成', v: comp * 6 }, { n: '單面翻轉', v: flip * 2 }, { n: '總窗數', v: comp + flip }], finalScore: pl.score };
+            }).sort((a, b) => b.finalScore - a.finalScore);
+            Sound.win();
+            saveHist({ date: new Date().toLocaleDateString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }), tag: '🪟', winner: results[0].name, summary: results.map(r => `${r.name} ${r.finalScore}`).join(' / ') });
+            renderAll(); showGameOverModal(results);
+          } else {
+            const fin = game.round; game.round++; game.currentPlayer = game.nextStarter; sintraRefill();
+            renderAll(); showFloatFX(`第 ${fin} 輪結算・新加分色：${COLOR_META[game.roundBonusColors[game.round - 1]].name}`);
+            showRoundSummaryModal(fin, report);
+          }
+        } else {
+          game.currentPlayer = (game.currentPlayer + 1) % game.players.length;
+          renderAll(); scheduleAIIfNeeded();
+        }
+      }
+
+      function runSintraAI(pIdx) {
+        const p = game.players[pIdx];
+        const sources = [];
+        game.factories.forEach((d, fi) => { if (d.length) [...new Set(d)].forEach(c => sources.push({ st: 'factory', fi, c, cnt: d.filter(x => x === c).length })); });
+        [...new Set(game.center.filter(t => t !== 'first'))].forEach(c => sources.push({ st: 'center', fi: -1, c, cnt: game.center.filter(x => x === c).length }));
+        const legal = [];
+        sources.forEach(s => {
+          for (let i = p.glazier; i < 8; i++) if (sintraCanPlaceStrip(p, i, s.c)) legal.push({ ...s, idx: i });
+        });
+        if (!legal.length && p.glazier > 0) { sintraResetGlazier(pIdx); return; }
+        if (legal.length) {
+          legal.sort((a, b) => b.cnt - a.cnt);
+          const pick = game.diff === 'easy' ? legal[Math.floor(Math.random() * legal.length)] : legal[0];
+          sintraExecuteMove(pIdx, pick.st, pick.fi, pick.c, pick.idx);
+        } else if (sources.length) {
+          sintraExecuteMove(pIdx, sources[0].st, sources[0].fi, sources[0].c, 'broken');
+        }
+      }
+
+      // ==========================================
+      // 6D. AZUL 4: QUEEN'S GARDEN ENGINE
+      // ==========================================
+      function startGardenGame() {
+        const players = [];
+        const mk = (id, name, isAI) => ({
+          id, name, isAI, score: 0, storage: [], jokers: 2,
+          garden: Array(15).fill(null), // 5x3 = 15 hex garden spots for crisp mobile layout
+          passed: false, lastCell: -1
+        });
+        if (prefs.mode === 'ai2') players.push(mk(0, '你', false), mk(1, 'AI 園丁', true));
+        else if (prefs.mode === 'ai3') players.push(mk(0, '你', false), mk(1, 'AI 里斯本', true), mk(2, 'AI 波爾圖', true));
+        else if (prefs.mode === 'ai4') players.push(mk(0, '你', false), mk(1, 'AI 里斯本', true), mk(2, 'AI 波爾圖', true), mk(3, 'AI 埃武拉', true));
+        else players.push(mk(0, '玩家 1', false), mk(1, '玩家 2', false));
+
+        const bag = [];
+        QG_COLORS.forEach(color => {
+          for (let cost = 1; cost <= 6; cost++) {
+            for (let k = 0; k < 3; k++) bag.push({ id: `${color}_${cost}_${k}`, color, cost });
+          }
+        });
+        const roundTargets = [
+          { color: QG_COLORS[0], cost: 1 },
+          { color: QG_COLORS[1], cost: 2 },
+          { color: QG_COLORS[2], cost: 3 },
+          { color: QG_COLORS[3], cost: 4 }
+        ];
+        game = {
+          edition: 'garden', mode: prefs.mode, diff: prefs.diff, round: 1, phase: 'playing',
+          players, bag: shuffle(bag), discard: [], market: [], roundTargets,
+          currentPlayer: Math.floor(Math.random() * players.length),
+          selection: null, // { type:'draft', attrType:'color'|'cost', val } OR { type:'place', storageIdx }
+          log: [], lastAction: '皇后花園開局！可拿取同色或同圖案全部六角磚，或支付點數鋪進花園。'
+        };
+        gardenRefillMarket();
+        addLog(`第 1/4 輪（加分目標：${QG_COLOR_META[roundTargets[0].color].name}色 / ${QG_SYMBOLS[0].name}），${game.players[game.currentPlayer].name} 先手。`);
+      }
+
+      function gardenDraw() {
+        if (!game.bag.length) {
+          if (!game.discard.length) return null;
+          game.bag = shuffle(game.discard); game.discard = [];
+        }
+        return game.bag.pop();
+      }
+      function gardenRefillMarket() {
+        game.market = [];
+        for (let i = 0; i < 4; i++) {
+          const d = []; for (let k = 0; k < 4; k++) { const t = gardenDraw(); if (t) d.push(t); }
+          game.market.push(d);
+        }
+        game.players.forEach(p => { p.passed = false; p.lastCell = -1; });
+        game.selection = null;
+      }
+      function gardenDraft(pIdx, attrType, val) {
+        const p = game.players[pIdx];
+        const picked = [];
+        game.market.forEach(disc => {
+          for (let i = disc.length - 1; i >= 0; i--) {
+            if ((attrType === 'color' && disc[i].color === val) || (attrType === 'cost' && disc[i].cost === val)) {
+              if (p.storage.length + picked.length < 12) picked.push(disc.splice(i, 1)[0]);
+            }
+          }
+        });
+        if (!picked.length) return;
+        p.storage.push(...picked);
+        Sound.place();
+        const lbl = attrType === 'color' ? `${QG_COLOR_META[val].name}色` : QG_SYMBOLS[val - 1].name;
+        addLog(`${p.name} 拿取場上 ${picked.length} 塊【${lbl}】六角磚（暫存 ${p.storage.length}/12）。`);
+        gardenAdvance();
+      }
+      function gardenCanAffordTile(p, storageIdx) {
+        const tile = p.storage[storageIdx];
+        if (!tile) return false;
+        const needed = tile.cost - 1;
+        if (needed <= 0) return true;
+        // Count other tiles in storage matching same color OR same cost + jokers
+        const helpers = p.storage.filter((t, i) => i !== storageIdx && (t.color === tile.color || t.cost === tile.cost)).length;
+        return helpers + p.jokers >= needed;
+      }
+      function gardenPlaceTile(pIdx, storageIdx, cellIdx) {
+        const p = game.players[pIdx];
+        if (p.garden[cellIdx] || !gardenCanAffordTile(p, storageIdx)) return;
+        const tile = p.storage.splice(storageIdx, 1)[0];
+        let need = tile.cost - 1;
+        // Pay matching storage tiles first, then jokers
+        for (let i = p.storage.length - 1; i >= 0 && need > 0; i--) {
+          if (p.storage[i].color === tile.color || p.storage[i].cost === tile.cost) {
+            game.discard.push(p.storage.splice(i, 1)[0]); need--;
+          }
+        }
+        while (need > 0 && p.jokers > 0) { p.jokers--; need--; }
+
+        p.garden[cellIdx] = tile;
+        p.lastCell = cellIdx;
+        // Immediate score: tile cost + adjacent matching color or symbol bonus (+2 each)
+        const r = Math.floor(cellIdx / 5), c = cellIdx % 5;
+        let adjMatch = 0;
+        [[r-1,c],[r+1,c],[r,c-1],[r,c+1]].forEach(([nr, nc]) => {
+          if (nr >= 0 && nr < 3 && nc >= 0 && nc < 5) {
+            const nb = p.garden[nr * 5 + nc];
+            if (nb && (nb.color === tile.color || nb.cost === tile.cost)) adjMatch++;
+          }
+        });
+        const pts = tile.cost + adjMatch * 2;
+        p.score += pts;
+        // Completing a row of 5 grants +1 Joker leaf!
+        const rowDone = [0,1,2,3,4].every(cc => !!p.garden[r * 5 + cc]);
+        if (rowDone) p.jokers++;
+        Sound.score();
+        addLog(`${p.name} 鋪上 ${QG_COLOR_META[tile.color].name}${QG_SYMBOLS[tile.cost - 1].icon}（+${pts}分${rowDone ? '，完成橫列+1百搭葉！' : ''}）`);
+        game.selection = null;
+        gardenAdvance();
+      }
+      function gardenPass(pIdx) {
+        const p = game.players[pIdx];
+        p.passed = true; game.selection = null;
+        Sound.select();
+        addLog(`${p.name} 結束本輪花園布置。`);
+        gardenAdvance();
+      }
+      function gardenAdvance() {
+        const anyMarket = game.market.some(d => d.length > 0);
+        if (game.players.every(p => p.passed) || (!anyMarket && game.players.every(p => p.passed || !p.storage.some((_, i) => gardenCanAffordTile(p, i))))) {
+          // End of Garden round scoring
+          const tgt = game.roundTargets[game.round - 1];
+          const report = game.players.map(p => {
+            let bonus = 0;
+            p.garden.forEach(t => {
+              if (!t) return;
+              if (t.color === tgt.color) bonus += 2;
+              if (t.cost === tgt.cost) bonus += t.cost;
+            });
+            p.score += bonus;
+            return { name: p.name, gained: bonus, penalty: 0, net: bonus, total: p.score, notes: [`目標加分 +${bonus}`] };
+          });
+          Sound.score();
+          if (game.round >= 4) {
+            game.phase = 'gameover';
+            const results = game.players.map(p => {
+              const filled = p.garden.filter(Boolean).length;
+              const leftPen = -p.storage.length;
+              const base = p.score;
+              p.score = Math.max(0, base + filled + p.jokers * 2 + leftPen);
+              return { name: p.name, baseScore: base, parts: [{ n: '花園格', v: filled }, { n: '餘葉', v: p.jokers * 2 }, { n: '餘磚', v: leftPen }], finalScore: p.score };
+            }).sort((a, b) => b.finalScore - a.finalScore);
+            Sound.win();
+            saveHist({ date: new Date().toLocaleDateString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }), tag: '🌿', winner: results[0].name, summary: results.map(r => `${r.name} ${r.finalScore}`).join(' / ') });
+            renderAll(); showGameOverModal(results);
+          } else {
+            const fin = game.round; game.round++; game.currentPlayer = (game.currentPlayer + 1) % game.players.length;
+            gardenRefillMarket(); renderAll(); showFloatFX(`第 ${fin} 輪花園結算`); showRoundSummaryModal(fin, report);
+          }
+          return;
+        }
+        let next = (game.currentPlayer + 1) % game.players.length;
+        while (game.players[next].passed) next = (next + 1) % game.players.length;
+        game.currentPlayer = next;
+        renderAll(); scheduleAIIfNeeded();
+      }
+      function runGardenAI(pIdx) {
+        const p = game.players[pIdx];
+        // Try placing an affordable tile from storage
+        const emptyCell = p.garden.findIndex(x => !x);
+        if (emptyCell !== -1) {
+          for (let i = 0; i < p.storage.length; i++) {
+            if (gardenCanAffordTile(p, i)) { gardenPlaceTile(pIdx, i, emptyCell); return; }
+          }
+        }
+        // Else draft from market if space
+        const allM = game.market.flat();
+        if (allM.length && p.storage.length < 10) {
+          const sample = allM[Math.floor(Math.random() * allM.length)];
+          gardenDraft(pIdx, Math.random() < 0.5 ? 'color' : 'cost', Math.random() < 0.5 ? sample.color : sample.cost);
+          return;
+        }
+        gardenPass(pIdx);
+      }
+
+      // ==========================================
+      // 7. UNIFIED AI SCHEDULER
+      // ==========================================
+      function scheduleAIIfNeeded() {
+        clearTimeout(aiTimer);
+        if (!game || game.phase === 'gameover' || !game.players[game.currentPlayer].isAI) return;
+        aiTimer = setTimeout(() => {
+          if (!game || game.phase === 'gameover') return;
+          if (game.edition === 'duel') runDuelAI(game.currentPlayer);
+          else if (game.edition === 'summer') runSummerAI(game.currentPlayer);
+          else if (game.edition === 'sintra') runSintraAI(game.currentPlayer);
+          else if (game.edition === 'garden') runGardenAI(game.currentPlayer);
+          else runClassicAI(game.currentPlayer);
+        }, 650);
+      }
+
+      function runClassicAI(pIdx) {
+        const p = game.players[pIdx], moves = [], sources = [];
+        game.factories.forEach((d, idx) => {
+          if (!d.length) return;
+          [...new Set(d)].forEach(c => sources.push({ st: 'factory', fi: idx, c, cnt: d.filter(x => x === c).length, tf: false }));
+        });
+        const cf = game.center.includes('first');
+        [...new Set(game.center.filter(t => t !== 'first'))].forEach(c => sources.push({ st: 'center', fi: -1, c, cnt: game.center.filter(x => x === c).length, tf: cf }));
+        sources.forEach(s => { for (let r = 0; r < 5; r++) if (classicCanPlaceRow(p, r, s.c)) moves.push({ ...s, tr: r }); moves.push({ ...s, tr: 'floor' }); });
+        if (!moves.length) return;
+        const pen = classicFloorPen(); let best = moves[0], bv = -Infinity;
+        moves.forEach(m => {
+          let v = 0, ov = 0;
+          if (m.tr === 'floor') { ov = m.cnt; v -= 8; }
+          else {
+            const cur = p.patternLines[m.tr].length, pl = Math.min(m.tr + 1 - cur, m.cnt);
+            ov = m.cnt - pl; v += pl * 3.5;
+            if (cur + pl === m.tr + 1) { const c = classicBestCol(p, m.tr, m.c); v += (c !== -1 ? classicAdjScore(p.wall, m.tr, c) : 1) * 3.2 + 4.5; }
+            else if (cur > 0) v += 2;
+          }
+          for (let i = 0; i < ov + (m.tf ? 1 : 0); i++) if (p.floor.length + i < pen.length) v += pen[p.floor.length + i] * 2.2;
+          v += (Math.random() - 0.5) * (game.diff === 'easy' ? 9 : game.diff === 'medium' ? 2.2 : 0.4);
+          if (v > bv) { bv = v; best = m; }
+        });
+        classicExecuteMove(pIdx, best.st, best.fi, best.c, best.tr);
+      }
+
+      function runDuelAI(pIdx) {
+        const p = game.players[pIdx];
+        if (p.chipsTakenThisRound < 2) {
+          const cf = game.factories.find(f => f.chipRevealed && f.bonusChip);
+          if (cf && (game.diff !== 'easy' || Math.random() < 0.65)) { duelTakeChip(pIdx, cf.id); return; }
+        }
+        const empty = []; for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) if (!p.domeGrid[r][c]) empty.push({ r, c });
+        const hasTiles = game.factories.some(f => f.sun.length || f.moon.length);
+        if (p.tokensLeft > 0 && empty.length && game.domeMarket.length && (!hasTiles || Math.random() < 0.35)) {
+          const sl = empty[Math.floor(Math.random() * empty.length)];
+          game.selection = { type: 'dome', marketIdx: 0, plate: { ...game.domeMarket[0] }, isBlind: false };
+          duelPlaceDome(pIdx, sl.r, sl.c); return;
+        }
+        const moves = [];
+        game.factories.forEach((f, idx) => {
+          [...new Set(f.sun)].forEach(c => {
+            const cnt = f.sun.filter(x => x === c).length, rem = [...new Set(f.sun.filter(x => x !== c))];
+            for (let r = 0; r < 6; r++) if (duelCanPlaceRow(p, r, c)) moves.push({ type: 'sun', fi: idx, c, cnt, top: rem[0] || c, tr: r });
+            moves.push({ type: 'sun', fi: idx, c, cnt, top: rem[0] || c, tr: 'floor' });
+          });
+        });
+        [...new Set(game.factories.filter(f => f.moon.length).map(f => f.moon[f.moon.length - 1]))].forEach(c => {
+          const cnt = game.factories.filter(f => f.moon.length && f.moon[f.moon.length - 1] === c).length;
+          for (let r = 0; r < 6; r++) if (duelCanPlaceRow(p, r, c)) moves.push({ type: 'moon', c, cnt, tr: r });
+          moves.push({ type: 'moon', c, cnt, tr: 'floor' });
+        });
+        if (moves.length) {
+          let best = moves[0], bv = -Infinity;
+          moves.forEach(m => {
+            let v = 0, ov = 0;
+            if (m.tr === 'floor') { ov = m.cnt; v -= 9; }
+            else { const cur = p.patternLines[m.tr].length, pl = Math.min(m.tr + 1 - cur, m.cnt); ov = m.cnt - pl; v += pl * 3.4 + (cur + pl === m.tr + 1 ? 8 : 0); }
+            for (let i = 0; i < ov; i++) if (p.floor.length + i < FLOOR_DUEL.length) v += FLOOR_DUEL[p.floor.length + i] * 2.1;
+            v += (Math.random() - 0.5) * (game.diff === 'easy' ? 8 : game.diff === 'medium' ? 2.4 : 0.4);
+            if (v > bv) { bv = v; best = m; }
+          });
+          if (best.type === 'sun') duelSunMove(pIdx, best.fi, best.c, best.top, best.tr);
+          else duelMoonMove(pIdx, best.c, best.tr);
+          return;
+        }
+        duelAdvance();
+      }
+
+      // ==========================================
+      // 8. UNIFIED UI RENDERING
+      // ==========================================
+      function showFloatFX(text) {
+        const el = document.createElement('div'); el.className = 'fx-float-up'; el.textContent = text;
+        document.getElementById('fx-layer').appendChild(el); setTimeout(() => el.remove(), 1200);
+      }
+      function openSheet(html) {
+        document.getElementById('info-sheet-content').innerHTML = html;
+        document.getElementById('info-sheet').classList.remove('hidden');
+        requestAnimationFrame(() => {
+          document.getElementById('info-sheet-backdrop').classList.remove('opacity-0');
+          document.getElementById('info-sheet-panel').classList.remove('translate-y-full');
+        });
+      }
+      function closeSheet() {
+        document.getElementById('info-sheet-backdrop').classList.add('opacity-0');
+        document.getElementById('info-sheet-panel').classList.add('translate-y-full');
+        setTimeout(() => { document.getElementById('info-sheet').classList.add('hidden'); if (game && game.phase !== 'gameover') scheduleAIIfNeeded(); }, 220);
+      }
+      function showView(tab) {
+        activeTab = tab;
+        const s = document.getElementById('view-setup'), b = document.getElementById('view-board'), m = document.getElementById('view-my-board'), o = document.getElementById('view-opponents'), n = document.getElementById('bottom-nav-bar');
+        if (!game) { s.classList.remove('hidden'); b.classList.add('hidden'); m.classList.add('hidden'); o.classList.add('hidden'); n.classList.add('hidden'); renderSetupHistory(); return; }
+        s.classList.add('hidden'); n.classList.remove('hidden');
+        b.classList.toggle('hidden', tab !== 'board'); b.classList.toggle('flex', tab === 'board');
+        m.classList.toggle('hidden', tab !== 'my-board'); m.classList.toggle('flex', tab === 'my-board');
+        o.classList.toggle('hidden', tab !== 'opponents'); o.classList.toggle('flex', tab === 'opponents');
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+          const cur = btn.dataset.tab === tab;
+          btn.classList.toggle('text-amber-400', cur); btn.classList.toggle('font-bold', cur);
+          btn.style.color = cur ? '' : 'var(--text-muted)';
+        });
+      }
+
+      function isHumanTurn() { return game && game.phase !== 'gameover' && !game.players[game.currentPlayer].isAI; }
+      function getFocusIdx() {
+        if (!game) return 0;
+        if (game.edition === 'duel') return game.mode === 'pvp' ? game.currentPlayer : 0;
+        return game.mode === 'pvp2' ? game.currentPlayer : 0;
+      }
+
+      function renderClassicPlayerBoard(p, interactive) {
+        const sel = interactive ? game.selection : null, fixed = classicFixedTemplate(), pen = classicFloorPen();
+        const isCur = game.phase === 'playing' && game.currentPlayer === p.id;
+        let rows = '';
+        for (let r = 0; r < 5; r++) {
+          const line = p.patternLines[r], legal = interactive && sel && classicCanPlaceRow(p, r, sel.color);
+          let left = '';
+          for (let s = 0; s < 5; s++) {
+            if (s < 5 - (r + 1)) left += `<div class="slot-cell unused"></div>`;
+            else { const t = line[4 - s]; left += `<div class="slot-cell">${t ? `<div class="az-tile">${tileSVG(t)}</div>` : ''}</div>`; }
+          }
+          let wall = '';
+          const legalCols = legal ? classicLegalCols(p, r, sel.color) : [];
+          for (let c = 0; c < 5; c++) {
+            const cell = p.wall[r][c], isNew = p.lastPlaced.some(pt => pt.r === r && pt.c === c);
+            const ghost = fixed ? fixed[r][c] : (game.board === 'crystal_x2' ? CRYSTAL_X2_SPEC[r][c] : null);
+            const isX2 = game.board === 'crystal_x2' && !!CRYSTAL_X2_SPEC[r][c];
+            const inner = cell ? `<div class="az-tile ${isNew ? 'newly-placed' : ''}">${tileSVG(cell.isJoker ? 'joker' : cell.color)}</div>` : (ghost ? `<div class="az-tile ghost">${tileSVG(ghost)}</div>` : '');
+            wall += `<div class="wall-cell ${legalCols.includes(c) ? 'highlight-dest' : ''}">${inner}${isX2 ? '<span class="wall-x2-badge">×2</span>' : ''}</div>`;
+          }
+          rows += `<div class="azul-board-split"><button type="button" class="pattern-row-btn ${legal ? 'legal-target' : ''}" ${legal ? `data-place-row="${r}"` : 'disabled'}>${left}</button><div class="text-center text-[11px] font-black" style="color:${legal ? '#fbbf24' : 'var(--text-muted)'}">→</div><div class="wall-grid">${wall}</div></div>`;
+        }
+        const fLegal = interactive && !!sel;
+        let floor = '';
+        for (let i = 0; i < 7; i++) {
+          const t = p.floor[i], pv = pen[i];
+          floor += `<div class="floor-slot"><span class="floor-penalty-tag ${pv === 0 ? 'zero-pen' : ''}">${pv === 0 ? '0' : pv}</span><div class="floor-tile-box">${t ? `<div class="az-tile">${tileSVG(t)}</div>` : ''}</div></div>`;
+        }
+        return `<div class="panel rounded-xl p-2.5 flex flex-col gap-2 ${isCur ? 'border-amber-400/90 ring-1 ring-amber-400/40' : ''}">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 min-w-0"><span class="font-classical font-black text-sm truncate">${p.name}</span>${isCur ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 font-black">思考中</span>' : ''}${p.shield ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-black">🛡️護盾</span>' : ''}</div>
+            <span class="font-classical font-black text-base px-2 py-0.5 rounded-lg elevated" style="color:var(--gold)">${p.score} 分</span>
+          </div>
+          <div class="flex flex-col gap-1">${rows}</div>
+          <button type="button" class="floor-line-btn ${fLegal ? 'legal-target' : ''}" ${fLegal ? 'data-place-row="floor"' : 'disabled'}>${floor}</button>
+        </div>`;
+      }
+
+      function renderDuelPlayerBoard(p, interactive) {
+        const sel = interactive ? game.selection : null, isTile = sel && (sel.type === 'sun' || sel.type === 'moon'), isDome = sel && sel.type === 'dome';
+        const isCur = game.phase === 'playing' && game.currentPlayer === p.id;
+        let pat = '';
+        for (let r = 0; r < 6; r++) {
+          const line = p.patternLines[r], legal = isTile && duelCanPlaceRow(p, r, sel.color);
+          let slots = '';
+          for (let s = 0; s < 6; s++) {
+            if (s < 6 - (r + 1)) slots += `<div class="p-slot unused"></div>`;
+            else { const t = line[5 - s]; slots += `<div class="p-slot">${t ? `<div class="az-tile">${tileSVG(t)}</div>` : ''}</div>`; }
+          }
+          pat += `<button type="button" class="duel-pattern-row ${legal ? 'legal-target' : ''}" ${legal ? `data-place-row="${r}"` : 'disabled'}><span class="text-[10px] font-black" style="color:${legal ? '#fbbf24' : 'var(--text-muted)'}">R${r + 1}</span>${slots}</button>`;
+        }
+        let dome = '';
+        for (let pr = 0; pr < 3; pr++) for (let pc = 0; pc < 3; pc++) {
+          const pl = p.domeGrid[pr][pc], canPl = isDome && !pl;
+          if (!pl) dome += `<button type="button" class="dome-slot-box ${canPl ? 'plate-target' : ''}" ${canPl ? `data-place-dome="${pr},${pc}"` : 'disabled'}><span class="col-span-2 row-span-2 flex items-center justify-center text-[10px] font-bold" style="color:${canPl ? '#7dd3fc' : 'var(--text-muted)'}">${canPl ? '點此放' : `${pr*2+1}-${pr*2+2}`}</span></button>`;
+          else {
+            let cs = '';
+            for (let lr = 0; lr < 2; lr++) for (let lc = 0; lc < 2; lc++) {
+              const r = pr*2 + lr, c = pc*2 + lc, placed = p.wall[r][c], sp = pl.cells[lr*2 + lc];
+              const inner = placed ? `<div class="az-tile ${p.lastPlaced.some(pt => pt.r === r && pt.c === c) ? 'newly-placed' : ''}">${tileSVG(placed)}</div>` : (sp === 'wild' ? `<span style="color:var(--gold)" class="text-[11px] font-black">★</span>` : `<div class="az-tile ghost">${tileSVG(sp)}</div>`);
+              cs += `<div class="dome-cell">${inner}</div>`;
+            }
+            dome += `<div class="dome-slot-box placed">${cs}</div>`;
+          }
+        }
+        const chips = p.bonusChips.length ? p.bonusChips.map(c => `<span class="bonus-chip !w-6 !h-6">${tileSVG(c)}</span>`).join('') : `<span class="text-[11px]" style="color:var(--text-muted)">尚無</span>`;
+        let floor = '';
+        for (let i = 0; i < 5; i++) {
+          const t = p.floor[i];
+          floor += `<div class="flex flex-col items-center gap-0.5"><span class="text-[10px] font-bold text-rose-400">${FLOOR_DUEL[i]}</span><div class="w-full aspect-square rounded border border-dashed border-amber-500/30 bg-black/20 overflow-hidden">${t ? `<div class="az-tile w-full h-full">${tileSVG(t)}</div>` : ''}</div></div>`;
+        }
+        return `<div class="panel rounded-xl p-2.5 flex flex-col gap-2 ${isCur ? 'border-amber-400/90 ring-1 ring-amber-400/40' : ''}">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 min-w-0"><span class="font-classical font-black text-sm truncate">${p.name}</span>${isCur ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 font-black">行動中</span>' : ''}${p.hasFirstMarker ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-bold">起始1(-2)</span>' : ''}</div>
+            <div class="flex items-center gap-2 shrink-0"><span class="text-[11px]" style="color:var(--text-muted)">標記 ${p.tokensLeft}/2</span><span class="font-classical font-black text-base px-2 py-0.5 rounded-lg elevated" style="color:var(--gold)">${p.score} 分</span></div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 items-start">
+            <div class="flex flex-col gap-1">${pat}</div>
+            <div class="dome-3x3">${dome}</div>
+          </div>
+          <div class="flex items-center justify-between gap-2 elevated rounded-lg px-2 py-1"><span class="text-[11px] font-bold" style="color:var(--gold)">紅利片（2同/3任自動補列）</span><div class="flex items-center gap-1 flex-wrap">${chips}</div></div>
+          <button type="button" class="floor-duel-btn ${isTile ? 'legal-target' : ''}" ${isTile ? 'data-place-row="floor"' : 'disabled'}>${floor}</button>
+        </div>`;
+      }
+
+      function renderSummerPlayerBoard(p, interactive) {
+        const isCur = game.phase !== 'gameover' && game.currentPlayer === p.id;
+        const canTile = interactive && game.phase === 'tiling' && !p.passed && p.bonusPicks === 0;
+        const wild = spWild();
+        const counts = {}; SP_COLORS.forEach(c => counts[c] = 0);
+        p.pool.forEach(c => counts[c]++);
+
+        const poolHTML = SP_COLORS.filter(c => counts[c] > 0).map(c =>
+          `<span class="sp-pool-pill ${c === wild ? 'is-wild' : ''}"><span class="w-4 h-4 az-tile inline-block">${spDiamondSVG(c)}</span><span>${counts[c]}${c === wild ? '★' : ''}</span></span>`
+        ).join('') || `<span class="text-[11px]" style="color:var(--text-muted)">儲磚庫空</span>`;
+
+        const starsHTML = SP_STARS.map(st => {
+          const arr = p.stars[st], done = arr.every(Boolean);
+          const slots = arr.map((col, idx) => {
+            const ok = canTile && !!spFindPayment(p, st, idx);
+            const isNew = p.lastPlaced && p.lastPlaced.starId === st && p.lastPlaced.slotIdx === idx;
+            if (col) return `<div class="sp-slot"><div class="az-tile ${isNew ? 'newly-placed' : ''}">${spDiamondSVG(col)}</div></div>`;
+            return `<button type="button" class="sp-slot ${ok ? 'can-place' : ''}" ${ok ? `data-sp-place="${st}" data-sp-slot="${idx}"` : 'disabled'}>${idx + 1}</button>`;
+          }).join('');
+          const b1 = st !== 'center' && p.claimedBonuses[st + '_p'] ? '🏛️' : '';
+          const b2 = st !== 'center' && p.claimedBonuses[st + '_s'] ? '🗽' : '';
+          return `<div class="sp-star-card ${st === 'center' ? 'center-star' : ''} ${done ? 'completed' : ''}">
+            <div class="flex items-center justify-between text-[10px] font-black">
+              <span style="color:${st === 'center' ? 'var(--gold)' : SP_META[st].stroke}">${SP_META[st].name} (+${SP_META[st].bonus})</span>
+              <span>${b1}${b2}${done ? '✅' : ''}</span>
+            </div>
+            <div class="sp-slots-row">${slots}</div>
+          </div>`;
+        }).join('');
+
+        return `<div class="panel rounded-xl p-2.5 flex flex-col gap-2 ${isCur ? 'border-amber-400/90 ring-1 ring-amber-400/40' : ''}">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="font-classical font-black text-sm truncate">${p.name}</span>
+              ${isCur ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 font-black">${game.phase === 'drafting' ? '拿磚中' : (p.bonusPicks > 0 ? `選獎勵磚(${p.bonusPicks})` : '鋪磚中')}</span>` : ''}
+              ${p.passed ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-500/30 font-bold">已結束本輪</span>' : ''}
+            </div>
+            <span class="font-classical font-black text-base px-2 py-0.5 rounded-lg elevated" style="color:var(--gold)">${p.score} 分</span>
+          </div>
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-1 flex-wrap">${poolHTML}</div>
+            ${canTile ? `<button type="button" data-sp-pass="1" class="px-2.5 py-1 rounded-lg bg-rose-500/20 border border-rose-400 text-rose-200 text-xs font-black active:scale-95">結束鋪磚（留≤4）</button>` : ''}
+          </div>
+          <div class="sp-star-grid">${starsHTML}</div>
+        </div>`;
+      }
+
+      function renderSintraPlayerBoard(p, interactive) {
+        const isCur = game.phase !== 'gameover' && game.currentPlayer === p.id;
+        const sel = interactive ? game.selection : null;
+        const stripsHTML = p.strips.map((st, idx) => {
+          const pat = sintraPattern(st);
+          const legal = interactive && sel && sintraCanPlaceStrip(p, idx, sel.color);
+          const panes = pat.map((need, pi) => {
+            const filled = st.filled[pi];
+            return `<div class="sintra-pane">${filled ? `<div class="az-tile">${sintraGlassSVG(filled)}</div>` : `<div class="az-tile ghost">${sintraGlassSVG(need)}</div>`}</div>`;
+          }).join('');
+          return `<button type="button" class="sintra-strip ${p.glazier === idx ? 'has-glazier' : ''} ${legal ? 'legal-target' : ''} ${st.completed ? 'done' : ''}" ${legal ? `data-sintra-strip="${idx}"` : 'disabled'}>
+            <span class="glazier-badge">${p.glazier === idx ? '👷' : (st.completed ? '✅' : (st.flipped ? 'B' : 'A'))}</span>
+            ${panes}
+            <span class="text-[9px] font-black" style="color:var(--gold)">+${SINTRA_STRIP_PTS[idx]}</span>
+          </button>`;
+        }).join('');
+
+        return `<div class="panel rounded-xl p-2.5 flex flex-col gap-2 ${isCur ? 'border-amber-400/90 ring-1 ring-amber-400/40' : ''}">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="font-classical font-black text-sm truncate">${p.name}</span>
+              ${isCur ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 font-black">行動中</span>' : ''}
+            </div>
+            <div class="flex items-center gap-1.5">
+              ${interactive && !sel && p.glazier > 0 ? '<button type="button" data-sintra-reset="1" class="px-2 py-0.5 rounded-lg bg-sky-500/25 border border-sky-400 text-sky-200 text-[11px] font-black">⏮ 重設工匠</button>' : ''}
+              <span class="font-classical font-black text-base px-2 py-0.5 rounded-lg elevated" style="color:var(--gold)">${p.score} 分</span>
+            </div>
+          </div>
+          <div class="sintra-strips-grid">${stripsHTML}</div>
+          <div class="flex items-center justify-between text-[11px] elevated rounded-lg px-2 py-1">
+            <span class="text-rose-400 font-bold">破玻璃扣分格：${p.broken}/${SINTRA_FLOOR.length}</span>
+            ${interactive && sel ? '<button type="button" data-sintra-strip="broken" class="px-2 py-0.5 rounded bg-rose-500/25 border border-rose-400 text-rose-200 font-black">棄至破玻璃區</button>' : '<span style="color:var(--text-muted)">只可放工匠處或右側窗條</span>'}
+          </div>
+        </div>`;
+      }
+
+      function renderGardenPlayerBoard(p, interactive) {
+        const isCur = game.phase !== 'gameover' && game.currentPlayer === p.id;
+        const sel = interactive ? game.selection : null;
+        const isPlacing = sel && sel.type === 'place';
+
+        const storageHTML = p.storage.length ? p.storage.map((t, idx) => {
+          const ok = interactive && !p.passed && gardenCanAffordTile(p, idx);
+          const isS = isPlacing && sel.storageIdx === idx;
+          return `<button type="button" class="w-9 h-9 az-tile ${ok ? 'selectable' : 'opacity-65'} ${isS ? 'selected' : ''}" ${ok ? `data-qg-select="${idx}"` : 'disabled'} title="點擊後再點花園空位鋪設（需花費 ${t.cost} 磚）">${qgHexSVG(t)}</button>`;
+        }).join('') : `<span class="text-[11px]" style="color:var(--text-muted)">暫存區空（請先從上方拿磚）</span>`;
+
+        const gardenHTML = p.garden.map((t, idx) => {
+          const canPut = isPlacing && !t;
+          if (t) return `<div class="qg-hex-cell filled"><div class="az-tile ${p.lastCell === idx ? 'newly-placed' : ''}">${qgHexSVG(t)}</div></div>`;
+          return `<button type="button" class="qg-hex-cell ${canPut ? 'can-place' : ''}" ${canPut ? `data-qg-place="${idx}"` : 'disabled'}>${canPut ? '鋪此格' : (idx + 1)}</button>`;
+        }).join('');
+
+        return `<div class="panel rounded-xl p-2.5 flex flex-col gap-2 ${isCur ? 'border-amber-400/90 ring-1 ring-amber-400/40' : ''}">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="font-classical font-black text-sm truncate">${p.name}</span>
+              ${p.passed ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-500/30 font-bold">已結束本輪</span>' : ''}
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-bold text-emerald-300">🍃 百搭葉 ×${p.jokers}</span>
+              <span class="font-classical font-black text-base px-2 py-0.5 rounded-lg elevated" style="color:var(--gold)">${p.score} 分</span>
+            </div>
+          </div>
+          <div class="elevated rounded-lg p-2 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="font-bold" style="color:var(--gold)">暫存區 (${p.storage.length}/12・點亮磚鋪入花園)</span>
+              ${interactive && !p.passed ? '<button type="button" data-qg-pass="1" class="px-2 py-0.5 rounded bg-rose-500/20 border border-rose-400 text-rose-200 font-black">結束本輪</button>' : ''}
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap">${storageHTML}</div>
+          </div>
+          <div class="qg-hex-grid">${gardenHTML}</div>
+        </div>`;
+      }
+
+      function renderAll() {
+        if (!game) {
+          document.getElementById('round-badge').textContent = '待機';
+          document.getElementById('turn-indicator').textContent = '原版全擴充 ＆ 純雙人對決版・手機好讀典藏';
+          document.getElementById('status-btn-label').textContent = prefs.edition === 'duel' ? '終局計分片' : '花磚袋';
+          return;
+        }
+
+        const ed = game.edition;
+        const isDuel = ed === 'duel', isSummer = ed === 'summer', isSintra = ed === 'sintra', isGarden = ed === 'garden';
+        const focusIdx = getFocusIdx(), focusP = game.players[focusIdx], cur = game.players[game.currentPlayer];
+        const canAct = isHumanTurn(), sel = game.selection;
+
+        document.getElementById('nav-board-ico').textContent = isDuel ? '🌙' : isSummer ? '☀️' : isSintra ? '🪟' : isGarden ? '🌿' : '🏛️';
+        document.getElementById('nav-board-lbl').textContent = isDuel ? '日月工廠' : isSummer ? '行宮廣場' : isSintra ? '玻璃工坊' : isGarden ? '花園市集' : '工廠廣場';
+        document.getElementById('nav-my-lbl').textContent = isDuel ? '我的穹頂' : isSummer ? '我的星芒' : isSintra ? '我的彩窗' : isGarden ? '我的花園' : '我的牆面';
+        document.getElementById('nav-opp-lbl').textContent = isDuel ? '對手穹頂' : isSummer ? '對手星芒' : isSintra ? '對手彩窗' : isGarden ? '對手花園' : '對手牆面';
+        document.getElementById('status-btn-label').textContent = isDuel ? '本局計分片' : `袋中 ${game.bag.length}`;
+        const maxR = isDuel ? 5 : (isSummer || isSintra ? 6 : (isGarden ? 4 : 0));
+        document.getElementById('round-badge').textContent = game.phase === 'gameover' ? '終局' : (maxR ? `第 ${game.round}/${maxR} 輪` : `第 ${game.round} 輪`);
+        document.getElementById('turn-indicator').textContent = game.phase === 'gameover'
+          ? `對局結束！${[...game.players].sort((a, b) => b.score - a.score)[0].name} 獲勝`
+          : (cur.isAI ? `${cur.name} 思考中...` : `輪到 ${cur.name}${isSummer ? (game.phase === 'drafting' ? '：拿取花磚' : '：鋪設六芒星') : ' 行動'}`);
+
+        document.getElementById('duel-tablets-strip').classList.toggle('hidden', !isDuel);
+        document.getElementById('duel-dome-market').classList.toggle('hidden', !isDuel);
+        document.getElementById('summer-supply-strip').classList.toggle('hidden', !isSummer);
+
+        const facPanel = document.getElementById('factories-panel');
+        const selBar = document.getElementById('selection-bar');
+        const rotBtn = document.getElementById('btn-rotate-plate');
+        const moonPicker = document.getElementById('moon-order-picker');
+
+        if (isSummer) {
+          const wild = spWild();
+          const needBonusPick = canAct && cur.bonusPicks > 0;
+          document.getElementById('summer-supply-strip').innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 text-xs font-black"><span style="color:var(--gold)">第 ${game.round}/6 輪百搭：</span><span class="w-6 h-6 az-tile inline-block">${spDiamondSVG(wild)}</span><span>${SP_META[wild].name}</span></div>
+              <span class="text-[11px] font-bold" style="color:${game.phase === 'drafting' ? '#38bdf8' : '#34d399'}">${game.phase === 'drafting' ? '階段1：工廠拿磚' : '階段2：六芒星鋪磚'}</span>
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap pt-1 border-t border-amber-500/20">
+              <span class="text-[11px] font-bold" style="color:${needBonusPick ? '#fde047' : 'var(--text-muted)'}">${needBonusPick ? `🎁 點選免費獎勵磚（剩 ${cur.bonusPicks}）:` : '🎁 獎勵供應區：'}</span>
+              ${game.supply.map((c, idx) => `<button type="button" class="w-7 h-7 az-tile ${needBonusPick ? 'selectable selected' : 'opacity-80'}" ${needBonusPick ? `data-sp-bonus="${idx}"` : 'disabled'}>${spDiamondSVG(c)}</button>`).join('')}
+            </div>`;
+
+          if (game.phase === 'drafting') {
+            facPanel.classList.remove('hidden');
+            const colsClass = game.factoryCount <= 5 ? 'grid-cols-3' : (game.factoryCount <= 7 ? 'grid-cols-4' : 'grid-cols-3 sm:grid-cols-5');
+            const discs = game.factories.map((disc, idx) => {
+              const hasNonWild = disc.some(c => c !== wild);
+              const tiles = disc.map(c => {
+                const ok = canAct && (c !== wild || !hasNonWild);
+                return `<button type="button" class="az-tile ${ok ? 'selectable' : 'opacity-70'}" ${ok ? `data-sp-draft="factory" data-fi="${idx}" data-col="${c}"` : 'disabled'}>${spDiamondSVG(c)}</button>`;
+              }).join('');
+              return `<div class="factory-disc w-full max-w-[106px] ${!disc.length ? 'empty' : ''}"><span class="factory-num">${idx + 1}</span>${tiles}</div>`;
+            }).join('');
+            const cNonWild = game.center.some(c => c !== 'first' && c !== wild);
+            const cTiles = game.center.length ? game.center.map(t => {
+              if (t === 'first') return `<div class="az-tile">${tileSVG('first')}</div>`;
+              const ok = canAct && (t !== wild || !cNonWild);
+              return `<button type="button" class="az-tile ${ok ? 'selectable' : 'opacity-70'}" ${ok ? `data-sp-draft="center" data-fi="-1" data-col="${t}"` : 'disabled'}>${spDiamondSVG(t)}</button>`;
+            }).join('') : `<span class="text-xs mx-auto py-2" style="color:var(--text-muted)">中央廣場空</span>`;
+            facPanel.innerHTML = `
+              <div class="flex justify-between"><span class="text-xs font-black font-classical" style="color:var(--gold)">🏭 工廠圓盤（拿同色＋1百搭）</span></div>
+              <div class="grid ${colsClass} gap-3 justify-items-center">${discs}</div>
+              <div class="pt-1.5 border-t border-amber-500/20">
+                <div class="flex justify-between mb-1"><span class="text-xs font-black font-classical" style="color:var(--gold)">🏛️ 中央廣場</span><span class="text-[11px]" style="color:var(--text-muted)">首拿中央每磚扣 1 分</span></div>
+                <div class="center-pool">${cTiles}</div>
+              </div>`;
+          } else {
+            facPanel.classList.add('hidden');
+          }
+          selBar.classList.add('hidden');
+
+          const opps = game.players.filter(p => p.id !== focusIdx);
+          document.getElementById('mobile-opp-hud-wrap').innerHTML = `<div class="flex flex-col gap-1.5">${opps.map(opp =>
+            `<button type="button" data-jump-opponents="1" class="w-full flex items-center justify-between gap-2 text-left rounded-lg px-2 py-1 elevated ${game.currentPlayer === opp.id ? 'border-amber-400' : ''}">
+              <div><div class="text-xs font-black">${opp.name}${opp.passed ? '（已結束）' : ''}</div><div class="text-[11px]" style="color:var(--text-muted)">儲磚 ${opp.pool.length} 塊・點擊查看星芒</div></div>
+              <div class="font-classical font-black text-base" style="color:var(--gold)">${opp.score} 分</div>
+            </button>`
+          ).join('')}</div>`;
+
+          const myH = renderSummerPlayerBoard(focusP, canAct && game.currentPlayer === focusIdx);
+          const oppH = opps.map(p => renderSummerPlayerBoard(p, false)).join('');
+          document.getElementById('mobile-my-board-wrap').innerHTML = myH;
+          document.getElementById('wide-my-side').innerHTML = myH;
+          document.getElementById('wide-opp-side').innerHTML = oppH;
+          document.getElementById('view-my-board').innerHTML = myH;
+          document.getElementById('view-opponents').innerHTML = oppH;
+        } else if (!isDuel) {
+          facPanel.classList.remove('hidden');
+          // CLASSIC FACTORIES & CENTER
+          const colsClass = game.factoryCount <= 5 ? 'grid-cols-3' : (game.factoryCount <= 7 ? 'grid-cols-4' : 'grid-cols-3 sm:grid-cols-5');
+          const discs = game.factories.map((disc, idx) => {
+            const isSelSrc = sel && sel.sourceType === 'factory' && sel.factoryIdx === idx;
+            const pwr = game.factoryPowers[idx];
+            const tiles = disc.map(c => {
+              const isSelT = isSelSrc && sel.color === c;
+              return `<button type="button" class="az-tile ${canAct ? 'selectable' : ''} ${isSelT ? 'selected' : ''} ${sel && !isSelT ? 'dimmed' : ''}" ${canAct ? `data-pick-source="factory" data-pick-idx="${idx}" data-pick-color="${c}"` : 'disabled'}>${tileSVG(c)}</button>`;
+            }).join('');
+            return `<div class="factory-disc w-full max-w-[106px] ${!disc.length ? 'empty' : ''} ${disc.length > 4 ? 'five-tiles' : ''} ${isSelSrc ? 'has-selection' : ''}" title="${pwr ? pwr.desc : ''}"><span class="factory-num">${idx + 1}</span>${tiles}${pwr ? `<span class="factory-power-badge">${pwr.label}</span>` : ''}</div>`;
+          }).join('');
+          const order = ['first', ...COLORS, 'joker'];
+          const cTiles = game.center.length ? game.center.slice().sort((a, b) => order.indexOf(a) - order.indexOf(b)).map(t => {
+            if (t === 'first') return `<div class="az-tile">${tileSVG('first')}</div>`;
+            const isSelT = sel && sel.sourceType === 'center' && sel.color === t;
+            return `<button type="button" class="az-tile ${canAct ? 'selectable' : ''} ${isSelT ? 'selected' : ''} ${sel && !isSelT ? 'dimmed' : ''}" ${canAct ? `data-pick-source="center" data-pick-idx="-1" data-pick-color="${t}"` : 'disabled'}>${tileSVG(t)}</button>`;
+          }).join('') : `<span class="text-xs mx-auto py-2" style="color:var(--text-muted)">中央廣場目前沒有花磚</span>`;
+
+          facPanel.innerHTML = `
+            <div class="flex justify-between"><span class="text-xs font-black font-classical" style="color:var(--gold)">🏭 工廠圓盤</span><span class="text-[11px]" style="color:var(--text-muted)">點擊花磚拿取同色全部</span></div>
+            <div class="grid ${colsClass} gap-3 justify-items-center pb-1">${discs}</div>
+            <div class="pt-1.5 border-t border-amber-500/20">
+              <div class="flex justify-between mb-1.5"><span class="text-xs font-black font-classical" style="color:var(--gold)">🏛️ 中央廣場</span><span class="text-[11px]" style="color:var(--text-muted)">首拿中央得起始「1」</span></div>
+              <div class="center-pool ${sel && sel.sourceType === 'center' ? 'has-selection' : ''}">${cTiles}</div>
+            </div>`;
+
+          if (sel && canAct) {
+            const cnt = sel.sourceType === 'factory' ? game.factories[sel.factoryIdx].filter(c => c === sel.color).length : game.center.filter(c => c === sel.color).length;
+            selBar.classList.remove('hidden'); rotBtn.classList.add('hidden'); moonPicker.classList.add('hidden');
+            document.getElementById('selection-text').innerHTML = `已選取 <span style="color:var(--gold)">${cnt} 塊${COLOR_META[sel.color].name}</span> — 請點擊下方高亮花樣列或地板`;
+          } else selBar.classList.add('hidden');
+
+          // Opponents strip
+          const opps = game.players.filter(p => p.id !== focusIdx);
+          document.getElementById('mobile-opp-hud-wrap').innerHTML = `<div class="flex flex-col gap-1.5">${opps.map(opp => {
+            const dots = []; for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) { const cell = opp.wall[r][c]; dots.push(`<span class="mini-wall-dot" style="${cell ? `background:${COLOR_META[cell.isJoker ? 'joker' : cell.color].hex}` : ''}"></span>`); }
+            return `<button type="button" data-jump-opponents="1" class="w-full flex items-center justify-between gap-2 text-left rounded-lg px-2 py-1 elevated ${game.currentPlayer === opp.id ? 'border-amber-400' : ''}"><div><div class="text-xs font-black">${opp.name}</div><div class="text-[11px]" style="color:var(--text-muted)">地板 ${opp.floor.length}・點看詳情</div></div><div class="flex items-center gap-2"><div class="mini-wall">${dots.join('')}</div><div class="font-classical font-black text-base" style="color:var(--gold)">${opp.score}</div></div></button>`;
+          }).join('')}</div>`;
+
+          const myH = renderClassicPlayerBoard(focusP, canAct && game.currentPlayer === focusIdx);
+          const oppH = opps.map(p => renderClassicPlayerBoard(p, false)).join('');
+          document.getElementById('mobile-my-board-wrap').innerHTML = myH;
+          document.getElementById('wide-my-side').innerHTML = myH;
+          document.getElementById('wide-opp-side').innerHTML = oppH;
+          document.getElementById('view-my-board').innerHTML = myH;
+          document.getElementById('view-opponents').innerHTML = oppH;
+        } else {
+          facPanel.classList.remove('hidden');
+          // DUEL TABLETS, DOME MARKET, SUN/MOON FACTORIES
+          document.getElementById('duel-tablets-strip').innerHTML = `<span class="font-black shrink-0" style="color:var(--gold)">🏆 計分片：</span><div class="flex items-center gap-1.5 flex-wrap justify-end">${game.tablets.map(t => `<span class="px-1.5 py-0.5 rounded elevated font-bold">${t.name}</span>`).join('')}</div>`;
+          const opp = game.players[1 - focusIdx];
+          document.getElementById('mobile-opp-hud-wrap').innerHTML = `<button type="button" data-jump-opponents="1" class="w-full flex items-center justify-between gap-2 text-left"><div><div class="text-xs font-black">${opp.name}${game.currentPlayer === opp.id ? '（行動中）' : ''}</div><div class="text-[11px]" style="color:var(--text-muted)">穹頂標記 ${opp.tokensLeft}/2・紅利 ${opp.bonusChips.length}</div></div><div class="font-classical font-black text-lg" style="color:var(--gold)">${opp.score} 分</div></button>`;
+
+          const canDome = canAct && cur.tokensLeft > 0 && duelEmptyDomes(cur) > 0;
+          const bBtn = document.getElementById('btn-draw-blind-dome');
+          bBtn.disabled = !(canDome && game.domeDeck.length && cur.score >= 1); bBtn.classList.toggle('opacity-40', bBtn.disabled);
+          document.getElementById('dome-market-row').innerHTML = game.domeMarket.length ? game.domeMarket.map((pl, idx) => {
+            const isS = sel && sel.type === 'dome' && !sel.isBlind && sel.marketIdx === idx;
+            const cs = (isS ? sel.plate.cells : pl.cells).map(c => `<div class="dome-mini-cell">${c === 'wild' ? '<span style="color:var(--gold)">★</span>' : tileSVG(c)}</div>`).join('');
+            return `<button type="button" class="dome-plate-card ${isS ? 'selected' : ''} ${!canDome ? 'opacity-50' : ''}" ${canDome ? `data-pick-dome="${idx}"` : 'disabled'}>${cs}</button>`;
+          }).join('') : `<span class="text-xs py-1" style="color:var(--text-muted)">本輪穹頂板塊已拿完</span>`;
+
+          const rFac = f => {
+            const sun = f.sun.map(c => {
+              const isS = sel && sel.type === 'sun' && sel.facIdx === f.id && sel.color === c;
+              return `<button type="button" class="az-tile ${canAct ? 'selectable' : ''} ${isS ? 'selected' : ''} ${sel && !isS ? 'dimmed' : ''}" ${canAct ? `data-pick-sun="${f.id}" data-color="${c}"` : 'disabled'}>${tileSVG(c)}</button>`;
+            }).join('') || `<span class="text-[10px]" style="color:var(--text-muted)">☀️ 空</span>`;
+            let moon = '';
+            if (f.moon.length) {
+              const top = f.moon[f.moon.length - 1], isS = sel && sel.type === 'moon' && sel.color === top;
+              const under = f.moon.slice(0, -1).map(c => `<div class="moon-under-pip">${tileSVG(c)}</div>`).join('');
+              moon = `<div class="moon-stack">${under}<button type="button" class="az-tile ${canAct ? 'selectable' : ''} ${isS ? 'selected' : ''} ${sel && !isS ? 'dimmed' : ''}" ${canAct ? `data-pick-moon="${top}"` : 'disabled'}>${tileSVG(top)}</button></div>`;
+            } else if (f.isLarge && f.hasFirstMarker) moon = `<div class="az-tile !w-7 !h-7">${tileSVG('first')}</div>`;
+            else if (!f.isLarge && f.bonusChip) moon = f.chipRevealed ? `<button type="button" class="bonus-chip ${canAct && cur.chipsTakenThisRound < 2 ? 'selectable' : 'opacity-60'}" ${canAct && cur.chipsTakenThisRound < 2 ? `data-take-chip="${f.id}"` : 'disabled'}>${tileSVG(f.bonusChip)}</button>` : `<div class="bonus-chip facedown">?</div>`;
+            else moon = `<span class="text-[10px]" style="color:var(--text-muted)">🌙 空</span>`;
+            const f1 = (f.isLarge && f.hasFirstMarker && f.moon.length) ? `<div class="az-tile !w-6 !h-6">${tileSVG('first')}</div>` : '';
+            return `<div class="duel-factory ${f.isLarge ? 'large-fac' : ''}"><div class="sun-zone">${sun}</div><div class="moon-zone">${moon}${f1}</div></div>`;
+          };
+          facPanel.innerHTML = `<div class="flex justify-between"><span class="text-xs font-black font-classical" style="color:var(--gold)">☀️ 太陽區 ＆ 🌙 月亮堆疊區</span><span class="text-[11px]" style="color:var(--text-muted)">月亮區拿取全部頂層同色</span></div>${rFac(game.factories[0])}<div class="grid grid-cols-2 gap-2">${game.factories.slice(1).map(rFac).join('')}</div>`;
+
+          if (sel && canAct) {
+            selBar.classList.remove('hidden');
+            if (sel.type === 'dome') {
+              rotBtn.classList.remove('hidden'); moonPicker.classList.add('hidden');
+              document.getElementById('selection-text').innerHTML = `已選穹頂板塊 — 可旋轉後點擊下方 <span class="text-sky-300">藍色空槽</span> 放置`;
+            } else if (sel.type === 'sun') {
+              rotBtn.classList.add('hidden');
+              const f = game.factories[sel.facIdx], rem = [...new Set(f.sun.filter(c => c !== sel.color))];
+              document.getElementById('selection-text').innerHTML = `從太陽區拿 <span style="color:var(--gold)">${f.sun.filter(c => c === sel.color).length} 塊${COLOR_META[sel.color].name}</span> — 點下方高亮花樣列放置`;
+              if (rem.length > 1) {
+                moonPicker.classList.remove('hidden');
+                moonPicker.innerHTML = `<span style="color:var(--text-muted)">🌙 月亮堆疊頂層：</span>` + rem.map(c => `<button type="button" data-set-top-moon="${c}" class="px-2 py-0.5 rounded-lg elevated font-bold ${sel.topMoonColor === c ? 'border-amber-400 text-amber-300' : ''}">${COLOR_META[c].name}</button>`).join('');
+              } else moonPicker.classList.add('hidden');
+            } else {
+              rotBtn.classList.add('hidden'); moonPicker.classList.add('hidden');
+              document.getElementById('selection-text').innerHTML = `從月亮頂層拿 <span style="color:var(--gold)">${game.factories.filter(f => f.moon.length && f.moon[f.moon.length - 1] === sel.color).length} 塊${COLOR_META[sel.color].name}</span> — 點下方高亮花樣列`;
+            }
+          } else selBar.classList.add('hidden');
+
+          const myH = renderDuelPlayerBoard(focusP, canAct && game.currentPlayer === focusIdx);
+          const oppH = renderDuelPlayerBoard(opp, false);
+          document.getElementById('mobile-my-board-wrap').innerHTML = myH;
+          document.getElementById('wide-my-side').innerHTML = myH;
+          document.getElementById('wide-opp-side').innerHTML = oppH;
+          document.getElementById('view-my-board').innerHTML = myH;
+          document.getElementById('view-opponents').innerHTML = oppH;
+        }
+
+        document.getElementById('azul-last-action').textContent = `最新：${game.lastAction}`;
+        document.getElementById('azul-action-list').innerHTML = game.log.map(i => `<li class="elevated rounded-lg px-2 py-1"><span style="color:var(--gold)" class="font-bold">[R${i.round}]</span> ${i.text}</li>`).join('');
+      }
+
+      // Modals
+      function showRulesModal() {
+        const ed = game ? game.edition : prefs.edition;
+        if (ed === 'summer') {
+          openSheet(`<div class="flex justify-between mb-3"><h2 class="text-base font-classical font-black" style="color:var(--gold)">☀️ 花磚物語 3：夏日行宮規則</h2><button type="button" data-close-sheet="1" class="elevated rounded-lg px-3 py-1 text-xs font-bold">關閉</button></div>
+            <div class="flex flex-col gap-2 text-xs leading-relaxed">
+              <div class="elevated rounded-xl p-2.5"><strong style="color:var(--gold)">1. 六輪輪替百搭色</strong>：依序為 紫→綠→橘→黃→藍→紅。拿磚時從工廠或中央選一種非百搭色全部拿走，若同處有當輪百搭色可順便多拿 1 塊！</div>
+              <div class="elevated rounded-xl p-2.5"><strong style="color:var(--gold)">2. 六芒星鋪磚與圍成獎勵</strong>：拿磚結束後輪流花費 1–6 磚（至少 1 塊本色，其餘可用百搭）鋪上六芒星對應格並依相連格數計分。完成同色星芒的 1-2 格（石柱）獲 +1 免費磚，完成 3-4 格（雕像）獲 +2 免費磚！</div>
+              <div class="elevated rounded-xl p-2.5"><strong style="color:var(--gold)">3. 保留與終局加分</strong>：結束本輪最多保留 4 磚（多餘每磚 -1 分）。第 6 輪結束計算完整星芒（+12～+20 分）與全 7 座星芒的 1/2/3/4 格覆蓋獎勵（+4/+8/+12/+16 分）。</div>
+            </div>`);
+          return;
+        }
+        const isDuel = ed === 'duel';
+        openSheet(isDuel ? `
+          <div class="flex justify-between mb-3"><h2 class="text-base font-classical font-black" style="color:var(--gold)">🌙 花磚物語：對決 規則</h2><button type="button" data-close-sheet="1" class="elevated rounded-lg px-3 py-1 text-xs font-bold">關閉</button></div>
+          <div class="flex flex-col gap-2 text-xs leading-relaxed">
+            <div class="elevated rounded-xl p-2.5"><strong style="color:var(--gold)">四選一行動</strong>：拿穹頂板塊（每輪2片，可花1分盲抽並旋轉）、拿工廠太陽區同色磚、拿全場月亮堆疊頂層同色磚，或搶翻開的紅利片。</div>
+            <div class="elevated rounded-xl p-2.5"><strong style="color:var(--gold)">堆疊卡位與紅利</strong>：太陽區剩磚可指定最上層顏色疊進月亮區；清空小工廠會翻開紅利片，2同色或3任意紅利片於結算時自動補滿差1磚的花樣列。第5輪依隨機3片計分片決勝。</div>
+          </div>` : `
+          <div class="flex justify-between mb-3"><h2 class="text-base font-classical font-black" style="color:var(--gold)">🏛️ 一代原版 ＆ 擴充規則</h2><button type="button" data-close-sheet="1" class="elevated rounded-lg px-3 py-1 text-xs font-bold">關閉</button></div>
+          <div class="flex flex-col gap-2 text-xs leading-relaxed">
+            <div class="elevated rounded-xl p-2.5"><strong style="color:var(--gold)">💎 馬賽克水晶</strong>：×2 加倍面 5 格雙倍連線分＋自由灰牆；高分放射面終局橫+3／直+10／全色+12；地板軌皆改為 -1,0,-1,-2,-1,-2,-3。</div>
+            <div class="elevated rounded-xl p-2.5"><strong style="color:var(--gold)">🃏 百搭花磚 ＆ 🍫 特殊工廠</strong>：百搭磚可補任何花樣列但不計全色加分；特殊工廠提供增產5磚、黏著留盤、免摔護盾、左右分流與磁吸能力。</div>
+          </div>`);
+      }
+      function showStatusModal() {
+        const ed = game ? game.edition : prefs.edition;
+        if (ed === 'summer') {
+          const bc = {}, tc = {}; SP_COLORS.forEach(c => { bc[c] = 0; tc[c] = 0; });
+          if (game) { game.bag.forEach(c => bc[c]++); game.tower.forEach(c => tc[c]++); }
+          else SP_COLORS.forEach(c => bc[c] = 22);
+          openSheet(`<div class="flex justify-between mb-3"><h2 class="text-base font-classical font-black" style="color:var(--gold)">🎒 夏日行宮菱磚統計</h2><button type="button" data-close-sheet="1" class="elevated rounded-lg px-3 py-1 text-xs font-bold">關閉</button></div><div class="flex flex-col gap-2">${SP_COLORS.map(c => `<div class="elevated rounded-xl p-2 flex justify-between items-center"><div class="flex items-center gap-2"><div class="w-7 h-7 az-tile">${spDiamondSVG(c)}</div><span class="text-xs font-black">${SP_META[c].name}</span></div><div class="text-xs font-bold">袋中 <strong style="color:var(--gold)">${bc[c]}</strong> <span class="ml-2" style="color:var(--text-muted)">塔 ${tc[c]}</span></div></div>`).join('')}</div>`);
+          return;
+        }
+        const isDuel = ed === 'duel';
+        if (isDuel) {
+          const list = game ? game.tablets : SCORING_TABLETS;
+          openSheet(`<div class="flex justify-between mb-3"><h2 class="text-base font-classical font-black" style="color:var(--gold)">🏆 終局計分片</h2><button type="button" data-close-sheet="1" class="elevated rounded-lg px-3 py-1 text-xs font-bold">關閉</button></div><div class="flex flex-col gap-2">${list.map(t => `<div class="elevated rounded-xl p-2.5"><div class="font-black text-xs" style="color:var(--gold)">${t.name}</div><div class="text-xs mt-0.5">${t.desc}</div></div>`).join('')}</div>`);
+        } else {
+          const cols = (game ? game.joker : prefs.joker) ? [...COLORS, 'joker'] : COLORS;
+          const bc = {}, dc = {}; cols.forEach(c => { bc[c] = 0; dc[c] = 0; });
+          if (game) { game.bag.forEach(c => bc[c]++); game.discard.forEach(c => dc[c]++); }
+          else { COLORS.forEach(c => bc[c] = 20); if (prefs.joker) bc.joker = 10; }
+          openSheet(`<div class="flex justify-between mb-3"><h2 class="text-base font-classical font-black" style="color:var(--gold)">🎒 花磚袋統計</h2><button type="button" data-close-sheet="1" class="elevated rounded-lg px-3 py-1 text-xs font-bold">關閉</button></div><div class="flex flex-col gap-2">${cols.map(c => `<div class="elevated rounded-xl p-2 flex justify-between items-center"><div class="flex items-center gap-2"><div class="w-7 h-7 az-tile">${tileSVG(c)}</div><span class="text-xs font-black">${COLOR_META[c].name}</span></div><div class="text-xs font-bold">袋中 <strong style="color:var(--gold)">${bc[c]}</strong> <span class="ml-2" style="color:var(--text-muted)">棄 ${dc[c]}</span></div></div>`).join('')}</div>`);
+        }
+      }
+      function showRoundSummaryModal(rn, report) {
+        openSheet(`<h2 class="text-base font-classical font-black mb-2" style="color:var(--gold)">✨ 第 ${rn} 輪結算</h2><div class="flex flex-col gap-2 mb-3">${report.map(r => `<div class="elevated rounded-xl p-2.5"><div class="flex justify-between"><span class="font-black text-sm">${r.name}</span><span class="font-classical font-black" style="color:var(--gold)">總分 ${r.total}</span></div><div class="flex flex-wrap justify-between gap-1 text-xs mt-1"><span class="text-emerald-400 font-bold">貼磚 +${r.gained}</span><span class="text-rose-400 font-bold">扣分 ${r.penalty}</span><span style="color:var(--text-muted)">${r.notes.join('、') || '無滿列'}</span></div></div>`).join('')}</div><button type="button" id="btn-continue-round" class="w-full py-2.5 rounded-xl bg-gradient-to-b from-amber-400 to-amber-600 text-stone-950 font-black text-sm">進入第 ${rn + 1} 輪（${game.players[game.currentPlayer].name} 先手）</button>`);
+      }
+      function showGameOverModal(results) {
+        openSheet(`<div class="text-center mb-3"><div class="text-xs font-bold" style="color:var(--gold)">🏆 竣工結算</div><h2 class="text-xl font-classical font-black">${results[0].name} 獲勝！</h2></div><div class="flex flex-col gap-2 mb-4">${results.map((r, i) => `<div class="elevated rounded-xl p-3 ${i === 0 ? 'border-amber-400 ring-1 ring-amber-400/50' : ''}"><div class="flex justify-between mb-1"><span class="font-classical font-black text-sm">${i === 0 ? '👑 ' : `#${i + 1} `}${r.name}</span><span class="font-classical font-black text-lg" style="color:var(--gold)">${r.finalScore} 分</span></div><div class="grid grid-cols-4 gap-1 text-center text-[10px]"><div class="rounded bg-black/20 py-1">基礎 <b>${r.baseScore}</b></div>${r.parts.map(pt => `<div class="rounded bg-black/20 py-1 truncate">${pt.n} <b>+${pt.v}</b></div>`).join('')}</div></div>`).join('')}</div><div class="grid grid-cols-2 gap-2"><button type="button" data-close-sheet="1" class="py-2.5 rounded-xl elevated font-black text-xs">檢視板圖</button><button type="button" id="btn-play-again" class="py-2.5 rounded-xl bg-gradient-to-b from-amber-400 to-amber-600 text-stone-950 font-black text-xs">再來一局</button></div>`);
+      }
+      function renderSetupHistory() {
+        const list = loadHist(), p = document.getElementById('setup-history-panel');
+        if (!list.length) { p.classList.add('hidden'); return; }
+        p.classList.remove('hidden');
+        document.getElementById('setup-history-list').innerHTML = list.map(h => `<li class="elevated rounded-lg px-2.5 py-1.5 flex justify-between gap-2"><span class="truncate">${h.tag || '🏛️'} <strong>${h.winner}</strong> 勝（${h.summary}）</span><span class="shrink-0 text-[10px]" style="color:var(--text-muted)">${h.date}</span></li>`).join('');
+      }
+
+      // ==========================================
+      // 9. EVENT LISTENERS
+      // ==========================================
+      function bindEvents() {
+        document.getElementById('btn-theme').addEventListener('click', () => { prefs.theme = prefs.theme === 'dark' ? 'parchment' : 'dark'; savePrefs(); applySkinAndPrefs(); });
+        document.getElementById('btn-sound').addEventListener('click', () => { prefs.sound = !prefs.sound; savePrefs(); applySkinAndPrefs(); if (prefs.sound) Sound.select(); });
+        document.getElementById('btn-font-scale').addEventListener('click', () => { const o = ['md', 'lg', 'xl']; prefs.fontScale = o[(o.indexOf(prefs.fontScale) + 1) % o.length]; savePrefs(); applySkinAndPrefs(); });
+        document.getElementById('btn-layout-mode').addEventListener('click', () => { prefs.wide = !prefs.wide; savePrefs(); applySkinAndPrefs(); });
+        document.getElementById('btn-home').addEventListener('click', () => { clearTimeout(aiTimer); game = null; closeSheet(); applySkinAndPrefs(); showView('setup'); renderAll(); });
+        document.getElementById('btn-open-rules').addEventListener('click', showRulesModal);
+        document.getElementById('btn-status-modal').addEventListener('click', showStatusModal);
+
+        document.getElementById('edition-selector').addEventListener('click', e => { const b = e.target.closest('.ed-opt'); if (!b) return; prefs.edition = b.dataset.edition; savePrefs(); applySkinAndPrefs(); renderAll(); Sound.select(); });
+        document.getElementById('board-selector').addEventListener('click', e => { const b = e.target.closest('.board-opt'); if (!b) return; prefs.board = b.dataset.board; savePrefs(); applySkinAndPrefs(); Sound.select(); });
+        document.getElementById('toggle-joker').addEventListener('click', () => { prefs.joker = !prefs.joker; savePrefs(); applySkinAndPrefs(); Sound.select(); });
+        document.getElementById('toggle-special-fac').addEventListener('click', () => { prefs.specialFac = !prefs.specialFac; savePrefs(); applySkinAndPrefs(); Sound.select(); });
+        document.getElementById('classic-mode-row').addEventListener('click', e => { const b = e.target.closest('.mode-opt'); if (!b) return; prefs.mode = b.dataset.mode; savePrefs(); applySkinAndPrefs(); Sound.select(); });
+        document.getElementById('duel-mode-row').addEventListener('click', e => { const b = e.target.closest('.dmode-opt'); if (!b) return; prefs.duelMode = b.dataset.dmode; savePrefs(); applySkinAndPrefs(); Sound.select(); });
+        document.getElementById('diff-selector').addEventListener('click', e => { const b = e.target.closest('.diff-opt'); if (!b) return; prefs.diff = b.dataset.diff; savePrefs(); applySkinAndPrefs(); Sound.select(); });
+        document.getElementById('btn-start-game').addEventListener('click', () => { Sound.select(); startNewGame(); });
+        document.getElementById('btn-clear-history').addEventListener('click', () => { try { localStorage.removeItem(HIST_KEY); } catch (_) {} renderSetupHistory(); });
+        document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => { if (game) showView(b.dataset.tab); }));
+
+        document.getElementById('btn-cancel-selection').addEventListener('click', () => { if (game) { game.selection = null; renderAll(); } });
+        document.getElementById('btn-rotate-plate').addEventListener('click', () => {
+          if (!game || !game.selection || game.selection.type !== 'dome') return;
+          const c = game.selection.plate.cells;
+          game.selection.plate.cells = [c[2], c[0], c[3], c[1]];
+          Sound.select(); renderAll();
+        });
+        document.getElementById('btn-draw-blind-dome').addEventListener('click', () => {
+          if (!game || game.edition !== 'duel' || !isHumanTurn()) return;
+          const p = game.players[game.currentPlayer];
+          if (p.tokensLeft <= 0 || !duelEmptyDomes(p) || !game.domeDeck.length || p.score < 1) return;
+          p.score--; const d = game.domeDeck.pop();
+          game.selection = { type: 'dome', marketIdx: -1, plate: { id: d.id, cells: d.cells.slice() }, isBlind: true };
+          Sound.select(); renderAll();
+        });
+
+        document.getElementById('app').addEventListener('click', e => {
+          if (!game) return;
+          if (game.edition === 'sintra') {
+            const pk = e.target.closest('[data-sintra-pick]');
+            if (pk && isHumanTurn()) {
+              const st = pk.dataset.sintraPick, fi = parseInt(pk.dataset.fi, 10), col = pk.dataset.col, cur = game.selection;
+              game.selection = (cur && cur.sourceType === st && cur.factoryIdx === fi && cur.color === col) ? null : { sourceType: st, factoryIdx: fi, color: col };
+              Sound.select(); renderAll(); return;
+            }
+            const pl = e.target.closest('[data-sintra-strip]');
+            if (pl && isHumanTurn() && game.selection) {
+              const raw = pl.dataset.sintraStrip;
+              sintraExecuteMove(game.currentPlayer, game.selection.sourceType, game.selection.factoryIdx, game.selection.color, raw === 'broken' ? 'broken' : parseInt(raw, 10));
+              return;
+            }
+            if (e.target.closest('[data-sintra-reset]') && isHumanTurn()) { sintraResetGlazier(game.currentPlayer); return; }
+          } else if (game.edition === 'garden') {
+            const dr = e.target.closest('[data-qg-draft]');
+            if (dr && isHumanTurn()) {
+              const at = dr.dataset.qgDraft, val = at === 'cost' ? parseInt(dr.dataset.val, 10) : dr.dataset.val;
+              gardenDraft(game.currentPlayer, at, val); return;
+            }
+            const sl = e.target.closest('[data-qg-select]');
+            if (sl && isHumanTurn()) {
+              const idx = parseInt(sl.dataset.qgSelect, 10);
+              game.selection = (game.selection && game.selection.type === 'place' && game.selection.storageIdx === idx) ? null : { type: 'place', storageIdx: idx };
+              Sound.select(); renderAll(); return;
+            }
+            const pl = e.target.closest('[data-qg-place]');
+            if (pl && isHumanTurn() && game.selection && game.selection.type === 'place') {
+              gardenPlaceTile(game.currentPlayer, game.selection.storageIdx, parseInt(pl.dataset.qgPlace, 10)); return;
+            }
+            if (e.target.closest('[data-qg-pass]') && isHumanTurn()) { gardenPass(game.currentPlayer); return; }
+          } else if (game.edition === 'summer') {
+            const dr = e.target.closest('[data-sp-draft]');
+            if (dr && isHumanTurn()) { spDraft(game.currentPlayer, dr.dataset.spDraft, parseInt(dr.dataset.fi, 10), dr.dataset.col); return; }
+            const pl = e.target.closest('[data-sp-place]');
+            if (pl && isHumanTurn()) { spPlaceOnStar(game.currentPlayer, pl.dataset.spPlace, parseInt(pl.dataset.spSlot, 10)); return; }
+            const bn = e.target.closest('[data-sp-bonus]');
+            if (bn && isHumanTurn()) { spPickBonusTile(game.currentPlayer, parseInt(bn.dataset.spBonus, 10)); return; }
+            if (e.target.closest('[data-sp-pass]') && isHumanTurn()) { spPassTiling(game.currentPlayer); return; }
+          } else if (game.edition === 'classic') {
+            const pick = e.target.closest('[data-pick-source]');
+            if (pick && isHumanTurn()) {
+              const st = pick.dataset.pickSource, fi = parseInt(pick.dataset.pickIdx, 10), col = pick.dataset.pickColor, cur = game.selection;
+              game.selection = (cur && cur.sourceType === st && cur.factoryIdx === fi && cur.color === col) ? null : { sourceType: st, factoryIdx: fi, color: col };
+              Sound.select(); renderAll(); return;
+            }
+            const place = e.target.closest('[data-place-row]');
+            if (place && isHumanTurn() && game.selection) {
+              const raw = place.dataset.placeRow;
+              classicExecuteMove(game.currentPlayer, game.selection.sourceType, game.selection.factoryIdx, game.selection.color, raw === 'floor' ? 'floor' : parseInt(raw, 10));
+              return;
+            }
+          } else {
+            const dp = e.target.closest('[data-pick-dome]');
+            if (dp && isHumanTurn()) { const idx = parseInt(dp.dataset.pickDome, 10), pl = game.domeMarket[idx]; if (pl) { game.selection = { type: 'dome', marketIdx: idx, plate: { id: pl.id, cells: pl.cells.slice() }, isBlind: false }; Sound.select(); renderAll(); } return; }
+            const pd = e.target.closest('[data-place-dome]');
+            if (pd && isHumanTurn() && game.selection && game.selection.type === 'dome') { const [pr, pc] = pd.dataset.placeDome.split(',').map(Number); duelPlaceDome(game.currentPlayer, pr, pc); return; }
+            const sp = e.target.closest('[data-pick-sun]');
+            if (sp && isHumanTurn()) { const fi = parseInt(sp.dataset.pickSun, 10), col = sp.dataset.color, rem = [...new Set(game.factories[fi].sun.filter(c => c !== col))]; game.selection = { type: 'sun', facIdx: fi, color: col, topMoonColor: rem[0] || col }; Sound.select(); renderAll(); return; }
+            const st = e.target.closest('[data-set-top-moon]');
+            if (st && game.selection && game.selection.type === 'sun') { game.selection.topMoonColor = st.dataset.setTopMoon; Sound.select(); renderAll(); return; }
+            const mp = e.target.closest('[data-pick-moon]');
+            if (mp && isHumanTurn()) { game.selection = { type: 'moon', color: mp.dataset.pickMoon }; Sound.select(); renderAll(); return; }
+            const cp = e.target.closest('[data-take-chip]');
+            if (cp && isHumanTurn()) { duelTakeChip(game.currentPlayer, parseInt(cp.dataset.takeChip, 10)); return; }
+            const prw = e.target.closest('[data-place-row]');
+            if (prw && isHumanTurn() && game.selection) {
+              const raw = prw.dataset.placeRow, target = raw === 'floor' ? 'floor' : parseInt(raw, 10);
+              if (game.selection.type === 'sun') duelSunMove(game.currentPlayer, game.selection.facIdx, game.selection.color, game.selection.topMoonColor, target);
+              else if (game.selection.type === 'moon') duelMoonMove(game.currentPlayer, game.selection.color, target);
+              return;
+            }
+          }
+          if (e.target.closest('[data-jump-opponents]')) showView('opponents');
+        });
+
+        document.getElementById('info-sheet-backdrop').addEventListener('click', closeSheet);
+        document.getElementById('info-sheet-content').addEventListener('click', e => {
+          if (e.target.closest('[data-close-sheet]') || e.target.closest('#btn-continue-round')) { closeSheet(); return; }
+          if (e.target.closest('#btn-play-again')) { closeSheet(); startNewGame(); return; }
+        });
+      }
+
+      applySkinAndPrefs();
+      bindEvents();
+      showView('setup');
+      renderAll();
+    })();
+  </script>
+<a href="https://wyverner2005.github.io/beyond-the-sky/" style="position:fixed;top:10px;left:10px;z-index:9999;background:rgba(20,20,35,.6);color:#fff;padding:8px 14px;border-radius:999px;text-decoration:none;font-size:14px">天空之外</a></body>
+</html>
