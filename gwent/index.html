@@ -181,10 +181,15 @@
             </div>
           </div>
 
-          <!-- Center Round & Score Diff Banner -->
+          <!-- Center Round, Weather Frame & Score Diff Banner (Witcher 3 Left Weather Box) -->
           <div class="classic-round-box">
-            <span id="desktop-left-round" class="round-pill">第 1 局</span>
-            <span id="desktop-left-diff-pill" class="score-diff-indicator">戰力平手</span>
+            <div class="classic-round-top">
+              <span id="desktop-left-round" class="round-pill">第 1 局</span>
+              <span id="desktop-left-diff-pill" class="score-diff-indicator">戰力平手</span>
+            </div>
+            <div id="desktop-weather-box" class="desktop-weather-box" aria-label="進行中天氣卡牌">
+              <span class="desktop-weather-empty">☀ 晴朗無天氣</span>
+            </div>
           </div>
 
           <!-- Player Info Block -->
@@ -550,7 +555,7 @@
         <div class="modal-head">
           <div>
             <h2 class="modal-title">開局換牌（Mulligan）</h2>
-            <p class="modal-sub">點擊卡牌查看完整能力，再次點擊或按「大圖檢視」放大預覽，按「交換此牌」重抽（最多 2 張）。</p>
+            <p class="modal-sub">直接點選欲棄換的卡牌（最多可勾選 2 張，再點可取消），確認後按「一次換取已選」同時重抽。</p>
           </div>
           <span id="mulligan-counter" class="mulligan-badge">剩餘 2 次</span>
         </div>
@@ -576,7 +581,7 @@
               </div>
               <div id="mul-detail-abilities" class="mul-parchment-body"></div>
               <div class="mul-detail-actions">
-                <button type="button" id="btn-mulligan-swap-desk" class="btn-primary-md">交換此牌</button>
+                <button type="button" id="btn-mulligan-swap-desk" class="btn-primary-md">一次換取已選</button>
                 <button type="button" id="btn-mulligan-inspect-desk" class="btn-ghost-sm">放大卡牌</button>
               </div>
             </div>
@@ -595,8 +600,9 @@
           </div>
         </div>
 
-        <div class="modal-foot modal-foot-row">
-          <button type="button" id="btn-finish-mulligan" class="btn-primary-lg">完成換牌・開始對決</button>
+        <div class="modal-foot modal-foot-row mulligan-foot-actions">
+          <button type="button" id="btn-mulligan-swap-batch" class="btn-primary-lg mulligan-batch-btn" disabled>請點選欲棄換的卡牌（0 / 2）</button>
+          <button type="button" id="btn-finish-mulligan" class="btn-secondary-lg mulligan-finish-btn">完成換牌・開始對決</button>
         </div>
       </div>
     </div>

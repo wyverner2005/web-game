@@ -1,5 +1,5 @@
 /* GWENT v2.3 Service Worker — Network-First for code, clean versioned cache invalidation */
-const CACHE_NAME = "gwent-v2.3-battlefield-focus";
+const CACHE_NAME = "gwent-v2.3.1-witcher-desktop";
 const CORE_ASSETS = [
   "./",
   "./index.html",

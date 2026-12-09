@@ -48,7 +48,8 @@
   let trayHandSort = "power"; // 'power' | 'row' | 'ability'
   let fullHandSort = "power";
   let mulliganSelectedUid = null;
-  let lastMulliganNewUid = null;
+  let mulliganPickedUids = [];
+  let lastMulliganNewUids = [];
   let isMulliganSwapping = false; // Section 11.1 operation lock!
   let pickerSelectedUid = null;
   let currentPickerMode = null;
@@ -448,6 +449,8 @@
     selectedHandUid = null;
     hoveredHandUid = null;
     mulliganSelectedUid = null;
+    mulliganPickedUids = [];
+    lastMulliganNewUids = [];
     pickerSelectedUid = null;
     lastBannerTurnKey = "";
 
@@ -727,7 +730,8 @@
     selectedHandUid = null;
     hoveredHandUid = null;
     mulliganSelectedUid = null;
-    lastMulliganNewUid = null;
+    mulliganPickedUids = [];
+    lastMulliganNewUids = [];
     lastBannerTurnKey = "";
 
     let actualAiFac = aFacChoice;
@@ -770,6 +774,8 @@
     selectedHandUid = null;
     hoveredHandUid = null;
     mulliganSelectedUid = null;
+    mulliganPickedUids = [];
+    lastMulliganNewUids = [];
     lastBannerTurnKey = "";
 
     state = saved.state;
@@ -801,6 +807,7 @@
       return;
     }
     const hand = state.players.player.hand;
+    mulliganPickedUids = mulliganPickedUids.filter(u => hand.some(c => c.uid === u));
     if (!mulliganSelectedUid || !hand.some(c => c.uid === mulliganSelectedUid)) {
       mulliganSelectedUid = hand[0] ? hand[0].uid : null;
     }
@@ -809,7 +816,7 @@
     updateMulliganSelectionUI();
   }
 
-  // Only called when hand actually changes (open or after swap) — NEVER on card click selection! (Section 11.2)
+  // Only called when hand actually changes (open or after batch swap) — NEVER on card click selection!
   function renderMulliganGrid() {
     if (!state || state.phase !== "mulligan") return;
     const hand = state.players.player.hand;
@@ -821,7 +828,7 @@
 
     grid.innerHTML = hand.map(card => {
       const def = DATA.getCardDef(card.cardId);
-      const isNew = card.uid === lastMulliganNewUid;
+      const isNew = lastMulliganNewUids.includes(card.uid);
       const strBadge = def.type === "unit"
         ? `<span class="card-str-pill ${def.hero ? "hero" : ""}">${def.strength}</span>`
         : "";
@@ -829,6 +836,8 @@
       const abNames = def.abilities.map(a => (DATA.ABILITIES[a] ? DATA.ABILITIES[a].nameZh : "")).filter(Boolean).join("・");
       return `
         <button type="button" class="picker-card ${def.hero ? "is-hero" : ""} ${isNew ? "fx-mulligan-in" : ""}" data-mulligan-uid="${card.uid}">
+          <span class="mulligan-pick-badge">✓ 待換</span>
+          ${isNew ? `<span class="mulligan-new-badge">新抽</span>` : ""}
           <div class="picker-card-art-wrap">
             <img class="art" src="${DATA.getCardThumb(def)}" alt="${escapeHtml(def.nameZh)}" width="180" height="259" loading="lazy" decoding="async">
             ${strBadge}
@@ -860,12 +869,19 @@
         if (isMulliganSwapping) return;
         if (AUDIO) AUDIO.playSfx("select");
         if (QI) QI.hide(true);
-        if (mulliganSelectedUid === uid && !isDesktop()) {
-          openInspector(groupItems, idx, "開局手牌");
-          return;
-        }
         mulliganSelectedUid = uid;
-        lastMulliganNewUid = null;
+        lastMulliganNewUids = [];
+
+        if (state.mulliganLeft > 0) {
+          const pos = mulliganPickedUids.indexOf(uid);
+          if (pos >= 0) {
+            mulliganPickedUids.splice(pos, 1);
+          } else if (mulliganPickedUids.length < state.mulliganLeft) {
+            mulliganPickedUids.push(uid);
+          } else {
+            showToast(`最多可同時勾選 ${state.mulliganLeft} 張，再點已勾選卡牌可取消`);
+          }
+        }
         // Update selection in-place WITHOUT rebuilding DOM (preserves dblclick & focus!)
         updateMulliganSelectionUI();
       });
@@ -880,22 +896,44 @@
   function updateMulliganSelectionUI() {
     if (!state || state.phase !== "mulligan") return;
     const hand = state.players.player.hand;
+    const maxPick = state.mulliganLeft;
+    mulliganPickedUids = mulliganPickedUids.filter(u => hand.some(c => c.uid === u)).slice(0, maxPick);
+    const pickCount = mulliganPickedUids.length;
 
     $("mulligan-counter").textContent =
-      state.mulliganLeft > 0 ? `剩餘 ${state.mulliganLeft} 次` : "換牌次數已用完";
+      maxPick > 0 ? `已勾選 ${pickCount} / 可換 ${maxPick} 張` : "換牌次數已用完";
 
     const finishBtn = $("btn-finish-mulligan");
-    if (finishBtn) finishBtn.disabled = isMulliganSwapping;
+    if (finishBtn) {
+      finishBtn.disabled = isMulliganSwapping;
+      finishBtn.classList.toggle("is-primary-highlight", maxPick === 0 || pickCount === 0);
+    }
 
-    // Toggle .is-selected in-place without touching DOM structure
+    // Toggle .is-picked (batch discard) and .is-focused (inspector preview) in-place
     $("mulligan-grid").querySelectorAll("[data-mulligan-uid]").forEach(el => {
-      el.classList.toggle("is-selected", el.dataset.mulliganUid === mulliganSelectedUid);
+      const uid = el.dataset.mulliganUid;
+      const isPicked = mulliganPickedUids.includes(uid);
+      const isFocused = uid === mulliganSelectedUid;
+      el.classList.toggle("is-picked", isPicked);
+      el.classList.toggle("is-selected", isPicked || isFocused);
+      el.classList.toggle("is-focused", isFocused);
       el.disabled = isMulliganSwapping;
     });
 
     const selCard = mulliganSelectedUid ? hand.find(c => c.uid === mulliganSelectedUid) : null;
-    const canSwap = !isMulliganSwapping && state.mulliganLeft > 0 && state.players.player.deck.length > 0;
-    const swapLabel = state.mulliganLeft > 0 ? `交換此牌（剩 ${state.mulliganLeft} 次）` : "已達換牌上限";
+    const canBatchSwap = !isMulliganSwapping && maxPick > 0 && pickCount > 0 && state.players.player.deck.length > 0;
+    const batchLabel = maxPick <= 0
+      ? "換牌次數已用完"
+      : pickCount > 0
+      ? `一次換取已選（${pickCount} 張）`
+      : `請點選欲棄換的卡牌（0 / ${maxPick}）`;
+
+    const batchBtn = $("btn-mulligan-swap-batch");
+    if (batchBtn) {
+      batchBtn.disabled = !canBatchSwap;
+      batchBtn.textContent = batchLabel;
+      batchBtn.classList.toggle("hidden", maxPick <= 0);
+    }
 
     // Desktop right parchment detail pane
     const dEmpty = $("mulligan-detail-empty");
@@ -935,16 +973,16 @@
         $("mul-detail-abilities").innerHTML += `<div class="inspect-note">${escapeHtml(def.noteZh)}</div>`;
       }
 
-      $("btn-mulligan-swap-desk").disabled = !canSwap;
-      $("btn-mulligan-swap-desk").textContent = swapLabel;
+      $("btn-mulligan-swap-desk").disabled = !canBatchSwap;
+      $("btn-mulligan-swap-desk").textContent = pickCount > 0 ? `一次換取已選（${pickCount} 張）` : (maxPick > 0 ? "請先點選要換的牌" : "已達換牌上限");
       $("btn-mulligan-inspect-desk").disabled = isMulliganSwapping;
 
       // Mobile selected bar
       const absText = abList.map(a => `${a.nameZh}：${a.descZh}`).join("｜");
       $("mulligan-sel-name").textContent = `${def.nameZh}${def.type === "unit" ? `（戰力 ${def.strength}）` : ""}`;
       $("mulligan-sel-desc").textContent = absText || `${rowInfo ? rowInfo.nameZh : ""}・無特殊能力`;
-      $("btn-mulligan-swap").disabled = !canSwap;
-      $("btn-mulligan-swap").textContent = swapLabel;
+      $("btn-mulligan-swap").disabled = !canBatchSwap;
+      $("btn-mulligan-swap").textContent = pickCount > 0 ? `一次換取（${pickCount} 張）` : "請勾選卡牌";
       $("mulligan-selected-bar").classList.remove("hidden");
     } else {
       dEmpty.classList.remove("hidden");
@@ -953,45 +991,60 @@
     }
   }
 
-  // Section 11.1: Strict operation lock + state/animation separation!
-  function performMulliganSwapByUid(uid) {
+  // Batch Mulligan Swap: swap 1 or 2 selected cards together in one click!
+  function performBatchMulliganSwap(uidsToSwap) {
     const E = getE();
-    if (!state || state.phase !== "mulligan" || state.mulliganLeft <= 0 || !uid || isMulliganSwapping) return;
+    const targets = (uidsToSwap && uidsToSwap.length ? uidsToSwap.slice() : mulliganPickedUids.slice());
+    if (!state || state.phase !== "mulligan" || state.mulliganLeft <= 0 || targets.length === 0 || isMulliganSwapping) return;
 
     isMulliganSwapping = true;
     if (QI) QI.hide(true);
-    updateMulliganSelectionUI(); // immediately locks buttons
+    updateMulliganSelectionUI();
 
-    // Commit engine state deterministically NOW (never depend on setTimeout for game state!)
-    const drawn = E.mulliganSwap(state, "player", uid);
-    E.drainEvents(state);
-    if (!drawn) {
+    const drawnUids = [];
+    const swappedElements = [];
+    for (const uid of targets) {
+      if (state.mulliganLeft <= 0 || state.players.player.deck.length <= 0) break;
+      const cardEl = document.querySelector(`[data-mulligan-uid="${uid}"]`);
+      if (cardEl) swappedElements.push(cardEl);
+      const drawn = E.mulliganSwap(state, "player", uid);
+      E.drainEvents(state);
+      if (drawn) drawnUids.push(drawn.uid);
+    }
+
+    if (drawnUids.length === 0) {
       isMulliganSwapping = false;
       updateMulliganSelectionUI();
       return;
     }
 
+    mulliganPickedUids = [];
     saveMatchSnapshot();
     if (AUDIO) AUDIO.playSfx("draw");
 
-    const cardEl = document.querySelector(`[data-mulligan-uid="${uid}"]`);
     const finishAnim = () => {
-      lastMulliganNewUid = drawn.uid;
-      mulliganSelectedUid = drawn.uid;
+      lastMulliganNewUids = drawnUids;
+      mulliganSelectedUid = drawnUids[0] || mulliganSelectedUid;
       isMulliganSwapping = false;
       if (state && state.phase === "mulligan") {
         renderMulliganGrid();
         updateMulliganSelectionUI();
       }
       renderBoard();
+      showToast(`已一次換取 ${drawnUids.length} 張新牌`);
     };
 
-    if (cardEl && FX && !FX.isOff()) {
-      cardEl.classList.add("fx-mulligan-out");
-      setTimeout(finishAnim, Math.round(200 * FX.speedScale()));
+    if (swappedElements.length > 0 && FX && !FX.isOff()) {
+      swappedElements.forEach(el => el.classList.add("fx-mulligan-out"));
+      setTimeout(finishAnim, Math.round(220 * FX.speedScale()));
     } else {
       finishAnim();
     }
+  }
+
+  // Single-card fallback (e.g., from Big Inspector button)
+  function performMulliganSwapByUid(uid) {
+    if (uid) performBatchMulliganSwap([uid]);
   }
 
   function finishMulliganAndProceed() {
@@ -1000,7 +1053,8 @@
     if (!state || state.phase !== "mulligan" || isMulliganSwapping) return;
     if (QI) QI.hide(true);
     mulliganSelectedUid = null;
-    lastMulliganNewUid = null;
+    mulliganPickedUids = [];
+    lastMulliganNewUids = [];
     $("mulligan-modal").classList.add("hidden");
     E.finishMulligan(state, AI.performMulligan);
     afterStateChange();
@@ -1585,8 +1639,10 @@
     if (state.weather.fog) active.push({ key: "fog", label: "濃霧", icon: "assets/icons/card_weather_fog.webp", card: state.weather.fog });
     if (state.weather.rain) active.push({ key: "rain", label: "暴雨", icon: "assets/icons/card_weather_rain.webp", card: state.weather.rain });
 
+    const dWeatherBox = $("desktop-weather-box");
     if (active.length === 0) {
       strip.innerHTML = `<span class="weather-none">☀ 晴朗</span>`;
+      if (dWeatherBox) dWeatherBox.innerHTML = `<span class="desktop-weather-empty">☀ 晴朗無天氣</span>`;
       return;
     }
 
@@ -1597,6 +1653,34 @@
         <span>${w.label}</span>
       </button>
     `).join("");
+
+    if (dWeatherBox) {
+      dWeatherBox.innerHTML = active.map((w, idx) => {
+        const wDef = DATA.getCardDef(w.card.cardId);
+        return `
+          <button type="button" class="desktop-weather-card" data-dweather-idx="${idx}" title="${escapeHtml(wDef.nameZh)}">
+            <img src="${DATA.getCardThumb(wDef)}" alt="${escapeHtml(wDef.nameZh)}" width="120" height="172" decoding="async">
+          </button>
+        `;
+      }).join("");
+      dWeatherBox.querySelectorAll("[data-dweather-idx]").forEach(btn => {
+        const idx = Number(btn.dataset.dweatherIdx);
+        const def = groupItems[idx].def;
+        const openBig = () => openInspector(groupItems, idx, "進行中天氣");
+        btn.addEventListener("mouseenter", () => {
+          if (isDesktop() && QI) QI.show(btn, { def, state, onInspect: openBig }, { pin: false });
+        });
+        btn.addEventListener("mouseleave", () => {
+          if (isDesktop() && QI) QI.scheduleHide();
+        });
+        btn.addEventListener("click", ev => {
+          ev.stopPropagation();
+          if (AUDIO) AUDIO.playSfx("select");
+          if (QI) QI.show(btn, { def, state, onInspect: openBig }, { pin: true, force: true });
+          else openBig();
+        });
+      });
+    }
 
     strip.querySelectorAll("[data-weather-idx]").forEach(btn => {
       const idx = Number(btn.dataset.weatherIdx);
@@ -1627,10 +1711,16 @@
 
         const hornEl = $(`horn-${side}-${rk}`);
         const hornActive = E.getRowHornActive(state, side, rk);
+        const hornCardDef = row.hornCard ? DATA.getCardDef(row.hornCard.cardId) : null;
         hornEl.classList.toggle("active", hornActive);
-        hornEl.innerHTML = (row.hornCard || row.leaderHorn || hornActive)
-          ? `<img src="${resolveAsset("assets/icons/card_ability_horn.webp")}" alt="號角生效" width="14" height="14" decoding="async">`
-          : "";
+        hornEl.classList.toggle("has-horn-card", !!(hornCardDef && isDesktop()));
+        if (hornCardDef && isDesktop()) {
+          hornEl.innerHTML = `<img class="horn-card-art" src="${DATA.getCardThumb(hornCardDef)}" alt="指揮官號角" width="120" height="172" decoding="async">`;
+        } else if (row.hornCard || row.leaderHorn || hornActive) {
+          hornEl.innerHTML = `<img src="${resolveAsset("assets/icons/card_ability_horn.webp")}" alt="號角生效" width="16" height="16" decoding="async">`;
+        } else {
+          hornEl.innerHTML = "";
+        }
 
         const ov = $(`weather-ov-${side}-${rk}`);
         ov.className = "row-weather-overlay";
@@ -3442,8 +3532,11 @@
       const idx = Math.max(0, hand.findIndex(c => c.uid === mulliganSelectedUid));
       openInspector(groupItems, idx, "開局手牌");
     };
-    $("btn-mulligan-swap").addEventListener("click", () => { if (mulliganSelectedUid) performMulliganSwapByUid(mulliganSelectedUid); });
-    $("btn-mulligan-swap-desk").addEventListener("click", () => { if (mulliganSelectedUid) performMulliganSwapByUid(mulliganSelectedUid); });
+    $("btn-mulligan-swap").addEventListener("click", () => performBatchMulliganSwap());
+    $("btn-mulligan-swap-desk").addEventListener("click", () => performBatchMulliganSwap());
+    if ($("btn-mulligan-swap-batch")) {
+      $("btn-mulligan-swap-batch").addEventListener("click", () => performBatchMulliganSwap());
+    }
     $("btn-mulligan-inspect").addEventListener("click", inspectMulliganCurrent);
     $("btn-mulligan-inspect-desk").addEventListener("click", inspectMulliganCurrent);
     $("btn-finish-mulligan").addEventListener("click", finishMulliganAndProceed);

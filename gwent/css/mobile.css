@@ -1738,3 +1738,478 @@ body[data-viewport-mode="mobile-landscape"] .mlp-head {
 body[data-viewport-mode="mobile-landscape"] .mlp-badge {
   display: none;
 }
+
+
+/* ==========================================================================
+   GWENT v2.3.1 — BATCH MULLIGAN MULTI-SELECT & WITCHER 3 FULL-SCALE DESKTOP
+   ========================================================================== */
+
+/* --- 1. Batch Multi-Select Mulligan UI (Desktop & Mobile) --- */
+.picker-card .mulligan-pick-badge {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  z-index: 6;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #C84B3E, #8E2C23);
+  border: 1.5px solid #F7D99C;
+  color: #FFF7EB;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.72);
+  opacity: 0;
+  transform: scale(0.82);
+  pointer-events: none;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+
+.picker-card.is-picked .mulligan-pick-badge {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.picker-card.is-picked {
+  border: 2.5px solid #E56A5C !important;
+  box-shadow: 0 0 0 2px rgba(229, 106, 92, 0.42), 0 8px 20px rgba(0, 0, 0, 0.78) !important;
+  transform: translateY(-4px);
+}
+
+.picker-card.is-picked .picker-card-art-wrap::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(148, 42, 34, 0.22);
+  pointer-events: none;
+}
+
+.picker-card.is-focused:not(.is-picked) {
+  border: 2px solid var(--gold-bright);
+  box-shadow: 0 0 0 2px rgba(223, 198, 139, 0.32);
+}
+
+.picker-card .mulligan-new-badge {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  z-index: 5;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #4B7A54, #2B4D32);
+  border: 1px solid #A8DCA8;
+  color: #ECFFF0;
+  font-size: 11px;
+  font-weight: 900;
+  pointer-events: none;
+}
+
+.picker-card.is-picked .mulligan-new-badge {
+  opacity: 0;
+}
+
+.mulligan-foot-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.mulligan-batch-btn {
+  flex: 1.25;
+}
+
+.mulligan-finish-btn {
+  flex: 1;
+  min-height: 46px;
+  border-radius: var(--radius-md);
+  background: rgba(42, 34, 24, 0.92);
+  border: 1.5px solid var(--gold-bronze);
+  color: var(--gold-bright);
+  font-family: var(--font-serif);
+  font-size: calc(1rem * var(--fs-scale));
+  font-weight: 800;
+  padding: 0 16px;
+}
+
+.mulligan-finish-btn:hover:not(:disabled) {
+  border-color: var(--gold-bright);
+  background: rgba(66, 54, 36, 0.95);
+}
+
+.mulligan-finish-btn.is-primary-highlight {
+  background: linear-gradient(180deg, #CBB074 0%, #8E733D 100%);
+  border-color: #F2DB9D;
+  color: #171610;
+  font-weight: 900;
+}
+
+@media (max-width: 720px) {
+  .mulligan-foot-actions {
+    flex-direction: column;
+    gap: 7px;
+  }
+  .mulligan-batch-btn,
+  .mulligan-finish-btn {
+    width: 100%;
+    min-height: 44px;
+  }
+}
+
+/* --- 2. Witcher 3 Full-Scale Desktop Battlefield (>=1024px & height > 540px) --- */
+@media (min-width: 1024px) and (min-height: 541px) {
+  body.in-match {
+    --toolbar-h: 36px;
+    --hand-h: clamp(148px, 18.8vh, 194px);
+  }
+
+  body.in-match .top-toolbar {
+    height: var(--toolbar-h);
+    min-height: var(--toolbar-h);
+    padding: 0 12px;
+  }
+
+  body.in-match .top-toolbar .brand-sub {
+    display: none;
+  }
+
+  body.in-match .game-screen {
+    height: calc(100dvh - var(--toolbar-h));
+  }
+
+  /* Full-bleed Witcher 3 three-column table (Left ~18.5% | Center ~70.5% | Right ~11%) */
+  body.in-match .game-layout {
+    width: 100%;
+    max-width: 100%;
+    padding: 4px 10px 6px;
+    gap: 10px;
+    grid-template-columns: clamp(244px, 18.2vw, 316px) minmax(0, 1fr) clamp(142px, 11.2vw, 200px);
+  }
+
+  /* Left Column: Larger Leader Cards, Round Score Orbs, Gems & Recessed Weather Frame */
+  body.in-match .desktop-left-panel {
+    padding: 8px 9px;
+    gap: 6px;
+    background: linear-gradient(180deg, rgba(28, 22, 16, 0.94), rgba(18, 14, 10, 0.96));
+    border: 1.5px solid rgba(180, 154, 98, 0.45);
+  }
+
+  body.in-match .classic-side-block {
+    padding: 8px 9px;
+    gap: 6px;
+  }
+
+  body.in-match .classic-shield {
+    width: 34px;
+    height: 38px;
+  }
+
+  body.in-match .classic-leader-thumb {
+    width: clamp(74px, 5.4vw, 96px);
+    border-width: 2px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
+  }
+
+  body.in-match .total-score-orb.orb-lg {
+    min-width: 56px;
+    height: 56px;
+    padding: 0 8px;
+    border-radius: 50%;
+    font-size: 27px;
+    border-width: 2.5px;
+    background: radial-gradient(circle at 35% 28%, #4F422D, #18140E);
+  }
+
+  body.in-match .total-score-orb.orb-lg.leading {
+    border-color: #F6DF9C;
+    box-shadow: 0 0 0 3px rgba(223, 198, 139, 0.34), 0 0 16px rgba(246, 223, 156, 0.52);
+  }
+
+  body.in-match .classic-metrics .gem-icon {
+    width: 22px;
+    height: 22px;
+  }
+
+  body.in-match .classic-hand-chip {
+    padding: 3px 9px;
+    font-size: 13px;
+  }
+
+  body.in-match .classic-hand-chip strong {
+    font-size: 15px;
+  }
+
+  /* Witcher 3 Recessed Left Weather Card Box */
+  body.in-match .classic-round-box {
+    padding: 6px 8px;
+    gap: 6px;
+    border-radius: 6px;
+    border: 1.5px solid rgba(180, 154, 98, 0.42);
+    background: rgba(14, 11, 8, 0.72);
+  }
+
+  .classic-round-top {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .desktop-weather-box {
+    width: 100%;
+    min-height: 74px;
+    padding: 5px 6px;
+    border-radius: 5px;
+    border: 1.5px inset rgba(138, 114, 72, 0.55);
+    background: linear-gradient(180deg, rgba(19, 15, 11, 0.92), rgba(29, 23, 16, 0.88));
+    box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.75);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .desktop-weather-empty {
+    font-size: 12.5px;
+    color: rgba(182, 166, 134, 0.62);
+    font-weight: 700;
+  }
+
+  .desktop-weather-card {
+    width: 48px;
+    aspect-ratio: 309 / 444;
+    border-radius: 4px;
+    overflow: hidden;
+    border: 1.5px solid var(--gold-bright);
+    background: #171610;
+    padding: 0;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.72);
+    transition: transform 0.14s ease;
+  }
+
+  .desktop-weather-card:hover {
+    transform: translateY(-3px) scale(1.06);
+  }
+
+  .desktop-weather-card img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+
+  /* Center Column: Slim Gold Battleline + Massive 6-Row Witcher 3 Battlefield */
+  body.in-match .board-column {
+    gap: 5px;
+  }
+
+  body.in-match .tabletop-arena {
+    border-width: 2px;
+    border-color: rgba(180, 154, 98, 0.52);
+  }
+
+  body.in-match .center-strip {
+    flex: 0 0 24px;
+    height: 24px;
+    padding: 0 12px;
+    background: linear-gradient(90deg, rgba(24, 19, 13, 0.96), rgba(48, 38, 24, 0.94), rgba(24, 19, 13, 0.96));
+    border-top: 1.5px solid rgba(223, 198, 139, 0.55);
+    border-bottom: 1.5px solid rgba(223, 198, 139, 0.55);
+  }
+
+  body.in-match .center-strip #weather-strip {
+    display: none;
+  }
+
+  /* Witcher 3 Row Left Sidebar: Big Silver Row Score Circle + Tall Horn Card Slot */
+  body.in-match .row-sidebar {
+    width: clamp(114px, 8.8vw, 146px);
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 4px 8px 4px 8px;
+    background: linear-gradient(90deg, rgba(18, 14, 10, 0.92), rgba(34, 26, 18, 0.76));
+    border-right: 1.5px solid rgba(180, 154, 98, 0.36);
+  }
+
+  body.in-match .row-score {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #E7EEF2, #A8BBC6);
+    border: 2px solid #596770;
+    color: #151719;
+    font-family: var(--font-sans);
+    font-size: 20px;
+    font-weight: 900;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-shadow: 0 2px 7px rgba(0, 0, 0, 0.7), inset 0 1px 2px rgba(255, 255, 255, 0.7);
+  }
+
+  body.in-match .row-label-wrap {
+    position: absolute;
+    left: 6px;
+    bottom: 2px;
+    gap: 2px;
+    opacity: 0.78;
+    pointer-events: none;
+  }
+
+  body.in-match .row-type-icon {
+    width: 14px;
+    height: 14px;
+  }
+
+  body.in-match .row-type-text {
+    font-size: 10px;
+  }
+
+  body.in-match .row-horn-slot {
+    width: clamp(50px, 4vw, 68px);
+    height: calc(100% - 4px);
+    min-height: 54px;
+    border-radius: 5px;
+    border: 1.5px dashed rgba(180, 154, 98, 0.36);
+    background: rgba(14, 11, 8, 0.48);
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+
+  body.in-match .row-horn-slot.active {
+    border: 2px solid var(--gold-bright);
+    background: rgba(180, 154, 98, 0.24);
+    box-shadow: 0 0 10px rgba(223, 198, 139, 0.42);
+  }
+
+  body.in-match .row-horn-slot.has-horn-card {
+    padding: 0;
+  }
+
+  body.in-match .row-horn-slot img.horn-card-art {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+
+  /* Enlarged Desktop Board Cards (filling ~95% of row height, Witcher 3 style!) */
+  body.in-match .row-lane {
+    padding: 2px 12px;
+    gap: 6px;
+  }
+
+  body.in-match .board-card {
+    height: calc(100% - 4px);
+    min-height: 68px;
+    border-width: 2px;
+    border-radius: 6px;
+  }
+
+  body.in-match .board-card .card-str-pill {
+    top: 3px;
+    left: 3px;
+    min-width: 24px;
+    height: 24px;
+    font-size: 14px;
+    font-weight: 900;
+    border-width: 2px;
+  }
+
+  body.in-match .board-card .card-ab-dot {
+    width: 21px;
+    height: 21px;
+    bottom: 3px;
+    right: 3px;
+  }
+
+  /* Enlarged Witcher 3 Golden Hand Tray */
+  body.in-match .hand-zone {
+    flex: 0 0 var(--hand-h);
+    height: var(--hand-h);
+    padding: 3px 10px 4px;
+    border: 2px solid rgba(212, 175, 98, 0.72);
+    border-radius: 6px;
+    background: linear-gradient(180deg, rgba(66, 48, 22, 0.56) 0%, rgba(28, 21, 12, 0.94) 100%);
+    box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.65);
+  }
+
+  body.in-match .hand-zone-header {
+    min-height: 22px;
+    padding: 0 2px;
+    margin-bottom: 1px;
+  }
+
+  body.in-match .hand-tray {
+    gap: 8px;
+    padding: 6px 8px 3px;
+  }
+
+  body.in-match .hand-card {
+    height: calc(100% - 4px);
+    border-width: 2px;
+    border-radius: 6px;
+  }
+
+  body.in-match .hand-card .card-str-pill {
+    min-width: 26px;
+    height: 26px;
+    font-size: 14.5px;
+    font-weight: 900;
+  }
+
+  body.in-match .hand-card-name {
+    font-size: 12.5px;
+    padding: 2px 3px;
+  }
+
+  /* Enlarged Right Column Decks & Graveyards (Witcher 3 Proportions) */
+  body.in-match .desktop-right-panel {
+    padding: 8px 8px;
+    gap: 8px;
+    background: linear-gradient(180deg, rgba(28, 22, 16, 0.94), rgba(18, 14, 10, 0.96));
+    border: 1.5px solid rgba(180, 154, 98, 0.45);
+  }
+
+  body.in-match .pile-card-visual {
+    width: clamp(82px, 6.6vw, 114px);
+    border-width: 2px;
+  }
+
+  body.in-match .pile-count-badge {
+    min-width: 28px;
+    height: 26px;
+    font-size: 14.5px;
+  }
+
+  body.in-match .pile-label {
+    font-size: 12.5px;
+  }
+}
+
+/* Shorter Desktop / Laptop (1280x720 ~ 1366x768) Balanced Scaling */
+@media (min-width: 1024px) and (min-height: 541px) and (max-height: 820px) {
+  body.in-match {
+    --hand-h: clamp(128px, 17.5vh, 154px);
+  }
+  body.in-match .classic-leader-thumb {
+    width: 62px;
+  }
+  body.in-match .desktop-weather-box {
+    min-height: 58px;
+  }
+  body.in-match .desktop-weather-card {
+    width: 38px;
+  }
+  body.in-match .pile-card-visual {
+    width: 72px;
+  }
+  body.in-match .row-score {
+    width: 34px;
+    height: 34px;
+    font-size: 17px;
+  }
+}
