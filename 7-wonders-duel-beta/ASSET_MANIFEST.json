@@ -1,0 +1,1469 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-10T15:55:00Z",
+  "assetVersion": "v1-e756a25f3c",
+  "artCacheName": "7wd-art-v1-e756a25f3c",
+  "totalAssets": 203,
+  "totalBytes": 11662069,
+  "totalMB": 11.12,
+  "packs": {
+    "base": 73,
+    "base-core": 13,
+    "pantheon": 37,
+    "agora": 13,
+    "core-ui": 3,
+    "pwa": 4,
+    "leaders": 60
+  },
+  "optionalMedia": [
+    {
+      "path": "../7-wonders-duel/battle-music.mp3",
+      "bytes": 401084,
+      "preload": false,
+      "note": "Loaded on demand only when player enables BGM"
+    }
+  ],
+  "assets": [
+    {
+      "path": "../7-wonders-duel/art/academy.webp",
+      "hash": "772111b6b465",
+      "bytes": 37912,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/age1_back.webp",
+      "hash": "ffe5b635b4f6",
+      "bytes": 11412,
+      "pack": "base-core",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/age2_back.webp",
+      "hash": "ac5b2edc1305",
+      "bytes": 10288,
+      "pack": "base-core",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/age3_back.webp",
+      "hash": "304b6f804a63",
+      "bytes": 14938,
+      "pack": "base-core",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/altar.webp",
+      "hash": "bb414f4f32dd",
+      "bytes": 31712,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/anubis.webp",
+      "hash": "5749d68ee3cf",
+      "bytes": 69576,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/aphrodite.webp",
+      "hash": "538504b6ebf2",
+      "bytes": 66508,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/apothecary.webp",
+      "hash": "88327b6d5bb4",
+      "bytes": 38774,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/aqueduct.webp",
+      "hash": "58ed75c2581c",
+      "bytes": 41270,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/archery_range.webp",
+      "hash": "7f11c6ae6975",
+      "bytes": 42370,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/arena.webp",
+      "hash": "b951acff1213",
+      "bytes": 47368,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/armory.webp",
+      "hash": "ab54bdcdd8d0",
+      "bytes": 44340,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/arsenal.webp",
+      "hash": "9625254b3f53",
+      "bytes": 53968,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/astarte.webp",
+      "hash": "ba4f2a6997f3",
+      "bytes": 63958,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/baal.webp",
+      "hash": "238723db8c30",
+      "bytes": 68182,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/barracks.webp",
+      "hash": "01d0893a1e51",
+      "bytes": 38264,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/baths.webp",
+      "hash": "5954bbaa6398",
+      "bytes": 36340,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/brewery.webp",
+      "hash": "be90f4c5908f",
+      "bytes": 41580,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/brickyard.webp",
+      "hash": "7489b5b9f19f",
+      "bytes": 32190,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/builders_guild.webp",
+      "hash": "4143e95e7d03",
+      "bytes": 49780,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/caravansery.webp",
+      "hash": "d7dfeff1e9c8",
+      "bytes": 53326,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/chamber_of_commerce.webp",
+      "hash": "b8e3bd1f5c13",
+      "bytes": 58672,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/circus.webp",
+      "hash": "efacbaaf290e",
+      "bytes": 52080,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/circus_maximus.webp",
+      "hash": "0fa85cad550b",
+      "bytes": 90540,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/clay_pit.webp",
+      "hash": "1cb68cf8c14f",
+      "bytes": 38580,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/clay_pool.webp",
+      "hash": "cc5e18d0a601",
+      "bytes": 38622,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/clay_reserve.webp",
+      "hash": "6bb887641f2b",
+      "bytes": 35060,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/conspiracy_coup.webp",
+      "hash": "19f8988527d3",
+      "bytes": 74630,
+      "pack": "agora",
+      "cardIds": [
+        "consp_place_move",
+        "consp_move_decree",
+        "consp_build_end",
+        "consp_swap_bg"
+      ]
+    },
+    {
+      "path": "../7-wonders-duel/art/conspiracy_espionage.webp",
+      "hash": "a3490891f95e",
+      "bytes": 41430,
+      "pack": "agora",
+      "cardIds": [
+        "consp_unused_token",
+        "consp_build_removed",
+        "consp_ban_token",
+        "consp_steal_wonder"
+      ]
+    },
+    {
+      "path": "../7-wonders-duel/art/conspiracy_extortion.webp",
+      "hash": "5dbe6c5ffdcf",
+      "bytes": 43814,
+      "pack": "agora",
+      "cardIds": [
+        "consp_half_coins",
+        "consp_own_inf_coins",
+        "consp_opp_inf_lose",
+        "consp_steal_res"
+      ]
+    },
+    {
+      "path": "../7-wonders-duel/art/conspiracy_sabotage.webp",
+      "hash": "ac70c5c9672a",
+      "bytes": 53342,
+      "pack": "agora",
+      "cardIds": [
+        "consp_destroy_wonder",
+        "consp_destroy_blue",
+        "consp_destroy_yellow",
+        "consp_discard_2"
+      ]
+    },
+    {
+      "path": "../7-wonders-duel/art/curia_julia.webp",
+      "hash": "5c0c9a0c8f6c",
+      "bytes": 58832,
+      "pack": "agora",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/customs_house.webp",
+      "hash": "98bbea296a51",
+      "bytes": 44318,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/dispensary.webp",
+      "hash": "ccf6a2f9621f",
+      "bytes": 37792,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/drying_room.webp",
+      "hash": "b2eb4c7b0263",
+      "bytes": 36344,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/enki.webp",
+      "hash": "8b279edf1040",
+      "bytes": 53292,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/fortifications.webp",
+      "hash": "53bd4433b638",
+      "bytes": 40754,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/forum.webp",
+      "hash": "38447586d76b",
+      "bytes": 59052,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/gardens.webp",
+      "hash": "b3f146730a95",
+      "bytes": 48628,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/garrison.webp",
+      "hash": "046d99dfa3a7",
+      "bytes": 27580,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/gate.webp",
+      "hash": "d60b1448c653",
+      "bytes": 44504,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/glass_blower.webp",
+      "hash": "b28f667697d7",
+      "bytes": 40378,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/glassworks.webp",
+      "hash": "3c3c0174d4fd",
+      "bytes": 37194,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/grand_temple_back.webp",
+      "hash": "b24c59e59832",
+      "bytes": 10500,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/grand_temple_egyptian.webp",
+      "hash": "4bf533c8647b",
+      "bytes": 39824,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/grand_temple_greek.webp",
+      "hash": "03072915cc60",
+      "bytes": 46806,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/grand_temple_mesopotamian.webp",
+      "hash": "6aa335d2c452",
+      "bytes": 42154,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/grand_temple_phoenician.webp",
+      "hash": "2a18b46d0c8b",
+      "bytes": 39438,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/grand_temple_roman.webp",
+      "hash": "2a0fc34a1829",
+      "bytes": 41870,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/guard_tower.webp",
+      "hash": "7feaef87ee14",
+      "bytes": 28724,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/guild_back.webp",
+      "hash": "f13adf1cf4b1",
+      "bytes": 10904,
+      "pack": "base-core",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/hades.webp",
+      "hash": "5ce6056a9cc5",
+      "bytes": 78384,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/horse_breeders.webp",
+      "hash": "03007cd191c6",
+      "bytes": 36992,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/ishtar.webp",
+      "hash": "0cde8569e84a",
+      "bytes": 61278,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/isis.webp",
+      "hash": "803730d738f2",
+      "bytes": 71770,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/knossos.webp",
+      "hash": "fc9ac986989c",
+      "bytes": 73698,
+      "pack": "agora",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/laboratory.webp",
+      "hash": "0b0ea4687b99",
+      "bytes": 42916,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/library.webp",
+      "hash": "478f697d3363",
+      "bytes": 55410,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/lighthouse.webp",
+      "hash": "1363ad1f3157",
+      "bytes": 36316,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/logging_camp.webp",
+      "hash": "68373bfc75ec",
+      "bytes": 47964,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/lumber_yard.webp",
+      "hash": "8e0591ed7b50",
+      "bytes": 39498,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/magistrates_guild.webp",
+      "hash": "772cc36d97bc",
+      "bytes": 39452,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/mars.webp",
+      "hash": "9f2101baab33",
+      "bytes": 76072,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/merchants_guild.webp",
+      "hash": "d049a8d6890e",
+      "bytes": 47326,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/minerva.webp",
+      "hash": "dd731dd21178",
+      "bytes": 65590,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/moneylenders_guild.webp",
+      "hash": "649866e6690b",
+      "bytes": 45162,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/neptune.webp",
+      "hash": "2fe4f33054fd",
+      "bytes": 78066,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/nisaba.webp",
+      "hash": "057b31e9a4e7",
+      "bytes": 68036,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/obelisk.webp",
+      "hash": "f4751fffa081",
+      "bytes": 38688,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/observatory.webp",
+      "hash": "f71abf26a80c",
+      "bytes": 40454,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/palace.webp",
+      "hash": "40f48d9b073a",
+      "bytes": 34782,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/palisade.webp",
+      "hash": "344be6bbf1ef",
+      "bytes": 29772,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/pantheon.webp",
+      "hash": "b85a265a1efb",
+      "bytes": 36562,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/parade_ground.webp",
+      "hash": "6270bf5b07ce",
+      "bytes": 48250,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/pharmacist.webp",
+      "hash": "eda81699a5ae",
+      "bytes": 38056,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/piraeus.webp",
+      "hash": "c9f897cfe5dd",
+      "bytes": 85970,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/port.webp",
+      "hash": "6766862e259d",
+      "bytes": 45182,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/press.webp",
+      "hash": "3472526d51d2",
+      "bytes": 41856,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/pretorium.webp",
+      "hash": "6c4bcb93764f",
+      "bytes": 47212,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/progress_agriculture.webp",
+      "hash": "06ef05b51ae2",
+      "bytes": 24788,
+      "pack": "base-core",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/progress_architecture.webp",
+      "hash": "477f5cdb071e",
+      "bytes": 21704,
+      "pack": "base-core",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/progress_corruption.png",
+      "hash": "2518a56b6eb8",
+      "bytes": 175912,
+      "pack": "agora",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/progress_economy.webp",
+      "hash": "984950d27b55",
+      "bytes": 24688,
+      "pack": "base-core",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/progress_law.webp",
+      "hash": "71daadce7c72",
+      "bytes": 24534,
+      "pack": "base-core",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/progress_masonry.webp",
+      "hash": "281e14e90ef8",
+      "bytes": 18020,
+      "pack": "base-core",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/progress_mathematics.webp",
+      "hash": "441ccc9d8181",
+      "bytes": 24214,
+      "pack": "base-core",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/progress_organized_crime.png",
+      "hash": "45556739f82d",
+      "bytes": 197637,
+      "pack": "agora",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/progress_philosophy.webp",
+      "hash": "a19dd18989e8",
+      "bytes": 22732,
+      "pack": "base-core",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/progress_strategy.webp",
+      "hash": "0dea37e3827a",
+      "bytes": 20466,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/progress_theology.webp",
+      "hash": "5fe8d8241886",
+      "bytes": 21924,
+      "pack": "base-core",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/progress_urbanism.webp",
+      "hash": "90b9570ca4e8",
+      "bytes": 21258,
+      "pack": "base-core",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/quarry.webp",
+      "hash": "a98a3e2a6b3b",
+      "bytes": 32140,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/ra.webp",
+      "hash": "69f7dad13c68",
+      "bytes": 59876,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/rostrum.webp",
+      "hash": "334ef6b0d316",
+      "bytes": 41624,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/sawmill.webp",
+      "hash": "c6662d39cbab",
+      "bytes": 36272,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/school.webp",
+      "hash": "4b24c6a4b559",
+      "bytes": 39844,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/scientists_guild.webp",
+      "hash": "5a4128b6abf8",
+      "bytes": 46350,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/scriptorium.webp",
+      "hash": "8c63593c9c52",
+      "bytes": 32704,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/senate.webp",
+      "hash": "a654bd5f62da",
+      "bytes": 38160,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/senator_back.webp",
+      "hash": "ec478c24d80d",
+      "bytes": 8684,
+      "pack": "agora",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/senator_center.webp",
+      "hash": "74f9b4a6191d",
+      "bytes": 21068,
+      "pack": "agora",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/senator_conspirator.webp",
+      "hash": "4ee2dbcc7d23",
+      "bytes": 21032,
+      "pack": "agora",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/senator_left.webp",
+      "hash": "fbe92ba17783",
+      "bytes": 19832,
+      "pack": "agora",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/senator_right.webp",
+      "hash": "866b226b8f0d",
+      "bytes": 19112,
+      "pack": "agora",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/shelf_quarry.webp",
+      "hash": "fa229e6b1b83",
+      "bytes": 42860,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/shipowners_guild.webp",
+      "hash": "78103a978578",
+      "bytes": 47572,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/siege_workshop.webp",
+      "hash": "358cc88191f5",
+      "bytes": 46060,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/sprites.png",
+      "hash": "6f235b9b988a",
+      "bytes": 325225,
+      "pack": "core-ui",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/stable.webp",
+      "hash": "1729cb954a41",
+      "bytes": 41522,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/statue.webp",
+      "hash": "7be556a7c64f",
+      "bytes": 29778,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/stone_pit.webp",
+      "hash": "dc234dbc9bbf",
+      "bytes": 39264,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/stone_reserve.webp",
+      "hash": "02830e0adb1f",
+      "bytes": 37094,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/study.webp",
+      "hash": "db156609c541",
+      "bytes": 41068,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/tacticians_guild.webp",
+      "hash": "b3117499e05c",
+      "bytes": 42188,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/tanit.webp",
+      "hash": "83121a08dab7",
+      "bytes": 60026,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/tavern.webp",
+      "hash": "7f2eaf5da764",
+      "bytes": 40334,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/temple.webp",
+      "hash": "398c98ec548e",
+      "bytes": 42052,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/the_appian_way.webp",
+      "hash": "3746779fd311",
+      "bytes": 78320,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/the_colossus.webp",
+      "hash": "550b41afdfcd",
+      "bytes": 67240,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/the_divine_theater.webp",
+      "hash": "55306ab34bce",
+      "bytes": 73248,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/the_great_library.webp",
+      "hash": "965bac399ae5",
+      "bytes": 66194,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/the_great_lighthouse.webp",
+      "hash": "9d2e4ee15e60",
+      "bytes": 62326,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/the_hanging_gardens.webp",
+      "hash": "8cf1eb47df0c",
+      "bytes": 82922,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/the_mausoleum.webp",
+      "hash": "fefca2359f56",
+      "bytes": 68790,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/the_pyramids.webp",
+      "hash": "a7d5cf3873b2",
+      "bytes": 63806,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/the_sanctuary.webp",
+      "hash": "c5fe594e71e7",
+      "bytes": 60250,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/the_sphinx.webp",
+      "hash": "101061df7fe6",
+      "bytes": 44972,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/the_statue_of_zeus.webp",
+      "hash": "3d72818858ef",
+      "bytes": 67674,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/the_temple_of_artemis.webp",
+      "hash": "d9f567fe14aa",
+      "bytes": 49642,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/theater.webp",
+      "hash": "fec3ddebd64f",
+      "bytes": 42416,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/town_hall.webp",
+      "hash": "7329c387931c",
+      "bytes": 47186,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/tribunal.webp",
+      "hash": "3b3eee32f1d4",
+      "bytes": 37428,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/university.webp",
+      "hash": "3eb21cfd1c8b",
+      "bytes": 44684,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/walls.webp",
+      "hash": "a61473cf68b3",
+      "bytes": 48676,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/wood_reserve.webp",
+      "hash": "b92ef7a344b9",
+      "bytes": 37912,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/workshop.webp",
+      "hash": "2cb6e884cfd1",
+      "bytes": 49818,
+      "pack": "base",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/art/zeus.webp",
+      "hash": "8a7a7654e6bd",
+      "bytes": 83968,
+      "pack": "pantheon",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/duel-hud-icons.webp",
+      "hash": "fcc48232550f",
+      "bytes": 40328,
+      "pack": "core-ui",
+      "cardIds": []
+    },
+    {
+      "path": "icons/apple-touch-icon.png",
+      "hash": "ee77c4411ece",
+      "bytes": 5671,
+      "pack": "pwa",
+      "cardIds": []
+    },
+    {
+      "path": "icons/icon-192.png",
+      "hash": "82668ca1f7cf",
+      "bytes": 5835,
+      "pack": "pwa",
+      "cardIds": []
+    },
+    {
+      "path": "icons/icon-512.png",
+      "hash": "0b0ee9a77034",
+      "bytes": 16665,
+      "pack": "pwa",
+      "cardIds": []
+    },
+    {
+      "path": "icons/icon-maskable-512.png",
+      "hash": "45034e9c5de6",
+      "bytes": 23680,
+      "pack": "pwa",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leader-thumbnails.webp",
+      "hash": "abcfcaaceade",
+      "bytes": 245532,
+      "pack": "core-ui",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/abu_simbel.webp",
+      "hash": "5532f42afad2",
+      "bytes": 207824,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/aganice.webp",
+      "hash": "0dd3c3d87b80",
+      "bytes": 30000,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/alexander.webp",
+      "hash": "80e5b5976596",
+      "bytes": 107508,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/amytis.webp",
+      "hash": "e42607aa6d6e",
+      "bytes": 93874,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/aquilia.webp",
+      "hash": "41bfe360974d",
+      "bytes": 26952,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/archimedes.webp",
+      "hash": "b37d048bc5a5",
+      "bytes": 90692,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/aristotle.webp",
+      "hash": "18f09c09f3a8",
+      "bytes": 73232,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/arsinoe.webp",
+      "hash": "0e1fbc004de0",
+      "bytes": 34544,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/aspasia.webp",
+      "hash": "1decdd603a33",
+      "bytes": 67142,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/berenice.webp",
+      "hash": "b61139e853a3",
+      "bytes": 89670,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/bilkis.webp",
+      "hash": "516616029e3f",
+      "bytes": 91286,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/brutus.webp",
+      "hash": "33090485692c",
+      "bytes": 27780,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/caesar.webp",
+      "hash": "ef480f17bd99",
+      "bytes": 107386,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/caligula.webp",
+      "hash": "57c9233b5417",
+      "bytes": 70632,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/cicero.webp",
+      "hash": "7ebba56dcef3",
+      "bytes": 33924,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/cleopatra.webp",
+      "hash": "3b1857ced3de",
+      "bytes": 94228,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/cornelia.webp",
+      "hash": "77ddf09a5604",
+      "bytes": 30966,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/croesus.webp",
+      "hash": "6969d7dea1c0",
+      "bytes": 80254,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/da_vinci.webp",
+      "hash": "052e4c25a93b",
+      "bytes": 173314,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/darius.webp",
+      "hash": "14dce338aeda",
+      "bytes": 84284,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/diocletian.webp",
+      "hash": "391befdacdec",
+      "bytes": 75766,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/enheduanna.webp",
+      "hash": "3da12c779fe1",
+      "bytes": 33290,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/euclid.webp",
+      "hash": "ff26596bbd34",
+      "bytes": 85286,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/hammurabi.webp",
+      "hash": "1b362e6fef54",
+      "bytes": 89538,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/hannibal.webp",
+      "hash": "449a01b33d41",
+      "bytes": 97526,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/hatshepsut.webp",
+      "hash": "ec2f921248cc",
+      "bytes": 102636,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/hiram.webp",
+      "hash": "2b0062ba37af",
+      "bytes": 94982,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/hypatia.webp",
+      "hash": "56cb30d3f1bc",
+      "bytes": 76178,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/imhotep.webp",
+      "hash": "5b0f14ed7124",
+      "bytes": 91960,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/justinian.webp",
+      "hash": "e32a6cc1807c",
+      "bytes": 84200,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/leonidas.webp",
+      "hash": "32d011868f89",
+      "bytes": 83412,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/livia.webp",
+      "hash": "68f672eafde1",
+      "bytes": 34368,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/maecenas.webp",
+      "hash": "3293bbe9dcc7",
+      "bytes": 64798,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/makeda.webp",
+      "hash": "12cf00374c63",
+      "bytes": 34366,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/midas.webp",
+      "hash": "e768b91b5466",
+      "bytes": 87818,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/nebuchadnezzar.webp",
+      "hash": "4ed92f09175a",
+      "bytes": 77522,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/nefertiti.webp",
+      "hash": "3efcb351d8bb",
+      "bytes": 82550,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/nero.webp",
+      "hash": "0d152a1c8f1e",
+      "bytes": 89814,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/nimrod.webp",
+      "hash": "d2fca592f19d",
+      "bytes": 33466,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/nitocris.webp",
+      "hash": "078f5f0759f0",
+      "bytes": 34668,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/pericles.webp",
+      "hash": "bbf060e96e99",
+      "bytes": 109080,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/phidias.webp",
+      "hash": "65b7d5769aa9",
+      "bytes": 76478,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/phryne.webp",
+      "hash": "091651d814ce",
+      "bytes": 36072,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/plato.webp",
+      "hash": "ffd3dd1eccbb",
+      "bytes": 96506,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/praxiteles.webp",
+      "hash": "a482fa993bee",
+      "bytes": 75764,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/ptolemy.webp",
+      "hash": "4e1baf4c4abe",
+      "bytes": 93704,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/pythagoras.webp",
+      "hash": "d2178a1e1052",
+      "bytes": 89584,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/ramses.webp",
+      "hash": "1a64fac1af63",
+      "bytes": 77766,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/rome.webp",
+      "hash": "b12f629de661",
+      "bytes": 131736,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/roxana.webp",
+      "hash": "df2b31ae712e",
+      "bytes": 35350,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/sappho.webp",
+      "hash": "df8231aff9cf",
+      "bytes": 64932,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/semiramis.webp",
+      "hash": "73324e96be14",
+      "bytes": 95466,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/solomon.webp",
+      "hash": "aed009662a63",
+      "bytes": 114960,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/theano.webp",
+      "hash": "7281c3c084fb",
+      "bytes": 34742,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/tiberius.webp",
+      "hash": "bbe63f136512",
+      "bytes": 35128,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/tomyris.webp",
+      "hash": "db0e39ec6dff",
+      "bytes": 75000,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/varro.webp",
+      "hash": "69de7f6caa6e",
+      "bytes": 66442,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/vitruvius.webp",
+      "hash": "f5f6490f0877",
+      "bytes": 79060,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/xenophon.webp",
+      "hash": "88687ecbb54d",
+      "bytes": 78978,
+      "pack": "leaders",
+      "cardIds": []
+    },
+    {
+      "path": "../7-wonders-duel/leaders/zenobia.webp",
+      "hash": "63ceb8489d22",
+      "bytes": 100456,
+      "pack": "leaders",
+      "cardIds": []
+    }
+  ]
+}

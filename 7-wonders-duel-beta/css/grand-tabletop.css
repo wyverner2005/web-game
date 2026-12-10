@@ -1,0 +1,239 @@
+/* ==========================================================================
+ * 7 Wonders Duel — Grand Tabletop, Card Inspector 2.0, Codex & PWA Styles
+ * Supports 1920x1080, 2560x1440 (2K), 3840x2160 (4K), iPad & Mobile PWA
+ * ========================================================================== */
+
+:root {
+  --gt-left-col: clamp(290px, 21vw, 390px);
+  --gt-right-col: clamp(320px, 23vw, 430px);
+  --gt-board-zoom: 1;
+}
+
+/* Safe-area & 100dvh PWA standalone polish */
+html, body {
+  min-height: 100dvh;
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+header.panel {
+  padding-top: max(0.45rem, env(safe-area-inset-top, 0px));
+}
+
+/* Grand Tabletop: remove 1640px ceiling so 1080p / 2K / 4K use full viewport */
+body.layout-wide #app {
+  max-width: min(100vw, 3840px) !important;
+  width: 100%;
+}
+
+.wide-tabletop #app {
+  height: 100dvh;
+  overflow: hidden;
+}
+.wide-tabletop #app > main {
+  min-height: 0;
+  padding-bottom: 10px;
+}
+.wide-tabletop nav.bottom-nav {
+  display: none;
+}
+
+/* 3-Column Grand Tabletop Grid:
+ * Left: My & Opponent Cities, Resources, Coins, Scores, Wonders, Leaders
+ * Center: Age Pyramid, Military Track, Progress Tokens, Turn & Match Info (MAXIMUM SPACE)
+ * Right: Card Inspector 2.0, Pantheon, Agora Senate & Contextual Actions
+ */
+.wide-tabletop #board-grid {
+  display: grid !important;
+  grid-template-columns: var(--gt-left-col) minmax(520px, 1fr) var(--gt-right-col) !important;
+  gap: clamp(8px, 0.8vw, 16px) !important;
+  align-items: stretch;
+  height: 100%;
+}
+
+/* 2K & 4K scaling: enlarge typography, tracks, icons & cards proportionally */
+@media (min-width: 2200px) {
+  html.font-lg { font-size: 20px; }
+  html.font-xl { font-size: 22px; }
+  .wide-tabletop .war-track { --war-cell-height: 1.4rem; --war-pawn-size: 2.35rem; }
+  .wide-tabletop #progress-tokens-strip { width: min(88%, 760px); }
+  .wide-tabletop #progress-tokens-strip .progress-token-button { width: min(100%, 84px); }
+}
+@media (min-width: 3200px) {
+  html.font-lg { font-size: 23px; }
+  html.font-xl { font-size: 26px; }
+  .wide-tabletop .war-track { --war-cell-height: 1.7rem; --war-pawn-size: 2.8rem; }
+  .wide-tabletop #progress-tokens-strip { width: min(90%, 960px); }
+  .wide-tabletop #progress-tokens-strip .progress-token-button { width: min(100%, 98px); }
+}
+
+/* Collapsible sidebars */
+.gt-side-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  padding: 0.25rem 0.45rem;
+  border-radius: 0.65rem;
+}
+.wide-tabletop.gt-left-collapsed #wide-my-side > :not(.gt-side-header),
+.wide-tabletop.gt-right-collapsed #wide-opp-side > :not(.gt-side-header) {
+  display: none !important;
+}
+.wide-tabletop.gt-left-collapsed #wide-my-side .gt-side-title,
+.wide-tabletop.gt-right-collapsed #wide-opp-side .gt-side-title,
+.wide-tabletop.gt-left-collapsed #wide-my-side .gt-side-subcontrols,
+.wide-tabletop.gt-right-collapsed #wide-opp-side .gt-side-subcontrols {
+  display: none !important;
+}
+.wide-tabletop.gt-left-collapsed #wide-my-side,
+.wide-tabletop.gt-right-collapsed #wide-opp-side {
+  align-items: center;
+}
+
+/* Left Column: Combined Player + Opponent Cities with Quick Switch */
+.gt-left-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.gt-tab-btn {
+  padding: 0.28rem 0.35rem;
+  border-radius: 0.5rem;
+  font-size: 0.7rem;
+  font-weight: 800;
+  border: 1px solid var(--border-gold);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.gt-tab-btn.active {
+  background: linear-gradient(180deg, rgba(229, 179, 76, 0.28), rgba(180, 118, 28, 0.22));
+  color: #fde68a;
+  border-color: #f59e0b;
+}
+body.theme-parchment .gt-tab-btn.active {
+  color: #451a03;
+}
+
+/* Right Column: Card Inspector 2.0 + Docked/Tabbed/Collapsed Expansions */
+.gt-right-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 2px;
+}
+.gt-inspector-panel {
+  border-radius: 0.85rem;
+  padding: 0.55rem;
+}
+.gt-debug-box {
+  background: rgba(12, 74, 110, 0.28);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+}
+
+/* Center Stage Polish: Active Player & Playable Card Highlight */
+.gt-active-player-ring {
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.85), 0 0 18px rgba(245, 158, 11, 0.22);
+}
+.p-card.available {
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.62), 0 0 0 2px rgba(250, 204, 21, 0.92);
+}
+.p-card.gt-selected-card {
+  box-shadow: 0 0 0 3px #38bdf8, 0 0 18px rgba(56, 189, 248, 0.65) !important;
+  z-index: 55 !important;
+}
+
+/* Fullscreen / Pseudo-Fullscreen Mode */
+body.gt-pseudo-fullscreen #duel-utility {
+  display: none !important;
+}
+body.gt-fullscreen-active #app {
+  height: 100dvh;
+}
+
+/* Mobile Landscape: enable compact side-by-side when width >= 660px and landscape */
+@media (max-width: 1023px) and (orientation: landscape) and (min-width: 660px) {
+  body:not(.duel-setup) #app {
+    max-width: 100vw !important;
+  }
+  body:not(.duel-setup) #board-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 235px;
+    gap: 8px;
+    align-items: start;
+  }
+  body:not(.duel-setup) #wide-opp-side {
+    display: flex !important;
+    flex-direction: column;
+    max-height: calc(100dvh - 110px);
+    overflow-y: auto;
+  }
+}
+
+/* Card Codex Dialog */
+#codex-dialog, #display-settings-dialog, #diagnostics-dialog {
+  color: var(--text-main);
+}
+#codex-dialog::backdrop, #display-settings-dialog::backdrop, #diagnostics-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(3px);
+}
+.codex-tab-active {
+  background: linear-gradient(180deg, #fbbf24, #d97706) !important;
+  color: #1c120a !important;
+  border-color: #fde68a !important;
+}
+
+/* PWA Update Banner */
+#pwa-update-banner {
+  position: fixed;
+  bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 65;
+  width: min(94vw, 520px);
+}
+.wide-tabletop #pwa-update-banner {
+  bottom: 16px;
+}
+
+/* Cloud Sync Status Badges */
+.sync-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  border: 1px solid transparent;
+}
+.sync-pill.synced { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.45); }
+.sync-pill.syncing { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.45); }
+.sync-pill.offline { background: rgba(245, 158, 11, 0.18); color: #fcd34d; border-color: rgba(251, 191, 36, 0.45); }
+.sync-pill.error { background: rgba(244, 63, 94, 0.18); color: #fda4af; border-color: rgba(251, 113, 133, 0.45); }
+.sync-pill.conflict { background: rgba(168, 85, 247, 0.22); color: #e9d5ff; border-color: rgba(192, 132, 252, 0.5); }
+
+/* Reduced Motion Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .p-card, .sheet-panel, .sheet-backdrop, .gt-tab-btn, button {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Card Codex grid layout stability (prevent row squishing in flex modal) */
+#codex-dialog > div { height: min(88dvh, 920px); }
+#codex-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  align-content: start;
+  grid-auto-rows: max-content;
+}
+#codex-grid > button {
+  min-height: 185px;
+}
