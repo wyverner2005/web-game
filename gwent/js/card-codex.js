@@ -252,7 +252,9 @@ window.CardCodex = (function () {
     heroFilter: "all",
     abilityFilter: "all",
     sortBy: "default",
-    savedScrollTop: 0
+    savedScrollTop: 0,
+    previewIndex: 0,
+    pinnedPreview: false
   };
 
   const viewerState = {
@@ -393,6 +395,147 @@ window.CardCodex = (function () {
     );
   }
 
+  function renderDesktopPreviewHtml(item, idx, cfg, sel) {
+    if (!item) {
+      return `<div class="codex-preview-empty">移動滑鼠或點擊左側卡牌，即可在此檢視大圖與完整能力。</div>`;
+    }
+    const isSelectMode = Boolean(cfg.selectionMode && sel && sel.mode !== "none");
+    const isChecked = isSelectMode && sel.has(item.instanceId);
+    const actions = ContextActions.getActionsForItem(cfg, item, sel);
+    const pinnedLabel = catalogState.pinnedPreview
+      ? `<span class="codex-pin-badge">📌 已固定預覽</span>`
+      : `<span class="codex-pin-badge is-hover">滑鼠預覽・點擊固定</span>`;
+
+    const bd = item.breakdown;
+    const breakdownHtml = bd && bd.steps && bd.steps.length ? `
+      <div class="codex-viewer-section">
+        <div class="codex-viewer-section-title">即時戰力解析</div>
+        <div class="codex-breakdown-formula">${esc(bd.formulaText)}</div>
+        ${bd.steps.map(st => `
+          <div class="codex-breakdown-row ${st.type === "debuff" ? "is-debuff" : st.type === "buff" ? "is-buff" : ""}">
+            <span>${esc(st.label)}</span>
+            <strong>${esc(st.detail)}</strong>
+          </div>
+        `).join("")}
+      </div>
+    ` : "";
+
+    const previewHtml = item.preview ? `
+      <div class="codex-viewer-section">
+        <div class="codex-viewer-section-title">出牌效果預測</div>
+        ${renderPredictionBoxHtml(item.preview)}
+      </div>
+    ` : "";
+
+    return `
+      <div class="codex-preview-top">
+        ${pinnedLabel}
+        <button type="button" class="codex-preview-zoom-btn" data-codex-preview-zoom="${idx}">⛶ 大圖檢視</button>
+      </div>
+      <div class="codex-preview-art-wrap ${item.isHero ? "is-hero" : ""} ${isChecked ? "is-selected" : ""}" data-codex-preview-zoom="${idx}">
+        <img src="${item.fullUrl}" alt="${esc(item.name)}" width="280" height="402" decoding="async">
+        ${renderStrengthBadgeHtml(item, "codex-viewer-str")}
+        ${item.count > 1 ? `<span class="codex-count-badge">×${item.count}</span>` : ""}
+      </div>
+      <div class="codex-preview-meta">
+        <h3 class="codex-preview-name">${esc(item.name)}</h3>
+        ${item.nameEn ? `<div class="codex-preview-en">${esc(item.nameEn)}</div>` : ""}
+        <div class="codex-tags-row">${renderTagsHtml(item)}</div>
+      </div>
+      ${breakdownHtml}
+      ${previewHtml}
+      <div class="codex-viewer-section">
+        <div class="codex-viewer-section-title">完整能力說明</div>
+        ${item.abilities.length
+          ? item.abilities.map(ab => `
+              <div class="codex-viewer-ab-row">
+                <img src="${resolveAsset(ab.icon)}" alt="" width="22" height="22" decoding="async">
+                <div class="codex-viewer-ab-body">
+                  <strong>${esc(ab.nameZh)}</strong>：${esc(ab.descZh)}
+                </div>
+              </div>
+            `).join("")
+          : `<div class="codex-viewer-ab-body">${esc(item.fullAbilityText)}</div>`
+        }
+        ${item.note ? `<div class="codex-note-line">${esc(item.note)}</div>` : ""}
+      </div>
+      ${(isSelectMode || actions.length) ? `
+        <div class="codex-preview-actions">
+          ${isSelectMode ? `
+            <button type="button" class="codex-footer-btn ${isChecked ? "danger" : "primary"}" data-codex-preview-select="${esc(item.instanceId)}" ${cfg.isBusy ? "disabled" : ""}>
+              ${isChecked ? "取消換牌" : `勾選換牌（${sel.count()} / ${sel.maxSelect}）`}
+            </button>
+          ` : ""}
+          ${actions.map((act, ai) => `
+            <button type="button" class="codex-footer-btn ${esc(act.variant || "")}" data-codex-preview-action="${idx}:${ai}" ${act.disabled ? "disabled" : ""}>
+              ${esc(act.label)}
+            </button>
+          `).join("")}
+        </div>
+      ` : ""}
+    `;
+  }
+
+  function bindDesktopPreviewEvents() {
+    if (!catalogOverlayEl) return;
+    const pane = catalogOverlayEl.querySelector("#codex-desktop-preview");
+    if (!pane) return;
+    const cfg = catalogState.config || {};
+    const sel = catalogState.selection;
+    pane.querySelectorAll("[data-codex-preview-zoom]").forEach(el => {
+      el.addEventListener("click", () => {
+        const idx = Number(el.dataset.codexPreviewZoom);
+        const body = catalogOverlayEl.querySelector(".codex-body");
+        if (body) catalogState.savedScrollTop = body.scrollTop;
+        if (window.GwentAudio) window.GwentAudio.playSfx("select");
+        openViewer({
+          items: catalogState.filteredItems,
+          startIndex: idx,
+          title: cfg.title || "卡牌圖鑑",
+          fromCatalog: true,
+          selection: sel,
+          context: cfg
+        });
+      });
+    });
+    pane.querySelectorAll("[data-codex-preview-select]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (!sel || cfg.isBusy) return;
+        const id = btn.dataset.codexPreviewSelect;
+        if (window.GwentAudio) window.GwentAudio.playSfx("select");
+        sel.toggle(id);
+        renderCatalog();
+      });
+    });
+    pane.querySelectorAll("[data-codex-preview-action]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const [itemIdxStr, actIdxStr] = btn.dataset.codexPreviewAction.split(":");
+        const item = catalogState.filteredItems[Number(itemIdxStr)];
+        if (!item) return;
+        const actions = ContextActions.getActionsForItem(cfg, item, sel);
+        const act = actions[Number(actIdxStr)];
+        if (act && !act.disabled && typeof act.onClick === "function") {
+          act.onClick(item, { closeCatalog, closeViewer, renderCatalog });
+        }
+      });
+    });
+  }
+
+  function updateDesktopPreviewPane(idx) {
+    if (!catalogOverlayEl || isMobileViewport()) return;
+    const items = catalogState.filteredItems || [];
+    if (!items.length) return;
+    const clamped = Math.max(0, Math.min(items.length - 1, idx));
+    catalogState.previewIndex = clamped;
+    const pane = catalogOverlayEl.querySelector("#codex-desktop-preview");
+    if (!pane) return;
+    pane.innerHTML = renderDesktopPreviewHtml(items[clamped], clamped, catalogState.config || {}, catalogState.selection);
+    catalogOverlayEl.querySelectorAll("[data-codex-open-viewer]").forEach(el => {
+      const card = el.closest(".codex-row-card, .codex-grid-card") || el; card.classList.toggle("is-preview-active", Number(el.dataset.codexOpenViewer) === clamped);
+    });
+    bindDesktopPreviewEvents();
+  }
+
   function renderCatalog() {
     if (!catalogState.open || !catalogState.config) return;
     ensureOverlays();
@@ -496,8 +639,13 @@ window.CardCodex = (function () {
           </div>
         ` : ""}
 
-        <div class="codex-body" id="codex-body">
-          ${renderCatalogItemsHtml(items, cfg, sel, isSelectMode)}
+        <div class="codex-main-split">
+          <div class="codex-body" id="codex-body">
+            ${renderCatalogItemsHtml(items, cfg, sel, isSelectMode)}
+          </div>
+          <aside class="codex-desktop-preview" id="codex-desktop-preview" aria-label="桌面卡牌詳情預覽">
+            ${renderDesktopPreviewHtml(items[Math.max(0, Math.min(items.length - 1, catalogState.previewIndex || 0))], Math.max(0, Math.min(items.length - 1, catalogState.previewIndex || 0)), cfg, sel)}
+          </aside>
         </div>
 
         <footer class="codex-footer ${footerButtons.length ? "" : "hidden"}" id="codex-footer">
@@ -604,7 +752,7 @@ window.CardCodex = (function () {
 
     return `
       <article class="codex-row-card ${item.isHero ? "is-hero" : ""} ${isChecked ? "is-selected" : ""} ${item.isNew ? "is-new-draw" : ""}" data-codex-idx="${idx}" data-instance-id="${esc(item.instanceId)}">
-        <button type="button" class="codex-row-main" data-codex-open-viewer="${idx}" aria-label="檢視 ${esc(item.name)} 大圖與完整能力">
+        <div role="button" tabindex="0" class="codex-row-main" data-codex-open-viewer="${idx}" aria-label="檢視 ${esc(item.name)} 大圖與完整能力">
           <div class="codex-thumb-wrap">
             <img src="${item.thumbUrl}" alt="${esc(item.name)}" width="180" height="259" loading="lazy" decoding="async">
             ${renderStrengthBadgeHtml(item)}
@@ -624,7 +772,7 @@ window.CardCodex = (function () {
             ${noteHtml}
             ${actionsHtml}
           </div>
-        </button>
+        </div>
 
         ${isSelectMode ? `
           <div class="codex-select-col">
@@ -753,14 +901,37 @@ window.CardCodex = (function () {
       });
     }
 
-    // Clicking card opens Card Viewer ONLY (never toggles selection!)
+    // Desktop hover previews in right pane; clicking pins on desktop (2nd click opens Viewer), mobile opens Viewer directly
     catalogOverlayEl.querySelectorAll("[data-codex-open-viewer]").forEach(btn => {
+      const idx = Number(btn.dataset.codexOpenViewer);
+      if (!isMobileViewport() && idx === catalogState.previewIndex) {
+        (btn.closest(".codex-row-card, .codex-grid-card") || btn).classList.add("is-preview-active");
+      }
+      btn.addEventListener("mouseenter", () => {
+        if (isMobileViewport() || catalogState.pinnedPreview) return;
+        updateDesktopPreviewPane(idx);
+      });
       btn.addEventListener("click", ev => {
         if (ev.target && ev.target.closest("[data-codex-item-action]")) return;
-        const idx = Number(btn.dataset.codexOpenViewer);
         const body = catalogOverlayEl.querySelector(".codex-body");
         if (body) catalogState.savedScrollTop = body.scrollTop;
         if (window.GwentAudio) window.GwentAudio.playSfx("select");
+        if (!isMobileViewport()) {
+          if (catalogState.pinnedPreview && catalogState.previewIndex === idx) {
+            openViewer({
+              items: catalogState.filteredItems,
+              startIndex: idx,
+              title: cfg.title || "卡牌圖鑑",
+              fromCatalog: true,
+              selection: sel,
+              context: cfg
+            });
+          } else {
+            catalogState.pinnedPreview = true;
+            updateDesktopPreviewPane(idx);
+          }
+          return;
+        }
         openViewer({
           items: catalogState.filteredItems,
           startIndex: idx,
@@ -771,6 +942,7 @@ window.CardCodex = (function () {
         });
       });
     });
+    bindDesktopPreviewEvents();
 
     // Independent checkbox toggles selection without opening viewer
     catalogOverlayEl.querySelectorAll("[data-codex-toggle-select]").forEach(btn => {
@@ -827,6 +999,8 @@ window.CardCodex = (function () {
       catalogState.abilityFilter = "all";
       catalogState.sortBy = "default";
       catalogState.savedScrollTop = 0;
+      catalogState.previewIndex = 0;
+      catalogState.pinnedPreview = false;
       if (isMobileViewport() && window.GWENT_MOBILE && typeof window.GWENT_MOBILE.pushModalHistoryState === "function") {
         window.GWENT_MOBILE.pushModalHistoryState("codex-catalog");
       }
@@ -1130,10 +1304,26 @@ window.CardCodex = (function () {
       }
       return;
     }
-    if (catalogState.open && ev.key === "Escape") {
-      if (catalogState.config && catalogState.config.allowClose !== false) {
+    if (catalogState.open) {
+      if (ev.key === "Escape") {
+        if (catalogState.config && catalogState.config.allowClose !== false) {
+          ev.preventDefault();
+          closeCatalog();
+        }
+      } else if (!isMobileViewport() && (ev.key === "ArrowRight" || ev.key === "ArrowDown" || ev.key === "ArrowLeft" || ev.key === "ArrowUp")) {
+        const activeTag = document.activeElement && document.activeElement.tagName;
+        if (activeTag === "INPUT" || activeTag === "SELECT" || activeTag === "TEXTAREA") return;
+        const len = (catalogState.filteredItems || []).length;
+        if (!len) return;
         ev.preventDefault();
-        closeCatalog();
+        const delta = (ev.key === "ArrowRight" || ev.key === "ArrowDown") ? 1 : -1;
+        const nextIdx = (catalogState.previewIndex + delta + len) % len;
+        catalogState.pinnedPreview = true;
+        updateDesktopPreviewPane(nextIdx);
+        const activeCard = catalogOverlayEl && catalogOverlayEl.querySelector(`[data-codex-open-viewer="${nextIdx}"]`);
+        if (activeCard && typeof activeCard.scrollIntoView === "function") {
+          activeCard.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        }
       }
     }
   });

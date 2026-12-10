@@ -1238,3 +1238,193 @@ body.is-codex-open {
   background: rgba(199, 166, 94, 0.3);
   color: #FFF4D6;
 }
+
+
+/* ==========================================================================
+   Card Codex v2.4.1 — Unified Typography Tokens, Desktop Split-Pane & Landscape
+   ========================================================================== */
+.codex-title {
+  font-size: var(--fs-title, 22px) !important;
+  line-height: 1.25;
+}
+.codex-subtitle {
+  font-size: var(--fs-meta, 14px) !important;
+}
+.codex-card-name,
+.codex-viewer-name,
+.codex-preview-name {
+  font-size: var(--fs-card-name, 18px) !important;
+  line-height: 1.3;
+  word-break: break-word;
+}
+.codex-ability-text,
+.codex-viewer-ab-body,
+.codex-note-line,
+.codex-prediction-box,
+.codex-breakdown-formula {
+  font-size: var(--fs-ability, 16.5px) !important;
+  line-height: 1.55 !important;
+}
+.codex-tag,
+.codex-pill-badge,
+.codex-group-title,
+.codex-viewer-section-title,
+.codex-pin-badge {
+  font-size: var(--fs-tag, 13.5px) !important;
+}
+.codex-footer-btn,
+.codex-item-action-btn,
+.codex-back-btn {
+  font-size: var(--fs-btn, 16px) !important;
+  white-space: normal;
+  line-height: 1.25;
+}
+
+/* Split-Pane Container */
+.codex-main-split {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+.codex-main-split > .codex-body {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.codex-desktop-preview {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .codex-shell {
+    width: min(1440px, 95vw) !important;
+    height: min(92vh, 960px) !important;
+  }
+  .codex-desktop-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: 0 0 clamp(370px, 34vw, 480px);
+    min-height: 0;
+    overflow-y: auto;
+    padding: 16px 18px;
+    background: linear-gradient(180deg, rgba(28, 24, 17, 0.96) 0%, rgba(18, 16, 11, 0.98) 100%);
+    border-left: 1px solid rgba(180, 154, 98, 0.3);
+  }
+  .codex-preview-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .codex-pin-badge {
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(180, 154, 98, 0.22);
+    border: 1px solid rgba(223, 198, 139, 0.55);
+    color: var(--codex-gold-bright, #DFC68B);
+    font-weight: 700;
+  }
+  .codex-pin-badge.is-hover {
+    background: rgba(48, 42, 32, 0.75);
+    border-color: rgba(180, 154, 98, 0.35);
+    color: var(--codex-text-muted, #C2B290);
+  }
+  .codex-preview-zoom-btn {
+    min-height: 36px;
+    padding: 5px 12px;
+    border-radius: 7px;
+    border: 1px solid var(--codex-gold, #B49A62);
+    background: rgba(48, 42, 32, 0.9);
+    color: var(--codex-gold-bright, #DFC68B);
+    font-size: var(--fs-tag, 14px);
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .codex-preview-zoom-btn:hover {
+    background: rgba(74, 62, 42, 0.95);
+    border-color: var(--codex-gold-bright, #DFC68B);
+  }
+  .codex-preview-art-wrap {
+    width: min(260px, 76%);
+    aspect-ratio: 309 / 444;
+    margin: 0 auto;
+    position: relative;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 2px solid var(--codex-gold, #B49A62);
+    background: #14110C;
+    cursor: pointer;
+    flex-shrink: 0;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+  }
+  .codex-preview-art-wrap.is-hero {
+    border-color: #E8C56C;
+    box-shadow: 0 0 20px rgba(232, 197, 108, 0.28);
+  }
+  .codex-preview-art-wrap.is-selected {
+    border-color: #E06A60;
+    box-shadow: 0 0 20px rgba(224, 106, 96, 0.4);
+  }
+  .codex-preview-art-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .codex-preview-name {
+    margin: 0 0 4px 0;
+    font-family: var(--font-serif);
+    color: var(--codex-gold-bright, #DFC68B);
+  }
+  .codex-preview-en {
+    font-size: var(--fs-tag, 14px);
+    color: var(--codex-text-muted, #C2B290);
+    margin-bottom: 8px;
+  }
+  .codex-preview-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 4px;
+  }
+  .codex-row-card.is-preview-active,
+  .codex-grid-card.is-preview-active {
+    border-color: var(--codex-gold-bright, #DFC68B) !important;
+    background: linear-gradient(180deg, rgba(64, 52, 34, 0.95) 0%, rgba(36, 30, 21, 0.98) 100%) !important;
+    box-shadow: 0 0 0 1px rgba(223, 198, 139, 0.45);
+  }
+}
+
+/* Mobile Landscape (e.g., 844x390) Optimization for Card Viewer & Catalog */
+@media (max-width: 1023px) and (orientation: landscape) {
+  .codex-viewer-stage {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: stretch !important;
+    overflow: hidden !important;
+  }
+  .codex-viewer-art-pane {
+    flex: 0 0 40% !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 8px 12px !important;
+  }
+  .codex-viewer-frame {
+    max-height: calc(var(--app-vh, 100dvh) - 126px) !important;
+    width: auto !important;
+  }
+  .codex-viewer-detail-pane {
+    flex: 1 1 60% !important;
+    overflow-y: auto !important;
+    padding: 10px 14px !important;
+  }
+  .codex-header {
+    padding: 6px 12px !important;
+  }
+  .codex-footer {
+    padding: 6px 12px !important;
+    flex-direction: row !important;
+  }
+}

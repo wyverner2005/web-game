@@ -157,6 +157,7 @@
       return;
     }
     const isFs = !!document.fullscreenElement;
+    document.body.classList.toggle("is-fullscreen", isFs);
     btn.textContent = isFs ? "🗗 退出全螢幕" : "⛶ 全螢幕";
     btn.title = isFs ? "退出全螢幕模式" : "切換全螢幕模式";
   }
@@ -189,6 +190,74 @@
   function toggleLogDrawer() {
     if ($("log-drawer").classList.contains("hidden")) openLogDrawer();
     else closeLogDrawer();
+  }
+
+  function switchRightDrawerTab(tabName) {
+    const tab = tabName === "preview" ? "preview" : "log";
+    const tabLog = $("tab-drawer-log");
+    const tabPrev = $("tab-drawer-preview");
+    const paneLog = $("drawer-pane-log");
+    const panePrev = $("drawer-pane-preview");
+    if (tabLog) {
+      tabLog.classList.toggle("active", tab === "log");
+      tabLog.setAttribute("aria-selected", tab === "log" ? "true" : "false");
+    }
+    if (tabPrev) {
+      tabPrev.classList.toggle("active", tab === "preview");
+      tabPrev.setAttribute("aria-selected", tab === "preview" ? "true" : "false");
+    }
+    if (paneLog) paneLog.classList.toggle("hidden", tab !== "log");
+    if (panePrev) panePrev.classList.toggle("hidden", tab !== "preview");
+  }
+
+  function renderDrawerCardPreview(cardOrId, opts) {
+    const box = $("drawer-card-preview");
+    if (!box || !getCodex()) return;
+    const o = opts || {};
+    const def = typeof cardOrId === "number" ? DATA.getCardDef(cardOrId) : (cardOrId && cardOrId.cardId ? DATA.getCardDef(cardOrId.cardId) : cardOrId);
+    if (!def) return;
+    const item = getCodex().CardDataAdapter.fromGwentCard({
+      card: typeof cardOrId === "object" && cardOrId.cardId ? cardOrId : null,
+      def,
+      side: o.side || null,
+      rowKey: o.rowKey || null,
+      state: state || null,
+      preview: o.preview || null
+    });
+    if (!item) return;
+    const bdHtml = item.breakdown && item.breakdown.steps && item.breakdown.steps.length
+      ? `<div class="drawer-preview-desc"><strong>即時戰力解析</strong><br>${escapeHtml(item.breakdown.formulaText)}</div>`
+      : "";
+    const abHtml = item.abilities.length
+      ? item.abilities.map(ab => `<div><strong>${escapeHtml(ab.nameZh)}</strong>：${escapeHtml(ab.descZh)}</div>`).join("")
+      : `<div>${escapeHtml(item.fullAbilityText)}</div>`;
+    box.innerHTML = `
+      <div class="drawer-preview-art">
+        <img src="${item.fullUrl}" alt="${escapeHtml(item.name)}" width="230" height="330" decoding="async">
+      </div>
+      <h4 class="drawer-preview-title">${escapeHtml(item.name)}</h4>
+      <div class="drawer-preview-badges">
+        ${item.isHero ? `<span class="drawer-preview-badge">英雄</span>` : ""}
+        ${item.rowLabel ? `<span class="drawer-preview-badge">${escapeHtml(item.rowLabel)}</span>` : ""}
+        ${item.baseStrength !== null ? `<span class="drawer-preview-badge">基礎戰力 ${item.baseStrength}</span>` : ""}
+        ${item.currentStrength !== null && item.currentStrength !== item.baseStrength ? `<span class="drawer-preview-badge">目前戰力 ${item.currentStrength}</span>` : ""}
+      </div>
+      ${bdHtml}
+      <div class="drawer-preview-desc">
+        ${abHtml}
+        ${item.note ? `<div style="margin-top:6px;opacity:0.9">${escapeHtml(item.note)}</div>` : ""}
+      </div>
+      <div class="drawer-preview-actions">
+        <button type="button" class="btn-primary-md" id="btn-drawer-open-viewer">⛶ 大圖檢視</button>
+      </div>
+    `;
+    const openBtn = $("btn-drawer-open-viewer");
+    if (openBtn) {
+      openBtn.addEventListener("click", () => {
+        closeLogDrawer();
+        getCodex().openViewer({ items: [item], startIndex: 0, title: item.name });
+      });
+    }
   }
 
   // ==================== SETUP PREFS & MATCH AUTO-SAVE ====================
@@ -257,7 +326,8 @@
   function normalizeFontScale(raw) {
     const s = String(raw || "1");
     if (s === "0.9") return "0.9";
-    if (s === "1.15" || s === "1.25") return "1.15";
+    if (s === "1.15") return "1.15";
+    if (s === "1.3" || s === "1.25") return "1.3";
     return "1";
   }
 
@@ -1934,6 +2004,7 @@
         } else {
           selectedHandUid = uid;
           scrollHandCardIntoView(uid);
+    if (typeof card !== "undefined" && card) renderDrawerCardPreview(card, { side: "player" });
           if (isDesktop()) {
             showHandQuickInfo(btn, cardObj, true);
           } else {
@@ -2942,6 +3013,8 @@
     $("btn-toggle-log-drawer").addEventListener("click", toggleLogDrawer);
     $("btn-close-log-drawer").addEventListener("click", closeLogDrawer);
     $("log-drawer-backdrop").addEventListener("click", closeLogDrawer);
+    if ($("tab-drawer-log")) $("tab-drawer-log").addEventListener("click", () => switchRightDrawerTab("log"));
+    if ($("tab-drawer-preview")) $("tab-drawer-preview").addEventListener("click", () => switchRightDrawerTab("preview"));
 
     // Font size desktop toolbar
     document.querySelectorAll("#font-size-ctrl .fs-btn").forEach(btn => {

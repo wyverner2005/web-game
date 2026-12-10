@@ -2372,3 +2372,25 @@ body[data-viewport-mode="mobile-portrait"] .hand-tray {
   -webkit-overflow-scrolling: touch;
   scroll-padding-inline: 16px;
 }
+
+@media (max-width: 1023px) and (orientation: landscape) {
+  .battle-row {
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+  .row-sidebar {
+    padding: 2px 3px !important;
+    gap: 1px !important;
+  }
+  .row-icon {
+    width: 16px !important;
+    height: 16px !important;
+  }
+  .center-strip {
+    flex: 0 0 24px !important;
+    min-height: 24px !important;
+    max-height: 24px !important;
+    position: relative !important;
+    z-index: 4 !important;
+  }
+}
