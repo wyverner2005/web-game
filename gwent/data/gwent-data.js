@@ -731,7 +731,86 @@ window.GWENT_DATA = (function () {
       if (ABILITIES[first]) return ABILITIES[first].icon;
     }
     if (cardDef.row === "agile") return ABILITIES.agile.icon;
+    if (cardDef.hero) return ABILITIES.hero.icon;
     return null;
+  }
+
+  const NAME_ZH_INDEX = {};
+  Object.values(CARDS).forEach(function (c) {
+    if (c && c.nameZh && !NAME_ZH_INDEX[c.nameZh]) {
+      NAME_ZH_INDEX[c.nameZh] = c.id;
+    }
+  });
+
+  function getCardByNameZh(nameZh) {
+    if (!nameZh) return null;
+    const id = NAME_ZH_INDEX[nameZh];
+    return id !== undefined ? CARDS[id] : null;
+  }
+
+  function getFactionLabelZh(deckId) {
+    if (FACTIONS[deckId]) return FACTIONS[deckId].nameZh;
+    if (deckId === "neutral") return "中立";
+    if (deckId === "special") return "特殊牌";
+    if (deckId === "weather") return "天氣牌";
+    return "未知";
+  }
+
+  /**
+   * Single Source of Truth: Canonical card metadata consumed by Battlefield,
+   * Card Codex, Mulligan, Hand, Viewer, Quick Info, and AI.
+   */
+  function getCanonicalCardMeta(cardIdOrDef) {
+    const def = typeof cardIdOrDef === "object" && cardIdOrDef !== null
+      ? cardIdOrDef
+      : getCardDef(cardIdOrDef);
+    if (!def) return null;
+
+    const rowInfo = ROWS[def.row] || null;
+    const abilities = getAbilityListForCard(def);
+    const abilityIds = abilities.map(a => a.id);
+
+    // Consistent short tag list: Hero (if hero) -> Row -> other abilities
+    const metaTags = [];
+    if (def.hero) metaTags.push("英雄");
+    if (rowInfo) metaTags.push(rowInfo.shortZh);
+    for (const ab of abilities) {
+      if (ab.id === "hero" || ab.id === "agile") continue;
+      if (!metaTags.includes(ab.nameZh)) metaTags.push(ab.nameZh);
+    }
+
+    const shortMetaLine = metaTags.join("・");
+    const fullAbilityText = abilities.length
+      ? abilities.map(a => `${a.nameZh}：${a.descZh}`).join(" ")
+      : (def.type === "unit"
+          ? `一般單位，提供 ${def.strength} 點基礎戰力，無額外特殊能力。`
+          : "功能卡牌。");
+
+    return {
+      id: def.id,
+      def,
+      nameZh: def.nameZh,
+      nameEn: def.nameEn || "",
+      factionId: def.deck,
+      factionNameZh: getFactionLabelZh(def.deck),
+      type: def.type,
+      row: def.row,
+      rowNameZh: rowInfo ? rowInfo.nameZh : "",
+      rowShortZh: rowInfo ? rowInfo.shortZh : "",
+      rowIcon: rowInfo ? rowInfo.icon : "",
+      baseStrength: def.type === "unit" ? def.strength : null,
+      isHero: !!def.hero,
+      isToken: !!def.isToken,
+      abilities,
+      abilityIds,
+      metaTags,
+      shortMetaLine,
+      fullAbilityText,
+      noteZh: def.noteZh || "",
+      primaryAbilityIcon: getPrimaryAbilityIcon(def),
+      thumbUrl: getCardThumb(def),
+      fullUrl: getCardFull(def)
+    };
   }
 
   return {
@@ -741,6 +820,9 @@ window.GWENT_DATA = (function () {
     CARDS,
     PREMADE_DECKS,
     getCardDef,
+    getCardByNameZh,
+    getFactionLabelZh,
+    getCanonicalCardMeta,
     getAbilityListForCard,
     getPrimaryAbilityIcon,
     getCardThumb,

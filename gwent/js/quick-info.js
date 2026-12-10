@@ -94,38 +94,13 @@ window.GwentQuickInfo = (function () {
       return null;
     }
 
-    // Unit on board: summarize exact active modifiers
+    // Unit on board: read exact calculation breakdown directly from GwentEngine (Single Source of Truth)
     if (state && side && rowKey && cardObj) {
       const E = window.GwentEngine;
-      const eff = effectiveStrength !== undefined && effectiveStrength !== null
-        ? effectiveStrength
-        : (E ? E.getCardEffectiveStrength(state, side, rowKey, cardObj) : def.strength);
-      const parts = [];
-      const row = state.players[side].rows[rowKey];
-
-      if (E && E.isRowWeathered(state, rowKey) && def.strength > 1) {
-        parts.push("天氣降至 1");
+      if (E && typeof E.getCardStrengthBreakdown === "function") {
+        const bd = E.getCardStrengthBreakdown(state, side, rowKey, cardObj);
+        return { text: bd.summary, tone: bd.tone };
       }
-      if (def.abilities.includes("bond") && def.bondGroup && row) {
-        const cnt = row.cards.filter(c => !c.isDecoy && DATA.getCardDef(c.cardId)?.bondGroup === def.bondGroup).length;
-        if (cnt >= 2) parts.push(`緊密連結 ×${cnt} 生效`);
-        else parts.push("緊密連結待觸發（需同列同名）");
-      }
-      if (row) {
-        const moraleOthers = row.cards.filter(c => c.uid !== cardObj.uid && !c.isDecoy && DATA.getCardDef(c.cardId)?.abilities.includes("morale")).length;
-        if (moraleOthers > 0) parts.push(`士氣 +${moraleOthers}`);
-      }
-      if (E && E.getRowHornActive(state, side, rowKey)) {
-        const isSelfHornOnly = def.abilities.includes("unit_horn") && !row.hornCard && !row.leaderHorn &&
-          !row.cards.some(c => c.uid !== cardObj.uid && !c.isDecoy && DATA.getCardDef(c.cardId)?.abilities.includes("unit_horn"));
-        if (!isSelfHornOnly) parts.push("指揮號角 ×2 生效");
-      }
-
-      if (parts.length === 0) {
-        return { text: `目前戰力 ${eff}（無額外加減益）`, tone: "neutral" };
-      }
-      const tone = eff > def.strength ? "buff" : (eff < def.strength ? "debuff" : "neutral");
-      return { text: parts.join("・"), tone };
     }
 
     return null;

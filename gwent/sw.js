@@ -1,5 +1,5 @@
 /* GWENT v2.3 Service Worker — Network-First for code, clean versioned cache invalidation */
-const CACHE_NAME = "gwent-v2.3.1-witcher-desktop";
+const CACHE_NAME = "gwent-v2.4.0-card-codex";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -7,6 +7,7 @@ const CORE_ASSETS = [
   "./css/style.css",
   "./css/effects.css",
   "./css/mobile.css",
+  "./css/codex.css",
   "./data/gwent-data.js",
   "./js/assets-data.js",
   "./js/events.js",
@@ -15,6 +16,7 @@ const CORE_ASSETS = [
   "./js/audio.js",
   "./js/effects.js",
   "./js/quick-info.js",
+  "./js/card-codex.js",
   "./js/ui.js",
   "./js/mobile-ui.js"
 ];

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>GWENT v2.3 — Battlefield Focus 戰場聚焦版｜巫師 3 經典昆特牌</title>
+  <title>GWENT v2.4 — Card Codex 卡牌圖鑑版｜巫師 3 經典昆特牌</title>
   <meta name="description" content="GWENT v2.3 Battlefield Focus 戰場聚焦版：放大手機戰場與場上卡牌、精簡上下 HUD 與操作列、羊皮紙 Bottom Sheet 左右滑動切牌、沉浸戰場模式、戰場縮放與桌面版字體放大優化。">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/effects.css">
   <link rel="stylesheet" href="css/mobile.css">
+  <link rel="stylesheet" href="css/codex.css">
   <script src="js/assets-data.js"></script>
 </head>
 <body data-font-scale="1" data-fx-quality="high" data-fx-weather="on" data-fx-speed="normal">
@@ -43,7 +44,7 @@
     <!-- ========== TOP UTILITY TOOLBAR ========== -->
     <header id="top-toolbar" class="top-toolbar" role="banner">
       <div class="toolbar-left">
-        <span class="brand-mini">GWENT <small>v2.3</small></span>
+        <span class="brand-mini">GWENT <small>v2.4</small></span>
         <div class="fs-group desktop-only-flex" id="font-size-ctrl" role="group" aria-label="字體大小">
           <button type="button" class="tb-btn fs-btn" data-fs="0.9" aria-label="縮小字體">A-</button>
           <button type="button" class="tb-btn fs-btn" data-fs="1" aria-label="標準字體">A</button>
@@ -81,7 +82,7 @@
             <img data-src="assets/icons/deck_shield_monsters.webp" alt="怪物" class="mini-shield" width="34" height="38" decoding="async">
           </div>
           <h1 class="setup-title">昆特牌 GWENT</h1>
-          <p class="setup-subtitle">v2.3 Battlefield Focus 戰場聚焦版・巫師 3 經典規則單人對戰</p>
+          <p class="setup-subtitle">v2.4 Card Codex 卡牌圖鑑版・巫師 3 經典規則單人對戰</p>
         </header>
 
         <!-- Resume Unfinished Match Banner -->
@@ -179,6 +180,9 @@
                 </div>
               </div>
             </div>
+            <div class="desktop-codex-row">
+              <button type="button" id="desktop-btn-ai-board-codex" class="desktop-codex-btn" title="瀏覽對手場上卡牌圖鑑">📖 敵方場上</button>
+            </div>
           </div>
 
           <!-- Center Round, Weather Frame & Score Diff Banner (Witcher 3 Left Weather Box) -->
@@ -223,6 +227,10 @@
               </div>
             </div>
 
+            <div class="desktop-codex-row">
+              <button type="button" id="desktop-btn-player-board-codex" class="desktop-codex-btn" title="瀏覽我方場上卡牌圖鑑">📖 我方場上</button>
+              <button type="button" id="desktop-btn-player-hand-codex" class="desktop-codex-btn" title="瀏覽全部手牌圖鑑">🃏 全部手牌</button>
+            </div>
             <div class="classic-left-actions">
               <button type="button" id="desktop-btn-leader-use" class="btn-leader-action">發動領袖能力</button>
               <button type="button" id="desktop-btn-pass" class="btn-pass-lg">結束出牌（Pass）</button>
@@ -256,6 +264,7 @@
                   <button type="button" id="btn-ai-grave" class="counter-btn" title="查看對手墓地">
                     墓<strong id="ai-grave-count">0</strong>
                   </button>
+                  <button type="button" id="btn-ai-board-codex" class="hud-codex-btn" title="對手場上卡牌圖鑑" aria-label="對手場上卡牌圖鑑">📖場上</button>
                 </div>
               </div>
             </div>
@@ -392,6 +401,7 @@
                   <button type="button" id="btn-player-grave" class="counter-btn" title="查看我方墓地">
                     墓<strong id="player-grave-count">0</strong>
                   </button>
+                  <button type="button" id="btn-player-board-codex" class="hud-codex-btn" title="我方場上卡牌圖鑑" aria-label="我方場上卡牌圖鑑">📖場上</button>
                 </div>
               </div>
             </div>
@@ -928,6 +938,7 @@
   <script defer src="js/audio.js"></script>
   <script defer src="js/effects.js"></script>
   <script defer src="js/quick-info.js"></script>
+  <script defer src="js/card-codex.js"></script>
   <!-- Mobile Portrait Collapsible Parchment Bottom Sheet (v2.2) -->
   <div id="mobile-sheet-backdrop" class="mobile-sheet-backdrop hidden" aria-hidden="true"></div>
   <section id="mobile-card-sheet" class="mobile-card-sheet hidden" role="dialog" aria-label="卡牌能力介紹">

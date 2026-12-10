@@ -2213,3 +2213,162 @@ body[data-viewport-mode="mobile-landscape"] .mlp-badge {
     font-size: 17px;
   }
 }
+
+/* ==========================================================================
+   GWENT v2.4 — P0 MOBILE BATTLEFIELD ANTI-OVERLAP & SAFE ZOOM LAYOUT
+   Fixes center-strip / enemy-close overlap & siege-row icon overflow on 390px
+   ========================================================================== */
+
+body[data-viewport-mode="mobile-portrait"] .tabletop-arena {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 2px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+}
+
+body[data-viewport-mode="mobile-portrait"] .half-board {
+  flex: 1 1 0;
+  min-height: 146px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden;
+  position: relative;
+  z-index: 1;
+}
+
+body[data-viewport-mode="mobile-portrait"] .center-strip {
+  flex: 0 0 26px;
+  height: 26px;
+  min-height: 26px;
+  max-height: 26px;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  position: relative;
+  z-index: 4;
+  overflow: hidden;
+  background: linear-gradient(90deg, rgba(24, 19, 13, 0.98), rgba(50, 39, 25, 0.96), rgba(24, 19, 13, 0.98));
+  border-top: 1px solid rgba(223, 198, 139, 0.55);
+  border-bottom: 1px solid rgba(223, 198, 139, 0.55);
+  box-sizing: border-box;
+}
+
+body[data-viewport-mode="mobile-portrait"] .battle-row {
+  flex: 1 1 0;
+  min-height: 46px;
+  max-height: 100%;
+  overflow: hidden;
+  position: relative;
+  box-sizing: border-box;
+}
+
+body[data-viewport-mode="mobile-portrait"] .row-sidebar {
+  width: 30px;
+  min-width: 30px;
+  height: 100%;
+  max-height: 100%;
+  padding: 1px;
+  gap: 1px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+body[data-viewport-mode="mobile-portrait"] .row-score {
+  font-size: 12px;
+  min-width: 22px;
+  height: 16px;
+  line-height: 16px;
+  flex-shrink: 0;
+}
+
+body[data-viewport-mode="mobile-portrait"] .row-label-wrap {
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+body[data-viewport-mode="mobile-portrait"] .row-type-icon {
+  width: 13px;
+  height: 13px;
+  display: block;
+}
+
+body[data-viewport-mode="mobile-portrait"] .row-horn-slot {
+  width: 16px;
+  height: 12px;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+body[data-viewport-mode="mobile-portrait"] .row-lane {
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  align-items: center;
+  padding: 2px 4px;
+  gap: 4px;
+  box-sizing: border-box;
+}
+
+body[data-viewport-mode="mobile-portrait"] .board-card {
+  height: calc(100% - 4px);
+  max-height: calc(100% - 4px);
+  min-height: 38px;
+  width: auto;
+  min-width: 0;
+  aspect-ratio: 309 / 444;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+}
+
+/* Safe Zoom (125% / 150%) & Immersion Mode: expand half-board naturally inside scrollable arena without overlap */
+body[data-viewport-mode="mobile-portrait"][data-board-zoom="125"] .half-board,
+body[data-viewport-mode="mobile-portrait"][data-board-zoom="150"] .half-board {
+  flex: 0 0 auto;
+  min-height: auto;
+  overflow: hidden;
+}
+
+body[data-viewport-mode="mobile-portrait"][data-board-zoom="125"] .battle-row {
+  flex: 0 0 76px;
+  height: 76px;
+  min-height: 76px;
+  max-height: 76px;
+}
+
+body[data-viewport-mode="mobile-portrait"][data-board-zoom="150"] .battle-row {
+  flex: 0 0 92px;
+  height: 92px;
+  min-height: 92px;
+  max-height: 92px;
+}
+
+body[data-viewport-mode="mobile-portrait"].is-immersion-mode .half-board {
+  min-height: 196px;
+}
+
+body[data-viewport-mode="mobile-portrait"].is-immersion-mode .battle-row {
+  min-height: 62px;
+}
+
+/* Mobile Hand Tray: horizontal scroll + room for selected card lift */
+body[data-viewport-mode="mobile-portrait"] .hand-tray {
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scroll-padding-inline: 16px;
+}

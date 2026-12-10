@@ -350,18 +350,59 @@ window.GwentEngine = (function () {
     return false;
   }
 
-  function getCardEffectiveStrength(state, side, rowKey, card) {
-    if (card.isDecoy) return 0;
+  /**
+   * Single Source of Truth for card strength calculation AND step-by-step breakdown.
+   * Exact Witcher 3 order: Base -> Weather -> Tight Bond -> Morale Boost -> Commander's Horn.
+   */
+  function getCardStrengthBreakdown(state, side, rowKey, card) {
+    if (!card) return { base: 0, effective: 0, isHero: false, isDecoy: false, steps: [], tone: "neutral", summary: "" };
+    if (card.isDecoy) {
+      return {
+        base: 0,
+        effective: 0,
+        isHero: false,
+        isDecoy: true,
+        steps: [{ key: "decoy", label: "誘餌替身", detail: "戰力固定為 0", value: 0, tone: "neutral" }],
+        tone: "neutral",
+        summary: "誘餌替身（戰力固定為 0，留在場上）"
+      };
+    }
     const def = DATA.getCardDef(card.cardId);
-    if (!def || def.type !== "unit") return 0;
-    if (def.hero) return def.strength;
+    if (!def || def.type !== "unit") {
+      return { base: 0, effective: 0, isHero: false, isDecoy: false, steps: [], tone: "neutral", summary: "" };
+    }
+    if (def.hero) {
+      return {
+        base: def.strength,
+        effective: def.strength,
+        isHero: true,
+        isDecoy: false,
+        steps: [
+          { key: "base", label: "基礎戰力", detail: `${def.strength}`, value: def.strength, tone: "gold" },
+          { key: "hero", label: "英雄免疫", detail: "不受天氣、緊密連結、士氣與號角影響", value: def.strength, tone: "gold" }
+        ],
+        tone: "gold",
+        summary: "英雄免疫生效中（不受天氣、號角、灼燒與士氣影響）"
+      };
+    }
 
-    const row = state.players[side].rows[rowKey];
+    const row = state && state.players && state.players[side] ? state.players[side].rows[rowKey] : null;
     let str = def.strength;
+    const steps = [
+      { key: "base", label: "基礎戰力", detail: `${def.strength}`, value: def.strength, tone: "neutral" }
+    ];
+    const activeLabels = [];
+
+    if (!row) {
+      return { base: def.strength, effective: str, isHero: false, isDecoy: false, steps, tone: "neutral", summary: `基礎戰力 ${str}` };
+    }
 
     // 1. Weather (0-strength units stay 0; >=1 become 1)
     if (isRowWeathered(state, rowKey) && str > 1) {
+      const wName = rowKey === "close" ? "刺骨冰霜" : (rowKey === "ranged" ? "蔽日濃霧" : "傾盆大雨");
       str = 1;
+      steps.push({ key: "weather", label: wName, detail: "非英雄基礎降至 1", value: str, tone: "debuff" });
+      activeLabels.push(`${wName}（降至 1）`);
     }
 
     // 2. Tight Bond (same bondGroup on same row, multiply by count if >= 2)
@@ -374,6 +415,8 @@ window.GwentEngine = (function () {
       }
       if (bondCount >= 2) {
         str *= bondCount;
+        steps.push({ key: "bond", label: `緊密連結 ×${bondCount}`, detail: `同列 ${bondCount} 張同名`, value: str, tone: "buff" });
+        activeLabels.push(`緊密連結 ×${bondCount}`);
       }
     }
 
@@ -386,25 +429,50 @@ window.GwentEngine = (function () {
         moraleCount++;
       }
     }
-    str += moraleCount;
+    if (moraleCount > 0) {
+      str += moraleCount;
+      steps.push({ key: "morale", label: `士氣提升 +${moraleCount}`, detail: `同列其他士氣單位 ${moraleCount} 張`, value: str, tone: "buff" });
+      activeLabels.push(`士氣 +${moraleCount}`);
+    }
 
     // 4. Commander's Horn (horn slot, leaderHorn, or another unit with unit_horn like Dandelion; max x2)
-    let hasHorn = !!row.hornCard || !!row.leaderHorn;
-    if (!hasHorn) {
+    let hornSource = null;
+    if (row.hornCard) hornSource = "指揮號角卡";
+    else if (row.leaderHorn) hornSource = "領袖號角";
+    else {
       for (const c of row.cards) {
         if (c.uid === card.uid || c.isDecoy) continue;
         const cDef = DATA.getCardDef(c.cardId);
         if (cDef && cDef.abilities.includes("unit_horn")) {
-          hasHorn = true;
+          hornSource = cDef.nameZh;
           break;
         }
       }
     }
-    if (hasHorn) {
+    if (hornSource) {
       str *= 2;
+      steps.push({ key: "horn", label: "指揮號角 ×2", detail: `來源：${hornSource}`, value: str, tone: "buff" });
+      activeLabels.push(`號角 ×2（${hornSource}）`);
     }
 
-    return str;
+    const tone = str > def.strength ? "buff" : (str < def.strength ? "debuff" : "neutral");
+    const summary = activeLabels.length > 0
+      ? activeLabels.join(" → ") + ` ＝ ${str}`
+      : `目前戰力 ${str}（無額外加減成）`;
+
+    return {
+      base: def.strength,
+      effective: str,
+      isHero: false,
+      isDecoy: false,
+      steps,
+      tone,
+      summary
+    };
+  }
+
+  function getCardEffectiveStrength(state, side, rowKey, card) {
+    return getCardStrengthBreakdown(state, side, rowKey, card).effective;
   }
 
   function getRowScore(state, side, rowKey) {
@@ -2231,6 +2299,7 @@ window.GwentEngine = (function () {
     finishMulligan,
     startRound1WithStarter,
     isRowWeathered,
+    getCardStrengthBreakdown,
     getCardEffectiveStrength,
     getRowScore,
     getTotalScore,

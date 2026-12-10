@@ -157,47 +157,13 @@
 
   // ==================== 3. UNIFIED CARD BROWSER (BOTTOM SHEET + LANDSCAPE PANE) ====================
   function computeBoardBuffSources(item) {
-    const { def, state, side, rowKey, cardObj, effectiveStrength, isDecoy } = item;
-    if (!def || def.type !== "unit" || isDecoy || !state || !side || !rowKey) return [];
-    const sources = [];
-    if (def.hero) {
-      sources.push("英雄免疫天氣與增益");
-      return sources;
-    }
-    const row = state.players[side] && state.players[side].rows[rowKey];
-    if (!row) return sources;
-
-    const weatherMap = { close: "frost", ranged: "fog", siege: "rain" };
-    const wKey = weatherMap[rowKey];
-    if (wKey && state.weather && state.weather[wKey]) {
-      const wNames = { frost: "刺骨冰霜（降為 1）", fog: "蔽日濃霧（降為 1）", rain: "傾盆大雨（降為 1）" };
-      sources.push(wNames[wKey]);
-    }
-    if (def.abilities && def.abilities.includes("tight_bond")) {
-      const sameCount = row.cards.filter(c => {
-        const d = DATA.getCardDef(c.cardId);
-        return d && !c.isDecoy && d.bondGroup && d.bondGroup === def.bondGroup;
-      }).length;
-      if (sameCount > 1) sources.push(`緊密連結 ×${sameCount}`);
-    }
-    const moraleCount = row.cards.filter(c => {
-      if (cardObj && c.uid === cardObj.uid) return false;
-      const d = DATA.getCardDef(c.cardId);
-      return d && !c.isDecoy && d.abilities && d.abilities.includes("morale");
-    }).length;
-    if (moraleCount > 0) sources.push(`士氣提升 +${moraleCount}`);
-
-    const hasHorn = row.horn || row.cards.some(c => {
-      if (cardObj && c.uid === cardObj.uid) return false;
-      const d = DATA.getCardDef(c.cardId);
-      return d && !c.isDecoy && d.abilities && d.abilities.includes("horn");
-    });
-    if (hasHorn) sources.push("指揮官號角 ×2");
-
-    if (sources.length === 0 && effectiveStrength !== null && effectiveStrength === def.strength) {
-      sources.push("無額外加減成");
-    }
-    return sources;
+    const { def, state, side, rowKey, cardObj, isDecoy } = item;
+    if (!def || def.type !== "unit" || isDecoy || !state || !side || !rowKey || !cardObj) return [];
+    const E = window.GwentEngine;
+    if (!E || typeof E.getCardStrengthBreakdown !== "function") return [];
+    const bd = E.getCardStrengthBreakdown(state, side, rowKey, cardObj);
+    if (!bd || !bd.steps || bd.steps.length <= 1) return ["無額外加減成"];
+    return bd.steps.slice(1).map(s => s.label);
   }
 
   function resolveLiveItem(item) {
@@ -629,6 +595,9 @@
     });
 
     window.addEventListener("popstate", () => {
+      if (window.CardCodex && typeof window.CardCodex.handlePopState === "function" && window.CardCodex.handlePopState()) {
+        return;
+      }
       const inspectModal = $("inspect-modal");
       if (inspectModal && !inspectModal.classList.contains("hidden")) {
         const btn = $("btn-close-inspect");
