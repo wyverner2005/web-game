@@ -1,3 +1,36 @@
+# GWENT v2.5 — Immersive Mode 沉浸式戰場與 PWA 獨立遊戲模式
+
+發布日期：2026-12-10  
+對應版本：`v2.5.0`（Service Worker 快取：`gwent-v2.5.0-immersive-pwa`）
+
+## P0：核心沉浸與 PWA 架構升級
+
+### 1. 桌機真正全螢幕沉浸模式（Fullscreen API + F11 + ResizeObserver）
+- 強化 `toggleFullscreen()` 與 `updateFullscreenButton()`：支援標準與 WebKit Fullscreen API 進出全螢幕，並同步偵測 `F11` 瀏覽器全螢幕與 `fullscreenchange` 事件。
+- 全螢幕切換不重新載入頁面、不重置戰局，完整保留手牌選取、彈窗與對戰狀態。
+- 進入沉浸全螢幕（`body.is-fullscreen`）後透過 `ResizeObserver` 與 `--arena-avail-h` 重新計算戰場空間：放大六條戰列、戰場卡圖、雙方領袖卡（`82–112px`）與總戰力大圓（`58–72px`），自動收合非必要右側抽屜並隱藏「天空之外／規則」等非核心頂欄按鈕，同時保留「設定、退出全螢幕、返回首頁與四段字體」。
+
+### 2. 手機 PWA 獨立遊戲模式（相容 `/web-game/gwent/` 子目錄）
+- 新增 `manifest.webmanifest`（並保留 `manifest.json` 同步相容），設定 `display: "standalone"`、`start_url: "./index.html"`、`scope: "./"`、`theme_color: "#171610"`、`background_color: "#171610"`，嚴格限定於 `/web-game/gwent/` 子目錄。
+- 新增高解析巫師黑金盾牌 PNG 圖示：`icons/icon-192.png`、`icons/icon-512.png`、`icons/apple-touch-icon.png`（180×180），並補齊 Apple Web App meta tags 與 `viewport-fit=cover`。
+- 手機工具列新增「📱 沉浸」按鈕，開啟簡明 iOS Safari 3 步驟「加入主畫面」教學（支援 Android `beforeinstallprompt` 一鍵安裝）；若已於 PWA 獨立模式啟動，自動隱藏安裝提示不再打擾。
+
+### 3. PWA 與 Firebase 跨裝置相容性強化
+- `js/ui.js` 新增 `getRedirectResult()` 與智慧登入流程 `signInSmart()`：桌機與一般瀏覽器優先採 `signInWithPopup`，於 iOS 主畫面獨立 PWA 或 Popup 受阻時自動切換 `signInWithRedirect`，並於跳轉前先呼叫 `saveMatchSnapshot()` 保護未完成戰局。
+- 顯示字體大小（90% / 100% / 115% / 130%）、手機戰場縮放與精簡手牌模式全面改為**裝置本機偏好**，不再透過 Firebase 跨裝置覆蓋，避免手機與 32 吋桌機版面互相干擾。
+
+### 4. 安全版本化 Service Worker 與不中斷更新機制（`sw.js`）
+- 升級快取命名為 `gwent-v2.5.0-immersive-pwa`，清理舊快取時**僅刪除 `gwent-` 前綴**，絕不影響同一 GitHub Pages 網域下其他遊戲（如 `age-of-galaxy`、`7-wonders-duel`）。
+- 嚴格略過跨網域請求與 Firebase Auth／Firestore／Token 路徑，不快取私人登入回應。
+- 移除安裝時強制 `skipWaiting()`；偵測新版時顯示底部非阻塞「偵測到新版本」橫幅，玩家點擊「保存並更新」時先安全保存當前戰局再套用更新。
+
+## P1：手機三段手牌聚焦與 Card Codex 回歸清理
+- **手機三段手牌聚焦**：支援「精簡（54px 縮圖最大化戰場）／展開（大卡圖橫向滑動）／全部手牌（Card Codex 單欄圖文能力目錄）」三種模式自由切換。
+- **Card Codex 回歸清理**：清除殘留於隱藏舊版 `#mulligan-modal` 中的 v2.3 舊提示文案，確保所有換牌、手牌、場上、墓地與預組牌表皆由統一 `CardCodex` 驅動，無舊版衝突。
+- 完整保留 v2.4 全站四段字體系統（90% / 100% / 115% / 130%）、桌機左右分欄卡牌瀏覽、右側雙分頁可收合抽屜、84 張卡牌單一資料來源與全部既有昆特牌規則／AI／音效／特效。
+
+---
+
 # GWENT v2.4 — Card Codex & Responsive UI 更新紀錄
 
 發布日期：2026-12-10  

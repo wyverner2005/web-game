@@ -2363,3 +2363,110 @@ body.is-fullscreen {
     font-size: calc(24px * min(var(--fs-scale), 1.2));
   }
 }
+
+
+/* ==========================================================================
+   GWENT v2.5 — Desktop True Fullscreen Immersion, PWA Modal & SW Update Banner
+   ========================================================================== */
+@media (min-width: 1024px) {
+  body.is-fullscreen #btn-beyond-sky,
+  body.is-fullscreen #btn-open-rules {
+    display: none !important;
+  }
+  body.is-fullscreen .top-toolbar {
+    padding: 2px 12px;
+    background: rgba(18, 15, 11, 0.88);
+    border-bottom-color: rgba(180, 154, 98, 0.28);
+  }
+  body.is-fullscreen .game-screen,
+  body.is-fullscreen .classic-layout {
+    padding: 4px 6px 6px !important;
+    gap: 8px !important;
+  }
+  body.is-fullscreen .desktop-left-panel {
+    width: clamp(248px, 16vw, 336px) !important;
+  }
+  body.is-fullscreen .classic-leader-thumb {
+    width: clamp(82px, 5vw, 112px) !important;
+  }
+  body.is-fullscreen .classic-total-badge {
+    width: clamp(58px, 3.6vw, 72px) !important;
+    height: clamp(58px, 3.6vw, 72px) !important;
+    font-size: calc(25px * min(var(--fs-scale), 1.2)) !important;
+  }
+  body.is-fullscreen .battle-row {
+    min-height: calc((var(--arena-avail-h, 760px) - 34px) / 6.2);
+  }
+  body.is-fullscreen .board-card {
+    height: clamp(88px, 11.2vh, 136px) !important;
+  }
+  body.is-fullscreen .hand-zone {
+    padding: 4px 10px 6px !important;
+  }
+}
+
+/* PWA Guide Modal */
+.modal-pwa-guide {
+  max-width: 520px;
+}
+.pwa-guide-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: var(--fs-ability);
+  line-height: 1.6;
+  color: var(--text-bright);
+}
+.pwa-guide-lead {
+  margin: 0;
+}
+.pwa-guide-steps {
+  margin: 0;
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pwa-guide-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(180, 154, 98, 0.12);
+  border: 1px solid rgba(180, 154, 98, 0.35);
+  color: var(--gold-bright);
+  font-size: var(--fs-meta);
+}
+.pwa-native-install-wrap {
+  display: flex;
+  justify-content: center;
+}
+
+/* Safe Service Worker Update Banner */
+.sw-update-banner {
+  position: fixed;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 120;
+  width: min(560px, calc(100vw - 24px));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(46, 38, 26, 0.98) 0%, rgba(24, 20, 14, 0.99) 100%);
+  border: 1.5px solid var(--gold-bright);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.78);
+  color: var(--text-bright);
+  font-size: var(--fs-meta);
+}
+.sw-update-banner.hidden {
+  display: none !important;
+}
+.sw-update-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}

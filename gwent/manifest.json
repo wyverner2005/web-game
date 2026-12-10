@@ -1,18 +1,26 @@
 {
-  "name": "GWENT v2.3 — Battlefield Focus 戰場聚焦版",
+  "id": "./",
+  "name": "GWENT v2.5 — Immersive Mode 沉浸式戰場",
   "short_name": "GWENT 昆特牌",
-  "description": "巫師 3 經典昆特牌單人對戰，專為手機直向、橫向沉浸與桌面經典戰場打造。",
+  "description": "巫師 3 經典昆特牌單人對戰，具備 Card Codex 卡牌圖鑑、桌機真正全螢幕與手機 PWA 獨立遊戲模式。",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
+  "display_override": ["standalone", "fullscreen", "minimal-ui"],
   "orientation": "any",
   "background_color": "#171610",
   "theme_color": "#171610",
   "icons": [
     {
-      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='36' fill='%23171610'/><path d='M96 24l56 24v48c0 38-24 64-56 76-32-12-56-38-56-76V48l56-24z' fill='%23B49A62' stroke='%23DFC68B' stroke-width='6'/></svg>",
+      "src": "./icons/icon-192.png",
       "sizes": "192x192",
-      "type": "image/svg+xml",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ]

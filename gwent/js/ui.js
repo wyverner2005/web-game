@@ -147,31 +147,149 @@
     });
   }
 
-  // ==================== FULLSCREEN & LOG DRAWER ====================
+  // ==================== FULLSCREEN (API + F11), PWA STANDALONE & LOG DRAWER ====================
+  let deferredInstallPrompt = null;
+  let boardResizeObserver = null;
+
+  function isPwaStandalone() {
+    try {
+      return Boolean(
+        (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+        window.navigator.standalone === true
+      );
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function isBrowserF11Fullscreen() {
+    if (window.innerWidth < 1024) return false;
+    try {
+      return (
+        Math.abs(window.innerHeight - window.screen.height) <= 8 &&
+        Math.abs(window.innerWidth - window.screen.width) <= 8
+      );
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function syncBattlefieldLayoutMetrics() {
+    const arena = document.querySelector(".tabletop-arena");
+    if (!arena) return;
+    const h = arena.clientHeight || window.innerHeight;
+    document.documentElement.style.setProperty("--arena-avail-h", `${h}px`);
+  }
+
   function updateFullscreenButton() {
     const btn = $("btn-fullscreen");
+    const isApiFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    const isF11Fs = isBrowserF11Fullscreen();
+    const isImmersive = isApiFs || isF11Fs;
+    document.body.classList.toggle("is-fullscreen", isImmersive);
+    if (isImmersive) {
+      // Auto-collapse non-essential right drawer when entering immersive fullscreen
+      const drawer = $("log-drawer");
+      if (drawer && !drawer.classList.contains("hidden")) closeLogDrawer();
+    }
+    syncBattlefieldLayoutMetrics();
     if (!btn) return;
-    const supported = !!(document.documentElement.requestFullscreen || document.fullscreenEnabled);
-    if (!supported) {
+    const supported = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen || document.fullscreenEnabled);
+    if (!supported && !isF11Fs) {
       btn.classList.add("hidden");
       return;
     }
-    const isFs = !!document.fullscreenElement;
-    document.body.classList.toggle("is-fullscreen", isFs);
-    btn.textContent = isFs ? "🗗 退出全螢幕" : "⛶ 全螢幕";
-    btn.title = isFs ? "退出全螢幕模式" : "切換全螢幕模式";
+    btn.classList.remove("hidden");
+    btn.textContent = isImmersive ? "🗗 退出全螢幕" : "⛶ 全螢幕";
+    btn.title = isImmersive ? "退出全螢幕沉浸模式（ESC）" : "進入全螢幕沉浸戰場";
   }
 
   function toggleFullscreen() {
-    if (!document.fullscreenElement) {
-      if (document.documentElement.requestFullscreen) {
-        document.documentElement.requestFullscreen().catch(() => {
-          showToast("瀏覽器限制全螢幕切換");
+    const isApiFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    if (!isApiFs) {
+      const req = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+      if (req) {
+        Promise.resolve(req.call(document.documentElement)).then(() => {
+          updateFullscreenButton();
+        }).catch(() => {
+          showToast("瀏覽器限制全螢幕切換，可按 F11 進入全螢幕");
         });
       }
-    } else if (document.exitFullscreen) {
-      document.exitFullscreen().catch(() => {});
+    } else {
+      const ex = document.exitFullscreen || document.webkitExitFullscreen;
+      if (ex) {
+        Promise.resolve(ex.call(document)).then(() => {
+          updateFullscreenButton();
+        }).catch(() => {});
+      }
     }
+  }
+
+  function initPwaAndImmersiveControls() {
+    const standalone = isPwaStandalone();
+    document.body.classList.toggle("is-pwa-standalone", standalone);
+    const pwaBtn = $("btn-pwa-install");
+    if (pwaBtn) {
+      if (standalone) {
+        pwaBtn.classList.add("hidden");
+      } else {
+        pwaBtn.addEventListener("click", () => {
+          const modal = $("pwa-guide-modal");
+          if (modal) modal.classList.remove("hidden");
+        });
+      }
+    }
+    const closePwa = () => { const m = $("pwa-guide-modal"); if (m) m.classList.add("hidden"); };
+    if ($("btn-close-pwa-guide")) $("btn-close-pwa-guide").addEventListener("click", closePwa);
+    if ($("btn-pwa-guide-ok")) $("btn-pwa-guide-ok").addEventListener("click", closePwa);
+
+    window.addEventListener("beforeinstallprompt", ev => {
+      ev.preventDefault();
+      deferredInstallPrompt = ev;
+      const wrap = $("pwa-native-install-wrap");
+      if (wrap) wrap.classList.remove("hidden");
+    });
+    const nativeBtn = $("btn-pwa-native-install");
+    if (nativeBtn) {
+      nativeBtn.addEventListener("click", () => {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        deferredInstallPrompt.userChoice.finally(() => {
+          deferredInstallPrompt = null;
+          closePwa();
+        });
+      });
+    }
+
+    // Mobile 3-mode Hand Focus: Compact thumbnail strip vs Expanded cards vs Full Hand Codex
+    const HAND_COMPACT_KEY = "gwent_mobile_hand_compact";
+    const applyHandCompact = isCompact => {
+      document.body.classList.toggle("hand-mode-compact", !!isCompact);
+      const btn = $("btn-hand-compact");
+      if (btn) {
+        btn.classList.toggle("active", !!isCompact);
+        btn.textContent = isCompact ? "展開" : "精簡";
+      }
+      try { localStorage.setItem(HAND_COMPACT_KEY, isCompact ? "1" : "0"); } catch (e) {}
+    };
+    try { applyHandCompact(localStorage.getItem(HAND_COMPACT_KEY) === "1"); } catch (e) {}
+    const compactBtn = $("btn-hand-compact");
+    if (compactBtn) {
+      compactBtn.addEventListener("click", () => {
+        applyHandCompact(!document.body.classList.contains("hand-mode-compact"));
+      });
+    }
+
+    // ResizeObserver for dynamic battlefield height recalculation
+    if ("ResizeObserver" in window && !boardResizeObserver) {
+      const arena = document.querySelector(".tabletop-arena");
+      if (arena) {
+        boardResizeObserver = new ResizeObserver(() => syncBattlefieldLayoutMetrics());
+        boardResizeObserver.observe(arena);
+      }
+    }
+    window.addEventListener("resize", updateFullscreenButton);
+    document.addEventListener("webkitfullscreenchange", updateFullscreenButton);
   }
 
   function openLogDrawer() {
@@ -318,6 +436,8 @@
     }
   }
 
+  window.gwentSaveMatchBeforeUpdate = saveMatchSnapshot;
+
   function clearSavedMatch() {
     try { localStorage.removeItem(SAVED_MATCH_KEY); } catch (e) {}
   }
@@ -398,7 +518,6 @@
         return fsMod.setDoc(
           ref,
           {
-            fontScale: getCurrentFontScale(),
             audio: AUDIO ? AUDIO.getSettings() : null,
             fx: FX ? FX.getSettings() : null,
             setupPrefs: { playerFaction: setupPlayerFaction, aiFaction: setupAiFaction, difficulty: setupDifficulty },
@@ -419,7 +538,7 @@
             snap => {
               const d = snap.data();
               if (!d) return;
-              if (d.fontScale) applyFontScale(d.fontScale, { push: false });
+              // Display font scale & layout zoom stay device-local (never overwrite across phone/desktop)
               if (d.audio && AUDIO) {
                 AUDIO.updateSettings(d.audio);
                 updateMuteButtonIcon();
@@ -436,10 +555,36 @@
         }
       });
 
+      // Complete any pending redirect sign-in (iOS Safari / PWA standalone)
+      if (typeof authMod.getRedirectResult === "function") {
+        authMod.getRedirectResult(auth).catch(() => {});
+      }
+
+      const signInSmart = async () => {
+        const provider = new authMod.GoogleAuthProvider();
+        saveMatchSnapshot();
+        const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent || "");
+        if (isPwaStandalone() && isIos && typeof authMod.signInWithRedirect === "function") {
+          return authMod.signInWithRedirect(auth, provider);
+        }
+        try {
+          return await authMod.signInWithPopup(auth, provider);
+        } catch (err) {
+          const code = err && err.code ? String(err.code) : "";
+          if (
+            typeof authMod.signInWithRedirect === "function" &&
+            (code.includes("popup-blocked") || code.includes("operation-not-supported") || code.includes("cancelled-popup"))
+          ) {
+            return authMod.signInWithRedirect(auth, provider);
+          }
+          throw err;
+        }
+      };
+
       firebaseApi = {
         auth,
         push,
-        signIn: () => authMod.signInWithPopup(auth, new authMod.GoogleAuthProvider()),
+        signIn: signInSmart,
         signOut: () => authMod.signOut(auth)
       };
       return firebaseApi;
@@ -3539,7 +3684,8 @@
   if (FX) FX.init();
   applyFontScale(getCurrentFontScale(), { push: false });
   updateMuteButtonIcon();
-  updateFullscreenButton();
+  initPwaAndImmersiveControls();
+    updateFullscreenButton();
   renderSetupScreen();
   bindEvents();
   scheduleIdleFirebaseReconnect();

@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>GWENT v2.4 — Card Codex 卡牌圖鑑版｜巫師 3 經典昆特牌</title>
-  <meta name="description" content="GWENT v2.3 Battlefield Focus 戰場聚焦版：放大手機戰場與場上卡牌、精簡上下 HUD 與操作列、羊皮紙 Bottom Sheet 左右滑動切牌、沉浸戰場模式、戰場縮放與桌面版字體放大優化。">
+  <title>GWENT v2.5 — Immersive Mode 沉浸式戰場｜巫師 3 經典昆特牌</title>
+  <meta name="description" content="GWENT v2.5 Immersive Mode 沉浸式戰場：桌機真正全螢幕沉浸佈局、手機 PWA 獨立遊戲模式、共用 Card Codex 卡牌圖鑑、四段全站字體與 Firebase 跨裝置同步。">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -14,7 +14,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="GWENT 昆特牌">
-  <link rel="manifest" href="manifest.json">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/effects.css">
   <link rel="stylesheet" href="css/mobile.css">
@@ -44,7 +46,7 @@
     <!-- ========== TOP UTILITY TOOLBAR ========== -->
     <header id="top-toolbar" class="top-toolbar" role="banner">
       <div class="toolbar-left">
-        <span class="brand-mini">GWENT <small>v2.4</small></span>
+        <span class="brand-mini">GWENT <small>v2.5</small></span>
         <div class="fs-group desktop-only-flex" id="font-size-ctrl" role="group" aria-label="字體大小">
           <button type="button" class="tb-btn fs-btn" data-fs="0.9" aria-label="字體 90%">90%</button>
           <button type="button" class="tb-btn fs-btn" data-fs="1" aria-label="字體 100%">100%</button>
@@ -61,6 +63,7 @@
       <div class="toolbar-right">
         <button type="button" id="btn-fullscreen" class="tb-btn desktop-only-flex" title="切換全螢幕模式">⛶ 全螢幕</button>
         <a href="https://wyverner2005.github.io/beyond-the-sky/" id="btn-beyond-sky" class="tb-btn tb-portal" title="前往天空之外入口網">天空之外</a>
+        <button type="button" id="btn-pwa-install" class="tb-btn tb-icon-mobile mobile-only-flex" title="加入主畫面開啟沉浸式獨立遊戲" aria-label="沉浸遊戲">📱<span class="tb-label"> 沉浸</span></button>
         <button type="button" id="btn-open-settings" class="tb-btn tb-icon-mobile" title="音效與特效設定" aria-label="設定">⚙<span class="tb-label"> 設定</span></button>
         <button type="button" id="btn-open-rules" class="tb-btn desktop-only-flex">規則</button>
         <button type="button" id="btn-open-log" class="tb-btn tb-icon-mobile tb-game-only hidden mobile-only-flex" title="戰鬥紀錄" aria-label="戰鬥紀錄">📜<span class="tb-label"> 紀錄</span></button>
@@ -83,7 +86,7 @@
             <img data-src="assets/icons/deck_shield_monsters.webp" alt="怪物" class="mini-shield" width="34" height="38" decoding="async">
           </div>
           <h1 class="setup-title">昆特牌 GWENT</h1>
-          <p class="setup-subtitle">v2.4 Card Codex 卡牌圖鑑版・巫師 3 經典規則單人對戰</p>
+          <p class="setup-subtitle">v2.5 Immersive Mode 沉浸式戰場・巫師 3 經典規則單人對戰</p>
         </header>
 
         <!-- Resume Unfinished Match Banner -->
@@ -452,7 +455,8 @@
               <div class="hand-header-right">
                 <span id="hand-drag-hint" class="hand-drag-hint desktop-only-inline">懸停看能力・點擊或拖曳出牌</span>
                 <button type="button" id="btn-board-zoom" class="btn-hz-mini mobile-only-flex" title="切換戰場縮放">100%</button>
-                <button type="button" id="btn-toggle-immersion" class="btn-hz-mini mobile-only-flex" title="收合／展開手牌">收合</button>
+                <button type="button" id="btn-hand-compact" class="btn-hz-mini mobile-only-flex" title="切換精簡縮圖手牌以最大化戰場">精簡</button>
+                <button type="button" id="btn-toggle-immersion" class="btn-hz-mini mobile-only-flex" title="收合／展開手牌區">收合</button>
                 <button type="button" id="btn-cancel-selection" class="btn-ghost-xs hidden">取消選取</button>
                 <button type="button" id="btn-expand-hand" class="btn-expand-hand">全部手牌</button>
               </div>
@@ -576,7 +580,7 @@
         <div class="modal-head">
           <div>
             <h2 class="modal-title">開局換牌（Mulligan）</h2>
-            <p class="modal-sub">直接點選欲棄換的卡牌（最多可勾選 2 張，再點可取消），確認後按「一次換取已選」同時重抽。</p>
+            <p class="modal-sub">（已由 Card Codex 共用圖文目錄接管）</p>
           </div>
           <span id="mulligan-counter" class="mulligan-badge">剩餘 2 次</span>
         </div>
@@ -980,14 +984,92 @@
     <button type="button" id="btn-mtb-cancel" class="btn-mtb-cancel">取消選擇</button>
   </div>
 
+  <!-- PWA Standalone Immersive Mode Install Guide Modal (v2.5) -->
+  <div id="pwa-guide-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="沉浸式獨立遊戲模式教學">
+    <div class="modal-panel modal-pwa-guide">
+      <div class="modal-head">
+        <h2 class="modal-title">📱 沉浸式獨立遊戲模式（PWA）</h2>
+        <button type="button" id="btn-close-pwa-guide" class="btn-icon-close" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body pwa-guide-body">
+        <p class="pwa-guide-lead">將 GWENT 加入手機主畫面後，每次開啟即自動進入無網址列的全螢幕獨立遊戲模式，並完整保留本機存檔與 Firebase 雲端同步。</p>
+        <ol class="pwa-guide-steps">
+          <li><strong>iPhone / iPad Safari</strong>：點擊底部（或頂部）工具列的 <strong>「分享」圖示（□↑）</strong>。</li>
+          <li>向下滑動選單，點擊 <strong>「加入主畫面」</strong>。</li>
+          <li>點擊右上角 <strong>「新增」</strong>，之後從桌面 <strong>GWENT 昆特牌</strong> 圖示啟動即可！</li>
+        </ol>
+        <p class="pwa-guide-note">提示：iOS Safari 與主畫面 Web App 的本機儲存空間彼此獨立；若要跨環境共享進度，請登入右上角 Firebase 同步。</p>
+        <div id="pwa-native-install-wrap" class="pwa-native-install-wrap hidden">
+          <button type="button" id="btn-pwa-native-install" class="btn-primary-lg">立即安裝至主畫面</button>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" id="btn-pwa-guide-ok" class="btn-secondary-lg">我知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Non-Intrusive Service Worker Update Banner (v2.5) -->
+  <div id="sw-update-banner" class="sw-update-banner hidden" role="status" aria-live="polite">
+    <span class="sw-update-msg">偵測到 GWENT 新版本，可先安全保存目前戰局再更新。</span>
+    <div class="sw-update-actions">
+      <button type="button" id="btn-sw-apply-update" class="btn-primary-md">保存並更新</button>
+      <button type="button" id="btn-sw-dismiss-update" class="btn-ghost-xs">稍後</button>
+    </div>
+  </div>
+
   <script defer src="js/ui.js"></script>
   <script defer src="js/mobile-ui.js"></script>
   <script>
-    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-      window.addEventListener("load", function () {
-        navigator.serviceWorker.register("./sw.js").catch(function () {});
+    (function () {
+      if (!("serviceWorker" in navigator) || !location.protocol.startsWith("http")) return;
+      var waitingWorker = null;
+      var refreshing = false;
+
+      function showUpdateBanner(worker) {
+        waitingWorker = worker;
+        var banner = document.getElementById("sw-update-banner");
+        if (banner) banner.classList.remove("hidden");
+      }
+
+      navigator.serviceWorker.addEventListener("controllerchange", function () {
+        if (refreshing) return;
+        refreshing = true;
+        window.location.reload();
       });
-    }
+
+      window.addEventListener("load", function () {
+        navigator.serviceWorker.register("./sw.js", { scope: "./" }).then(function (reg) {
+          if (reg.waiting) showUpdateBanner(reg.waiting);
+          reg.addEventListener("updatefound", function () {
+            var newWorker = reg.installing;
+            if (!newWorker) return;
+            newWorker.addEventListener("statechange", function () {
+              if (newWorker.state === "installed" && navigator.serviceWorker.controller) {
+                showUpdateBanner(newWorker);
+              }
+            });
+          });
+        }).catch(function () {});
+
+        var applyBtn = document.getElementById("btn-sw-apply-update");
+        var dismissBtn = document.getElementById("btn-sw-dismiss-update");
+        if (applyBtn) {
+          applyBtn.addEventListener("click", function () {
+            if (typeof window.gwentSaveMatchBeforeUpdate === "function") {
+              try { window.gwentSaveMatchBeforeUpdate(); } catch (e) {}
+            }
+            if (waitingWorker) waitingWorker.postMessage({ type: "SKIP_WAITING" });
+          });
+        }
+        if (dismissBtn) {
+          dismissBtn.addEventListener("click", function () {
+            var banner = document.getElementById("sw-update-banner");
+            if (banner) banner.classList.add("hidden");
+          });
+        }
+      });
+    })();
   </script>
 </body>
 </html>
