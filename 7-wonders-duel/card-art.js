@@ -7,5 +7,29 @@ function loadDuelCardArt(destination, onReady) {
   destination.conspiracy_back = destination.senator_back;
   destination.progress_corruption = 'art/progress_corruption.png';
   destination.progress_organized_crime = 'art/progress_organized_crime.png';
+
+  // Map all 16 official Agora v2 conspiracy IDs (consp_*) to existing official Agora conspiracy artwork.
+  const conspiracyArtMap = {
+    consp_place_move:     'art/conspiracy_coup.webp',
+    consp_move_decree:    'art/conspiracy_coup.webp',
+    consp_build_end:      'art/conspiracy_coup.webp',
+    consp_swap_bg:        'art/conspiracy_coup.webp',
+    consp_half_coins:     'art/conspiracy_extortion.webp',
+    consp_own_inf_coins:  'art/conspiracy_extortion.webp',
+    consp_opp_inf_lose:   'art/conspiracy_extortion.webp',
+    consp_steal_res:      'art/conspiracy_extortion.webp',
+    consp_unused_token:   'art/conspiracy_espionage.webp',
+    consp_build_removed:  'art/conspiracy_espionage.webp',
+    consp_ban_token:      'art/conspiracy_espionage.webp',
+    consp_steal_wonder:   'art/conspiracy_espionage.webp',
+    consp_destroy_wonder: 'art/conspiracy_sabotage.webp',
+    consp_destroy_blue:   'art/conspiracy_sabotage.webp',
+    consp_destroy_yellow: 'art/conspiracy_sabotage.webp',
+    consp_discard_2:      'art/conspiracy_sabotage.webp'
+  };
+  for (const [id, src] of Object.entries(conspiracyArtMap)) {
+    destination[id] = src;
+  }
+
   onReady?.();
 }
