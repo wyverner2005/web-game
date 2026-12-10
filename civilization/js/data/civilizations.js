@@ -1,3 +1,4 @@
+import {ASSETS} from '../services/assets-data.js';
 // All 18 Official Civilizations (8 Base Game + 10 Terra Incognita)
 // Verified against Terra Incognita Rulebook & Civilization Wiki
 
@@ -304,8 +305,8 @@ export const CIVILIZATIONS = [
 ];
 
 for (const civ of CIVILIZATIONS) {
-  civ.portrait = `./assets/leaders/${civ.id}.webp`;
-  civ.banner = `./assets/leaders/${civ.id}_wide.webp`;
+  civ.portrait = ASSETS[`./assets/leaders/${civ.id}.webp`];
+  civ.banner = ASSETS[`./assets/leaders/${civ.id}_wide.webp`];
 }
 
 export const CIV_MAP = Object.fromEntries(CIVILIZATIONS.map(c => [c.id, c]));

@@ -1,0 +1,495 @@
+{
+  "version": "3.4.0",
+  "basePath": "./assets",
+  "generatedAt": "2026-12-10",
+  "categories": {
+    "cover": {
+      "hero": "./assets/art/hero_cover.webp"
+    },
+    "leaders": {
+      "america": "./assets/leaders/america.webp",
+      "aztec": "./assets/leaders/aztec.webp",
+      "china": "./assets/leaders/china.webp",
+      "egypt": "./assets/leaders/egypt.webp",
+      "england": "./assets/leaders/england.webp",
+      "france": "./assets/leaders/france.webp",
+      "georgia": "./assets/leaders/georgia.webp",
+      "inca": "./assets/leaders/inca.webp",
+      "indonesia": "./assets/leaders/indonesia.webp",
+      "japan": "./assets/leaders/japan.webp",
+      "netherlands": "./assets/leaders/netherlands.webp",
+      "nubia": "./assets/leaders/nubia.webp",
+      "ottoman": "./assets/leaders/ottoman.webp",
+      "poland": "./assets/leaders/poland.webp",
+      "rome": "./assets/leaders/rome.webp",
+      "scythia": "./assets/leaders/scythia.webp",
+      "sumeria": "./assets/leaders/sumeria.webp",
+      "zulu": "./assets/leaders/zulu.webp"
+    },
+    "banners": {
+      "america": "./assets/leaders/america_wide.webp",
+      "aztec": "./assets/leaders/aztec_wide.webp",
+      "china": "./assets/leaders/china_wide.webp",
+      "egypt": "./assets/leaders/egypt_wide.webp",
+      "england": "./assets/leaders/england_wide.webp",
+      "france": "./assets/leaders/france_wide.webp",
+      "georgia": "./assets/leaders/georgia_wide.webp",
+      "inca": "./assets/leaders/inca_wide.webp",
+      "indonesia": "./assets/leaders/indonesia_wide.webp",
+      "japan": "./assets/leaders/japan_wide.webp",
+      "netherlands": "./assets/leaders/netherlands_wide.webp",
+      "nubia": "./assets/leaders/nubia_wide.webp",
+      "ottoman": "./assets/leaders/ottoman_wide.webp",
+      "poland": "./assets/leaders/poland_wide.webp",
+      "rome": "./assets/leaders/rome_wide.webp",
+      "scythia": "./assets/leaders/scythia_wide.webp",
+      "sumeria": "./assets/leaders/sumeria_wide.webp",
+      "zulu": "./assets/leaders/zulu_wide.webp"
+    },
+    "focus": {
+      "culture": "./assets/art/focus_culture.webp",
+      "economy": "./assets/art/focus_economy.webp",
+      "growth": "./assets/art/focus_growth.webp",
+      "industry": "./assets/art/focus_industry.webp",
+      "military": "./assets/art/focus_military.webp",
+      "science": "./assets/art/focus_science.webp"
+    },
+    "wonders": {
+      "cultural": "./assets/art/wonder_cultural.webp",
+      "economic": "./assets/art/wonder_economic.webp",
+      "military": "./assets/art/wonder_military.webp",
+      "scientific": "./assets/art/wonder_scientific.webp"
+    },
+    "terrain": {
+      "desert": "./assets/terrain/terrain_desert.webp",
+      "forest": "./assets/terrain/terrain_forest.webp",
+      "grassland": "./assets/terrain/terrain_grassland.webp",
+      "hills": "./assets/terrain/terrain_hills.webp",
+      "mountain": "./assets/terrain/terrain_mountain.webp",
+      "water": "./assets/terrain/terrain_water.webp"
+    },
+    "emblems": {
+      "culture": "./assets/emblems/emblem_culture.webp",
+      "economy": "./assets/emblems/emblem_economy.webp",
+      "growth": "./assets/emblems/emblem_growth.webp",
+      "industry": "./assets/emblems/emblem_industry.webp",
+      "military": "./assets/emblems/emblem_military.webp",
+      "science": "./assets/emblems/emblem_science.webp"
+    }
+  },
+  "files": [
+    {
+      "path": "assets/art/focus_culture.webp",
+      "width": 640,
+      "height": 480,
+      "bytes": 85940,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/art/focus_economy.webp",
+      "width": 640,
+      "height": 480,
+      "bytes": 88258,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/art/focus_growth.webp",
+      "width": 640,
+      "height": 480,
+      "bytes": 109644,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/art/focus_industry.webp",
+      "width": 640,
+      "height": 480,
+      "bytes": 87920,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/art/focus_military.webp",
+      "width": 640,
+      "height": 480,
+      "bytes": 70916,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/art/focus_science.webp",
+      "width": 640,
+      "height": 480,
+      "bytes": 73146,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/art/hero_cover.webp",
+      "width": 1440,
+      "height": 810,
+      "bytes": 184966,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/art/wonder_cultural.webp",
+      "width": 640,
+      "height": 480,
+      "bytes": 80984,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/art/wonder_economic.webp",
+      "width": 640,
+      "height": 480,
+      "bytes": 71178,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/art/wonder_military.webp",
+      "width": 640,
+      "height": 480,
+      "bytes": 71708,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/art/wonder_scientific.webp",
+      "width": 640,
+      "height": 480,
+      "bytes": 66186,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/america.webp",
+      "width": 280,
+      "height": 280,
+      "bytes": 21218,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/america_wide.webp",
+      "width": 560,
+      "height": 360,
+      "bytes": 47888,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/aztec.webp",
+      "width": 280,
+      "height": 280,
+      "bytes": 29110,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/aztec_wide.webp",
+      "width": 560,
+      "height": 360,
+      "bytes": 62804,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/china.webp",
+      "width": 280,
+      "height": 280,
+      "bytes": 26030,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/china_wide.webp",
+      "width": 560,
+      "height": 360,
+      "bytes": 53944,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/egypt.webp",
+      "width": 280,
+      "height": 280,
+      "bytes": 24282,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/egypt_wide.webp",
+      "width": 560,
+      "height": 360,
+      "bytes": 51106,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/england.webp",
+      "width": 280,
+      "height": 280,
+      "bytes": 20990,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/england_wide.webp",
+      "width": 560,
+      "height": 360,
+      "bytes": 42256,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/france.webp",
+      "width": 280,
+      "height": 280,
+      "bytes": 26066,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/france_wide.webp",
+      "width": 560,
+      "height": 360,
+      "bytes": 52588,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/georgia.webp",
+      "width": 280,
+      "height": 280,
+      "bytes": 25748,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/georgia_wide.webp",
+      "width": 560,
+      "height": 360,
+      "bytes": 52676,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/inca.webp",
+      "width": 280,
+      "height": 280,
+      "bytes": 29800,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/inca_wide.webp",
+      "width": 560,
+      "height": 360,
+      "bytes": 62628,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/indonesia.webp",
+      "width": 280,
+      "height": 280,
+      "bytes": 25436,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/indonesia_wide.webp",
+      "width": 560,
+      "height": 360,
+      "bytes": 49988,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/japan.webp",
+      "width": 280,
+      "height": 280,
+      "bytes": 27178,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/japan_wide.webp",
+      "width": 560,
+      "height": 360,
+      "bytes": 55864,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/netherlands.webp",
+      "width": 280,
+      "height": 280,
+      "bytes": 18976,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/netherlands_wide.webp",
+      "width": 560,
+      "height": 360,
+      "bytes": 41642,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/nubia.webp",
+      "width": 280,
+      "height": 280,
+      "bytes": 21418,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/nubia_wide.webp",
+      "width": 560,
+      "height": 360,
+      "bytes": 42278,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/ottoman.webp",
+      "width": 280,
+      "height": 280,
+      "bytes": 23388,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/ottoman_wide.webp",
+      "width": 560,
+      "height": 360,
+      "bytes": 46618,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/poland.webp",
+      "width": 280,
+      "height": 280,
+      "bytes": 25348,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/poland_wide.webp",
+      "width": 560,
+      "height": 360,
+      "bytes": 54510,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/rome.webp",
+      "width": 280,
+      "height": 280,
+      "bytes": 25710,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/rome_wide.webp",
+      "width": 560,
+      "height": 360,
+      "bytes": 55144,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/scythia.webp",
+      "width": 280,
+      "height": 280,
+      "bytes": 24848,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/scythia_wide.webp",
+      "width": 560,
+      "height": 360,
+      "bytes": 49946,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/sumeria.webp",
+      "width": 280,
+      "height": 280,
+      "bytes": 24928,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/sumeria_wide.webp",
+      "width": 560,
+      "height": 360,
+      "bytes": 52846,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/zulu.webp",
+      "width": 280,
+      "height": 280,
+      "bytes": 25078,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/leaders/zulu_wide.webp",
+      "width": 560,
+      "height": 360,
+      "bytes": 50094,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/terrain/terrain_desert.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 13954,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/terrain/terrain_forest.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 25146,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/terrain/terrain_grassland.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 16990,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/terrain/terrain_hills.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 19172,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/terrain/terrain_mountain.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 24474,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/terrain/terrain_water.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 8256,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/emblems/emblem_culture.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 24622,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/emblems/emblem_economy.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 23876,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/emblems/emblem_growth.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 26916,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/emblems/emblem_industry.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 24980,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/emblems/emblem_military.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 25956,
+      "license": "original-generated"
+    },
+    {
+      "path": "assets/emblems/emblem_science.webp",
+      "width": 256,
+      "height": 256,
+      "bytes": 26034,
+      "license": "original-generated"
+    }
+  ]
+}

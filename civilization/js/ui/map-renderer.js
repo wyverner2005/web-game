@@ -334,8 +334,9 @@ export class WorldMapRenderer {
     this.computeBounds(hexes);
 
     const isTerritoryMode = this.mapMode === 'territory';
-    const texOpacity = isTerritoryMode ? 0.22 : 0.46;
-    const featureOpacity = isTerritoryMode ? 0.48 : 0.90;
+    // Showcase the official-style hand-painted cartographic WebP terrain textures!
+    const texOpacity = isTerritoryMode ? 0.48 : 0.86;
+    const featureOpacity = isTerritoryMode ? 0.22 : 0.28;
     const activePlayerId = state.activePlayerIndex ?? 0;
 
     // 1. Unexplored Terra Incognita Fog Halo around frontier edges
@@ -369,11 +370,13 @@ export class WorldMapRenderer {
       const baseDiff = h.naturalWonderId ? 5 : h.isFort ? 3 : st.difficulty;
       const isModifiedDiff = !st.isWater && effDiff !== baseDiff;
 
-      // Base strategic color + subtle WebP texture + crisp SVG terrain features
+      // Base strategic color + rich hand-painted WebP texture + subtle bevel & board-tile seam
       const baseFill = isTerritoryMode ? st.mutedFill : st.fill;
+      const innerPts = hexPolygonPoints(x, y, HEX_SIZE - 2.6);
       hexHtml += `<g class="map-hex" data-hex-key="${h.key}">
-        <polygon points="${pts}" fill="${baseFill}" stroke="rgba(12, 20, 34, 0.55)" stroke-width="1.15"/>
+        <polygon points="${pts}" fill="${baseFill}" stroke="rgba(12, 20, 34, 0.62)" stroke-width="1.25"/>
         <polygon points="${pts}" fill="url(#tex-${tKey})" fill-opacity="${texOpacity}" pointer-events="none"/>
+        <polygon points="${innerPts}" fill="none" stroke="rgba(255, 245, 215, 0.16)" stroke-width="0.9" pointer-events="none"/>
         ${renderTerrainFeatureSvg(tKey, x, y, featureOpacity)}
         ${st.isWater ? '' : `<g class="hex-diff-pill" pointer-events="none" transform="translate(${x - 22},${y - 19})">
           <circle r="9.2" fill="${h.naturalWonderId ? '#1e1b4b' : isModifiedDiff ? '#064e3b' : 'rgba(9, 16, 29, 0.86)'}" stroke="${h.naturalWonderId ? '#fde047' : isModifiedDiff ? '#4ade80' : '#e2c275'}" stroke-width="1.3"/>
@@ -382,6 +385,20 @@ export class WorldMapRenderer {
         ${isExplorable ? renderExploreBeaconSvg(x + 20, y - 18) : ''}
         ${this.showCoords ? `<text x="${x}" y="${y + 33}" text-anchor="middle" class="hex-coord-lbl">${h.q},${h.r}</text>` : ''}
       </g>`;
+
+      // Board-Game Map Tile Seam (subtle antique gold outline where two 12-hex tiles meet)
+      if (h.tileId) {
+        const seamVerts = hexVertices(x, y, HEX_SIZE - 0.6);
+        for (let edgeIdx = 0; edgeIdx < 6; edgeIdx++) {
+          const d = EDGE_NEIGHBORS[edgeIdx];
+          const nHex = state.map.hexes[hexKey(h.q + d.dq, h.r + d.dr)];
+          if (nHex && nHex.tileId && nHex.tileId !== h.tileId) {
+            const p1 = seamVerts[edgeIdx];
+            const p2 = seamVerts[(edgeIdx + 1) % 6];
+            hexHtml += `<line x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}" stroke="rgba(218, 180, 96, 0.42)" stroke-width="1.9" stroke-linecap="round" pointer-events="none"/>`;
+          }
+        }
+      }
 
       // Territory Continuous Fill & Exterior-Only Perimeter Segments
       const ownerId = this.getHexOwner(h);

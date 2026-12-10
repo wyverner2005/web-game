@@ -97,8 +97,8 @@ export function getEffectiveSlot(state, playerId, focusType, overrideSlotIndex =
     }
   }
 
-  // 4. Machu Picchu (Base game only: slot 0 or 1 -> +2 slots)
-  if (hasWonder(player, 'machu_picchu') && idx <= 1) {
+  // 4. Machu Picchu (Base game only: original slot 0 or 1 -> +2 slots)
+  if (hasWonder(player, 'machu_picchu') && info.index <= 1) {
     idx += 2;
     bonuses.push('馬丘比丘 +2 槽');
   }
@@ -118,7 +118,7 @@ export function getEffectiveTerrainDifficulty(state, playerId, key) {
   if (!hex) return 99;
   if (hex.naturalWonderId) return 5;
   if (hex.isFort) return 3;
-  if (hex.cityStateId) return 1;
+  if (hex.cityStateId) return 2; // Official Rulebook: all city-states have terrain difficulty 2
   let diff = TERRAINS[hex.terrain]?.difficulty ?? 1;
 
   const player = playerId !== null && playerId !== undefined ? state.players[playerId] : null;
@@ -245,6 +245,19 @@ function claimResourceOrNW(state, playerId, hex) {
     claimed.push({ kind: 'natural_wonder', id: nw.id, name: nw.name });
   }
   return claimed;
+}
+
+// Official Rulebook: If a barbarian destroyed a city with a World Wonder, the wonder token remains
+// on the hex and is claimed by the next player to place a control token or build a city there.
+function claimOrphanedWonder(state, playerId, hex) {
+  if (!hex || !hex.wonderId) return null;
+  const alreadyOwned = state.players.some(p => p.wonders.includes(hex.wonderId));
+  if (alreadyOwned) return null;
+  const player = state.players[playerId];
+  player.wonders.push(hex.wonderId);
+  const wName = WONDER_MAP[hex.wonderId]?.name || hex.wonderId;
+  pushLog(state, player.name, 'wonder', `重新佔領荒廢奇觀遺址，獲得【${wName}】控制權！`);
+  return hex.wonderId;
 }
 
 // =========================================================================
@@ -385,7 +398,8 @@ export function getLegalWonderOptions(state, playerId, effectiveStrength, card, 
     if (antHex) openCities.push(antHex);
   }
 
-  let baseProd = effectiveStrength + (card.effect?.wonderProdBonus || 0) + tradeTokensSpent + (useCityStateToken ? 1 : 0);
+  const indSlot = getPlayerFocusSlot(player, 'industry')?.slot;
+  let baseProd = effectiveStrength + (card.effect?.wonderProdBonus || 0) + tradeTokensSpent + getCityStateTokenBonus(indSlot, useCityStateToken);
   if (card.effect?.wonderProdPerDistrict) {
     baseProd += player.districtsBuilt.length * card.effect.wonderProdPerDistrict;
   }
@@ -524,15 +538,24 @@ export function getLegalCaravanMoves(state, playerId, caravanIndex, effectiveStr
     ? Object.values(state.map.hexes).filter(h => h.terrain === 'water' && isMapEdgeHex(state.map.hexes, h.key)).map(h => h.key)
     : [];
 
+  const tradedThisTurn = new Set(player.tradedTargetsThisTurn || []);
+
   const bfs = bfsReachable(state.map.hexes, startKeys, range, {
     canEnter: (nk) => {
       const nh = state.map.hexes[nk];
       if (!nh) return false;
       if (nh.barbarianLetter) return false;
       if (nh.terrain === 'water') return canWater;
-      if (nh.cityStateId) return true;
-      if (nh.cityOwner !== null && nh.cityOwner !== playerId) return true;
+      // Official Rulebook: Caravans must obey terrain difficulty (City-States = 2, Rival Cities = hex terrain)
       return getEffectiveTerrainDifficulty(state, playerId, nk) <= effectiveStrength;
+    },
+    canPassThrough: (nk) => {
+      // Official Rulebook: Caravans stop upon entering a City-State or Rival City and cannot pass through
+      const nh = state.map.hexes[nk];
+      if (!nh) return false;
+      if (nh.cityStateId) return false;
+      if (nh.cityOwner !== null && nh.cityOwner !== playerId) return false;
+      return true;
     },
     extraNeighbors: player.civId === 'indonesia'
       ? (k) => (state.map.hexes[k]?.terrain === 'water' && isMapEdgeHex(state.map.hexes, k) ? edgeWaterKeys : [])
@@ -548,14 +571,15 @@ export function getLegalCaravanMoves(state, playerId, caravanIndex, effectiveStr
     const h = state.map.hexes[k];
     const isTradeDest = !!h.cityStateId || (h.cityOwner !== null && h.cityOwner !== playerId);
     if (isTradeDest) {
-      if (d > 0) {
+      // Official Rulebook p. 18: max 1 caravan to the same city or city-state per turn
+      if (d > 0 && !tradedThisTurn.has(k)) {
         tradeTargets.push(k);
         reachable.push(k);
       }
     } else if (d > 0) {
       reachable.push(k);
     }
-    if (d < range && canExploreFromHex(state, k)) {
+    if (d < range && !caravan.exploredThisTurn && canExploreFromHex(state, k)) {
       explorableKeys.push(k);
     }
   }
@@ -666,7 +690,7 @@ export function getLegalArmyMoves(state, playerId, armyIndex, effectiveStrength,
       reachable.push(k);
       if (isHostileSpaceForArmy(state, playerId, k)) attackKeys.push(k);
     }
-    if (d < range && canExploreFromHex(state, k) && !isHostileSpaceForArmy(state, playerId, k)) {
+    if (d < range && !army.exploredThisTurn && canExploreFromHex(state, k) && !isHostileSpaceForArmy(state, playerId, k)) {
       explorableKeys.push(k);
     }
   }
@@ -878,15 +902,39 @@ export function resetFocusCard(state, playerId, focusType) {
   player.focusRow.unshift(chosen); // Placed in leftmost '1' slot!
 }
 
-function consumeFocusTokens(state, playerId, focusType, tradeTokensSpent, useCityStateToken) {
+function getCityStateTokenBonus(slot, useCityStateToken) {
+  if (!slot || slot.cityStateUsedThisTurn || !slot.cityStateTokens?.length) return 0;
+  if (!useCityStateToken) return 0;
+  // Official Rulebook: Each city-state token on a card may be used once per turn (+1 each)
+  return typeof useCityStateToken === 'number'
+    ? Math.min(slot.cityStateTokens.length, Math.max(0, useCityStateToken))
+    : slot.cityStateTokens.length;
+}
+
+function consumeFocusTokens(state, playerId, focusType, tradeTokensSpent, useCityStateToken, palenqueResourcesSpent = 0) {
   const player = state.players[playerId];
   const info = getPlayerFocusSlot(player, focusType);
-  if (!info) return;
+  if (!info) return 0;
   const spent = Math.min(info.slot.tradeTokens, Math.max(0, tradeTokensSpent || 0));
   info.slot.tradeTokens -= spent;
+  let csBonus = 0;
   if (useCityStateToken && info.slot.cityStateTokens.length > 0 && !info.slot.cityStateUsedThisTurn) {
+    csBonus = getCityStateTokenBonus(info.slot, useCityStateToken);
     info.slot.cityStateUsedThisTurn = true;
   }
+  // Palenque City-State Diplomacy: may spend non-natural-wonder resources as trade tokens
+  let palBonus = 0;
+  if (palenqueResourcesSpent > 0 && hasCityStateDiplomacy(player, 'cs_palenque')) {
+    let left = palenqueResourcesSpent;
+    for (const rId of Object.keys(player.resources)) {
+      while (left > 0 && player.resources[rId] > 0) {
+        player.resources[rId] -= 1;
+        palBonus += 1;
+        left -= 1;
+      }
+    }
+  }
+  return csBonus + palBonus;
 }
 
 // =========================================================================
@@ -908,9 +956,11 @@ export function resolveCultureAction(state, playerId, {
   const eff = getEffectiveSlot(state, playerId, 'culture', overrideSlotIndex);
 
   // Calculate max tokens allowed
-  let maxTokens = (card.effect?.tokens || 2) + tradeTokensSpent + (useCityStateToken ? 1 : 0);
+  const csBonus = getCityStateTokenBonus(info.slot, useCityStateToken);
+  let maxTokens = (card.effect?.tokens || 2) + tradeTokensSpent + csBonus;
   if (card.effect?.bonusTokenMinSlot && eff.strength >= card.effect.bonusTokenMinSlot) maxTokens += 1;
-  if (hasCityStateDiplomacy(player, 'cs_kumasi')) maxTokens += 1;
+  const hasKumasi = hasCityStateDiplomacy(player, 'cs_kumasi');
+  let kumasiBonusUsed = false;
   if (player.civId === 'france' && player.wonders.length > 0) {
     const maxEraOrder = Math.max(...player.wonders.map(wid => WONDER_ERAS[WONDER_MAP[wid]?.era]?.order || 0));
     maxTokens += maxEraOrder; // Ancient=1, Medieval=2, Modern=3!
@@ -925,13 +975,20 @@ export function resolveCultureAction(state, playerId, {
   let mountainChainBonus = 0;
 
   for (const key of targets) {
-    if (placed.length >= maxTokens + hillChainBonus + mountainChainBonus) break;
     const hex = state.map.hexes[key];
     if (!hex) continue;
+    const baseCap = maxTokens + hillChainBonus + mountainChainBonus;
+    const usingKumasiSlot = placed.length >= baseCap;
+    if (usingKumasiSlot) {
+      if (!hasKumasi || kumasiBonusUsed) break;
+      // Official Kumasi rule: extra control token must be placed on Grassland or Hills
+      if (hex.terrain !== 'grassland' && hex.terrain !== 'hills') continue;
+    }
     const check = isLegalControlTokenSpace(state, playerId, key, eff.strength, {
       adjacentToAnyFriendly: adjacentToAnyFriendly || placed.length >= maxTokens,
     });
     if (!check.ok) continue;
+    if (usingKumasiSlot) kumasiBonusUsed = true;
 
     // Supply check: if 0 remaining, official rule allows recycling an old unreinforced friendly token
     if (player.controlSupply <= 0) {
@@ -946,6 +1003,7 @@ export function resolveCultureAction(state, playerId, {
     player.controlSupply -= 1;
     placed.push(key);
     claimed.push(...claimResourceOrNW(state, playerId, hex));
+    claimOrphanedWonder(state, playerId, hex);
 
     // Stonehenge: placing on a hill allows chaining to adjacent hills!
     if (hasWonder(player, 'stonehenge') && hex.terrain === 'hills') hillChainBonus += 1;
@@ -1024,7 +1082,7 @@ export function resolveScienceAction(state, playerId, {
   const card = info.card;
   const eff = getEffectiveSlot(state, playerId, 'science', overrideSlotIndex);
 
-  let steps = eff.strength + (card.effect?.bonusSteps || 0) + tradeTokensSpent + (useCityStateToken ? 1 : 0);
+  let steps = eff.strength + (card.effect?.bonusSteps || 0) + tradeTokensSpent + getCityStateTokenBonus(info.slot, useCityStateToken);
   if (card.effect?.bonusStepIfWonder && player.wonders.length > 0) steps += card.effect.bonusStepIfWonder;
   if (card.effect?.bonusPerResourceType) {
     const types = new Set();
@@ -1140,6 +1198,7 @@ export function resolveIndustryCityAction(state, playerId, {
   hex.cityOwner = playerId;
   player.citiesSupply -= 1;
   const claimed = claimResourceOrNW(state, playerId, hex);
+  claimOrphanedWonder(state, playerId, hex);
 
   // England Pax Britannica: if only city on this tile (excluding city-states), free reinforced adjacent token!
   let paxKey = null;
@@ -1409,7 +1468,7 @@ export function resolveGrowthDistrictAction(state, playerId, {
   }
 
   // Trade tokens + Lv II/III/IV bonus reinforcements
-  const bonusReinforce = (card.effect?.districtBonusReinforce || 0) + tradeTokensSpent + (useCityStateToken ? 1 : 0);
+  const bonusReinforce = (card.effect?.districtBonusReinforce || 0) + tradeTokensSpent + getCityStateTokenBonus(info.slot, useCityStateToken);
   const reinforced = [];
   const candidates = reinforceKeys.length > 0 ? reinforceKeys : getLegalReinforceTargets(state, playerId);
   for (const rk of candidates) {
@@ -1455,7 +1514,7 @@ export function resolveGrowthReinforceAction(state, playerId, {
   const card = info.card;
   const eff = getEffectiveSlot(state, playerId, focusType, overrideSlotIndex);
 
-  const maxReinforce = eff.strength + (card.effect?.reinforceBonus || 0) + tradeTokensSpent + (useCityStateToken ? 1 : 0);
+  const maxReinforce = eff.strength + (card.effect?.reinforceBonus || 0) + tradeTokensSpent + getCityStateTokenBonus(info.slot, useCityStateToken);
   consumeFocusTokens(state, playerId, focusType, tradeTokensSpent, useCityStateToken);
 
   const reinforced = [];
@@ -1535,21 +1594,32 @@ export function resolveCaravanMove(state, playerId, caravanIndex, {
   const card = econInfo.card;
 
   if (explore) {
+    if (caravan.exploredThisTurn) {
+      return { ok: false, reason: '同一支商隊單次移動僅能探索 1 次。' };
+    }
     if (!canExploreFromHex(state, targetHexKey)) {
       return { ok: false, reason: '僅能在首都板塊的地圖邊緣格進行探索。' };
     }
     const exp = resolveExploreFromHex(state, playerId, targetHexKey);
     caravan.hexKey = targetHexKey;
-    caravan.movedThisTurn = true;
+    caravan.exploredThisTurn = true;
+    // Official TI Rulebook p. 12: Exploring costs 1 movement point; unit may continue moving with remaining movement
+    caravan.movedThisTurn = false;
     return exp;
   }
 
   const hex = state.map.hexes[targetHexKey];
   if (!hex) return { ok: false, reason: '目標格不存在。' };
 
+  player.tradedTargetsThisTurn = player.tradedTargetsThisTurn || [];
+  if ((hex.cityStateId || (hex.cityOwner !== null && hex.cityOwner !== playerId)) && player.tradedTargetsThisTurn.includes(targetHexKey)) {
+    return { ok: false, reason: '官方規則：同一回合內不可派多支商隊前往同一座城市或城邦。' };
+  }
+
   // Arriving at City-State
   if (hex.cityStateId) {
     const cs = CITY_STATE_MAP[hex.cityStateId];
+    player.tradedTargetsThisTurn.push(targetHexKey);
     caravan.hexKey = null; // returns to economy card
     caravan.movedThisTurn = true;
 
@@ -1587,6 +1657,7 @@ export function resolveCaravanMove(state, playerId, caravanIndex, {
   // Arriving at Rival City
   if (hex.cityOwner !== null && hex.cityOwner !== playerId) {
     const rival = state.players[hex.cityOwner];
+    player.tradedTargetsThisTurn.push(targetHexKey);
     caravan.hexKey = null;
     caravan.movedThisTurn = true;
 
@@ -1753,12 +1824,17 @@ export function resolveArmyMoveAndCombat(state, playerId, armyIndex, {
   }
 
   if (explore && isTI) {
+    if (army.exploredThisTurn) {
+      return { ok: false, reason: '同一支軍隊單次移動僅能探索 1 次。' };
+    }
     if (!canExploreFromHex(state, targetHexKey)) {
       return { ok: false, reason: '僅能在首都板塊的地圖邊緣格進行探索。' };
     }
     const exp = resolveExploreFromHex(state, playerId, targetHexKey);
     army.hexKey = targetHexKey;
-    army.movedThisTurn = true;
+    army.exploredThisTurn = true;
+    // Official TI Rulebook p. 12: Exploring costs 1 movement point; army may continue moving with remaining movement
+    army.movedThisTurn = false;
     return exp;
   }
 
@@ -1802,7 +1878,7 @@ export function resolveArmyMoveAndCombat(state, playerId, armyIndex, {
     milInfo.slot.tradeTokens -= availAtkTokens;
   }
   if (attackerUseCS && milInfo.slot.cityStateTokens.length > 0 && !milInfo.slot.cityStateUsedThisTurn) {
-    atkTradeBonus += 1;
+    atkTradeBonus += getCityStateTokenBonus(milInfo.slot, attackerUseCS);
     milInfo.slot.cityStateUsedThisTurn = true;
   }
   // Jebel Barkal resource spend (+2 each)
@@ -2182,20 +2258,33 @@ export function resolveBarbarianMovement(state, rng = Math.random) {
     if (!destKey) destKey = startHex.key;
     const destHex = state.map.hexes[destKey];
 
-    // Check Petra protection
+    // Official FAQ — Petra: barbarian moves in opposite direction (sliding across water) instead of entering Petra city/reinforced token
     const ownerId = destHex.cityOwner ?? destHex.controlOwner;
     if (ownerId !== null && hasWonder(state.players[ownerId], 'petra') && (destHex.cityOwner === ownerId || destHex.reinforced)) {
-      destKey = lastLandKey;
+      let revQ = startHex.q;
+      let revR = startHex.r;
+      let revDest = lastLandKey;
+      for (let g2 = 0; g2 < 12; g2++) {
+        const nq = revQ + oppDir.dq;
+        const nr = revR + oppDir.dr;
+        const nk = hexKey(nq, nr);
+        const nh = state.map.hexes[nk];
+        if (!nh) { revDest = lastLandKey; break; }
+        if (nh.terrain === 'water') { revQ = nq; revR = nr; continue; }
+        revDest = nk;
+        break;
+      }
+      destKey = revDest;
     }
 
     const finalHex = state.map.hexes[destKey];
     let hitArmy = false;
-    // Army sacrifice protects space! (TI Rulebook p. 11)
+    // Official TI Rulebook p. 11: Army returns to Military card and Barbarian returns to its previous space
     const armiesHere = getArmiesAtHex(state, destKey);
     if (armiesHere.length > 0) {
       for (const a of armiesHere) {
         state.players[a.playerId].armies[a.armyIndex].hexKey = null;
-        pushLog(state, '蠻族', 'barbarian', `蠻族 (${barb.letter}) 與 ${state.players[a.playerId].name} 的駐軍同歸於盡，城市／領土安然無恙！`);
+        pushLog(state, '蠻族', 'barbarian', `${state.players[a.playerId].name} 的駐軍擋退蠻族 (${barb.letter})，軍隊撤回軍事卡待命，蠻族退回原格。`);
       }
       destKey = lastLandKey;
       hitArmy = true;
@@ -2335,7 +2424,8 @@ export function evaluateAgendaProgress(state, playerId, agendaId) {
       return { current: resTotal, target: 5, met: resTotal >= 5 };
     }
     case 'expansionist': {
-      const tiles = new Set(cities.map(h => h.tileId));
+      // Official TI Rulebook p. 8: Forts count as their own tile
+      const tiles = new Set(cities.map(h => (h.isFort ? `fort_${h.key}` : h.tileId)));
       return { current: tiles.size, target: 6, met: tiles.size >= 6 };
     }
     case 'prolific': {
@@ -2355,7 +2445,8 @@ export function evaluateAgendaProgress(state, playerId, agendaId) {
       return { current: eras.size, target: 3, met: eras.size >= 3 };
     }
     case 'provincial': {
-      const tiles = new Set(matureCities.map(h => h.tileId));
+      // Official TI Rulebook p. 8: Forts count as their own tile
+      const tiles = new Set(matureCities.map(h => (h.isFort ? `fort_${h.key}` : h.tileId)));
       return { current: tiles.size, target: 4, met: tiles.size >= 4 };
     }
     case 'diversified': {
@@ -2487,8 +2578,9 @@ export function endPlayerTurn(state, rng = Math.random) {
   player.capitalismUsedThisTurn = false;
   player.cartographyUsedThisTurn = false;
   player.culturalExchangeUsedThisTurn = false;
-  for (const a of player.armies) a.movedThisTurn = false;
-  for (const c of player.caravans) c.movedThisTurn = false;
+  player.tradedTargetsThisTurn = [];
+  for (const a of player.armies) { a.movedThisTurn = false; a.exploredThisTurn = false; }
+  for (const c of player.caravans) { c.movedThisTurn = false; c.exploredThisTurn = false; }
   for (const nw of player.naturalWonders) nw.spentThisTurn = false;
   for (const sl of player.focusRow) sl.cityStateUsedThisTurn = false;
 
@@ -2534,7 +2626,13 @@ export function endPlayerTurn(state, rng = Math.random) {
             const pickType = p.focusRow[0]?.type;
             if (pickType) resolveGovernmentChoice(state, pid, pickType);
           } else {
-            state.pending = { type: 'government', playerId: pid, choices: [p.focusRow[0].type, p.focusRow[1].type] };
+            const govPrompt = { type: 'government', playerId: pid, choices: [p.focusRow[0].type, p.focusRow[1].type] };
+            if (!state.pending) {
+              state.pending = govPrompt;
+            } else {
+              state.pendingQueue = state.pendingQueue || [];
+              state.pendingQueue.push(govPrompt);
+            }
           }
         }
       } else if (ev === 'wonder_cycle') {
@@ -2579,6 +2677,16 @@ export function applyStartOfTurnAutoEffects(state, playerId) {
       player.ibrahimTargetId = target.id;
       target.diplomacyHeld.push({ kind: 'ibrahim', cardId: 'dip_ibrahim', fromPlayerId: playerId });
       pushLog(state, player.name, 'ability', `【大維齊爾】派遣「易卜拉欣」駐節 ${target.name}！`);
+    }
+  }
+
+  // Oracle: at start of turn, swap 2 adjacent focus cards if beneficial (promotes rightmost useful card)
+  if (hasWonder(player, 'oracle') && player.focusRow.length >= 2) {
+    const iA = player.focusRow.length - 2;
+    const iB = player.focusRow.length - 1;
+    if (player.focusRow[iA].tradeTokens > player.focusRow[iB].tradeTokens) {
+      [player.focusRow[iA], player.focusRow[iB]] = [player.focusRow[iB], player.focusRow[iA]];
+      pushLog(state, player.name, 'wonder', `【神諭所】回合開始自動交換相鄰焦點卡，強化高槽位輸出。`);
     }
   }
 
