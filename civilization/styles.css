@@ -1193,64 +1193,193 @@ body:has(.game-shell) .game-cloud-badge {
   transform: scale(1.22);
 }
 
-/* Mobile-only Bottom Sheet handle & Drawer Backdrop (Hidden on Desktop > 1024px) */
-.sheet-handle {
+/* ================= V3.6: MOBILE CIVILIZATION — 3-STAGE SHEET, 6-CARD DOCK, COMPASS & LANDSCAPE ================= */
+
+/* Dynamic viewport height fallback for iOS Safari */
+.game-shell {
+  height: 100vh;
+  height: 100dvh;
+}
+.home-screen {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+/* Desktop defaults: hide mobile-only chrome so >1024px layout is 100% preserved */
+.sheet-handle,
+.mobile-drawer-backdrop,
+.action-confirm-bar,
+.civ-compass-fab,
+.civ-compass-overlay,
+.mobile-cloud-pill,
+.focus-mode-toggle,
+.mobile-map-go-btn,
+.home-secondary-toggle {
   display: none;
 }
-.mobile-drawer-backdrop {
-  display: none;
-}
-.mobile-drawer-backdrop.hidden {
+.mobile-drawer-backdrop.hidden,
+.action-confirm-bar.hidden,
+.civ-compass-overlay.hidden {
   display: none !important;
+}
+
+/* Home Screen Primary + Secondary Structure (Desktop keeps clean 2-col grid) */
+.home-primary-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  grid-column: 1 / -1;
+}
+.home-secondary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  grid-column: 1 / -1;
+}
+.home-cloud-top {
+  grid-column: 1 / -1;
+  margin-top: 2px;
+}
+
+/* Card Ability & Action Values Readability (18-20px) */
+.insp-card-desc,
+.gcf-desc {
+  font-size: 18px;
+  line-height: 1.62;
+}
+.isb-num {
+  font-size: 28px;
+}
+.insp-action-title {
+  font-size: 17px;
+}
+
+/* Subtle indicator for cards without immediate legal targets (still 100% clickable to read!) */
+.focus-slot-card.no-legal-target {
+  opacity: 0.84;
 }
 
 /* ================= MOBILE & TABLET RESPONSIVE LAYOUT (<= 1024px) ================= */
 @media (max-width: 1024px) {
+  :root {
+    --mob-top-h: 50px;
+    --mob-dock-h: 92px;
+  }
+
   .mobile-drawer-backdrop {
     display: block;
     position: fixed;
     inset: 0;
-    background: rgba(4, 9, 18, 0.58);
+    background: rgba(4, 9, 18, 0.62);
     backdrop-filter: blur(2px);
-    z-index: 60;
+    -webkit-backdrop-filter: blur(2px);
+    z-index: 68;
   }
 
+  /* Single-Row Streamlined Mobile Top Bar */
   .hud-top {
-    height: auto;
-    min-height: 52px;
-    padding: 6px 10px;
+    height: calc(var(--mob-top-h) + env(safe-area-inset-top, 0px));
+    min-height: 48px;
+    padding: calc(4px + env(safe-area-inset-top, 0px)) 8px 4px;
     gap: 6px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    overflow: hidden;
   }
+  .ht-left, .ht-center, .ht-right {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    flex-wrap: nowrap;
+  }
+  .ht-left .btn-icon[data-action="toggle-left"],
+  .ht-desk-only,
   .ht-center .dial-pill small,
-  .ht-center .tile-stack-pill {
-    display: none;
+  .ht-center .tile-stack-pill,
+  .ht-center .ht-pop-btn[data-action="open-wonder-market"] {
+    display: none !important;
+  }
+  .ht-round {
+    font-size: 14px;
+    padding: 3px 7px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .ht-turn {
+    padding: 3px 8px 3px 4px;
+    gap: 5px;
+    min-width: 0;
+    max-width: 138px;
+  }
+  .ht-turn span {
+    font-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .ht-pop-btn, .dial-pill {
     font-size: 14px;
-    padding: 4px 9px;
+    padding: 5px 8px;
+    min-height: 36px;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
   }
-  .btn-icon {
-    min-width: 38px;
-    min-height: 38px;
+  .mobile-cloud-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    border: 1px solid rgba(245, 211, 123, 0.48);
+    background: rgba(14, 28, 52, 0.92);
+    color: #f7e6b7;
+    font-size: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+    max-width: 112px;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
-  /* Left Civ Roster -> Slide-Over Drawer */
+  /* Hide floating shared cloud badge on mobile in-game (integrated into top bar!) */
+  body:has(.game-shell) .game-cloud-badge {
+    display: none !important;
+  }
+
+  /* Map Stage maximizes viewport above Bottom Focus Dock */
+  .game-workspace {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .map-stage {
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Left Civ Roster -> Slide-Over Drawer (launched from Civilization Compass) */
   .hud-left,
   .hud-left.collapsed {
     position: fixed;
-    top: 52px;
+    top: calc(var(--mob-top-h) + env(safe-area-inset-top, 0px));
     left: 0;
     bottom: 0;
-    width: min(86vw, 320px);
-    max-width: 320px;
-    z-index: 68;
-    padding: 12px;
+    width: min(86vw, 330px);
+    max-width: 330px;
+    z-index: 74;
+    padding: 12px 12px calc(20px + env(safe-area-inset-bottom, 0px));
     border-right: 1.5px solid var(--border-strong);
-    box-shadow: 12px 0 36px rgba(0, 0, 0, 0.65);
-    transform: translateX(-106%);
+    box-shadow: 12px 0 36px rgba(0, 0, 0, 0.72);
+    transform: translateX(-108%);
     transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
     opacity: 1;
     pointer-events: auto;
   }
@@ -1258,38 +1387,62 @@ body:has(.game-shell) .game-cloud-badge {
     transform: translateX(0);
   }
 
-  /* Right Inspector -> Mobile Bottom Sheet */
+  /* ================= 1. THREE-STAGE BOTTOM SHEET (collapsed / half / expanded) ================= */
   .hud-right,
   .hud-right.collapsed {
     position: fixed;
     left: 0;
     right: 0;
-    bottom: 0;
+    bottom: calc(var(--mob-dock-h) + env(safe-area-inset-bottom, 0px));
     width: 100%;
     max-width: 100%;
-    height: min(74vh, 620px);
-    z-index: 72;
+    height: 44px;
+    z-index: 64;
     border-left: none;
     border-top: 2px solid var(--gold-bright);
-    border-radius: 18px 18px 0 0;
-    box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.72);
-    transform: translateY(106%);
-    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -10px 32px rgba(0, 0, 0, 0.62);
+    transform: none;
+    transition: height 0.26s cubic-bezier(0.22, 1, 0.36, 1), bottom 0.26s cubic-bezier(0.22, 1, 0.36, 1);
     overflow: hidden;
     opacity: 1;
     pointer-events: auto;
     display: flex;
     flex-direction: column;
+    background: rgba(11, 21, 38, 0.96);
   }
-  .hud-right.mobile-open {
-    transform: translateY(0);
+  .hud-right.sheet-dragging {
+    transition: none !important;
   }
+  .hud-right[data-snap="collapsed"] {
+    height: 44px;
+    bottom: calc(var(--mob-dock-h) + env(safe-area-inset-bottom, 0px));
+    z-index: 64;
+  }
+  .hud-right[data-snap="collapsed"] .hr-tabs,
+  .hud-right[data-snap="collapsed"] .hr-body {
+    display: none;
+  }
+  .hud-right[data-snap="half"] {
+    height: clamp(210px, 32dvh, 310px);
+    bottom: calc(var(--mob-dock-h) + env(safe-area-inset-bottom, 0px));
+    z-index: 67;
+  }
+  .hud-right[data-snap="expanded"] {
+    height: clamp(460px, 78dvh, 700px);
+    bottom: 0;
+    z-index: 75;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    box-shadow: 0 -18px 48px rgba(0, 0, 0, 0.84);
+  }
+
   .sheet-handle {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 5px;
-    padding: 9px 14px 7px;
+    gap: 4px;
+    padding: 6px 10px 6px;
+    min-height: 44px;
     background: rgba(12, 23, 42, 0.98);
     border-bottom: 1px solid var(--border);
     cursor: pointer;
@@ -1297,29 +1450,275 @@ body:has(.game-shell) .game-cloud-badge {
     touch-action: none;
   }
   .sh-pill {
-    width: 44px;
-    height: 5px;
+    width: 40px;
+    height: 4px;
     border-radius: 999px;
-    background: rgba(245, 211, 123, 0.65);
+    background: rgba(245, 211, 123, 0.72);
+  }
+  .sh-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
   }
   .sh-lbl {
     font-size: 14px;
     font-weight: 700;
     color: var(--gold-bright);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sh-snaps {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .sh-snap-btn {
+    padding: 3px 8px;
+    min-height: 28px;
+    border-radius: 999px;
+    border: 1px solid rgba(245, 211, 123, 0.35);
+    background: rgba(255, 255, 255, 0.06);
+    color: #dbe7f8;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .sh-snap-btn.active {
+    background: rgba(245, 211, 123, 0.24);
+    border-color: var(--gold-bright);
+    color: #fff8e7;
+  }
+  .hud-right .hr-collapse {
+    display: none;
   }
   .hud-right .hr-body {
     flex: 1;
     overflow-y: auto;
+    overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
     padding-bottom: 24px;
+    touch-action: pan-y;
+  }
+  .mobile-map-go-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    margin: 8px 0 6px;
+    font-size: 16px;
+    font-weight: 800;
   }
 
-  /* Bottom 6 Focus Cards -> Smooth Horizontal Swipe Strip */
-  .hud-bottom {
-    height: 118px;
-    padding: 6px 8px;
+  /* ================= 2. STICKY CONTEXTUAL ACTION CONFIRMATION BAR ================= */
+  .action-confirm-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(var(--mob-dock-h) + env(safe-area-inset-bottom, 0px));
+    z-index: 66;
+    min-height: 54px;
+    padding: 7px 10px;
+    background: linear-gradient(180deg, rgba(14, 27, 49, 0.97), rgba(9, 18, 34, 0.99));
+    border-top: 2px solid var(--gold-bright);
+    box-shadow: 0 -8px 26px rgba(0, 0, 0, 0.65);
+    flex-wrap: wrap;
   }
-  .focus-bar-dock {
+  .acb-left {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    min-width: 0;
+    flex: 1;
+  }
+  .acb-badge {
+    padding: 2px 7px;
+    border-radius: 6px;
+    border: 1px solid var(--gold-bright);
+    background: rgba(8, 16, 30, 0.85);
+    font-size: 14px;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+  .acb-info {
+    font-size: 14px;
+    color: #f1f5f9;
+    line-height: 1.3;
+  }
+  .acb-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+  .acb-btn {
+    min-height: 40px;
+    padding: 6px 11px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 800;
+    border: 1px solid rgba(245, 211, 123, 0.35);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .acb-btn.primary {
+    background: linear-gradient(135deg, #f5d37b, #d4a039);
+    color: #161005;
+    border-color: #fff2c6;
+  }
+  .acb-btn.danger {
+    background: linear-gradient(135deg, #ef4444, #b91c1c);
+    color: #fff;
+    border-color: #fca5a5;
+  }
+  .acb-btn.sky {
+    background: linear-gradient(135deg, #38bdf8, #0284c7);
+    color: #061524;
+    border-color: #bae6fd;
+  }
+  .acb-btn.gold-outline {
+    background: rgba(245, 211, 123, 0.16);
+    color: #fde68a;
+    border-color: var(--gold-bright);
+  }
+  .acb-btn.ghost {
+    background: rgba(255, 255, 255, 0.08);
+    color: #e2e8f0;
+  }
+  .acb-btn:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+  }
+
+  /* ================= 3. SIX FOCUS CARDS SIMULTANEOUS COMPACT DOCK ================= */
+  .hud-bottom {
+    position: relative;
+    height: calc(var(--mob-dock-h) + env(safe-area-inset-bottom, 0px));
+    padding: 5px 5px calc(5px + env(safe-area-inset-bottom, 0px));
+    z-index: 65;
+    background: linear-gradient(180deg, rgba(10, 19, 34, 0.96), rgba(7, 14, 26, 0.99));
+    border-top: 1.5px solid var(--border-strong);
+  }
+  .focus-mode-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    top: -26px;
+    left: 8px;
+    height: 24px;
+    padding: 0 8px;
+    border-radius: 7px 7px 0 0;
+    border: 1px solid rgba(245, 211, 123, 0.45);
+    border-bottom: none;
+    background: rgba(12, 23, 42, 0.94);
+    color: #f5d37b;
+    font-size: 14px;
+    font-weight: 700;
+    z-index: 63;
+  }
+
+  /* Compact 6-Card Grid Mode (Default on mobile: all 6 visible simultaneously!) */
+  .hud-bottom[data-focus-mode="compact"] .focus-bar-dock {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 4px;
+    height: 100%;
+    overflow: hidden;
+    padding: 0;
+  }
+  .hud-bottom[data-focus-mode="compact"] .focus-slot-card {
+    min-width: 0;
+    width: 100%;
+    height: 100%;
+    padding: 4px 3px 3px;
+    gap: 2px;
+    border-radius: 9px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: stretch;
+  }
+  .hud-bottom[data-focus-mode="compact"] .focus-slot-card.selected {
+    border: 2.5px solid #fde047;
+    box-shadow: 0 0 0 1px #fff7cc, 0 0 16px rgba(250, 204, 21, 0.65);
+    transform: translateY(-2px);
+  }
+  .hud-bottom[data-focus-mode="compact"] .fsc-slot-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1px;
+    padding: 0 1px;
+  }
+  .hud-bottom[data-focus-mode="compact"] .fsc-slot-num {
+    font-size: 15px;
+    font-weight: 900;
+    line-height: 1;
+  }
+  .hud-bottom[data-focus-mode="compact"] .fsc-terrain {
+    display: none;
+  }
+  .hud-bottom[data-focus-mode="compact"] .fsc-lvl {
+    font-size: 14px;
+    font-weight: 800;
+    padding: 0 3px;
+    line-height: 1.1;
+  }
+  .hud-bottom[data-focus-mode="compact"] .fsc-main {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    text-align: center;
+    min-width: 0;
+  }
+  .hud-bottom[data-focus-mode="compact"] .fsc-icon {
+    font-size: 18px;
+    line-height: 1;
+  }
+  .hud-bottom[data-focus-mode="compact"] .fsc-titles {
+    width: 100%;
+    min-width: 0;
+  }
+  .hud-bottom[data-focus-mode="compact"] .fsc-titles b {
+    display: none;
+  }
+  .hud-bottom[data-focus-mode="compact"] .fsc-titles small {
+    display: block;
+    font-size: 14px;
+    font-weight: 800;
+    color: #fff8e7;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.15;
+  }
+  .hud-bottom[data-focus-mode="compact"] .fsc-tokens {
+    display: flex;
+    justify-content: center;
+    gap: 2px;
+    min-height: 15px;
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+  .hud-bottom[data-focus-mode="compact"] .tok-pill {
+    font-size: 14px;
+    padding: 0 3px;
+    line-height: 1.1;
+  }
+
+  /* Wide V3.5 Optional Horizontal Swipe Strip Mode */
+  .hud-bottom[data-focus-mode="wide"] .focus-bar-dock {
     display: flex;
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -1329,14 +1728,141 @@ body:has(.game-shell) .game-cloud-badge {
     height: 100%;
     padding-bottom: 2px;
   }
-  .focus-slot-card {
-    flex: 0 0 158px;
-    min-width: 158px;
+  .hud-bottom[data-focus-mode="wide"] .focus-slot-card {
+    flex: 0 0 148px;
+    min-width: 148px;
     scroll-snap-align: start;
     padding: 6px 8px;
   }
-  .fsc-titles b { font-size: 15px; }
-  .fsc-slot-num { font-size: 16px; }
+  .hud-bottom[data-focus-mode="wide"] .fsc-titles b { font-size: 15px; }
+  .hud-bottom[data-focus-mode="wide"] .fsc-slot-num { font-size: 16px; }
+
+  /* ================= 4. CIVILIZATION ACTION COMPASS (Age of Galaxy Inspired) ================= */
+  .civ-compass-fab {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: fixed;
+    right: calc(12px + env(safe-area-inset-right, 0px));
+    bottom: calc(var(--mob-dock-h) + env(safe-area-inset-bottom, 0px) + 60px);
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    border: 2px solid var(--gold-bright);
+    background: radial-gradient(circle at 35% 30%, #1c355c, #0a1629 78%);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.72), 0 0 18px rgba(245, 211, 123, 0.35);
+    z-index: 67;
+    cursor: pointer;
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s;
+  }
+  .civ-compass-fab.open {
+    transform: rotate(45deg) scale(1.06);
+    box-shadow: 0 0 26px rgba(250, 204, 21, 0.65);
+  }
+  .civ-compass-overlay {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: fixed;
+    inset: 0;
+    z-index: 76;
+    padding: 16px;
+    pointer-events: none;
+  }
+  .compass-shell {
+    position: relative;
+    pointer-events: auto;
+    width: min(92vw, 356px);
+    padding: 16px 14px 14px;
+    border-radius: 22px;
+    border: 2px solid var(--gold-bright);
+    background: radial-gradient(circle at 50% 42%, rgba(20, 40, 72, 0.97), rgba(8, 17, 32, 0.98));
+    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.85), inset 0 0 28px rgba(245, 211, 123, 0.14);
+    overflow: hidden;
+  }
+  .compass-ring-deco {
+    position: absolute;
+    inset: 14px;
+    border-radius: 50%;
+    border: 1px dashed rgba(245, 211, 123, 0.2);
+    pointer-events: none;
+  }
+  .compass-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    position: relative;
+    z-index: 1;
+  }
+  .compass-title {
+    font-family: 'Cinzel', 'Noto Sans TC', serif;
+    font-size: 17px;
+    font-weight: 900;
+    color: var(--gold-bright);
+    letter-spacing: 0.06em;
+  }
+  .compass-close-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 1px solid rgba(245, 211, 123, 0.5);
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff8e7;
+    font-size: 18px;
+    font-weight: 700;
+  }
+  .compass-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    position: relative;
+    z-index: 1;
+  }
+  .compass-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 76px;
+    padding: 8px 6px;
+    border-radius: 14px;
+    border: 1px solid rgba(245, 211, 123, 0.36);
+    background: linear-gradient(160deg, rgba(16, 33, 60, 0.9), rgba(9, 19, 36, 0.94));
+    color: #f8ecd0;
+    font-size: 14px;
+    font-weight: 700;
+    transition: transform 0.14s, border-color 0.14s, background 0.14s;
+  }
+  .compass-item svg {
+    color: var(--gold-bright);
+  }
+  .compass-item:active {
+    transform: scale(0.95);
+    border-color: #fde047;
+    background: rgba(245, 211, 123, 0.18);
+  }
+  .compass-footer {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(245, 211, 123, 0.24);
+    position: relative;
+    z-index: 1;
+  }
+  .compass-quick-btn {
+    min-height: 44px;
+    padding: 6px 6px;
+    border-radius: 10px;
+    border: 1px solid rgba(245, 211, 123, 0.35);
+    background: rgba(255, 255, 255, 0.06);
+    color: #eef2f7;
+    font-size: 14px;
+    font-weight: 700;
+  }
 
   /* Map Stage Floating Controls */
   .map-mode-bar {
@@ -1346,46 +1872,42 @@ body:has(.game-shell) .game-cloud-badge {
   }
   .mm-btn {
     font-size: 14px;
-    padding: 5px 8px;
+    padding: 6px 9px;
+    min-height: 36px;
   }
   .map-terrain-legend {
     display: none;
   }
   .minimap-box {
-    bottom: 10px;
+    bottom: 62px;
     right: 10px;
-    transform: scale(0.76);
+    transform: scale(0.8);
     transform-origin: bottom right;
   }
+  .map-floating-tools {
+    top: 52px;
+    right: 8px;
+  }
   .map-floating-tools button {
-    width: 40px;
-    height: 40px;
-    font-size: 17px;
-  }
-  body:has(.game-shell) .game-cloud-badge {
-    bottom: 126px !important;
-    left: 10px !important;
-  }
-  body:has(.hud-right.mobile-open) .game-cloud-badge,
-  body:has(.hud-left.mobile-open) .game-cloud-badge,
-  body:has(.modal-backdrop) .game-cloud-badge {
-    display: none !important;
+    width: 44px;
+    height: 44px;
+    font-size: 18px;
   }
 
   /* Responsive Home & Modals */
   .home-layout {
-    padding: 24px 16px 36px;
-    gap: 20px;
+    padding: calc(20px + env(safe-area-inset-top, 0px)) 16px calc(32px + env(safe-area-inset-bottom, 0px));
+    gap: 16px;
   }
   .home-title {
-    font-size: clamp(32px, 8vw, 48px);
+    font-size: clamp(30px, 7.5vw, 46px);
   }
   .home-menu {
     grid-template-columns: 1fr;
   }
   .modal-dialog {
     width: min(96vw, 760px);
-    max-height: 92vh;
+    max-height: 90dvh;
     padding: 16px;
   }
   .setup-grid,
@@ -1400,7 +1922,7 @@ body:has(.game-shell) .game-cloud-badge {
   }
   .lightbox-dialog {
     width: 96vw;
-    max-height: 92vh;
+    max-height: 90dvh;
     padding: 14px;
     overflow-y: auto;
   }
@@ -1410,24 +1932,265 @@ body:has(.game-shell) .game-cloud-badge {
   }
 }
 
+/* ================= COMPACT PHONE PORTRAIT (<= 640px, iPhone 13 Pro 390x844 & 360x640) ================= */
 @media (max-width: 640px) {
-  .ht-center {
-    width: 100%;
-    justify-content: space-between;
+  .ht-turn {
+    max-width: 112px;
   }
-  .ht-round, .ht-turn span {
-    font-size: 14px;
+  .ht-center .dial-pill {
+    padding: 4px 6px;
   }
-  .minimap-box {
-    display: none;
+  .ht-center .dial-pill span:last-child {
+    max-width: 72px;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .mm-btn {
-    padding: 4px 7px;
+    padding: 5px 7px;
   }
-  .focus-slot-card {
-    flex: 0 0 148px;
-    min-width: 148px;
+
+  /* Expandable Mobile Minimap Popover instead of permanently hidden */
+  .minimap-box {
+    display: none;
+    position: fixed;
+    top: 102px;
+    right: 60px;
+    bottom: auto;
+    z-index: 66;
+    transform: none;
+    border: 2px solid var(--gold-bright);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.78);
+  }
+  .minimap-box.mobile-minimap-open {
+    display: block !important;
+  }
+
+  /* Compact Mobile Home Screen: Primary Actions & Cloud Sign-In Above the Fold */
+  .home-hero {
+    padding: 8px 4px 4px;
+    gap: 6px;
+  }
+  .home-crest {
+    font-size: 14px;
+    padding: 4px 10px;
+  }
+  .home-subtitle,
+  .home-tagline,
+  .home-badges {
+    display: none;
+  }
+  .home-primary-actions {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .home-primary-actions .menu-btn {
+    min-height: 62px;
+    padding: 12px 14px;
+  }
+  .home-secondary-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 46px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    border: 1px solid rgba(245, 211, 123, 0.42);
+    background: rgba(13, 25, 45, 0.9);
+    color: #f6e7c1;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .home-secondary-grid {
+    display: none;
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .home-secondary-grid.open {
+    display: grid;
   }
 }
 
+/* ================= 5. LANDSCAPE STRATEGY MODE (Phone Landscape Short Viewport) ================= */
+@media (max-width: 1024px) and (orientation: landscape) and (max-height: 560px) {
+  :root {
+    --mob-top-h: 40px;
+    --mob-dock-h: 68px;
+  }
 
+  .hud-top {
+    height: 40px;
+    min-height: 40px;
+    padding: 2px calc(10px + env(safe-area-inset-right, 0px)) 2px calc(10px + env(safe-area-inset-left, 0px));
+  }
+
+  /* Right Contextual Side Panel instead of 74vh Bottom Sheet -> Map retains 68-75% area! */
+  .hud-right,
+  .hud-right.collapsed,
+  .hud-right[data-snap="collapsed"],
+  .hud-right[data-snap="half"],
+  .hud-right[data-snap="expanded"] {
+    position: fixed;
+    top: 40px;
+    left: auto;
+    right: 0;
+    bottom: calc(var(--mob-dock-h) + env(safe-area-inset-bottom, 0px));
+    width: min(32vw, 290px);
+    height: auto !important;
+    border-radius: 14px 0 0 14px;
+    border-top: 1px solid var(--border-strong);
+    border-left: 2px solid var(--gold-bright);
+    z-index: 67;
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .hud-right[data-snap="collapsed"] {
+    transform: translateX(104%);
+  }
+  .hud-right[data-snap="half"],
+  .hud-right[data-snap="expanded"] {
+    transform: translateX(0);
+  }
+  .hud-right[data-snap="half"] .hr-tabs,
+  .hud-right[data-snap="half"] .hr-body,
+  .hud-right[data-snap="expanded"] .hr-tabs,
+  .hud-right[data-snap="expanded"] .hr-body {
+    display: flex;
+  }
+  .hud-right[data-snap="half"] .hr-body,
+  .hud-right[data-snap="expanded"] .hr-body {
+    display: block;
+  }
+  .sheet-handle {
+    padding: 4px 8px;
+    min-height: 36px;
+  }
+  .sh-pill {
+    display: none;
+  }
+
+  /* Compact Bottom 6-Card Dock & Action Bar in Landscape */
+  .hud-bottom {
+    height: calc(var(--mob-dock-h) + env(safe-area-inset-bottom, 0px));
+    padding: 4px calc(8px + env(safe-area-inset-right, 0px)) calc(4px + env(safe-area-inset-bottom, 0px)) calc(8px + env(safe-area-inset-left, 0px));
+  }
+  .hud-bottom[data-focus-mode="compact"] .fsc-icon {
+    font-size: 16px;
+  }
+  .action-confirm-bar {
+    right: auto;
+    left: calc(8px + env(safe-area-inset-left, 0px));
+    max-width: 66vw;
+    min-height: 44px;
+    padding: 4px 10px;
+    border-radius: 12px 12px 0 0;
+    border-right: 1px solid var(--gold-bright);
+    border-left: 1px solid var(--gold-bright);
+  }
+  .civ-compass-fab {
+    width: 46px;
+    height: 46px;
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    bottom: calc(var(--mob-dock-h) + env(safe-area-inset-bottom, 0px) + 10px);
+  }
+  .map-floating-tools {
+    top: 46px;
+    left: calc(8px + env(safe-area-inset-left, 0px));
+    right: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    max-width: 240px;
+  }
+  .map-floating-tools button {
+    width: 38px;
+    height: 38px;
+  }
+}
+
+/* ================= PREFERS REDUCED MOTION ================= */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ================= V3.6 VISUAL POLISH (TopBar, Compass FAB, Single-Col Mobile Home) ================= */
+.ht-short-lbl { display: none; }
+
+@media (max-width: 1024px) {
+  .focus-mode-toggle {
+    display: none !important;
+  }
+  /* Position Civilization Compass FAB cleanly at upper-right clear of Bottom Sheet & Confirm Bar */
+  .civ-compass-fab {
+    top: calc(var(--mob-top-h) + env(safe-area-inset-top, 0px) + 56px);
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    bottom: auto;
+  }
+  /* Mobile Home Screen: true single-column mobile layout (not squished desktop 2-col!) */
+  .home-layout {
+    grid-template-columns: 1fr !important;
+    align-content: start;
+    max-width: 560px;
+    margin: 0 auto;
+  }
+  .home-hero {
+    text-align: center;
+    align-items: center;
+  }
+}
+
+@media (max-width: 640px) {
+  .ht-full-lbl { display: none; }
+  .ht-short-lbl { display: inline; margin-right: 1px; }
+  .ht-round {
+    display: inline-flex;
+    flex-direction: row-reverse;
+    align-items: center;
+    padding: 4px 7px;
+  }
+  .ht-turn {
+    max-width: 102px;
+    padding: 3px 6px 3px 4px;
+  }
+  .ht-center .dial-pill .dp-text {
+    display: none;
+  }
+  .ht-center .dial-pill {
+    padding: 5px 8px;
+    min-width: 36px;
+    justify-content: center;
+  }
+  .ht-pop-btn {
+    padding: 5px 8px;
+  }
+  .mobile-cloud-pill {
+    max-width: 96px;
+    padding: 4px 8px;
+  }
+  .hst-chevron {
+    white-space: nowrap;
+    flex-shrink: 0;
+    margin-left: 8px;
+  }
+  /* Hide floating bottom-left cloud badge on mobile home since full cloud card is already inline */
+  body:has(.home-screen) .game-cloud-badge {
+    display: none !important;
+  }
+}
+
+@media (max-width: 1024px) and (orientation: landscape) and (max-height: 560px) {
+  .civ-compass-fab {
+    top: 48px;
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    bottom: auto;
+  }
+  .minimap-box {
+    bottom: 78px;
+    right: 10px;
+    transform: scale(0.68);
+  }
+}

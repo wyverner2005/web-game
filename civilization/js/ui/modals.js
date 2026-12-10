@@ -20,9 +20,10 @@ import { ASSET_PATHS } from '../services/assets.js';
 const ROMAN = ['', 'I', 'II', 'III', 'IV'];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-export function renderHomeScreen() {
+export function renderHomeScreen(uiState = {}) {
   const canContinue = hasAutoGame();
   const manualCount = listManualSlots().length;
+  const secondaryOpen = !!uiState.homeSecondaryOpen;
 
   return `
     <div class="home-screen">
@@ -31,7 +32,7 @@ export function renderHomeScreen() {
       <div class="home-vignette"></div>
       <div class="home-layout">
         <header class="home-hero">
-          <div class="home-crest">✦ TERRA INCOGNITA · V3.5 COMPLETE EDITION ✦</div>
+          <div class="home-crest">✦ TERRA INCOGNITA · V3.6 MOBILE CIVILIZATION ✦</div>
           <h1 class="home-title">文明帝國：新曙光</h1>
           <div class="home-subtitle">SID MEIER'S CIVILIZATION: A NEW DAWN — TERRA INCOGNITA</div>
           <p class="home-tagline">
@@ -41,46 +42,73 @@ export function renderHomeScreen() {
             <span>🗺️ 動態 12 格六角探索地圖</span>
             <span>🏛️ 18 完整文明＋專屬焦點卡</span>
             <span>⚔️ 軍隊／堡壘／政體／36 奇觀</span>
-            <span>🤖 三級策略 AI 與智慧戰術顧問</span>
+            <span>📱 V3.6 行動戰略與雲端同步</span>
           </div>
         </header>
 
         <nav class="home-menu" aria-label="主選單">
-          <button class="menu-btn primary" data-action="open-setup">
-            <span class="mb-icon">🧭</span>
-            <span class="mb-text"><b>開始新遊戲</b><small>自訂文明、1–4 名 AI 對手與規則版本</small></span>
-          </button>
-          <button class="menu-btn ${canContinue || manualCount ? '' : 'muted-btn'}" data-action="open-continue">
-            <span class="mb-icon">📜</span>
-            <span class="mb-text"><b>繼續遊戲</b><small>${canContinue ? '接續上次自動存檔' : '檢視存檔槽'}${manualCount ? ` · ${manualCount} 個手動存檔` : ''}</small></span>
-          </button>
-          <button class="menu-btn" data-action="open-solo">
-            <span class="mb-icon">🏆</span>
-            <span class="mb-text"><b>單人挑戰</b><small>自動帝國（AP）與史詩情境挑戰</small></span>
-          </button>
-          <button class="menu-btn" data-action="open-civilopedia">
-            <span class="mb-icon">📚</span>
-            <span class="mb-text"><b>文明百科</b><small>18 文明、焦點卡樹、行政區、政體與城邦</small></span>
-          </button>
-          <button class="menu-btn" data-action="open-wonders">
-            <span class="mb-icon">🏛️</span>
-            <span class="mb-text"><b>世界奇觀</b><small>遠古／中世紀／現代 36 座世界奇觀全覽</small></span>
-          </button>
-          <button class="menu-btn" data-action="open-rules">
-            <span class="mb-icon">📖</span>
-            <span class="mb-text"><b>遊戲規則</b><small>Terra Incognita 完整規則書與規則矩陣</small></span>
-          </button>
-          <button class="menu-btn" data-action="open-history">
-            <span class="mb-icon">📊</span>
-            <span class="mb-text"><b>歷史戰績</b><small>對局紀錄、勝率統計與雲端同步</small></span>
-          </button>
-          <button class="menu-btn settings-wide" data-action="open-settings">
-            <span class="mb-icon">⚙️</span>
-            <span class="mb-text"><b>遊戲設定</b><small>音樂音效、動畫速度、字體與存檔管理</small></span>
-          </button>
-        </nav>
+          <div class="home-primary-actions">
+            ${canContinue ? `
+              <button class="menu-btn primary" data-action="load-autosave">
+                <span class="mb-icon">▶️</span>
+                <span class="mb-text"><b>繼續上次對局</b><small>立即接續最新自動存檔${manualCount ? ` · 另有 ${manualCount} 個手動槽` : ''}</small></span>
+              </button>
+              <button class="menu-btn" data-action="open-setup">
+                <span class="mb-icon">🧭</span>
+                <span class="mb-text"><b>開始新遊戲</b><small>自訂文明、1–4 名 AI 對手與規則版本</small></span>
+              </button>
+            ` : `
+              <button class="menu-btn primary" data-action="open-setup">
+                <span class="mb-icon">🧭</span>
+                <span class="mb-text"><b>開始新遊戲</b><small>自訂文明、1–4 名 AI 對手與規則版本</small></span>
+              </button>
+              <button class="menu-btn ${manualCount ? '' : 'muted-btn'}" data-action="open-continue">
+                <span class="mb-icon">📜</span>
+                <span class="mb-text"><b>繼續遊戲</b><small>${manualCount ? `${manualCount} 個手動存檔可讀取` : '檢視自動與手動存檔槽'}</small></span>
+              </button>
+            `}
+          </div>
 
-        <div class="home-cloud-wrap" data-cloud-host="${CLOUD_GAME_ID}"></div>
+          <div class="home-cloud-wrap home-cloud-top" data-cloud-host="${CLOUD_GAME_ID}"></div>
+
+          <button class="home-secondary-toggle" data-action="toggle-home-secondary" aria-expanded="${secondaryOpen ? 'true' : 'false'}">
+            <span>📚 更多功能（百科、奇觀、規則、設定）</span>
+            <span class="hst-chevron">${secondaryOpen ? '▲ 收合' : '▼ 展開'}</span>
+          </button>
+
+          <div class="home-secondary-grid ${secondaryOpen ? 'open' : ''}">
+            ${canContinue ? `
+              <button class="menu-btn" data-action="open-continue">
+                <span class="mb-icon">📜</span>
+                <span class="mb-text"><b>存檔槽管理</b><small>自動存檔與 ${manualCount} 個手動存檔</small></span>
+              </button>
+            ` : ''}
+            <button class="menu-btn" data-action="open-solo">
+              <span class="mb-icon">🏆</span>
+              <span class="mb-text"><b>單人挑戰</b><small>自動帝國（AP）與史詩情境挑戰</small></span>
+            </button>
+            <button class="menu-btn" data-action="open-civilopedia">
+              <span class="mb-icon">📚</span>
+              <span class="mb-text"><b>文明百科</b><small>18 文明、焦點卡樹、行政區、政體與城邦</small></span>
+            </button>
+            <button class="menu-btn" data-action="open-wonders">
+              <span class="mb-icon">🏛️</span>
+              <span class="mb-text"><b>世界奇觀</b><small>遠古／中世紀／現代 36 座世界奇觀全覽</small></span>
+            </button>
+            <button class="menu-btn" data-action="open-rules">
+              <span class="mb-icon">📖</span>
+              <span class="mb-text"><b>遊戲規則</b><small>Terra Incognita 完整規則書與規則矩陣</small></span>
+            </button>
+            <button class="menu-btn" data-action="open-history">
+              <span class="mb-icon">📊</span>
+              <span class="mb-text"><b>歷史戰績</b><small>對局紀錄、勝率統計與雲端同步</small></span>
+            </button>
+            <button class="menu-btn settings-wide" data-action="open-settings">
+              <span class="mb-icon">⚙️</span>
+              <span class="mb-text"><b>遊戲設定</b><small>音樂音效、焦點列模式、字體與存檔備份</small></span>
+            </button>
+          </div>
+        </nav>
       </div>
     </div>
   `;
@@ -469,6 +497,13 @@ export function renderSettingsModal(prefs) {
               ${[[16, '標準 16px'], [17, '舒適 17px'], [19, '放大 19px']].map(([v, l]) => `
                 <button class="seg-btn ${prefs.fontSize === v ? 'active' : ''}" data-action="set-pref" data-key="fontSize" data-val="${v}">${l}</button>
               `).join('')}
+            </div>
+          </div>
+          <div class="setting-row">
+            <label>手機底部焦點列顯示模式</label>
+            <div class="seg-group">
+              <button class="seg-btn ${(prefs.focusBarMode || 'compact') === 'compact' ? 'active' : ''}" data-action="set-pref-str" data-key="focusBarMode" data-val="compact">六卡同時總覽（預設）</button>
+              <button class="seg-btn ${prefs.focusBarMode === 'wide' ? 'active' : ''}" data-action="set-pref-str" data-key="focusBarMode" data-val="wide">V3.5 橫向大卡滑動</button>
             </div>
           </div>
           <div class="setting-row">

@@ -21,7 +21,7 @@ import {
   resolveCaravanMove, resolveArmyMoveAndCombat, resolveGovernmentChoice,
   resetFocusCard, endPlayerTurn, evaluateAgendaProgress, pushLog,
   enqueuePendingPrompt, advancePendingQueue, getPostActionWonderBonuses,
-  prepareBonusActionUnits,
+  prepareBonusActionUnits, computeCombatPreview,
 } from '../engine/rules.js';
 import { executeAITurn, getSmartActionAdvice } from '../engine/ai.js';
 import {
@@ -29,7 +29,7 @@ import {
   listManualSlots, deleteManualSlot, recordMatchHistory,
   exportAllDataJSON, importAllDataJSON,
 } from '../services/storage.js';
-import { initGameCloud } from '../services/cloud.js';
+import { initGameCloud, getCloudBadgeText } from '../services/cloud.js';
 import { audioEngine } from '../services/audio.js';
 import { ASSET_PATHS, loadAssetManifest, installGlobalImageFallbacks } from '../services/assets.js';
 import { WorldMapRenderer } from './map-renderer.js';
@@ -75,8 +75,12 @@ export class CivApp {
       rightTab: 'inspect', // 'inspect' | 'log'
       leftCollapsed: false,
       rightCollapsed: false,
-      mobileSheetOpen: false,
+      sheetSnapState: 'collapsed', // 'collapsed' | 'half' | 'expanded'
       mobileLeftOpen: false,
+      compassOpen: false,
+      mobileMinimapOpen: false,
+      homeSecondaryOpen: false,
+      cloudStatusText: '☁ 雲端同步',
       showAdvisor: true,
       mapFullscreen: false,
       mapMode: 'terrain', // 'terrain' | 'territory' | 'action'
@@ -114,6 +118,11 @@ export class CivApp {
     this.cloudPanel = await initGameCloud({
       isHome: () => this.ui.screen === 'home',
       onBlocked: () => this.clearAITimer(),
+      onStatusChange: (text) => {
+        this.ui.cloudStatusText = text || '☁ 雲端同步';
+        const pill = document.getElementById('mobile-cloud-pill');
+        if (pill) pill.textContent = this.ui.cloudStatusText;
+      },
       onAccountOrAdopt: (type) => {
         this.clearAITimer();
         if (type === 'account') {
@@ -127,6 +136,7 @@ export class CivApp {
         this.render();
       },
     });
+    this.ui.cloudStatusText = getCloudBadgeText();
   }
 
   clearAITimer() {
@@ -155,31 +165,142 @@ export class CivApp {
         this.renderModalOnly();
         return;
       }
+      if (this._suppressNextClick) {
+        this._suppressNextClick = false;
+        return;
+      }
       const btn = e.target.closest('[data-action]');
       if (!btn) return;
       this.handleAction(btn.dataset.action, btn.dataset, btn);
     });
 
-    // Touch swipe gestures for GWENT Card Lightbox (left/right) & Mobile Bottom Sheet (swipe down to dismiss)
+    // Touch swipe for GWENT Lightbox + 3-Stage Bottom Sheet smooth drag + Focus Card long-press
     let touchSwipe = null;
+    let sheetDrag = null;
+    let focusLongPressTimer = null;
+    this._suppressNextClick = false;
+
+    const getSheetSnapHeights = () => {
+      const vh = window.visualViewport?.height || window.innerHeight || 844;
+      return {
+        collapsed: Math.round(Math.max(52, Math.min(82, vh * 0.095))),
+        half: Math.round(Math.max(210, Math.min(320, vh * 0.33))),
+        expanded: Math.round(Math.max(420, Math.min(680, vh * 0.78))),
+      };
+    };
+
+    this.root.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      const cardBtn = e.target.closest('.focus-slot-card');
+      if (cardBtn && this.state) {
+        clearTimeout(focusLongPressTimer);
+        const fType = cardBtn.dataset.focusType;
+        focusLongPressTimer = setTimeout(() => {
+          focusLongPressTimer = null;
+          const human = this.getHumanPlayer();
+          const sl = human?.focusRow.find(s => s.type === fType);
+          if (sl) {
+            this._suppressNextClick = true;
+            audioEngine.playSFX('click');
+            this.ui.modal = { type: 'lightbox', cardId: sl.cardId, navList: human.focusRow.map(s => s.cardId) };
+            this.renderModalOnly();
+          }
+        }, 460);
+      }
+    });
+
+    this.root.addEventListener('pointermove', (e) => {
+      if (focusLongPressTimer && (Math.abs(e.movementX) > 4 || Math.abs(e.movementY) > 4)) {
+        clearTimeout(focusLongPressTimer);
+        focusLongPressTimer = null;
+      }
+    });
+    const clearFocusLongPress = () => {
+      if (focusLongPressTimer) { clearTimeout(focusLongPressTimer); focusLongPressTimer = null; }
+    };
+    this.root.addEventListener('pointerup', clearFocusLongPress);
+    this.root.addEventListener('pointercancel', clearFocusLongPress);
+
     this.root.addEventListener('touchstart', (e) => {
       if (!audioEngine.bgmPlaying && !this.prefs.bgmMuted) {
         audioEngine.startBGM();
       }
-      if (e.touches.length !== 1) { touchSwipe = null; return; }
+      if (e.touches.length !== 1) { touchSwipe = null; sheetDrag = null; return; }
       const t = e.touches[0];
       const lb = e.target.closest('[data-lightbox-swipe="1"]');
-      const handle = e.target.closest('.sheet-handle');
+      const handle = e.target.closest('.sheet-handle, .hud-right .hr-tabs');
+      const rightEl = document.getElementById('hud-right');
+      const isPortraitSheet = this.isMobilePortraitSheet();
+
       if (lb) {
         touchSwipe = { kind: 'lightbox', x: t.clientX, y: t.clientY, el: lb };
-      } else if (handle) {
-        touchSwipe = { kind: 'sheet', x: t.clientX, y: t.clientY };
+        sheetDrag = null;
+      } else if (handle && rightEl && isPortraitSheet && !e.target.closest('button[data-action="sheet-snap"], button[data-action="right-tab"]')) {
+        const rect = rightEl.getBoundingClientRect();
+        sheetDrag = {
+          el: rightEl,
+          startY: t.clientY,
+          lastY: t.clientY,
+          startTime: Date.now(),
+          startH: rect.height,
+          curH: rect.height,
+          moved: false,
+          snaps: getSheetSnapHeights(),
+        };
+        touchSwipe = null;
       } else {
         touchSwipe = null;
+        sheetDrag = null;
       }
     }, { passive: true });
 
+    this.root.addEventListener('touchmove', (e) => {
+      if (!sheetDrag || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const dy = t.clientY - sheetDrag.startY;
+      if (!sheetDrag.moved && Math.abs(dy) > 8) {
+        sheetDrag.moved = true;
+        sheetDrag.el.classList.add('sheet-dragging');
+      }
+      if (sheetDrag.moved) {
+        e.preventDefault();
+        const { collapsed, expanded } = sheetDrag.snaps;
+        const nextH = Math.max(collapsed, Math.min(expanded + 24, sheetDrag.startH - dy));
+        sheetDrag.curH = nextH;
+        sheetDrag.lastY = t.clientY;
+        sheetDrag.el.style.height = `${Math.round(nextH)}px`;
+      }
+    }, { passive: false });
+
     this.root.addEventListener('touchend', (e) => {
+      if (sheetDrag) {
+        const d = sheetDrag;
+        sheetDrag = null;
+        d.el.classList.remove('sheet-dragging');
+        d.el.style.height = '';
+        if (d.moved) {
+          this._suppressNextClick = true;
+          const dy = d.lastY - d.startY;
+          const dt = Math.max(1, Date.now() - d.startTime);
+          const velocity = dy / dt; // positive = dragging down
+          const { collapsed, half, expanded } = d.snaps;
+          let target = 'half';
+          if (velocity > 0.45) {
+            target = this.ui.sheetSnapState === 'expanded' ? 'half' : 'collapsed';
+          } else if (velocity < -0.45) {
+            target = this.ui.sheetSnapState === 'collapsed' ? 'half' : 'expanded';
+          } else {
+            const distC = Math.abs(d.curH - collapsed);
+            const distH = Math.abs(d.curH - half);
+            const distE = Math.abs(d.curH - expanded);
+            if (distC <= distH && distC <= distE) target = 'collapsed';
+            else if (distE <= distH) target = 'expanded';
+            else target = 'half';
+          }
+          this.setSheetSnap(target);
+        }
+        return;
+      }
       if (!touchSwipe || e.changedTouches.length !== 1) { touchSwipe = null; return; }
       const t = e.changedTouches[0];
       const dx = t.clientX - touchSwipe.x;
@@ -198,12 +319,24 @@ export class CivApp {
             this.renderModalOnly();
           }
         }
-      } else if (touchSwipe.kind === 'sheet') {
-        if (dy > 44) this.setMobileSheet(false);
-        else if (dy < -36) this.setMobileSheet(true);
       }
       touchSwipe = null;
     }, { passive: true });
+
+    // Preserve camera & active action state smoothly across orientation changes and viewport resizes
+    let resizeRaf = null;
+    const onViewportChange = () => {
+      if (resizeRaf) cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(() => {
+        resizeRaf = null;
+        if (this.ui.screen === 'game') {
+          this.syncMobileDrawers();
+          this.mapRenderer?.preserveCenterOnResize?.();
+        }
+      });
+    };
+    window.addEventListener('resize', onViewportChange);
+    window.addEventListener('orientationchange', () => setTimeout(onViewportChange, 120));
 
     this.root.addEventListener('input', (e) => {
       const inp = e.target.closest('[data-setting]');
@@ -448,6 +581,32 @@ export class CivApp {
         this.applyPrefs();
         this.renderModalOnly();
         return;
+      case 'set-pref-str':
+        this.prefs[ds.key] = ds.val;
+        savePrefs(this.prefs);
+        this.applyPrefs();
+        if (ds.key === 'focusBarMode' && this.ui.screen === 'game') {
+          this.updateFocusDock();
+        }
+        this.renderModalOnly();
+        return;
+      case 'toggle-focus-bar-mode':
+        this.prefs.focusBarMode = (this.prefs.focusBarMode || 'compact') === 'compact' ? 'wide' : 'compact';
+        savePrefs(this.prefs);
+        this.updateFocusDock();
+        this.showToast(this.prefs.focusBarMode === 'compact' ? '已切換為六卡同時總覽模式' : '已切換為橫向大卡片滑動模式', 'info');
+        return;
+      case 'toggle-home-secondary':
+        this.ui.homeSecondaryOpen = !this.ui.homeSecondaryOpen;
+        this.render();
+        return;
+      case 'open-cloud-panel':
+        if (this.cloudPanel?.show) {
+          this.cloudPanel.show();
+        } else {
+          this.showToast('目前為本機獨立模式，已啟用本機自動與手動存檔。', 'info');
+        }
+        return;
       case 'test-sfx':
         audioEngine.playSFX('wonder');
         return;
@@ -476,9 +635,19 @@ export class CivApp {
         if (this.mapRenderer) { this.mapRenderer.showCoords = this.prefs.showCoords; this.mapRenderer.render(this.state); }
         return;
       case 'toggle-minimap':
-        this.prefs.showMinimap = !this.prefs.showMinimap;
-        savePrefs(this.prefs);
-        document.querySelector('.minimap-box')?.classList.toggle('hidden', !this.prefs.showMinimap);
+        if (window.innerWidth <= 640) {
+          this.ui.mobileMinimapOpen = !this.ui.mobileMinimapOpen;
+          const mm = document.querySelector('.minimap-box');
+          mm?.classList.toggle('mobile-minimap-open', this.ui.mobileMinimapOpen);
+          mm?.classList.remove('hidden');
+          if (this.ui.mobileMinimapOpen) {
+            setTimeout(() => this.mapRenderer?.renderMinimap(), 30);
+          }
+        } else {
+          this.prefs.showMinimap = !this.prefs.showMinimap;
+          savePrefs(this.prefs);
+          document.querySelector('.minimap-box')?.classList.toggle('hidden', !this.prefs.showMinimap);
+        }
         return;
       case 'toggle-left':
         if (this.isMobileViewport()) {
@@ -491,19 +660,88 @@ export class CivApp {
         return;
       case 'toggle-right':
         if (this.isMobileViewport()) {
-          this.setMobileSheet(!this.ui.mobileSheetOpen);
+          this.setSheetSnap(this.ui.sheetSnapState === 'collapsed' ? 'half' : 'collapsed');
         } else {
           this.ui.rightCollapsed = !this.ui.rightCollapsed;
           document.querySelector('.hud-right')?.classList.toggle('collapsed', this.ui.rightCollapsed);
           setTimeout(() => this.mapRenderer?.applyCamera(), 220);
         }
         return;
-      case 'toggle-mobile-sheet':
-        this.setMobileSheet(!this.ui.mobileSheetOpen);
+      case 'toggle-mobile-sheet': {
+        const next = this.ui.sheetSnapState === 'collapsed' ? 'half'
+          : this.ui.sheetSnapState === 'half' ? 'expanded' : 'collapsed';
+        this.setSheetSnap(next);
+        return;
+      }
+      case 'sheet-snap':
+        this.setSheetSnap(ds.snap || 'collapsed');
+        return;
+      case 'enter-map-target':
+        if (this.isMobileViewport()) {
+          this.setSheetSnap('collapsed');
+        }
+        this.setMapMode('action', { remember: false });
+        return;
+      case 'cancel-action':
+        if (this.ui.unitActionTaken) {
+          this.showToast('本回合已有單位執行移動／交戰，無法撤銷已結算的規則結果；請點擊「完成並重置」。', 'warn');
+          return;
+        }
+        if (this.ui.activeBonus) {
+          this.handleAction('cancel-wonder-bonus', {});
+          return;
+        }
+        this.resetTurnUI();
+        this.updateGamePanels();
+        return;
+      case 'toggle-compass':
+        this.setCompassOpen(!this.ui.compassOpen);
+        return;
+      case 'compass-action':
+        this.setCompassOpen(false);
+        if (ds.target === 'civs') {
+          this.setMobileLeft(true);
+        } else if (ds.target === 'tech') {
+          this.ui.modal = { type: 'civilopedia', tab: 'focus' };
+          this.renderModalOnly();
+        } else if (ds.target === 'wonders') {
+          this.ui.modal = { type: 'wonder-market' };
+          this.renderModalOnly();
+        } else if (ds.target === 'diplomacy') {
+          this.ui.modal = { type: 'civilopedia', tab: 'diplomacy' };
+          this.renderModalOnly();
+        } else if (ds.target === 'victory') {
+          this.ui.modal = { type: 'victory-agendas' };
+          this.renderModalOnly();
+        } else if (ds.target === 'log') {
+          this.ui.rightTab = 'log';
+          this.setSheetSnap('expanded');
+          this.updateGamePanels();
+        } else if (ds.target === 'advisor') {
+          this.ui.showAdvisor = true;
+          this.ui.selectedFocusType = null;
+          this.ui.rightTab = 'inspect';
+          this.setSheetSnap('half');
+          this.updateGamePanels();
+        } else if (ds.target === 'rules') {
+          this.ui.modal = { type: 'rules' };
+          this.renderModalOnly();
+        } else if (ds.target === 'settings') {
+          this.ui.modal = { type: 'settings' };
+          this.renderModalOnly();
+          this.cloudPanel?.refresh();
+        } else if (ds.target === 'save') {
+          this.handleAction('manual-save', {});
+        } else if (ds.target === 'home') {
+          this.handleAction('return-home', {});
+        }
         return;
       case 'close-mobile-drawers':
         this.ui.mobileLeftOpen = false;
-        this.ui.mobileSheetOpen = false;
+        this.ui.compassOpen = false;
+        if (this.ui.sheetSnapState === 'expanded') {
+          this.ui.sheetSnapState = 'collapsed';
+        }
         this.syncMobileDrawers();
         return;
       case 'toggle-advisor':
@@ -511,7 +749,7 @@ export class CivApp {
         this.ui.selectedFocusType = null;
         this.ui.rightTab = 'inspect';
         if (this.isMobileViewport()) {
-          this.setMobileSheet(true);
+          this.setSheetSnap('half');
         } else if (this.ui.rightCollapsed) {
           this.ui.rightCollapsed = false;
           document.querySelector('.hud-right')?.classList.remove('collapsed');
@@ -548,15 +786,24 @@ export class CivApp {
         this.ui.subMode = ds.sub;
         this.ui.previewHex = null;
         this.ui.multiSelected = [];
+        if (this.isMobilePortraitSheet() && ds.sub !== 'wonder') {
+          this.setSheetSnap('collapsed');
+        }
         this.updateGamePanels();
         return;
       case 'pick-district':
         this.ui.districtType = ds.dist;
+        if (this.isMobilePortraitSheet()) {
+          this.setSheetSnap('collapsed');
+        }
         this.updateGamePanels();
         return;
       case 'pick-unit':
         this.ui.activeUnitIndex = Number(ds.idx);
         this.ui.previewHex = null;
+        if (this.isMobilePortraitSheet() && this.ui.sheetSnapState === 'half') {
+          this.setSheetSnap('collapsed');
+        }
         this.updateGamePanels();
         return;
       case 'clear-multi':
@@ -966,7 +1213,7 @@ export class CivApp {
     this.ui.useCS = false;
     this.ui.activeUnitIndex = 0;
     this.ui.unitActionTaken = false;
-    this.ui.mobileSheetOpen = false;
+    this.ui.sheetSnapState = 'collapsed';
     this.syncMobileDrawers();
     if (this.ui.mapMode === 'action') {
       this.ui.mapMode = this.ui.lastNonActionMapMode || 'terrain';
@@ -979,41 +1226,106 @@ export class CivApp {
     return typeof window !== 'undefined' && window.innerWidth <= 1024;
   }
 
+  isLandscapeStrategyMode() {
+    return typeof window !== 'undefined' && window.innerWidth <= 1024 && window.innerWidth > window.innerHeight && window.innerHeight <= 560;
+  }
+
+  isMobilePortraitSheet() {
+    return this.isMobileViewport() && !this.isLandscapeStrategyMode();
+  }
+
   syncMobileDrawers() {
     const left = document.getElementById('hud-left');
     const right = document.getElementById('hud-right');
     const bg = document.getElementById('mobile-drawer-backdrop');
+    const compass = document.getElementById('civ-compass-overlay');
+    const compassFab = document.getElementById('civ-compass-fab');
+    const snap = this.ui.sheetSnapState || 'collapsed';
+
     left?.classList.toggle('mobile-open', !!this.ui.mobileLeftOpen);
-    right?.classList.toggle('mobile-open', !!this.ui.mobileSheetOpen);
-    bg?.classList.toggle('hidden', !(this.ui.mobileLeftOpen || this.ui.mobileSheetOpen));
+    if (right) {
+      right.dataset.snap = snap;
+      right.classList.toggle('mobile-open', snap !== 'collapsed');
+    }
+    compass?.classList.toggle('hidden', !this.ui.compassOpen);
+    compassFab?.classList.toggle('open', !!this.ui.compassOpen);
+
+    // Blocking backdrop ONLY for full expanded reading mode, left civ drawer, or open compass!
+    // Collapsed and half states NEVER block map pan/zoom/tap!
+    const needBackdrop = !!(
+      this.ui.mobileLeftOpen ||
+      this.ui.compassOpen ||
+      (this.isMobilePortraitSheet() && snap === 'expanded')
+    );
+    bg?.classList.toggle('hidden', !needBackdrop);
+  }
+
+  setSheetSnap(snap) {
+    if (!['collapsed', 'half', 'expanded'].includes(snap)) snap = 'collapsed';
+    this.ui.sheetSnapState = snap;
+    if (snap !== 'collapsed') {
+      this.ui.mobileLeftOpen = false;
+      this.ui.compassOpen = false;
+    }
+    this.syncMobileDrawers();
+    this.updateSheetHandleMeta();
   }
 
   setMobileSheet(open) {
-    this.ui.mobileSheetOpen = !!open;
-    if (open) this.ui.mobileLeftOpen = false;
-    this.syncMobileDrawers();
+    this.setSheetSnap(open ? 'half' : 'collapsed');
   }
 
   setMobileLeft(open) {
     this.ui.mobileLeftOpen = !!open;
-    if (open) this.ui.mobileSheetOpen = false;
+    if (open) {
+      this.ui.compassOpen = false;
+      if (this.ui.sheetSnapState === 'expanded') this.ui.sheetSnapState = 'collapsed';
+    }
     this.syncMobileDrawers();
+  }
+
+  setCompassOpen(open) {
+    this.ui.compassOpen = !!open;
+    if (open) {
+      this.ui.mobileLeftOpen = false;
+      if (this.ui.sheetSnapState === 'expanded') this.ui.sheetSnapState = 'collapsed';
+    }
+    this.syncMobileDrawers();
+  }
+
+  updateSheetHandleMeta() {
+    const lbl = document.querySelector('#hud-right .sh-lbl');
+    if (lbl) {
+      const snap = this.ui.sheetSnapState;
+      const snapHint = snap === 'collapsed' ? '上拉展開能力' : snap === 'half' ? '半開模式 · 地圖可操作' : '全開閱讀 · 下拉收合';
+      lbl.textContent = this.ui.selectedFocusType
+        ? `${FOCUS_TYPES[this.ui.selectedFocusType].icon} ${FOCUS_TYPES[this.ui.selectedFocusType].name} · ${snapHint}`
+        : `行動與戰況檢視 · ${snapHint}`;
+    }
+    document.querySelectorAll('#hud-right .sh-snap-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.snap === this.ui.sheetSnapState);
+    });
   }
 
   selectFocusCard(focusType) {
     if (this.ui.activeBonus && this.ui.activeBonus.focusType !== focusType) {
       const wName = WONDER_MAP[this.ui.activeBonus.wonderId]?.name || '世界奇觀';
-      this.showToast(`目前正在結算【${wName}】追加行動，請先完成或點選右側「略過並結束」。`, 'warn');
+      this.showToast(`目前正在結算【${wName}】追加行動，請先完成或點選「略過並結束」。`, 'warn');
       return;
     }
     if (this.ui.unitActionTaken && this.ui.selectedFocusType && this.ui.selectedFocusType !== focusType) {
       this.showToast('請先完成目前的商隊／軍隊行動並重置焦點卡。', 'warn');
       return;
     }
+    // Tapping the already-selected card on mobile toggles between half and collapsed without losing progress
+    if (this.ui.selectedFocusType === focusType && this.isMobileViewport()) {
+      this.setSheetSnap(this.ui.sheetSnapState === 'collapsed' ? 'half' : 'collapsed');
+      return;
+    }
     this.ui.selectedFocusType = focusType;
     this.ui.rightTab = 'inspect';
     if (this.isMobileViewport()) {
-      this.setMobileSheet(true);
+      this.setSheetSnap('half');
     } else if (this.ui.rightCollapsed) {
       this.ui.rightCollapsed = false;
       document.querySelector('.hud-right')?.classList.remove('collapsed');
@@ -1028,13 +1340,25 @@ export class CivApp {
     this.updateGamePanels();
   }
 
+  onMapHexLongPress(hexKey) {
+    this.ui.selectedHexKey = hexKey;
+    if (this.isMobileViewport()) {
+      this.ui.rightTab = 'inspect';
+      this.setSheetSnap('half');
+    }
+    this.updateGamePanels();
+  }
+
   onMapHexClick(hexKey) {
     this.ui.selectedHexKey = hexKey;
     const p = this.getHumanPlayer();
     const isMyTurn = this.state.activePlayerIndex === p.id && !this.state.pending && this.state.phase !== 'game_over';
 
     if (!isMyTurn || !this.ui.selectedFocusType) {
-      if (this.isMobileViewport()) this.setMobileSheet(true);
+      // Never auto-expand to max height on map tap; open to non-blocking half sheet on mobile
+      if (this.isMobileViewport() && this.ui.sheetSnapState === 'collapsed') {
+        this.setSheetSnap('half');
+      }
       this.updateGamePanels();
       return;
     }
@@ -1089,8 +1413,14 @@ export class CivApp {
     } else if (ft === 'economy') {
       const moves = getLegalCaravanMoves(this.state, p.id, this.ui.activeUnitIndex, eff.strength, card, this.ui.tradeSpend + (this.ui.useCS ? 1 : 0));
       if (!moves.reachable.includes(hexKey)) {
+        const hx = this.state.map.hexes[hexKey];
+        const effD = hx ? getEffectiveTerrainDifficulty(this.state, p.id, hexKey) : 99;
+        let reason = '超出本回合商隊移動步數上限';
+        if (hx?.barbarianLetter) reason = '蠻族營地阻擋商隊通行';
+        else if (hx?.terrain === 'water' && !card.effect?.crossWater) reason = '目前科技尚無法讓商隊跨越水域';
+        else if (effD > eff.strength) reason = `地形難度 ${effD} 超過目前經濟強度 ${eff.strength}`;
         audioEngine.playSFX('error');
-        this.showToast('商隊無法抵達此格（超出步數、地形難度過高或有蠻族阻擋）。', 'error');
+        this.showToast(`商隊無法抵達：${reason}`, 'error');
         return;
       }
       this.ui.previewHex = hexKey;
@@ -1099,8 +1429,13 @@ export class CivApp {
         ? getLegalArmyMoves(this.state, p.id, this.ui.activeUnitIndex, eff.strength, card)
         : { reachable: getBaseMilitaryAttackTargets(this.state, p.id, card), attackKeys: getBaseMilitaryAttackTargets(this.state, p.id, card), getPath: () => null };
       if (!moves.reachable.includes(hexKey)) {
+        const hx = this.state.map.hexes[hexKey];
+        const effD = hx ? getEffectiveTerrainDifficulty(this.state, p.id, hexKey) : 99;
+        let reason = '超出本回合軍隊移動與攻擊範圍';
+        if (hx?.terrain === 'water' && !card.effect?.crossWater) reason = '目前軍事科技尚無法渡海';
+        else if (effD > eff.strength) reason = `地形難度 ${effD} 超過目前軍事強度 ${eff.strength}`;
         audioEngine.playSFX('error');
-        this.showToast('軍隊無法抵達此格（超出移動範圍或地形難度過高）。', 'error');
+        this.showToast(`軍隊無法抵達：${reason}`, 'error');
         return;
       }
       this.ui.previewHex = hexKey;
@@ -1237,7 +1572,7 @@ export class CivApp {
     if (this.homeAnimId) { cancelAnimationFrame(this.homeAnimId); this.homeAnimId = null; }
     if (this.mapRenderer) { this.mapRenderer.destroy?.(); this.mapRenderer = null; }
     if (this.ui.screen === 'home') {
-      this.root.innerHTML = `${renderHomeScreen()}<div id="civ-modal-layer"></div><div id="civ-toast" class="civ-toast"></div>`;
+      this.root.innerHTML = `${renderHomeScreen(this.ui)}<div id="civ-modal-layer"></div><div id="civ-toast" class="civ-toast"></div>`;
       this.startHomeCanvas();
       this.renderModalOnly();
       this.cloudPanel?.refresh();
@@ -1270,8 +1605,21 @@ export class CivApp {
             <div id="map-hover-tooltip" class="map-hover-tooltip hidden"></div>
             <div id="ai-banner" class="ai-banner hidden"></div>
           </main>
-          <aside id="hud-right" class="hud-right ${this.ui.rightCollapsed ? 'collapsed' : ''} ${this.ui.mobileSheetOpen ? 'mobile-open' : ''}"></aside>
-          <div id="mobile-drawer-backdrop" class="mobile-drawer-backdrop ${this.ui.mobileLeftOpen || this.ui.mobileSheetOpen ? '' : 'hidden'}" data-action="close-mobile-drawers"></div>
+          <aside id="hud-right" class="hud-right ${this.ui.rightCollapsed ? 'collapsed' : ''}" data-snap="${this.ui.sheetSnapState}"></aside>
+          <div id="mobile-drawer-backdrop" class="mobile-drawer-backdrop hidden" data-action="close-mobile-drawers"></div>
+        </div>
+        <div id="action-confirm-bar" class="action-confirm-bar hidden" role="region" aria-label="當前行動確認列"></div>
+        <button id="civ-compass-fab" class="civ-compass-fab" data-action="toggle-compass" aria-label="開啟文明行動羅盤" title="文明行動羅盤">
+          <svg viewBox="0 0 48 48" width="30" height="30" aria-hidden="true">
+            <circle cx="24" cy="24" r="21" fill="none" stroke="#f5d37b" stroke-width="1.8" stroke-dasharray="3 2"/>
+            <circle cx="24" cy="24" r="15" fill="none" stroke="#d4af5c" stroke-width="1.2"/>
+            <polygon points="24,5 28.5,20 43,24 28.5,28 24,43 19.5,28 5,24 19.5,20" fill="rgba(245,211,123,0.22)" stroke="#f5d37b" stroke-width="1.5"/>
+            <polygon points="24,9 26.8,24 24,21.5 21.2,24" fill="#fde047"/>
+            <circle cx="24" cy="24" r="3.2" fill="#0d1a2e" stroke="#f5d37b" stroke-width="1.6"/>
+          </svg>
+        </button>
+        <div id="civ-compass-overlay" class="civ-compass-overlay hidden" role="dialog" aria-label="文明行動羅盤">
+          ${this.renderCompassHtml()}
         </div>
         <footer id="hud-bottom" class="hud-bottom"></footer>
       </div>
@@ -1284,6 +1632,7 @@ export class CivApp {
       document.getElementById('world-minimap'),
       {
         onHexClick: (k) => this.onMapHexClick(k),
+        onHexLongPress: (k) => this.onMapHexLongPress(k),
         onHexDoubleClick: (k) => this.showToast(`已定位至 (${k})`),
         onHexHover: (k, cx, cy) => this.showHexHoverTooltip(k, cx, cy),
         onHexLeave: () => this.hideHexHoverTooltip(),
@@ -1418,7 +1767,7 @@ export class CivApp {
     el.innerHTML = `
       <div class="ht-left">
         <button class="btn-icon" data-action="toggle-left" title="收合／展開左側文明列表">☰</button>
-        <div class="ht-round">第 <b>${this.state.round}</b> 回合</div>
+        <div class="ht-round"><span class="ht-full-lbl">第 </span><b>${this.state.round}</b><span class="ht-full-lbl"> 回合</span><span class="ht-short-lbl">R</span></div>
         <div class="ht-turn" style="border-color:${active.colorHex}">
           <img class="ht-leader-avatar" src="${ASSET_PATHS.leader(active.civId)}" alt="${esc(activeCiv.leader)}" style="object-position:${activeCiv.portraitPos}" data-fallback-label="${esc(activeCiv.name)}" data-fallback-accent="${activeCiv.accent}"/>
           <span><b>${esc(active.name)}</b>${active.isHuman ? ' 的行動回合' : ' 思考中...'}</span>
@@ -1426,23 +1775,24 @@ export class CivApp {
       </div>
 
       <div class="ht-center">
-        <div class="dial-pill" title="下一輪事件：${esc(nextWedge.label)} — ${esc(nextWedge.desc)}">
+        <div class="dial-pill" title="事件盤：${esc(curWedge.label)}｜下一輪：${esc(nextWedge.label)}">
           <span class="dp-icon">${curWedge.icon}</span>
-          <span>事件盤：<b>${curWedge.label}</b> <small>→ 下次：${nextWedge.label}</small></span>
+          <span class="dp-text">事件盤：<b>${curWedge.label}</b> <small>→ 下次：${nextWedge.label}</small></span>
         </div>
-        <button class="ht-pop-btn" data-action="open-victory-agendas">🏆 勝利議程 <b>${human.victoryTokens.length}/${this.state.requiredVictories}</b></button>
+        <button class="ht-pop-btn" data-action="open-victory-agendas">🏆 <span class="ht-full-lbl">勝利議程 </span><b>${human.victoryTokens.length}/${this.state.requiredVictories}</b></button>
         <button class="ht-pop-btn" data-action="open-wonder-market">🏛️ 奇觀市場</button>
         <div class="tile-stack-pill" title="剩餘未探索地圖板塊">🧭 未知板塊 <b>${this.state.map.tileStack.length}</b></div>
       </div>
 
       <div class="ht-right">
-        <button class="btn-icon ${this.ui.showAdvisor ? 'active-pill' : ''}" data-action="toggle-advisor" title="智慧行動建議">💡</button>
-        <button class="btn-icon" data-action="toggle-pref" data-key="bgmMuted" title="切換背景音樂">${this.prefs.bgmMuted ? '🔇' : '🎵'}</button>
-        <button class="btn-icon" data-action="manual-save" title="手動存檔">💾</button>
-        <button class="btn-icon" data-action="open-rules" title="規則速查">📖</button>
-        <button class="btn-icon" data-action="open-settings" title="設定">⚙️</button>
-        <button class="btn-icon" data-action="toggle-right" title="收合／展開右側檢視面板">◨</button>
-        <button class="btn-ghost btn-sm" data-action="return-home">首頁</button>
+        <button id="mobile-cloud-pill" class="mobile-cloud-pill" data-action="open-cloud-panel" title="雲端同步狀態">${esc(this.ui.cloudStatusText || getCloudBadgeText())}</button>
+        <button class="btn-icon ht-desk-only ${this.ui.showAdvisor ? 'active-pill' : ''}" data-action="toggle-advisor" title="智慧行動建議">💡</button>
+        <button class="btn-icon ht-desk-only" data-action="toggle-pref" data-key="bgmMuted" title="切換背景音樂">${this.prefs.bgmMuted ? '🔇' : '🎵'}</button>
+        <button class="btn-icon ht-desk-only" data-action="manual-save" title="手動存檔">💾</button>
+        <button class="btn-icon ht-desk-only" data-action="open-rules" title="規則速查">📖</button>
+        <button class="btn-icon ht-desk-only" data-action="open-settings" title="設定">⚙️</button>
+        <button class="btn-icon ht-desk-only" data-action="toggle-right" title="收合／展開右側檢視面板">◨</button>
+        <button class="btn-ghost btn-sm ht-desk-only" data-action="return-home">首頁</button>
       </div>
     `;
 
@@ -1556,10 +1906,20 @@ export class CivApp {
         body = focusHtml + hexHtml;
       }
 
+      const snap = this.ui.sheetSnapState || 'collapsed';
+      const snapHint = snap === 'collapsed' ? '上拉展開能力' : snap === 'half' ? '半開模式 · 地圖可操作' : '全開閱讀 · 下拉收合';
+      const prevScrollTop = rightEl.querySelector('.hr-body')?.scrollTop || 0;
       rightEl.innerHTML = `
-        <div class="sheet-handle" data-action="toggle-mobile-sheet" title="下拉或點擊收合底部檢視面板">
+        <div class="sheet-handle" data-action="toggle-mobile-sheet" title="拖曳或點擊切換三段高度（收合／半開／全開）">
           <span class="sh-pill"></span>
-          <span class="sh-lbl">${this.ui.selectedFocusType ? `已選：${FOCUS_TYPES[this.ui.selectedFocusType].name}（點此收合看地圖）` : '行動與戰況檢視（點擊展開／收合）'}</span>
+          <div class="sh-row">
+            <span class="sh-lbl">${this.ui.selectedFocusType ? `${FOCUS_TYPES[this.ui.selectedFocusType].icon} ${FOCUS_TYPES[this.ui.selectedFocusType].name} · ${snapHint}` : `行動與戰況檢視 · ${snapHint}`}</span>
+            <div class="sh-snaps">
+              <button class="sh-snap-btn ${snap === 'collapsed' ? 'active' : ''}" data-action="sheet-snap" data-snap="collapsed" title="收合看地圖">收合</button>
+              <button class="sh-snap-btn ${snap === 'half' ? 'active' : ''}" data-action="sheet-snap" data-snap="half" title="半開檢視能力">半開</button>
+              <button class="sh-snap-btn ${snap === 'expanded' ? 'active' : ''}" data-action="sheet-snap" data-snap="expanded" title="全開詳細閱讀">全開</button>
+            </div>
+          </div>
         </div>
         <div class="hr-tabs">
           <button class="hr-tab ${this.ui.rightTab === 'inspect' ? 'active' : ''}" data-action="right-tab" data-tab="inspect">🔍 行動與資訊</button>
@@ -1568,63 +1928,323 @@ export class CivApp {
         </div>
         <div class="hr-body">${body}</div>
       `;
+      const newBody = rightEl.querySelector('.hr-body');
+      if (newBody && prevScrollTop > 0) newBody.scrollTop = prevScrollTop;
     }
 
-    // Bottom Dock: Fixed 6 Focus Cards along Official Focus Bar (1-1-2-3-4-5)
-    const botEl = document.getElementById('hud-bottom');
-    if (botEl) {
-      const strengths = getSlotStrengths(this.state.ruleset);
-      const terrainNames = ['', '草原', '丘陵', '森林', '沙漠', '山脈'];
-      const isMyTurn = this.state.activePlayerIndex === human.id && !this.state.pending && this.state.phase !== 'game_over';
+    this.updateActionConfirmBar();
+    this.updateFocusDock();
+    this.syncMobileDrawers();
+    this.mapRenderer?.setOverlay(this.computeMapOverlay());
+  }
 
-      botEl.innerHTML = `
-        <div class="focus-bar-dock">
-          ${human.focusRow.map((sl, idx) => {
-            const card = FOCUS_CARD_MAP[sl.cardId];
-            const tMeta = FOCUS_TYPES[sl.type];
-            const slotNum = strengths[idx];
-            const isBonusCard = this.ui.activeBonus?.focusType === sl.type;
-            const boOverride = isBonusCard ? (this.ui.activeBonus.overrideSlotIndex ?? null) : null;
-            const eff = getEffectiveSlot(this.state, human.id, sl.type, boOverride);
-            const selected = this.ui.selectedFocusType === sl.type;
-            const hasGov = human.government && GOVERNMENT_MAP[human.government]?.focusType === sl.type;
-            const parkedArmies = sl.type === 'military' ? human.armies.filter(a => !a.hexKey).length : 0;
-            const parkedCaravans = sl.type === 'economy' ? human.caravans.filter(c => !c.hexKey).length : 0;
-
-            return `
-              <button class="focus-slot-card ${selected ? 'selected' : ''} ${isBonusCard ? 'bonus-active' : ''} ${isMyTurn ? 'interactive' : ''}"
-                      style="--fcol:${tMeta.color};--fbg:${tMeta.bg};--fart:url('${ASSET_PATHS.focus(sl.type)}')"
-                      data-action="select-focus" data-focus-type="${sl.type}"
-                      title="點擊檢視能力與合法目標；雙擊開啟 GWENT 大圖比較">
-                <div class="fsc-art-bg"></div>
-                <div class="fsc-slot-bar">
-                  <span class="fsc-slot-num">${isBonusCard && boOverride === 0 ? `1${eff.strength > 1 ? `→${eff.strength}` : ''}` : `${slotNum}${eff.strength > slotNum ? `→${eff.strength}` : ''}`}</span>
-                  <span class="fsc-terrain">${terrainNames[isBonusCard && boOverride === 0 ? 1 : slotNum]}</span>
-                  <span class="fsc-lvl">Lv ${ROMAN[card.level]}</span>
-                </div>
-                <div class="fsc-main">
-                  <span class="fsc-icon">${tMeta.icon}</span>
-                  <div class="fsc-titles">
-                    <b>${esc(card.name)}</b>
-                    <small>${tMeta.name}${card.unique ? ' ★' : ''}</small>
-                  </div>
-                </div>
-                <div class="fsc-tokens">
-                  ${isBonusCard ? `<span class="tok-pill bonus">✦ 追加中</span>` : ''}
-                  ${sl.tradeTokens > 0 ? `<span class="tok-pill gold">💰×${sl.tradeTokens}</span>` : ''}
-                  ${hasGov ? `<span class="tok-pill gov">🏛️>></span>` : ''}
-                  ${sl.cityStateTokens.length ? `<span class="tok-pill cs">🏛×${sl.cityStateTokens.length}</span>` : ''}
-                  ${parkedArmies > 0 ? `<span class="tok-pill unit">🚩×${parkedArmies}</span>` : ''}
-                  ${parkedCaravans > 0 ? `<span class="tok-pill unit">🐪×${parkedCaravans}</span>` : ''}
-                </div>
-              </button>
-            `;
-          }).join('')}
+  renderCompassHtml() {
+    const items = [
+      { id: 'civs', label: '參戰文明', svg: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.8 3.1-6 7-6s7 2.2 7 6"/>' },
+      { id: 'tech', label: '科技發展', svg: '<path d="M9 3h6M10 3v5l-5 9a2 2 0 0 0 1.7 3h10.6A2 2 0 0 0 19 17l-5-9V3"/>' },
+      { id: 'wonders', label: '世界奇觀', svg: '<path d="M3 20h18M5 20V10l7-5 7 5v10M9 20v-6h6v6"/>' },
+      { id: 'diplomacy', label: '外交關係', svg: '<path d="M8 12l3 3 5-5"/><circle cx="12" cy="12" r="9"/>' },
+      { id: 'victory', label: '勝利議程', svg: '<path d="M7 4h10v5a5 5 0 0 1-10 0V4zM12 14v6M8 20h8M4 6h3M17 6h3"/>' },
+      { id: 'log', label: '戰況紀錄', svg: '<path d="M6 4h12v16H6zM9 8h6M9 12h6M9 16h4"/>' },
+      { id: 'advisor', label: '戰術顧問', svg: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5V16h8v-2.5A6 6 0 0 0 12 3z"/>' },
+      { id: 'rules', label: '規則速查', svg: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5z"/><path d="M8 7h8M8 11h8"/>' },
+      { id: 'settings', label: '設定存檔', svg: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>' },
+    ];
+    return `
+      <div class="compass-shell">
+        <div class="compass-ring-deco" aria-hidden="true"></div>
+        <div class="compass-header">
+          <span class="compass-title">✦ 文明行動羅盤</span>
+          <button class="compass-close-btn" data-action="toggle-compass" aria-label="關閉羅盤">✕</button>
         </div>
+        <div class="compass-grid">
+          ${items.map(it => `
+            <button class="compass-item" data-action="compass-action" data-target="${it.id}">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${it.svg}</svg>
+              <span>${it.label}</span>
+            </button>
+          `).join('')}
+        </div>
+        <div class="compass-footer">
+          <button class="compass-quick-btn" data-action="compass-action" data-target="save">💾 手動存檔</button>
+          <button class="compass-quick-btn" data-action="toggle-focus-bar-mode">🃏 焦點列</button>
+          <button class="compass-quick-btn" data-action="compass-action" data-target="home">🏠 返回首頁</button>
+        </div>
+      </div>
+    `;
+  }
+
+  // Persistent 6-Card Focus Dock (in-place DOM update + FLIP slide animation + compact/wide toggle)
+  updateFocusDock() {
+    const botEl = document.getElementById('hud-bottom');
+    if (!botEl || !this.state) return;
+    const human = this.getHumanPlayer();
+    const strengths = getSlotStrengths(this.state.ruleset);
+    const terrainNames = ['', '草原', '丘陵', '森林', '沙漠', '山脈'];
+    const isMyTurn = this.state.activePlayerIndex === human.id && !this.state.pending && this.state.phase !== 'game_over';
+    const mode = (this.prefs.focusBarMode || 'compact') === 'wide' ? 'wide' : 'compact';
+
+    botEl.dataset.focusMode = mode;
+
+    let dock = botEl.querySelector('.focus-bar-dock');
+    const prevRects = new Map();
+    const prevOrder = new Map();
+    if (dock) {
+      dock.querySelectorAll('.focus-slot-card').forEach((cardEl) => {
+        prevRects.set(cardEl.dataset.focusType, cardEl.getBoundingClientRect());
+        prevOrder.set(cardEl.dataset.focusType, Number(cardEl.dataset.slotIdx ?? -1));
+      });
+    } else {
+      botEl.innerHTML = `
+        <div class="focus-bar-dock" data-mode="${mode}"></div>
+        <button class="focus-mode-toggle" data-action="toggle-focus-bar-mode" title="切換六卡同時總覽／橫向大卡模式">${mode === 'compact' ? '大卡' : '六卡'}</button>
+      `;
+      dock = botEl.querySelector('.focus-bar-dock');
+    }
+
+    dock.dataset.mode = mode;
+    const toggleBtn = botEl.querySelector('.focus-mode-toggle');
+    if (toggleBtn) toggleBtn.textContent = mode === 'compact' ? '大卡' : '六卡';
+
+    // Quick legal check per focus card (never disables viewing; shows visual status dot)
+    const hasLegalMap = {};
+    if (isMyTurn) {
+      for (const sl of human.focusRow) {
+        const card = FOCUS_CARD_MAP[sl.cardId];
+        const isB = this.ui.activeBonus?.focusType === sl.type;
+        const eff = getEffectiveSlot(this.state, human.id, sl.type, isB ? (this.ui.activeBonus.overrideSlotIndex ?? null) : null);
+        if (sl.type === 'science') hasLegalMap[sl.type] = true;
+        else if (sl.type === 'culture') hasLegalMap[sl.type] = getLegalCultureTargets(this.state, human.id, eff.strength, card).length > 0;
+        else if (sl.type === 'industry') hasLegalMap[sl.type] = getLegalCityTargets(this.state, human.id, eff.strength, card).length > 0 || true;
+        else if (sl.type === 'growth') hasLegalMap[sl.type] = getLegalDistrictTargets(this.state, human.id, eff.strength, card).legalKeys.length > 0 || getLegalReinforceTargets(this.state, human.id).length > 0;
+        else if (sl.type === 'economy') hasLegalMap[sl.type] = human.caravans.some((c, i) => !c.movedThisTurn && getLegalCaravanMoves(this.state, human.id, i, eff.strength, card, 0).reachable.length > 0);
+        else if (sl.type === 'military') hasLegalMap[sl.type] = this.state.ruleset === 'terra-incognita'
+          ? human.armies.some((a, i) => !a.movedThisTurn && getLegalArmyMoves(this.state, human.id, i, eff.strength, card).reachable.length > 0)
+          : getBaseMilitaryAttackTargets(this.state, human.id, card).length > 0;
+      }
+    }
+
+    const existingByType = new Map();
+    dock.querySelectorAll('.focus-slot-card').forEach(el => existingByType.set(el.dataset.focusType, el));
+
+    let orderChanged = false;
+    human.focusRow.forEach((sl, idx) => {
+      if (prevOrder.has(sl.type) && prevOrder.get(sl.type) !== idx) orderChanged = true;
+      const card = FOCUS_CARD_MAP[sl.cardId];
+      const tMeta = FOCUS_TYPES[sl.type];
+      const slotNum = strengths[idx];
+      const isBonusCard = this.ui.activeBonus?.focusType === sl.type;
+      const boOverride = isBonusCard ? (this.ui.activeBonus.overrideSlotIndex ?? null) : null;
+      const eff = getEffectiveSlot(this.state, human.id, sl.type, boOverride);
+      const selected = this.ui.selectedFocusType === sl.type;
+      const hasGov = human.government && GOVERNMENT_MAP[human.government]?.focusType === sl.type;
+      const parkedArmies = sl.type === 'military' ? human.armies.filter(a => !a.hexKey).length : 0;
+      const parkedCaravans = sl.type === 'economy' ? human.caravans.filter(c => !c.hexKey).length : 0;
+      const legalReady = isMyTurn && hasLegalMap[sl.type] !== false;
+
+      let btn = existingByType.get(sl.type);
+      if (!btn) {
+        btn = document.createElement('button');
+        btn.className = 'focus-slot-card';
+        btn.dataset.action = 'select-focus';
+        btn.dataset.focusType = sl.type;
+        btn.title = '點擊檢視能力與合法目標；長按或雙擊開啟大圖比較';
+        dock.appendChild(btn);
+      }
+
+      btn.dataset.slotIdx = String(idx);
+      btn.style.setProperty('--fcol', tMeta.color);
+      btn.style.setProperty('--fbg', tMeta.bg);
+      btn.style.setProperty('--fart', `url('${ASSET_PATHS.focus(sl.type)}')`);
+      btn.className = `focus-slot-card ${selected ? 'selected' : ''} ${isBonusCard ? 'bonus-active' : ''} ${isMyTurn ? 'interactive' : ''} ${isMyTurn && !legalReady ? 'no-legal-target' : ''}`;
+
+      const strText = isBonusCard && boOverride === 0
+        ? `1${eff.strength > 1 ? `→${eff.strength}` : ''}`
+        : `${slotNum}${eff.strength > slotNum ? `→${eff.strength}` : ''}`;
+
+      btn.innerHTML = `
+        <div class="fsc-art-bg"></div>
+        <div class="fsc-slot-bar">
+          <span class="fsc-slot-num">${strText}</span>
+          <span class="fsc-terrain">${terrainNames[isBonusCard && boOverride === 0 ? 1 : slotNum]}</span>
+          <span class="fsc-lvl">${ROMAN[card.level]}</span>
+        </div>
+        <div class="fsc-main">
+          <span class="fsc-icon">${tMeta.icon}</span>
+          <div class="fsc-titles">
+            <b>${esc(card.name)}</b>
+            <small>${tMeta.name}${card.unique ? ' ★' : ''}</small>
+          </div>
+        </div>
+        <div class="fsc-tokens">
+          ${isBonusCard ? `<span class="tok-pill bonus">✦ 追加</span>` : ''}
+          ${sl.tradeTokens > 0 ? `<span class="tok-pill gold">💰${sl.tradeTokens}</span>` : ''}
+          ${hasGov ? `<span class="tok-pill gov">🏛️>></span>` : ''}
+          ${sl.cityStateTokens.length ? `<span class="tok-pill cs">🏛${sl.cityStateTokens.length}</span>` : ''}
+          ${parkedArmies > 0 ? `<span class="tok-pill unit">🚩${parkedArmies}</span>` : ''}
+          ${parkedCaravans > 0 ? `<span class="tok-pill unit">🐪${parkedCaravans}</span>` : ''}
+        </div>
+      `;
+
+      // Maintain dynamic DOM order matching actual focusRow positions
+      if (dock.children[idx] !== btn) {
+        dock.appendChild(btn);
+      }
+    });
+
+    // Smooth FLIP slide animation when focus cards shift positions after action settlement
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (orderChanged && !reducedMotion && prevRects.size === 6) {
+      dock.querySelectorAll('.focus-slot-card').forEach((cardEl) => {
+        const oldR = prevRects.get(cardEl.dataset.focusType);
+        if (!oldR) return;
+        const newR = cardEl.getBoundingClientRect();
+        const dx = oldR.left - newR.left;
+        if (Math.abs(dx) > 2) {
+          cardEl.style.transition = 'none';
+          cardEl.style.transform = `translateX(${dx.toFixed(1)}px)`;
+          requestAnimationFrame(() => {
+            cardEl.style.transition = 'transform 0.38s cubic-bezier(0.22, 1, 0.36, 1)';
+            cardEl.style.transform = '';
+            setTimeout(() => { cardEl.style.transition = ''; }, 400);
+          });
+        }
+      });
+    }
+  }
+
+  // Sticky Contextual Action Confirmation Bar above the bottom focus dock
+  updateActionConfirmBar() {
+    const bar = document.getElementById('action-confirm-bar');
+    if (!bar || !this.state) return;
+    const human = this.getHumanPlayer();
+    const isMyTurn = this.state.activePlayerIndex === human.id && !this.state.pending && this.state.phase !== 'game_over';
+    const ft = this.ui.selectedFocusType;
+
+    if (!isMyTurn || !ft) {
+      bar.classList.add('hidden');
+      bar.innerHTML = '';
+      return;
+    }
+
+    const sl = getPlayerFocusSlot(human, ft);
+    if (!sl) { bar.classList.add('hidden'); return; }
+    const card = sl.card;
+    const tMeta = FOCUS_TYPES[ft];
+    const bo = this.getBonusOpts(ft);
+    const eff = getEffectiveSlot(this.state, human.id, ft, bo.overrideSlotIndex);
+    const tradeSpend = Math.min(sl.slot.tradeTokens, this.ui.tradeSpend || 0);
+    const useCS = !!this.ui.useCS && sl.slot.cityStateTokens.length > 0 && !sl.slot.cityStateUsedThisTurn;
+
+    let infoHtml = '';
+    let btnsHtml = '';
+
+    if (ft === 'culture') {
+      const legal = getLegalCultureTargets(this.state, human.id, eff.strength, card);
+      const maxTokens = (card.effect?.tokens || 2) + tradeSpend + (useCS ? 1 : 0);
+      const picked = this.ui.multiSelected || [];
+      infoHtml = `已選 <b>${picked.length}/${maxTokens}</b> 個領土位置（合法 ${legal.length} 格）`;
+      btnsHtml = `
+        <button class="acb-btn ghost" data-action="cancel-action">取消</button>
+        ${picked.length > 0 ? `<button class="acb-btn ghost" data-action="clear-multi">重選</button>` : ''}
+        <button class="acb-btn primary" data-action="confirm-culture" ${picked.length === 0 ? 'disabled' : ''}>確認擴張 (${picked.length})</button>
+      `;
+    } else if (ft === 'science') {
+      const steps = eff.strength + (card.effect?.bonusSteps || 0) + tradeSpend + (useCS ? 1 : 0);
+      infoHtml = `科技轉盤 <b>${human.techDial} → +${steps} 格</b>`;
+      btnsHtml = `
+        <button class="acb-btn ghost" data-action="cancel-action">取消</button>
+        <button class="acb-btn primary" data-action="confirm-science">確認推進 (+${steps})</button>
+      `;
+    } else if (ft === 'industry') {
+      if (this.ui.subMode === 'wonder') {
+        infoHtml = `建造世界奇觀（請於面板選擇奇觀）`;
+        btnsHtml = `
+          <button class="acb-btn ghost" data-action="cancel-action">取消</button>
+          <button class="acb-btn sky" data-action="sheet-snap" data-snap="half">選擇奇觀</button>
+        `;
+      } else {
+        const cityLegal = getLegalCityTargets(this.state, human.id, eff.strength, card);
+        const validPrev = this.ui.previewHex && cityLegal.includes(this.ui.previewHex);
+        infoHtml = validPrev ? `預覽建城位置：<b>(${this.ui.previewHex})</b>` : `請點地圖綠格建城（合法 ${cityLegal.length} 處）`;
+        btnsHtml = `
+          <button class="acb-btn ghost" data-action="cancel-action">取消</button>
+          <button class="acb-btn primary" data-action="confirm-city" data-hex="${this.ui.previewHex || ''}" ${validPrev ? '' : 'disabled'}>確認建城</button>
+        `;
+      }
+    } else if (ft === 'growth') {
+      if (this.ui.subMode === 'reinforce') {
+        const maxR = eff.strength + (card.effect?.reinforceBonus || 0) + tradeSpend + (useCS ? 1 : 0);
+        const picked = this.ui.multiSelected || [];
+        infoHtml = `已選 <b>${picked.length}/${maxR}</b> 個強化標記`;
+        btnsHtml = `
+          <button class="acb-btn ghost" data-action="cancel-action">取消</button>
+          ${picked.length > 0 ? `<button class="acb-btn ghost" data-action="clear-multi">重選</button>` : ''}
+          <button class="acb-btn primary" data-action="confirm-reinforce" ${picked.length === 0 ? 'disabled' : ''}>確認強化 (${picked.length})</button>
+        `;
+      } else {
+        const { legalKeys, availableDistricts } = getLegalDistrictTargets(this.state, human.id, eff.strength, card);
+        const chosenDist = this.ui.districtType || availableDistricts[0]?.id || '';
+        const distName = DISTRICT_MAP[chosenDist]?.name || '行政區';
+        const validPrev = this.ui.previewHex && legalKeys.includes(this.ui.previewHex);
+        infoHtml = validPrev ? `於 <b>(${this.ui.previewHex})</b> 建造${distName}` : `建造${distName}（合法 ${legalKeys.length} 格）`;
+        btnsHtml = `
+          <button class="acb-btn ghost" data-action="cancel-action">取消</button>
+          <button class="acb-btn primary" data-action="confirm-district" data-hex="${this.ui.previewHex || ''}" data-dist="${chosenDist}" ${validPrev && chosenDist ? '' : 'disabled'}>確認建造</button>
+        `;
+      }
+    } else if (ft === 'economy') {
+      const cIdx = this.ui.activeUnitIndex || 0;
+      const moves = getLegalCaravanMoves(this.state, human.id, cIdx, eff.strength, card, tradeSpend + (useCS ? 1 : 0));
+      const validPrev = this.ui.previewHex && moves.reachable.includes(this.ui.previewHex);
+      const path = validPrev ? moves.getPath(this.ui.previewHex) : null;
+      const pathSteps = path ? Math.max(0, path.length - 1) : 0;
+      const unmovedCnt = human.caravans.filter(c => !c.movedThisTurn).length;
+      infoHtml = `🐪 商隊 #${cIdx + 1}（未動 ${unmovedCnt}｜上限 ${moves.maxRange || 3} 步${validPrev ? `｜路徑 ${pathSteps} 步` : ''}）`;
+      btnsHtml = `
+        ${!this.ui.unitActionTaken ? `<button class="acb-btn ghost" data-action="cancel-action">取消</button>` : `<button class="acb-btn gold-outline" data-action="finish-economy">完成重置</button>`}
+        ${validPrev && moves.explorableKeys.includes(this.ui.previewHex) ? `<button class="acb-btn sky" data-action="confirm-caravan-explore" data-hex="${this.ui.previewHex}">🧭 探索</button>` : ''}
+        <button class="acb-btn primary" data-action="confirm-caravan" data-hex="${this.ui.previewHex || ''}" ${validPrev ? '' : 'disabled'}>確認移動</button>
+      `;
+    } else if (ft === 'military') {
+      const aIdx = this.ui.activeUnitIndex || 0;
+      const isTI = this.state.ruleset === 'terra-incognita';
+      const moves = isTI
+        ? getLegalArmyMoves(this.state, human.id, aIdx, eff.strength, card)
+        : { reachable: getBaseMilitaryAttackTargets(this.state, human.id, card), attackKeys: getBaseMilitaryAttackTargets(this.state, human.id, card), explorableKeys: [], maxRange: 0, getPath: () => null };
+      const validPrev = this.ui.previewHex && moves.reachable.includes(this.ui.previewHex);
+      const isAtk = validPrev && moves.attackKeys.includes(this.ui.previewHex);
+      const path = validPrev && moves.getPath ? moves.getPath(this.ui.previewHex) : null;
+      const pathSteps = path ? Math.max(0, path.length - 1) : 0;
+      const unmovedCnt = human.armies.filter(a => !a.movedThisTurn).length;
+      let atkOdds = '';
+      if (isAtk) {
+        const prev = computeCombatPreview(this.state, human.id, this.ui.previewHex, null, eff.strength, card);
+        if (prev) atkOdds = ` · 勝率 ${prev.winProb}%`;
+      }
+      infoHtml = isTI
+        ? `🚩 軍隊 #${aIdx + 1}（未動 ${unmovedCnt}｜上限 ${moves.maxRange || 3} 步${validPrev ? `｜路徑 ${pathSteps} 步${atkOdds}` : ''}）`
+        : `本體軍事遠距攻擊${validPrev ? ` (${this.ui.previewHex})${atkOdds}` : ''}`;
+      btnsHtml = `
+        ${!this.ui.unitActionTaken ? `<button class="acb-btn ghost" data-action="cancel-action">取消</button>` : `<button class="acb-btn gold-outline" data-action="finish-military">完成重置</button>`}
+        ${validPrev && isAtk
+          ? `<button class="acb-btn danger" data-action="confirm-army-attack" data-hex="${this.ui.previewHex}">⚔️ 確認進攻</button>`
+          : `${validPrev && moves.explorableKeys?.includes(this.ui.previewHex) ? `<button class="acb-btn sky" data-action="confirm-army-explore" data-hex="${this.ui.previewHex}">🧭 探索</button>` : ''}
+             <button class="acb-btn primary" data-action="confirm-army-move" data-hex="${this.ui.previewHex || ''}" ${validPrev ? '' : 'disabled'}>確認行軍</button>`}
       `;
     }
 
-    this.mapRenderer?.setOverlay(this.computeMapOverlay());
+    bar.classList.remove('hidden');
+    bar.innerHTML = `
+      <div class="acb-left">
+        <span class="acb-badge" style="border-color:${tMeta.color};color:${tMeta.color}">【${tMeta.name} ${ROMAN[card.level]}｜強度 ${eff.strength}】</span>
+        <span class="acb-info">${infoHtml}</span>
+      </div>
+      <div class="acb-actions">
+        <button class="acb-btn ghost acb-detail-btn" data-action="sheet-snap" data-snap="${this.ui.sheetSnapState === 'collapsed' ? 'half' : 'collapsed'}" title="展開／收合卡牌能力與費用">詳情</button>
+        ${btnsHtml}
+      </div>
+    `;
   }
 
   renderModalOnly() {

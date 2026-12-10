@@ -61,12 +61,17 @@ export class WorldMapRenderer {
     };
     this.showCoords = false;
 
-    // Camera transform (pan + zoom) — preserved across turns & AI actions
+    // Camera transform (pan + zoom) — preserved across turns, AI actions & orientation changes
     this.cam = { x: 0, y: 0, scale: 1 };
     this.dragging = false;
     this.dragMoved = false;
     this.dragStart = { x: 0, y: 0, camX: 0, camY: 0 };
     this.bounds = { minX: -400, maxX: 400, minY: -300, maxY: 300 };
+    this._camRafId = null;
+    this._longPressTimer = null;
+    this._longPressFired = false;
+    this._lastGestureEndAt = 0;
+    this._lastTap = { time: 0, x: 0, y: 0, hexKey: null };
 
     this.svg = document.createElementNS(SVG_NS, 'svg');
     this.svg.setAttribute('class', 'world-map-svg');
@@ -144,72 +149,163 @@ export class WorldMapRenderer {
     if (this.state) this.render(this.state);
   }
 
+  clearLongPress() {
+    if (this._longPressTimer) {
+      clearTimeout(this._longPressTimer);
+      this._longPressTimer = null;
+    }
+  }
+
+  scheduleCameraApply() {
+    if (this._camRafId) return;
+    this._camRafId = requestAnimationFrame(() => {
+      this._camRafId = null;
+      this.applyCamera();
+    });
+  }
+
+  resetPointerState() {
+    this.clearLongPress();
+    this.activePointers?.clear();
+    this.pinchLastDist = null;
+    this.pinchLastMid = null;
+    this.dragging = false;
+    this.svg.classList.remove('dragging');
+  }
+
   bindEvents() {
     this.activePointers = new Map();
     this.pinchLastDist = null;
+    this.pinchLastMid = null;
 
     this.svg.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
-      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      this.clearLongPress();
+      this._longPressFired = false;
+      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
+      try { this.svg.setPointerCapture?.(e.pointerId); } catch {}
 
       if (this.activePointers.size === 1) {
         this.dragging = true;
         this.dragMoved = false;
         this.pinchLastDist = null;
+        this.pinchLastMid = null;
         this.dragStart = { x: e.clientX, y: e.clientY, camX: this.cam.x, camY: this.cam.y };
         this.svg.classList.add('dragging');
+
+        // Touch long-press detection (460ms stationary) to inspect hex without triggering action
+        const hexEl = e.target.closest?.('[data-hex-key]');
+        if (hexEl && e.pointerType !== 'mouse') {
+          const hexKeyVal = hexEl.dataset.hexKey;
+          this._longPressTimer = setTimeout(() => {
+            this._longPressTimer = null;
+            if (!this.dragMoved && this.activePointers.size === 1) {
+              this._longPressFired = true;
+              this.cb.onHexLongPress?.(hexKeyVal);
+            }
+          }, 460);
+        }
       } else if (this.activePointers.size === 2) {
         this.dragging = false;
         this.dragMoved = true;
         const pts = [...this.activePointers.values()];
+        const rect = this.svg.getBoundingClientRect();
         this.pinchLastDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
+        this.pinchLastMid = {
+          x: (pts[0].x + pts[1].x) / 2 - rect.left,
+          y: (pts[0].y + pts[1].y) / 2 - rect.top,
+        };
         this.cb.onHexLeave?.();
       }
     });
 
     this._onPointerMove = (e) => {
       if (this.activePointers.has(e.pointerId)) {
-        this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
       }
       if (this.activePointers.size === 2) {
         const pts = [...this.activePointers.values()];
+        const rect = this.svg.getBoundingClientRect();
         const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        const midX = (pts[0].x + pts[1].x) / 2 - rect.left;
+        const midY = (pts[0].y + pts[1].y) / 2 - rect.top;
+
+        // Simultaneous two-finger pan as midpoint moves
+        if (this.pinchLastMid) {
+          this.cam.x += midX - this.pinchLastMid.x;
+          this.cam.y += midY - this.pinchLastMid.y;
+        }
+        // Two-finger pinch zoom anchored at current midpoint
         if (this.pinchLastDist && dist > 12) {
-          const factor = Math.max(0.82, Math.min(1.22, dist / this.pinchLastDist));
-          const rect = this.svg.getBoundingClientRect();
-          const midX = (pts[0].x + pts[1].x) / 2 - rect.left;
-          const midY = (pts[0].y + pts[1].y) / 2 - rect.top;
-          this.zoomAt(midX, midY, factor);
+          const factor = Math.max(0.84, Math.min(1.2, dist / this.pinchLastDist));
+          const newScale = Math.max(0.52, Math.min(2.35, this.cam.scale * factor));
+          const ratio = newScale / this.cam.scale;
+          this.cam.x = midX - (midX - this.cam.x) * ratio;
+          this.cam.y = midY - (midY - this.cam.y) * ratio;
+          this.cam.scale = newScale;
           this.pinchLastDist = dist;
         }
+        this.pinchLastMid = { x: midX, y: midY };
+        this.dragMoved = true;
+        this.scheduleCameraApply();
         return;
       }
       if (!this.dragging) return;
       const dx = e.clientX - this.dragStart.x;
       const dy = e.clientY - this.dragStart.y;
-      if (Math.hypot(dx, dy) > 6) this.dragMoved = true;
-      this.cam.x = this.dragStart.camX + dx;
-      this.cam.y = this.dragStart.camY + dy;
-      this.applyCamera();
+      if (Math.hypot(dx, dy) > 7) {
+        this.dragMoved = true;
+        this.clearLongPress();
+      }
+      if (this.dragMoved) {
+        this.cam.x = this.dragStart.camX + dx;
+        this.cam.y = this.dragStart.camY + dy;
+        this.scheduleCameraApply();
+      }
     };
+
     this._onPointerUp = (e) => {
+      const wasActive = this.activePointers.has(e.pointerId);
+      if (!wasActive) return;
+      this.clearLongPress();
       this.activePointers.delete(e.pointerId);
+      try {
+        if (this.svg.hasPointerCapture?.(e.pointerId)) {
+          this.svg.releasePointerCapture(e.pointerId);
+        }
+      } catch {}
+
       if (this.activePointers.size < 2) {
         this.pinchLastDist = null;
+        this.pinchLastMid = null;
       }
+      // Seamless 2-finger -> 1-finger handoff without jumping camera or triggering accidental tap
       if (this.activePointers.size === 1) {
         const [rem] = this.activePointers.values();
         this.dragging = true;
+        this.dragMoved = true;
         this.dragStart = { x: rem.x, y: rem.y, camX: this.cam.x, camY: this.cam.y };
         return;
       }
-      if (!this.dragging) return;
+      if (this.dragMoved) {
+        this._lastGestureEndAt = Date.now();
+      }
       this.dragging = false;
       this.svg.classList.remove('dragging');
     };
+
+    this._onWindowBlur = () => this.resetPointerState();
+    this._onLostPointerCapture = (e) => {
+      if (this.activePointers.has(e.pointerId)) {
+        this._onPointerUp(e);
+      }
+    };
+
     window.addEventListener('pointermove', this._onPointerMove);
     window.addEventListener('pointerup', this._onPointerUp);
     window.addEventListener('pointercancel', this._onPointerUp);
+    window.addEventListener('blur', this._onWindowBlur);
+    this.svg.addEventListener('lostpointercapture', this._onLostPointerCapture);
 
     this.svg.addEventListener('wheel', (e) => {
       e.preventDefault();
@@ -221,11 +317,29 @@ export class WorldMapRenderer {
     }, { passive: false });
 
     this.svg.addEventListener('click', (e) => {
-      if (this.dragMoved) return;
-      const hexEl = e.target.closest('[data-hex-key]');
-      if (hexEl) {
-        this.cb.onHexClick?.(hexEl.dataset.hexKey);
+      if (this.dragMoved || this._longPressFired || (Date.now() - this._lastGestureEndAt) < 180) {
+        this._longPressFired = false;
+        return;
       }
+      const hexEl = e.target.closest('[data-hex-key]');
+      if (!hexEl) return;
+      const key = hexEl.dataset.hexKey;
+
+      // Touch double-tap detection (focus & zoom cleanly)
+      const now = Date.now();
+      if (
+        e.pointerType !== 'mouse' &&
+        this._lastTap.hexKey === key &&
+        (now - this._lastTap.time) < 300 &&
+        Math.hypot(e.clientX - this._lastTap.x, e.clientY - this._lastTap.y) < 30
+      ) {
+        this._lastTap = { time: 0, x: 0, y: 0, hexKey: null };
+        this.focusOnHex(key, Math.max(1.22, this.cam.scale));
+        this.cb.onHexDoubleClick?.(key);
+        return;
+      }
+      this._lastTap = { time: now, x: e.clientX, y: e.clientY, hexKey: key };
+      this.cb.onHexClick?.(key);
     });
 
     this.svg.addEventListener('dblclick', (e) => {
@@ -258,25 +372,34 @@ export class WorldMapRenderer {
     });
 
     if (this.minimap) {
-      this.minimap.addEventListener('click', (e) => {
+      const panFromMinimap = (e) => {
         if (!this.state) return;
         const rect = this.minimap.getBoundingClientRect();
-        const nx = (e.clientX - rect.left) / rect.width;
-        const ny = (e.clientY - rect.top) / rect.height;
+        if (rect.width < 10 || rect.height < 10) return;
+        const nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        const ny = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
         const wx = this.bounds.minX + nx * (this.bounds.maxX - this.bounds.minX);
         const wy = this.bounds.minY + ny * (this.bounds.maxY - this.bounds.minY);
         const vp = this.svg.getBoundingClientRect();
         this.cam.x = vp.width / 2 - wx * this.cam.scale;
         this.cam.y = vp.height / 2 - wy * this.cam.scale;
         this.applyCamera();
-      });
+      };
+      this.minimap.addEventListener('click', panFromMinimap);
     }
   }
 
   destroy() {
+    this.clearLongPress();
+    if (this._camRafId) {
+      cancelAnimationFrame(this._camRafId);
+      this._camRafId = null;
+    }
     window.removeEventListener('pointermove', this._onPointerMove);
     window.removeEventListener('pointerup', this._onPointerUp);
     window.removeEventListener('pointercancel', this._onPointerUp);
+    window.removeEventListener('blur', this._onWindowBlur);
+    this.svg.removeEventListener('lostpointercapture', this._onLostPointerCapture);
   }
 
   zoomAt(mx, my, factor) {
@@ -338,7 +461,25 @@ export class WorldMapRenderer {
     this.bounds = { minX: minX - pad, maxX: maxX + pad, minY: minY - pad, maxY: maxY + pad };
   }
 
+  preserveCenterOnResize() {
+    const rect = this.svg.getBoundingClientRect();
+    if (rect.width < 40 || rect.height < 40) return;
+    if (this._lastVp && this._lastVp.w > 40 && this._lastVp.h > 40) {
+      const dx = (rect.width - this._lastVp.w) / 2;
+      const dy = (rect.height - this._lastVp.h) / 2;
+      if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+        this.cam.x += dx;
+        this.cam.y += dy;
+      }
+    }
+    this.applyCamera();
+  }
+
   applyCamera() {
+    const rect = this.svg.getBoundingClientRect();
+    if (rect.width > 40 && rect.height > 40) {
+      this._lastVp = { w: rect.width, h: rect.height };
+    }
     this.cameraG.setAttribute(
       'transform',
       `translate(${this.cam.x.toFixed(1)}, ${this.cam.y.toFixed(1)}) scale(${this.cam.scale.toFixed(3)})`

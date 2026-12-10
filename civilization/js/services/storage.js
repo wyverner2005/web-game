@@ -28,6 +28,7 @@ export function defaultPrefs() {
     fontSize: 17, // 16 | 17 | 19
     showCoords: false,
     showMinimap: true,
+    focusBarMode: 'compact', // 'compact' (6 cards simultaneous on mobile) | 'wide' (V3.5 horizontal strip)
   };
 }
 

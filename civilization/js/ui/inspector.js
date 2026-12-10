@@ -46,7 +46,8 @@ export function renderFocusCardInspector(state, player, focusType, uiState) {
       actionControls = `
         <div class="insp-action-box">
           <div class="insp-action-title">選擇放置位置（已選 <b>${picked.length}</b> / ${maxTokens}，合法格 ${legal.length}）</div>
-          <p class="insp-hint">直接點擊地圖上綠色高亮格選取，完成後點擊確認。</p>
+          <p class="insp-hint">${legal.length > 0 ? '直接點擊地圖上綠色高亮格選取，完成後點擊確認。' : '目前無符合地形難度與鄰近條件的合法格（可先升級強度、或點擊空放重置）。'}</p>
+          ${legal.length > 0 ? `<button class="btn-sky btn-full mobile-map-go-btn" data-action="enter-map-target">🗺️ 收合面板前往地圖選取 (${legal.length} 處合法)</button>` : ''}
           <div class="insp-btn-row">
             <button class="btn-gold" data-action="confirm-culture" ${picked.length === 0 ? 'disabled' : ''}>確認放置 (${picked.length})</button>
             <button class="btn-ghost" data-action="clear-multi">重選</button>
@@ -89,7 +90,8 @@ export function renderFocusCardInspector(state, player, focusType, uiState) {
               ` : '').join('')}
             </div>
           ` : `
-            <p class="insp-hint">點擊地圖上綠色高亮合法格建造城市（剩餘城市模型：${player.citiesSupply}）。</p>
+            <p class="insp-hint">${cityLegal.length > 0 ? `點擊地圖上綠色高亮合法格建造城市（剩餘城市模型：${player.citiesSupply}）。` : `目前無合法建城格（剩餘城市模型：${player.citiesSupply}，須與他城距離 ≥ 2 且符合地形難度）。`}</p>
+            ${cityLegal.length > 0 ? `<button class="btn-sky btn-full mobile-map-go-btn" data-action="enter-map-target">🗺️ 收合面板前往地圖選城址 (${cityLegal.length} 處)</button>` : ''}
             ${uiState.previewHex && cityLegal.includes(uiState.previewHex)
               ? `<button class="btn-gold btn-full" data-action="confirm-city" data-hex="${uiState.previewHex}">確認於 (${uiState.previewHex}) 建城</button>`
               : `<div class="insp-hint muted">請先點選地圖高亮格預覽建城位置。</div>`}
@@ -107,7 +109,8 @@ export function renderFocusCardInspector(state, player, focusType, uiState) {
             <button class="insp-tab ${uiState.subMode === 'reinforce' ? 'active' : ''}" data-action="set-submode" data-sub="reinforce">🛡️ 強化標記 (${reinfKeys.length})</button>
           </div>
           ${uiState.subMode === 'reinforce' ? `
-            <p class="insp-hint">點擊地圖上已方標記強化（已選 ${(uiState.multiSelected || []).length} / ${maxReinf}）。</p>
+            <p class="insp-hint">${reinfKeys.length > 0 ? `點擊地圖上己方標記強化（已選 ${(uiState.multiSelected || []).length} / ${maxReinf}）。` : '目前沒有可強化的己方未強化控制標記或行政區。'}</p>
+            ${reinfKeys.length > 0 ? `<button class="btn-sky btn-full mobile-map-go-btn" data-action="enter-map-target">🗺️ 收合面板前往地圖選取 (${reinfKeys.length} 處)</button>` : ''}
             <button class="btn-gold btn-full" data-action="confirm-reinforce" ${(uiState.multiSelected || []).length === 0 ? 'disabled' : ''}>確認強化 (${(uiState.multiSelected || []).length})</button>
           ` : `
             ${availableDistricts.length === 0 ? '<p class="insp-hint">你已建成全部 5 座行政區！請改選強化標記。</p>' : `
@@ -121,7 +124,7 @@ export function renderFocusCardInspector(state, player, focusType, uiState) {
               <div class="dist-desc-mini">${esc(DISTRICT_MAP[chosenDist]?.desc || '')}</div>
               ${uiState.previewHex && legalKeys.includes(uiState.previewHex)
                 ? `<button class="btn-gold btn-full" data-action="confirm-district" data-hex="${uiState.previewHex}" data-dist="${chosenDist}">確認於 (${uiState.previewHex}) 建造${DISTRICT_MAP[chosenDist]?.name}</button>`
-                : `<p class="insp-hint">請點擊地圖上綠色高亮格（共 ${legalKeys.length} 處合法）建造行政區。</p>`}
+                : `<p class="insp-hint">${legalKeys.length > 0 ? `請點擊地圖上綠色高亮格（共 ${legalKeys.length} 處合法）建造行政區。` : '目前沒有符合地形難度且鄰近己方城市的空地可建行政區。'}</p>${legalKeys.length > 0 ? `<button class="btn-sky btn-full mobile-map-go-btn" data-action="enter-map-target">🗺️ 收合面板前往地圖選址 (${legalKeys.length} 處)</button>` : ''}`}
             `}
           `}
         </div>`;
@@ -139,6 +142,7 @@ export function renderFocusCardInspector(state, player, focusType, uiState) {
             `).join('')}
           </div>
           <p class="insp-hint">移動上限 <b>${moves.maxRange || 3}</b> 格（可抵達貿易目標 ${moves.tradeTargets.length}、可探索 ${moves.explorableKeys.length}）。點擊地圖高亮格移動或貿易。</p>
+          ${moves.reachable.length > 0 ? `<button class="btn-sky btn-full mobile-map-go-btn" data-action="enter-map-target">🗺️ 收合面板操作商隊地圖移動 (${moves.reachable.length} 格可達)</button>` : '<p class="insp-hint">此商隊本回合無可移動位置。</p>'}
           ${uiState.previewHex && moves.reachable.includes(uiState.previewHex) ? `
             <div class="insp-btn-row">
               <button class="btn-gold" data-action="confirm-caravan" data-hex="${uiState.previewHex}">確認移動／貿易至 (${uiState.previewHex})</button>
@@ -182,6 +186,7 @@ export function renderFocusCardInspector(state, player, focusType, uiState) {
               `).join('')}
             </div>
             <p class="insp-hint">移動上限 <b>${moves.maxRange || 3}</b> 格（紅框＝交戰目標 ${moves.attackKeys.length}，藍框＝可探索 ${moves.explorableKeys.length}）。</p>
+            ${moves.reachable.length > 0 ? `<button class="btn-sky btn-full mobile-map-go-btn" data-action="enter-map-target">🗺️ 收合面板指揮軍隊行軍／進攻 (${moves.reachable.length} 格)</button>` : '<p class="insp-hint">此軍隊本回合無可移動或攻擊目標。</p>'}
             ${combatBox}
             ${uiState.unitActionTaken || allMoved ? `<button class="btn-gold btn-full" data-action="finish-military">${activeBonus ? '完成威尼斯軍械庫追加行動（不重置）' : '完成軍事行動並重置焦點卡'}</button>` : ''}
           </div>`;
