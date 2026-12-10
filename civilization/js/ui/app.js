@@ -126,20 +126,37 @@ export class CivApp {
         const pill = document.getElementById('mobile-cloud-pill');
         if (pill) pill.textContent = this.ui.cloudStatusText;
       },
-      onAccountOrAdopt: (type) => {
-        this.clearAITimer();
-        if (type === 'account') {
-          this.state = null;
-          this.ui.screen = 'home';
-          this.ui.modal = null;
-        } else if (type === 'adopt' && this.ui.screen === 'game') {
-          const loaded = loadAutoGame();
-          if (loaded) this.state = loaded;
-        }
-        this.render();
-      },
+      onAccountOrAdopt: (type) => this.handleCloudAccountOrAdopt(type),
     });
     this.ui.cloudStatusText = getCloudBadgeText();
+  }
+
+  handleCloudAccountOrAdopt(type) {
+    this.clearAITimer();
+    if (type === 'account') {
+      this.state = null;
+      this.ui.screen = 'home';
+      this.ui.modal = null;
+      this.ui.activeBonus = null;
+      this.ui.turnActionSnap = null;
+      this.ui.pendingTurnEnd = false;
+      this.resetTurnUI();
+    } else if (type === 'adopt' && this.ui.screen === 'game') {
+      const loaded = loadAutoGame();
+      if (loaded) {
+        const hadPartial = !!(this.ui.unitActionTaken || this.ui.activeBonus);
+        this.state = loaded;
+        this.ui.modal = null;
+        this.restoreTransientStateFromMatch();
+        this.render();
+        if (hadPartial) {
+          this.showToast('已套用雲端進度，原進行中的部分行動已重設。', 'info');
+        }
+        this.scheduleAIIfNeeded();
+        return;
+      }
+    }
+    this.render();
   }
 
   clearAITimer() {
@@ -1200,19 +1217,12 @@ export class CivApp {
     this.scheduleAIIfNeeded();
   }
 
-  startMatch(newState, saveNow = true) {
-    this.clearAITimer();
-    this.state = newState;
-    this.ui.screen = 'game';
-    this.ui.modal = null;
-    this.ui.mapFullscreen = false;
-    this.ui.mapMode = 'terrain';
-    this.ui.lastNonActionMapMode = 'terrain';
+  restoreTransientStateFromMatch() {
     this.ui.activeBonus = null;
     this.ui.turnActionSnap = null;
-    this.ui.pendingTurnEnd = !!(this.state.pending && (this.state.pending.type === 'tech_upgrade' || this.state.pending.type === 'wonder_bonus'));
+    this.ui.pendingTurnEnd = !!(this.state?.pending && (this.state.pending.type === 'tech_upgrade' || this.state.pending.type === 'wonder_bonus'));
     this.resetTurnUI();
-    // Restore partial-unit lock safely if a loaded save was mid-military or mid-economy action
+    // Restore partial-unit lock safely if a loaded/adopted save was mid-military or mid-economy action
     const human = this.getHumanPlayer();
     if (human && this.state.activePlayerIndex === human.id && !this.state.pending && this.state.phase !== 'game_over') {
       const movedArmy = human.armies?.some(a => a.movedThisTurn);
@@ -1221,8 +1231,26 @@ export class CivApp {
         this.ui.unitActionTaken = true;
         this.ui.selectedFocusType = movedArmy ? 'military' : 'economy';
         this.ui.panelView = 'action';
+        if (movedArmy) {
+          const nextA = human.armies.findIndex(a => !a.movedThisTurn);
+          this.ui.activeUnitIndex = nextA !== -1 ? nextA : 0;
+        } else {
+          const nextC = human.caravans.findIndex(c => !c.movedThisTurn);
+          this.ui.activeUnitIndex = nextC !== -1 ? nextC : 0;
+        }
       }
     }
+  }
+
+  startMatch(newState, saveNow = true) {
+    this.clearAITimer();
+    this.state = newState;
+    this.ui.screen = 'game';
+    this.ui.modal = null;
+    this.ui.mapFullscreen = false;
+    this.ui.mapMode = 'terrain';
+    this.ui.lastNonActionMapMode = 'terrain';
+    this.restoreTransientStateFromMatch();
     if (saveNow) saveAutoGame(this.state);
     this.render();
     // Center camera smoothly on the player's capital on match open (never reset during AI turns!)
@@ -1324,7 +1352,7 @@ export class CivApp {
     const vh = window.visualViewport?.height || window.innerHeight || 844;
     const dockEl = document.getElementById('bottom-action-dock');
     const topEl = document.getElementById('hud-top');
-    const dockH = dockEl ? Math.round(dockEl.getBoundingClientRect().height) : 104;
+    const dockH = dockEl ? Math.ceil(dockEl.getBoundingClientRect().height) : 104;
     const topH = topEl ? Math.round(topEl.getBoundingClientRect().height) : 48;
     const availH = Math.max(240, vh - dockH - topH - 8);
     return {
@@ -2346,6 +2374,7 @@ export class CivApp {
         ${priBtnHtml}
       </div>
     `;
+    this.syncBottomDockMetrics();
   }
 
   renderModalOnly() {

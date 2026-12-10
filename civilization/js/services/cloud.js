@@ -4,6 +4,7 @@
 
 import { validateGameState } from '../engine/state.js';
 import { SAVE_KEY, HISTORY_KEY, setCloudStorage } from './storage.js';
+import { BUILD_TAG } from '../version.js';
 
 export const CLOUD_GAME_ID = 'civilization-a-new-dawn';
 
@@ -34,7 +35,7 @@ export function watchCloudStatus(onStatusChange) {
 
 export async function initGameCloud({ isHome, onBlocked, onAccountOrAdopt, onStatusChange }) {
   try {
-    const mod = await import('../../../shared/cloud-panel.mjs?v=civ-v3-6-1');
+    const mod = await import(`../../../shared/cloud-panel.mjs?v=${BUILD_TAG}`);
     if (typeof mod?.createCloudPanel !== 'function') throw new Error('cloud-panel unavailable');
 
     const panel = mod.createCloudPanel({
