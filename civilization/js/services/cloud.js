@@ -9,7 +9,7 @@ export const CLOUD_GAME_ID = 'civilization-a-new-dawn';
 
 export async function initGameCloud({ isHome, onBlocked, onAccountOrAdopt }) {
   try {
-    const mod = await import('../../../shared/cloud-panel.mjs?v=civ-v3');
+    const mod = await import('../../../shared/cloud-panel.mjs?v=civ-v3-5');
     if (typeof mod?.createCloudPanel !== 'function') throw new Error('cloud-panel unavailable');
 
     const panel = mod.createCloudPanel({

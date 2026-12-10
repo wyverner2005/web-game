@@ -16,7 +16,8 @@ import {
   resolveIndustryCityAction, resolveIndustryWonderAction,
   resolveGrowthDistrictAction, resolveGrowthReinforceAction,
   resolveCaravanMove, resolveArmyMoveAndCombat, resetFocusCard,
-  getPlayerCities, isCityMature, pushLog,
+  getPlayerCities, isCityMature, pushLog, hasWonder,
+  getPostActionWonderBonuses, prepareBonusActionUnits, checkWonderBonusAvailability,
 } from './rules.js';
 
 function scoreCultureHex(vis, playerId, key) {
@@ -24,11 +25,15 @@ function scoreCultureHex(vis, playerId, key) {
   let score = 10;
   if (h.naturalWonderId) score += 45;
   if (h.resource) score += 26;
-  // Bonus for helping mature an adjacent city!
+  // Bonus for helping mature an adjacent city (huge boost if this is the LAST empty space!)
   for (const n of hexNeighbors(h.q, h.r)) {
     const nh = vis.map.hexes[n.key];
     if (nh && nh.cityOwner === playerId && !isCityMature(vis, nh.key)) {
-      score += 18;
+      const missing = hexNeighbors(nh.q, nh.r).filter(cn => {
+        const ch = vis.map.hexes[cn.key];
+        return ch && ch.terrain !== 'water' && ch.cityOwner !== playerId && ch.controlOwner !== playerId;
+      }).length;
+      score += missing <= 1 ? 42 : 18;
     }
   }
   return score;
@@ -242,12 +247,20 @@ export function planAITurn(realState, playerId, rng = Math.random) {
           if (!prev) continue;
           const minProb = diff === 'hard' ? 58 : diff === 'normal' ? 45 : 30;
           if (prev.winProb + slot.tradeTokens * 14 < minProb) continue;
+          const targetHex = vis.map.hexes[ak];
+          const defenderP = targetHex?.cityOwner !== null && targetHex?.cityOwner !== undefined
+            ? vis.players[targetHex.cityOwner]
+            : null;
+          const rivalNearWin = !!(defenderP && defenderP.id !== playerId && defenderP.victoryTokens.length >= vis.requiredVictories - 1);
           let targetVal = 25;
           if (prev.targetObj.kind === 'fort') targetVal = 65 * agendaW.fort;
           else if (prev.targetObj.kind === 'barbarian') targetVal = 36;
-          else if (prev.targetObj.kind === 'city') targetVal = 58;
+          else if (prev.targetObj.kind === 'city') targetVal = targetHex?.isFort ? 74 * agendaW.fort : 58;
           else if (prev.targetObj.kind === 'city_state') targetVal = 45;
           else if (prev.targetObj.kind === 'control' || prev.targetObj.kind === 'district') targetVal = 34;
+          if (rivalNearWin && diff !== 'easy') {
+            targetVal += targetHex?.isFort ? 48 : 24;
+          }
           const sc = (targetVal * (prev.winProb / 100)) + slotBonus;
           if (sc > bestAtkScore) {
             bestAtkScore = sc;
@@ -320,9 +333,229 @@ export function planAITurn(realState, playerId, rng = Math.random) {
   return candidates[0];
 }
 
+function planTypeToFocusType(planType) {
+  if (!planType) return 'science';
+  if (planType.startsWith('industry')) return 'industry';
+  if (planType.startsWith('growth')) return 'growth';
+  if (planType.startsWith('military')) return 'military';
+  return planType;
+}
+
+// Execute or skip a post-action Wonder Bonus (Venetian Arsenal or Estádio do Maracanã) for AI
+// Strictly uses getVisibleStateForPlayer and NEVER resets the focus card (skipReset: true).
+export function executeAIBonusFocusAction(state, playerId, bonus, rng = Math.random) {
+  const player = state.players[playerId];
+  if (!player || !bonus) return { activated: false, skipped: true };
+
+  const vis = getVisibleStateForPlayer(state, playerId);
+  const avail = checkWonderBonusAvailability(vis, playerId, bonus);
+  const wonderName = WONDER_MAP[bonus.wonderId]?.name || bonus.wonderId;
+
+  if (!avail.available) {
+    pushLog(state, player.name, 'wonder', `【${wonderName}】目前無可用目標，${player.name} 選擇略過額外結算。`);
+    return { activated: false, skipped: true, reason: avail.reason };
+  }
+
+  const ft = bonus.focusType;
+  const overrideIdx = bonus.overrideSlotIndex ?? null;
+  const info = getPlayerFocusSlot(player, ft);
+  const eff = getEffectiveSlot(vis, playerId, ft, overrideIdx);
+  const card = info.card;
+
+  if (ft === 'science') {
+    const res = resolveScienceAction(state, playerId, {
+      tradeTokensSpent: 0,
+      overrideSlotIndex: overrideIdx,
+      skipReset: true,
+    });
+    if (res.milestonesTriggered?.length) {
+      for (const lvl of res.milestonesTriggered) {
+        const upAvail = getAvailableUpgradeCards(lvl, player.civId, state.ruleset, player.focusRow);
+        if (upAvail.length > 0) {
+          const pick = upAvail.find(c => c.unique) || upAvail[0];
+          applyTechUpgradeChoice(state, playerId, pick.id);
+        }
+      }
+    }
+    pushLog(state, player.name, 'wonder', `【${wonderName}】追加結算科技【${card.name}】（強度 ${eff.strength}，不重置）！`);
+    return { activated: true, result: res };
+  }
+
+  if (ft === 'culture') {
+    const legal = getLegalCultureTargets(vis, playerId, eff.strength, card);
+    if (legal.length === 0) {
+      pushLog(state, player.name, 'wonder', `【${wonderName}】無合法文化擴張格，選擇略過。`);
+      return { activated: false, skipped: true };
+    }
+    const sorted = [...legal].sort((a, b) => scoreCultureHex(vis, playerId, b) - scoreCultureHex(vis, playerId, a));
+    const maxTake = Math.min(sorted.length, card.effect?.tokens || 2);
+    const res = resolveCultureAction(state, playerId, {
+      targets: sorted.slice(0, maxTake),
+      tradeTokensSpent: 0,
+      overrideSlotIndex: overrideIdx,
+      skipReset: true,
+    });
+    pushLog(state, player.name, 'wonder', `【${wonderName}】追加結算文化【${card.name}】（強度 ${eff.strength}，不重置）！`);
+    return { activated: true, result: res };
+  }
+
+  if (ft === 'industry') {
+    const wOpts = getLegalWonderOptions(vis, playerId, eff.strength, card, info.slot.tradeTokens, info.slot.cityStateTokens.length > 0);
+    const buildable = wOpts.filter(o => o.canBuild);
+    if (buildable.length > 0) {
+      const bestW = buildable.sort((a, b) => b.cost - a.cost)[0];
+      const res = resolveIndustryWonderAction(state, playerId, {
+        wonderType: bestW.type,
+        cityHexKey: bestW.openCities[0] || null,
+        tradeTokensSpent: info.slot.tradeTokens,
+        useCityStateToken: info.slot.cityStateTokens.length > 0,
+        overrideSlotIndex: overrideIdx,
+        skipReset: true,
+      });
+      pushLog(state, player.name, 'wonder', `【${wonderName}】追加結算工業建成奇觀（強度 ${eff.strength}，不重置）！`);
+      return { activated: true, result: res };
+    }
+    const cityTargets = getLegalCityTargets(vis, playerId, eff.strength, card);
+    if (cityTargets.length > 0) {
+      const bestCity = [...cityTargets].sort((a, b) => scoreCityHex(vis, playerId, b) - scoreCityHex(vis, playerId, a))[0];
+      const res = resolveIndustryCityAction(state, playerId, {
+        targetHexKey: bestCity,
+        overrideSlotIndex: overrideIdx,
+        skipReset: true,
+      });
+      pushLog(state, player.name, 'wonder', `【${wonderName}】追加結算工業建立新城市（強度 ${eff.strength}，不重置）！`);
+      return { activated: true, result: res };
+    }
+    pushLog(state, player.name, 'wonder', `【${wonderName}】無合法建城／奇觀目標，選擇略過。`);
+    return { activated: false, skipped: true };
+  }
+
+  if (ft === 'growth') {
+    const { legalKeys, availableDistricts } = getLegalDistrictTargets(vis, playerId, eff.strength, card);
+    if (legalKeys.length > 0 && availableDistricts.length > 0) {
+      const bestHex = legalKeys[0];
+      const bestDist = pickBestDistrict(vis, playerId, bestHex, availableDistricts);
+      const res = resolveGrowthDistrictAction(state, playerId, {
+        targetHexKey: bestHex,
+        districtType: bestDist.id,
+        overrideSlotIndex: overrideIdx,
+        skipReset: true,
+      });
+      pushLog(state, player.name, 'wonder', `【${wonderName}】追加結算成長建造行政區（強度 ${eff.strength}，不重置）！`);
+      return { activated: true, result: res };
+    }
+    const reinfKeys = getLegalReinforceTargets(vis, playerId);
+    if (reinfKeys.length > 0) {
+      const count = Math.min(reinfKeys.length, eff.strength);
+      const res = resolveGrowthReinforceAction(state, playerId, {
+        reinforceKeys: reinfKeys.slice(0, count),
+        overrideSlotIndex: overrideIdx,
+        skipReset: true,
+      });
+      pushLog(state, player.name, 'wonder', `【${wonderName}】追加結算成長強化控制標記（強度 ${eff.strength}，不重置）！`);
+      return { activated: true, result: res };
+    }
+    pushLog(state, player.name, 'wonder', `【${wonderName}】無合法行政區／強化目標，選擇略過。`);
+    return { activated: false, skipped: true };
+  }
+
+  if (ft === 'economy') {
+    prepareBonusActionUnits(state, playerId, 'economy');
+    const visFresh = getVisibleStateForPlayer(state, playerId);
+    let movedAny = false;
+    let lastRes = null;
+    for (let i = 0; i < player.caravans.length; i++) {
+      const moves = getLegalCaravanMoves(visFresh, playerId, i, eff.strength, card, 0);
+      if (moves.tradeTargets.length > 0) {
+        lastRes = resolveCaravanMove(state, playerId, i, { targetHexKey: moves.tradeTargets[0], explore: false });
+        if (lastRes?.ok) movedAny = true;
+      } else if (moves.explorableKeys.length > 0 && visFresh.map.tileStack.length > 0) {
+        lastRes = resolveCaravanMove(state, playerId, i, { targetHexKey: moves.explorableKeys[0], explore: true });
+        if (lastRes?.ok) movedAny = true;
+      } else if (moves.reachable.length > 0) {
+        const goals = Object.values(visFresh.map.hexes).filter(h => h.cityStateId || (h.cityOwner !== null && h.cityOwner !== playerId));
+        const dest = goals.length > 0
+          ? [...moves.reachable].sort((a, b) => {
+              const da = Math.min(...goals.map(g => hexDistance(visFresh.map.hexes[a], g)));
+              const db = Math.min(...goals.map(g => hexDistance(visFresh.map.hexes[b], g)));
+              return da - db;
+            })[0]
+          : moves.reachable[0];
+        lastRes = resolveCaravanMove(state, playerId, i, { targetHexKey: dest, explore: false });
+        if (lastRes?.ok) movedAny = true;
+      }
+    }
+    if (movedAny) {
+      pushLog(state, player.name, 'wonder', `【${wonderName}】免費結算經濟【${card.name}】（強度 ${eff.strength}，未重置焦點卡）！`);
+      return { activated: true, result: lastRes };
+    }
+    pushLog(state, player.name, 'wonder', `【${wonderName}】商隊無有效目標，選擇略過。`);
+    return { activated: false, skipped: true };
+  }
+
+  if (ft === 'military') {
+    prepareBonusActionUnits(state, playerId, 'military');
+    const visFresh = getVisibleStateForPlayer(state, playerId);
+    let acted = false;
+    let lastRes = null;
+    if (state.ruleset === 'terra-incognita') {
+      for (let i = 0; i < player.armies.length; i++) {
+        const moves = getLegalArmyMoves(visFresh, playerId, i, eff.strength, card);
+        let bestAtk = null;
+        for (const ak of moves.attackKeys) {
+          const prev = computeCombatPreview(visFresh, playerId, ak, null, eff.strength, card);
+          if (prev && prev.winProb >= 55) {
+            bestAtk = { key: ak, kind: prev.targetObj.kind };
+            break;
+          }
+        }
+        if (bestAtk) {
+          lastRes = resolveArmyMoveAndCombat(state, playerId, i, {
+            targetHexKey: bestAtk.key, targetKind: bestAtk.kind, overrideSlotIndex: overrideIdx, rng,
+          });
+          if (lastRes?.ok) acted = true;
+        } else if (moves.explorableKeys.length > 0 && visFresh.map.tileStack.length > 0) {
+          lastRes = resolveArmyMoveAndCombat(state, playerId, i, {
+            targetHexKey: moves.explorableKeys[0], explore: true, overrideSlotIndex: overrideIdx, rng,
+          });
+          if (lastRes?.ok) acted = true;
+        } else if (moves.reachable.length > 0) {
+          lastRes = resolveArmyMoveAndCombat(state, playerId, i, {
+            targetHexKey: moves.reachable[0], overrideSlotIndex: overrideIdx, rng,
+          });
+          if (lastRes?.ok) acted = true;
+        }
+      }
+    } else {
+      const atkKeys = getBaseMilitaryAttackTargets(visFresh, playerId, card);
+      if (atkKeys.length > 0) {
+        const prev = computeCombatPreview(visFresh, playerId, atkKeys[0], null, eff.strength, card);
+        if (prev && prev.winProb >= 50) {
+          lastRes = resolveArmyMoveAndCombat(state, playerId, 0, {
+            targetHexKey: atkKeys[0], targetKind: prev.targetObj.kind, overrideSlotIndex: overrideIdx, rng,
+          });
+          if (lastRes?.ok) acted = true;
+        }
+      }
+    }
+    if (acted) {
+      pushLog(state, player.name, 'wonder', `【${wonderName}】追加結算軍事【${card.name}】（強度 ${eff.strength}，不重置）！`);
+      return { activated: true, result: lastRes };
+    }
+    pushLog(state, player.name, 'wonder', `【${wonderName}】無合適軍事目標，選擇略過。`);
+    return { activated: false, skipped: true };
+  }
+
+  return { activated: false, skipped: true };
+}
+
 export function executeAITurn(state, playerId, rng = Math.random) {
   const player = state.players[playerId];
   const plan = planAITurn(state, playerId, rng);
+  const mainFocusType = planTypeToFocusType(plan.type);
+  const preEff = getEffectiveSlot(state, playerId, mainFocusType);
+  const hadVenetianArsenal = hasWonder(player, 'venetian_arsenal');
+  const hadMaracana = hasWonder(player, 'estadio_do_maracana');
   let res = null;
 
   if (plan.type === 'culture') {
@@ -401,5 +634,186 @@ export function executeAITurn(state, playerId, rng = Math.random) {
     }
   }
 
-  return { plan, result: res };
+  // Stage 2: Venetian Arsenal & Estádio do Maracanã post-action bonus resolution for AI
+  const bonusResults = [];
+  const bonuses = getPostActionWonderBonuses(state, playerId, {
+    focusType: mainFocusType,
+    resolvedStrength: preEff.strength,
+    hadVenetianArsenal,
+    hadMaracana,
+  });
+  for (const b of bonuses) {
+    bonusResults.push({ wonderId: b.wonderId, ...executeAIBonusFocusAction(state, playerId, b, rng) });
+  }
+
+  return { plan, result: res, bonusResults };
 }
+
+// =========================================================================
+// V3.5 SMART ACTION ADVISOR (Information-isolated tactical guidance for human players)
+// =========================================================================
+
+export function getSmartActionAdvice(realState, playerId) {
+  if (!realState || realState.phase === 'game_over') return [];
+  const vis = getVisibleStateForPlayer(realState, playerId);
+  const player = vis.players[playerId];
+  if (!player) return [];
+
+  const agendaW = getAgendaPriorities(vis, playerId);
+  const recs = [];
+
+  for (const slot of player.focusRow) {
+    const type = slot.type;
+    const card = FOCUS_CARD_MAP[slot.cardId];
+    const eff = getEffectiveSlot(vis, playerId, type);
+    const slotBase = eff.strength * 9;
+
+    if (type === 'science') {
+      const steps = eff.strength + (card.effect?.bonusSteps || 0) + (card.effect?.bonusStepIfWonder && player.wonders.length > 0 ? card.effect.bonusStepIfWonder : 0);
+      let d = player.techDial;
+      const hitLvls = [];
+      for (let i = 0; i < steps; i++) {
+        d = d + 1 > 24 ? 15 : d + 1;
+        if (TECH_DIAL_MILESTONES[d]) hitLvls.push(TECH_DIAL_MILESTONES[d]);
+      }
+      const score = (slotBase + steps * 6 + (hitLvls.length ? 36 : 0)) * agendaW.science;
+      recs.push({
+        focusType: 'science',
+        cardName: card.name,
+        strength: eff.strength,
+        score,
+        tag: hitLvls.length ? '科技突破' : '穩定推進',
+        reason: hitLvls.length
+          ? `推進科技 +${steps} 格，立即觸發 Lv ${hitLvls.map(l => ['', 'I', 'II', 'III', 'IV'][l]).join(' / ')} 焦點卡升級！`
+          : `目前強度 ${eff.strength}，可穩定推進科技轉盤 +${steps} 格並推動左側卡牌右移。`,
+      });
+    } else if (type === 'culture') {
+      const legal = getLegalCultureTargets(vis, playerId, eff.strength, card);
+      if (legal.length > 0) {
+        const sorted = [...legal].sort((a, b) => scoreCultureHex(vis, playerId, b) - scoreCultureHex(vis, playerId, a));
+        const bestHex = vis.map.hexes[sorted[0]];
+        const topScore = scoreCultureHex(vis, playerId, sorted[0]);
+        const note = bestHex?.naturalWonderId
+          ? '可搶佔自然奇觀格！'
+          : bestHex?.resource
+            ? '可立即取得資源標記！'
+            : topScore >= 40
+              ? '可推進相鄰城市成為成熟城市！'
+              : `地圖上有 ${legal.length} 處合法擴張格。`;
+        recs.push({
+          focusType: 'culture',
+          cardName: card.name,
+          strength: eff.strength,
+          score: (slotBase + topScore * 1.1) * agendaW.culture,
+          tag: topScore >= 40 ? '高價值搶地' : '領土擴張',
+          reason: `強度 ${eff.strength} 可放置控制標記，${note}`,
+        });
+      }
+    } else if (type === 'industry') {
+      const wOpts = getLegalWonderOptions(vis, playerId, eff.strength, card, slot.tradeTokens, slot.cityStateTokens.length > 0);
+      const buildableW = wOpts.filter(o => o.canBuild).sort((a, b) => b.cost - a.cost);
+      const cityTargets = getLegalCityTargets(vis, playerId, eff.strength, card);
+      if (buildableW.length > 0) {
+        const w = buildableW[0];
+        recs.push({
+          focusType: 'industry',
+          cardName: card.name,
+          strength: eff.strength,
+          score: (slotBase + 60 + w.cost * 2) * agendaW.wonder,
+          tag: '奇觀可建',
+          reason: `目前產能足以建造世界奇觀【${w.wonder.name}】（費用 ${w.cost}），大幅加速奇觀議程！`,
+        });
+      } else if (cityTargets.length > 0) {
+        recs.push({
+          focusType: 'industry',
+          cardName: card.name,
+          strength: eff.strength,
+          score: (slotBase + 46) * agendaW.industry,
+          tag: '開拓新城',
+          reason: `地圖上有 ${cityTargets.length} 處合法建城格，擴張城市數可強化事件收益與板塊勝利卡。`,
+        });
+      }
+    } else if (type === 'growth') {
+      const { legalKeys, availableDistricts } = getLegalDistrictTargets(vis, playerId, eff.strength, card);
+      const reinf = getLegalReinforceTargets(vis, playerId);
+      if (legalKeys.length > 0 && availableDistricts.length > 0) {
+        const bestDist = pickBestDistrict(vis, playerId, legalKeys[0], availableDistricts);
+        recs.push({
+          focusType: 'growth',
+          cardName: card.name,
+          strength: eff.strength,
+          score: (slotBase + 44) * agendaW.growth,
+          tag: '建造行政區',
+          reason: `可在 ${legalKeys.length} 處建造行政區（推薦【${bestDist.name}】），於每次區域事件穩定滾雪球。`,
+        });
+      } else if (reinf.length > 0) {
+        recs.push({
+          focusType: 'growth',
+          cardName: card.name,
+          strength: eff.strength,
+          score: (slotBase + Math.min(eff.strength, reinf.length) * 10) * agendaW.growth,
+          tag: '強化防線',
+          reason: `可強化最多 ${Math.min(eff.strength, reinf.length)} 個控制標記，提升城市防禦並抵擋蠻族。`,
+        });
+      }
+    } else if (type === 'economy') {
+      const moves = getLegalCaravanMoves(vis, playerId, 0, eff.strength, card, slot.tradeTokens);
+      if (moves.tradeTargets.length > 0) {
+        recs.push({
+          focusType: 'economy',
+          cardName: card.name,
+          strength: eff.strength,
+          score: (slotBase + 52) * agendaW.economy,
+          tag: '貿易外交',
+          reason: `商隊可直達 ${moves.tradeTargets.length} 處城邦／敵城，一次入手 +2 貿易標記與外交卡！`,
+        });
+      } else if (moves.explorableKeys.length > 0 && vis.map.tileStack.length > 0) {
+        recs.push({
+          focusType: 'economy',
+          cardName: card.name,
+          strength: eff.strength,
+          score: (slotBase + 40) * agendaW.economy,
+          tag: '探索新大陸',
+          reason: `商隊位於首都板塊邊疆（${moves.explorableKeys.length} 處），可花 1 步開拓新地圖板塊並保留剩餘步數。`,
+        });
+      }
+    } else if (type === 'military') {
+      if (vis.ruleset === 'terra-incognita') {
+        const moves = getLegalArmyMoves(vis, playerId, 0, eff.strength, card);
+        let best = null;
+        for (const ak of moves.attackKeys) {
+          const prev = computeCombatPreview(vis, playerId, ak, null, eff.strength, card);
+          if (!prev) continue;
+          const th = vis.map.hexes[ak];
+          const val = prev.targetObj.kind === 'fort' || th?.isFort ? 76 : prev.targetObj.kind === 'city' ? 62 : prev.targetObj.kind === 'barbarian' ? 40 : 35;
+          const sc = val * (prev.winProb / 100);
+          if (!best || sc > best.sc) best = { ak, prev, sc, isFort: prev.targetObj.kind === 'fort' || th?.isFort };
+        }
+        if (best && best.prev.winProb >= 45) {
+          recs.push({
+            focusType: 'military',
+            cardName: card.name,
+            strength: eff.strength,
+            score: (slotBase + best.sc) * (best.isFort ? agendaW.fort : agendaW.military),
+            tag: best.isFort ? '奪取要塞' : '有利交戰',
+            reason: `軍隊可進攻【${best.prev.targetObj.label}】（預估勝率 ${best.prev.winProb}%${slot.tradeTokens ? `，可再花費 ${slot.tradeTokens} 貿易增幅` : ''}）！`,
+          });
+        } else if (moves.explorableKeys.length > 0 && vis.map.tileStack.length > 0) {
+          recs.push({
+            focusType: 'military',
+            cardName: card.name,
+            strength: eff.strength,
+            score: (slotBase + 32) * agendaW.military,
+            tag: '軍隊探索',
+            reason: `軍隊可於 ${moves.explorableKeys.length} 處邊疆開拓未知大陸並推進前線。`,
+          });
+        }
+      }
+    }
+  }
+
+  return recs
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 2);
+}
+

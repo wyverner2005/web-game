@@ -28,7 +28,9 @@ export function renderFocusCardInspector(state, player, focusType, uiState) {
   const slot = player.focusRow[slotIdx];
   const card = FOCUS_CARD_MAP[slot.cardId];
   const typeMeta = FOCUS_TYPES[focusType];
-  const eff = getEffectiveSlot(state, player.id, focusType);
+  const activeBonus = uiState.activeBonus && uiState.activeBonus.focusType === focusType ? uiState.activeBonus : null;
+  const overrideIdx = activeBonus ? (activeBonus.overrideSlotIndex ?? null) : null;
+  const eff = getEffectiveSlot(state, player.id, focusType, overrideIdx);
   const isMyTurn = state.activePlayerIndex === player.id && player.isHuman && state.phase !== 'game_over';
 
   const tradeSpend = Math.min(slot.tradeTokens, uiState.tradeSpend || 0);
@@ -48,7 +50,9 @@ export function renderFocusCardInspector(state, player, focusType, uiState) {
           <div class="insp-btn-row">
             <button class="btn-gold" data-action="confirm-culture" ${picked.length === 0 ? 'disabled' : ''}>確認放置 (${picked.length})</button>
             <button class="btn-ghost" data-action="clear-multi">重選</button>
-            <button class="btn-ghost" data-action="resolve-empty" title="依官方規則可空放重置焦點卡">空放重置</button>
+            ${activeBonus
+              ? `<button class="btn-ghost" data-action="cancel-wonder-bonus">略過追加行動</button>`
+              : `<button class="btn-ghost" data-action="resolve-empty" title="依官方規則可空放重置焦點卡">空放重置</button>`}
           </div>
         </div>`;
     } else if (focusType === 'science') {
@@ -57,7 +61,7 @@ export function renderFocusCardInspector(state, player, focusType, uiState) {
         <div class="insp-action-box">
           <div class="insp-action-title">科技轉盤推進預覽：<b>${player.techDial} → +${steps} 格</b></div>
           <p class="insp-hint">經過 3、6（Lv II）、10、14（Lv III）、19、24（Lv IV）將立即獲得焦點卡升級！</p>
-          <button class="btn-gold btn-full" data-action="confirm-science">確認推進科技 (+${steps})</button>
+          <button class="btn-gold btn-full" data-action="confirm-science">確認推進科技 (+${steps})${activeBonus ? '（不重置）' : ''}</button>
         </div>`;
     } else if (focusType === 'industry') {
       const cityLegal = getLegalCityTargets(state, player.id, eff.strength, card);
@@ -141,7 +145,7 @@ export function renderFocusCardInspector(state, player, focusType, uiState) {
               ${moves.explorableKeys.includes(uiState.previewHex) ? `<button class="btn-sky" data-action="confirm-caravan-explore" data-hex="${uiState.previewHex}">🧭 移動並探索新板塊</button>` : ''}
             </div>
           ` : ''}
-          ${uiState.unitActionTaken || allMoved ? `<button class="btn-gold btn-full" data-action="finish-economy">完成經濟行動並重置焦點卡</button>` : ''}
+          ${uiState.unitActionTaken || allMoved ? `<button class="btn-gold btn-full" data-action="finish-economy">${activeBonus ? '完成免費經濟行動（不重置經濟卡）' : '完成經濟行動並重置焦點卡'}</button>` : ''}
         </div>`;
     } else if (focusType === 'military') {
       if (state.ruleset === 'terra-incognita') {
@@ -179,7 +183,7 @@ export function renderFocusCardInspector(state, player, focusType, uiState) {
             </div>
             <p class="insp-hint">移動上限 <b>${moves.maxRange || 3}</b> 格（紅框＝交戰目標 ${moves.attackKeys.length}，藍框＝可探索 ${moves.explorableKeys.length}）。</p>
             ${combatBox}
-            ${uiState.unitActionTaken || allMoved ? `<button class="btn-gold btn-full" data-action="finish-military">完成軍事行動並重置焦點卡</button>` : ''}
+            ${uiState.unitActionTaken || allMoved ? `<button class="btn-gold btn-full" data-action="finish-military">${activeBonus ? '完成威尼斯軍械庫追加行動（不重置）' : '完成軍事行動並重置焦點卡'}</button>` : ''}
           </div>`;
       } else {
         // Base Game Military
@@ -192,8 +196,21 @@ export function renderFocusCardInspector(state, player, focusType, uiState) {
     }
   }
 
+  const bonusWonder = activeBonus ? WONDER_MAP[activeBonus.wonderId] : null;
+  const bonusBanner = bonusWonder ? `
+    <div class="active-bonus-banner">
+      <div class="abb-head">
+        <span>✦ 奇觀追加行動：<b>${esc(bonusWonder.name)}</b></span>
+        <button class="btn-ghost btn-sm" data-action="cancel-wonder-bonus">略過並結束</button>
+      </div>
+      <div class="abb-sub">${activeBonus.wonderId === 'venetian_arsenal'
+        ? `視為第 1 槽位額外結算一次（強度 ${eff.strength}，不再次重置焦點列）`
+        : `免費結算經濟焦點卡（目前強度 ${eff.strength}，不重置經濟卡位置）`}</div>
+    </div>` : '';
+
   return `
-    <div class="insp-card-panel" style="--focus-col:${typeMeta.color}">
+    <div class="insp-card-panel ${activeBonus ? 'bonus-mode' : ''}" style="--focus-col:${typeMeta.color}">
+      ${bonusBanner}
       <div class="insp-art-banner" style="background-image:url('${ASSET_PATHS.focus(focusType)}')">
         <div class="insp-art-scrim">
           <div class="insp-card-header">
@@ -208,8 +225,8 @@ export function renderFocusCardInspector(state, player, focusType, uiState) {
       <div class="insp-strength-bar">
         <div class="isb-num">${eff.strength}</div>
         <div class="isb-meta">
-          <div>目前有效強度（最高可達 <b>${maxTerrainName}</b>）</div>
-          ${eff.bonuses.length ? `<div class="isb-bonus">✦ ${eff.bonuses.join(' · ')}</div>` : `<div class="isb-sub">焦點列位置 #${slotIdx + 1}</div>`}
+          <div>${activeBonus ? '奇觀追加有效強度' : '目前有效強度'}（最高可達 <b>${maxTerrainName}</b>）</div>
+          ${eff.bonuses.length ? `<div class="isb-bonus">✦ ${eff.bonuses.join(' · ')}</div>` : `<div class="isb-sub">${activeBonus?.wonderId === 'venetian_arsenal' ? '威尼斯軍械庫：視為第 1 槽位' : `焦點列位置 #${slotIdx + 1}`}</div>`}
         </div>
       </div>
 
@@ -296,13 +313,17 @@ export function renderCardLightboxModal(cardId, player, navList = []) {
 
     return `
       <div class="modal-backdrop lightbox-backdrop" data-backdrop="close">
-        <div class="lightbox-dialog">
+        <div class="lightbox-dialog" data-lightbox-swipe="1" data-prev-id="${prevId || ''}" data-next-id="${nextId || ''}">
           <button class="modal-close" data-action="close-modal" title="返回 (ESC)">✕</button>
           <div class="lightbox-nav">
-            <button class="btn-ghost" data-action="lightbox-nav" data-card-id="${prevId || ''}" ${!prevId ? 'disabled' : ''}>‹ 上一張 (←)</button>
-            <span class="lb-counter">${idx >= 0 ? `${idx + 1} / ${navList.length}` : '焦點卡檢視'} · 按 ESC 返回</span>
-            <button class="btn-ghost" data-action="lightbox-nav" data-card-id="${nextId || ''}" ${!nextId ? 'disabled' : ''}>下一張 (→) ›</button>
+            <button class="btn-ghost" data-action="lightbox-nav" data-card-id="${prevId || ''}" ${!prevId ? 'disabled' : ''}>‹ 上一張</button>
+            <span class="lb-counter">${idx >= 0 ? `${idx + 1} / ${navList.length}` : '焦點卡檢視'} · 左右滑動或 ←/→ 切卡 · ESC 返回</span>
+            <button class="btn-ghost" data-action="lightbox-nav" data-card-id="${nextId || ''}" ${!nextId ? 'disabled' : ''}>下一張 ›</button>
           </div>
+          ${navList.length > 1 && navList.length <= 12 ? `
+            <div class="lb-dots" aria-hidden="true">
+              ${navList.map(nid => `<button class="lb-dot ${nid === card.id ? 'active' : ''}" data-action="lightbox-nav" data-card-id="${nid}"></button>`).join('')}
+            </div>` : ''}
           <div class="lightbox-body">
             <div class="gwent-card-frame" style="--card-col:${tMeta.color}">
               <div class="gcf-top"><span>${tMeta.icon} ${tMeta.name}</span><span class="gcf-lvl">Lv ${ROMAN[card.level]}</span></div>
@@ -339,13 +360,17 @@ export function renderCardLightboxModal(cardId, player, navList = []) {
   const wEra = WONDER_ERAS[card.era];
   return `
     <div class="modal-backdrop lightbox-backdrop" data-backdrop="close">
-      <div class="lightbox-dialog wonder-lb">
+      <div class="lightbox-dialog wonder-lb" data-lightbox-swipe="1" data-prev-id="${prevId || ''}" data-next-id="${nextId || ''}">
         <button class="modal-close" data-action="close-modal" title="返回 (ESC)">✕</button>
         <div class="lightbox-nav">
-          <button class="btn-ghost" data-action="lightbox-nav" data-card-id="${prevId || ''}" ${!prevId ? 'disabled' : ''}>‹ 上一張 (←)</button>
-          <span class="lb-counter">${idx >= 0 ? `${idx + 1} / ${navList.length}` : '世界奇觀'} · 按 ESC 返回</span>
-          <button class="btn-ghost" data-action="lightbox-nav" data-card-id="${nextId || ''}" ${!nextId ? 'disabled' : ''}>下一張 (→) ›</button>
+          <button class="btn-ghost" data-action="lightbox-nav" data-card-id="${prevId || ''}" ${!prevId ? 'disabled' : ''}>‹ 上一張</button>
+          <span class="lb-counter">${idx >= 0 ? `${idx + 1} / ${navList.length}` : '世界奇觀'} · 左右滑動或 ←/→ 切卡 · ESC 返回</span>
+          <button class="btn-ghost" data-action="lightbox-nav" data-card-id="${nextId || ''}" ${!nextId ? 'disabled' : ''}>下一張 ›</button>
         </div>
+        ${navList.length > 1 && navList.length <= 12 ? `
+          <div class="lb-dots" aria-hidden="true">
+            ${navList.map(nid => `<button class="lb-dot ${nid === card.id ? 'active' : ''}" data-action="lightbox-nav" data-card-id="${nid}"></button>`).join('')}
+          </div>` : ''}
         <div class="gwent-card-frame wide" style="--card-col:${wType.color}">
           <div class="gcf-top"><span>${wType.icon} ${wType.name} · ${wEra.name}</span><span class="gcf-lvl">費用 ${card.cost}</span></div>
           <div class="gcf-art illustrated wonder-art" style="background-image:url('${ASSET_PATHS.wonder(card.type)}')">

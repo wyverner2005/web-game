@@ -294,10 +294,15 @@ export function createNewGameState(config = {}) {
     wonderMarket[type] = topId ? { wonderId: topId, discountTokens: 0 } : null;
   }
 
-  // Setup Victory Cards (Step 10)
+  // Setup Victory Cards (Step 10) — supports Official Standard [3V+1F+2F], Peaceful [3V], and VVVV2F Epic Variant [4V+2F]
+  const epicVariant = ruleset === 'terra-incognita' && !peaceful && !!config.epicVariant;
   let victoryCards = [];
   let requiredVictories = 3;
-  if (ruleset === 'terra-incognita' && !peaceful) {
+  if (epicVariant) {
+    const stdPool = shuffle(VICTORY_CARDS.filter(v => !v.isFort && !v.removedInTI), rng);
+    victoryCards = ['vc_expeditionary', ...stdPool.slice(0, 4).map(v => v.id)];
+    requiredVictories = 4; // VVVV2F: 4 of 5 (removes 1-Fort card for fuller late-game)
+  } else if (ruleset === 'terra-incognita' && !peaceful) {
     const forts = VICTORY_CARDS.filter(v => v.isFort).map(v => v.id);
     const stdPool = shuffle(VICTORY_CARDS.filter(v => !v.isFort && !v.removedInTI), rng);
     victoryCards = [...forts, ...stdPool.slice(0, 3).map(v => v.id)];
@@ -320,6 +325,7 @@ export function createNewGameState(config = {}) {
     seed,
     ruleset,
     peaceful,
+    epicVariant,
     apMode,
     difficulty,
     requiredVictories,

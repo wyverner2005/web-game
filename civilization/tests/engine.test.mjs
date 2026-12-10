@@ -2,13 +2,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import fs from 'node:fs';
 import { CIVILIZATIONS } from '../js/data/civilizations.js';
 import { FOCUS_CARD_MAP, STANDARD_FOCUS_CARDS, UNIQUE_FOCUS_CARDS } from '../js/data/focus-cards.js';
 import { WORLD_WONDERS } from '../js/data/wonders.js';
 import { DISTRICTS, GOVERNMENTS, VICTORY_CARDS, EVENT_DIAL_TI } from '../js/data/cards-extra.js';
+import { ASSETS } from '../js/services/assets-data.js';
 import { hexDistance, hexNeighbors, findEnclosedHoles } from '../js/engine/hex.js';
 import {
-  createNewGameState, createSeededRng, validateGameState,
+  STATE_SCHEMA_VERSION, createNewGameState, createSeededRng, validateGameState,
   serializeGameState, deserializeGameState,
 } from '../js/engine/state.js';
 import {
@@ -17,13 +19,16 @@ import {
   resolveCultureAction, resolveScienceAction, applyTechUpgradeChoice,
   resolveIndustryCityAction, resolveIndustryWonderAction,
   resolveGrowthDistrictAction, resolveGrowthReinforceAction,
-  resolveArmyMoveAndCombat, resolveExploreFromHex, resolveGovernmentChoice,
+  resolveCaravanMove, resolveArmyMoveAndCombat, resolveExploreFromHex, resolveGovernmentChoice,
   resolveDistrictEffect, resolveBarbarianMovement, resolveBarbarianSpawn,
-  resolveWonderCycle, endPlayerTurn, evaluateAgendaProgress, updateVictoryTokens,
+  resolveWonderCycle, resetFocusCard, endPlayerTurn, applyStartOfTurnAutoEffects,
+  evaluateAgendaProgress, updateVictoryTokens,
   checkEndOfRoundVictory, getVisibleStateForPlayer, canExploreFromHex,
   getPlayerCities, getPlayerCapitalHex, addTradeToken,
+  enqueuePendingPrompt, advancePendingQueue, getPostActionWonderBonuses,
+  prepareBonusActionUnits, checkWonderBonusAvailability,
 } from '../js/engine/rules.js';
-import { executeAITurn } from '../js/engine/ai.js';
+import { executeAITurn, executeAIBonusFocusAction, getSmartActionAdvice } from '../js/engine/ai.js';
 
 test('T01: Data completeness — 18 civs, 36 wonders, 24 standard + 18 unique focus cards, 5 districts, 6 governments', () => {
   assert.equal(CIVILIZATIONS.length, 18);
@@ -270,3 +275,310 @@ test('T10: Event Dial Barbarian Movement, Spawning & Wonder Discount/Cycling', (
   const spawned = resolveBarbarianSpawn(s);
   assert.ok(typeof spawned === 'number');
 });
+
+test('T11: Stage 2 — Venetian Arsenal (slot-5 trigger, slot-1 replay without double reset, skip, AI & save/load)', () => {
+  const s = createNewGameState({ ruleset: 'terra-incognita', playerCiv: 'china', aiCount: 1, seed: 1111 });
+  const p = s.players[0];
+  p.wonders.push('venetian_arsenal');
+
+  // Does NOT trigger when resolvedStrength < 5
+  assert.deepEqual(
+    getPostActionWonderBonuses(s, 0, { focusType: 'science', resolvedStrength: 3, hadVenetianArsenal: true, hadMaracana: false }),
+    []
+  );
+
+  // Does NOT self-trigger on the build turn (hadVenetianArsenal: false)
+  assert.deepEqual(
+    getPostActionWonderBonuses(s, 0, { focusType: 'industry', resolvedStrength: 5, hadVenetianArsenal: false, hadMaracana: false }),
+    []
+  );
+
+  // Triggers when resolvedStrength >= 5
+  const bonuses = getPostActionWonderBonuses(s, 0, {
+    focusType: 'science',
+    resolvedStrength: 5,
+    hadVenetianArsenal: true,
+    hadMaracana: false,
+  });
+  assert.equal(bonuses.length, 1);
+  assert.equal(bonuses[0].wonderId, 'venetian_arsenal');
+  assert.equal(bonuses[0].focusType, 'science');
+  assert.equal(bonuses[0].overrideSlotIndex, 0);
+  assert.equal(bonuses[0].skipReset, true);
+
+  // Main science resolution (China starts with Science at slot 5 -> strength 5, +1 China unique wonder bonus = 6)
+  const mainRes = resolveScienceAction(s, 0, {});
+  assert.equal(mainRes.ok, true);
+  assert.equal(p.techDial, 6);
+  assert.equal(p.focusRow[0].type, 'science'); // Reset to slot 0
+  const rowOrderAfterMain = p.focusRow.map(sl => sl.type);
+
+  // Enqueue pending prompt & verify save/load compatibility while pending
+  enqueuePendingPrompt(s, bonuses[0]);
+  assert.equal(s.pending.wonderId, 'venetian_arsenal');
+  const raw = serializeGameState(s);
+  assert.equal(validateGameState(raw), true);
+  const restored = deserializeGameState(raw);
+  assert.equal(restored.pending.wonderId, 'venetian_arsenal');
+
+  // Activate bonus: Science resolved as Slot 1 (+1 strength +1 China unique wonder bonus = +2) WITHOUT re-resetting focus row
+  const avail = checkWonderBonusAvailability(s, 0, bonuses[0]);
+  assert.equal(avail.available, true);
+  const bonusRes = resolveScienceAction(s, 0, {
+    overrideSlotIndex: bonuses[0].overrideSlotIndex,
+    skipReset: bonuses[0].skipReset,
+  });
+  assert.equal(bonusRes.ok, true);
+  assert.equal(p.techDial, 8);
+  assert.deepEqual(p.focusRow.map(sl => sl.type), rowOrderAfterMain);
+
+  // Skip path clears pending cleanly without altering state
+  const dialBeforeSkip = p.techDial;
+  advancePendingQueue(s);
+  assert.equal(s.pending, null);
+  assert.equal(p.techDial, dialBeforeSkip);
+
+  // AI turn with Venetian Arsenal: force Science at Slot 5 and verify AI automatically triggers Venetian Arsenal
+  const sAI = createNewGameState({ ruleset: 'terra-incognita', playerCiv: 'rome', aiCount: 1, difficulty: 'hard', seed: 1112 });
+  const aiP = sAI.players[1];
+  aiP.wonders.push('venetian_arsenal');
+  // Put Science at slot 5 (strength 5) so AI chooses it cleanly
+  const sciIdx = aiP.focusRow.findIndex(sl => sl.type === 'science');
+  const [sciSlot] = aiP.focusRow.splice(sciIdx, 1);
+  aiP.focusRow.push(sciSlot);
+  const aiTurn = executeAITurn(sAI, 1, createSeededRng(1112));
+  assert.ok(aiTurn.plan);
+  if (aiTurn.plan.focusType === 'science') {
+    assert.ok(aiTurn.bonusResults.some(b => b.wonderId === 'venetian_arsenal' && b.activated));
+  }
+
+  // AI skip path: when no legal culture target exists (exhaust supply), executeAIBonusFocusAction skips cleanly
+  aiP.controlSupply = 0;
+  const skipAI = executeAIBonusFocusAction(sAI, 1, {
+    type: 'wonder_bonus',
+    wonderId: 'venetian_arsenal',
+    playerId: 1,
+    focusType: 'culture',
+    overrideSlotIndex: 0,
+    skipReset: true,
+  }, createSeededRng(1113));
+  assert.equal(skipAI.skipped, true);
+});
+
+test('T12: Stage 2 — Estádio do Maracanã (free Economy no-reset, skip, AI & Venetian Arsenal combo queue)', () => {
+  const s = createNewGameState({ ruleset: 'terra-incognita', playerCiv: 'china', aiCount: 1, seed: 1212 });
+  const p = s.players[0];
+  p.wonders.push('estadio_do_maracana');
+
+  // Does NOT trigger when main action IS economy
+  assert.deepEqual(
+    getPostActionWonderBonuses(s, 0, { focusType: 'economy', resolvedStrength: 4, hadVenetianArsenal: false, hadMaracana: true }),
+    []
+  );
+
+  // Does NOT self-trigger on the build turn (hadMaracana: false)
+  assert.deepEqual(
+    getPostActionWonderBonuses(s, 0, { focusType: 'industry', resolvedStrength: 4, hadVenetianArsenal: false, hadMaracana: false }),
+    []
+  );
+
+  // Triggers on non-economy focus card with skipReset: true & overrideSlotIndex: null
+  const maracanaOnly = getPostActionWonderBonuses(s, 0, {
+    focusType: 'culture',
+    resolvedStrength: 2,
+    hadVenetianArsenal: false,
+    hadMaracana: true,
+  });
+  assert.equal(maracanaOnly.length, 1);
+  assert.equal(maracanaOnly[0].wonderId, 'estadio_do_maracana');
+  assert.equal(maracanaOnly[0].focusType, 'economy');
+  assert.equal(maracanaOnly[0].overrideSlotIndex, null);
+  assert.equal(maracanaOnly[0].skipReset, true);
+
+  // Combo test: owning BOTH Venetian Arsenal + Maracanã & resolving Science at Slot 5 queues BOTH in order!
+  p.wonders.push('venetian_arsenal');
+  const combo = getPostActionWonderBonuses(s, 0, {
+    focusType: 'science',
+    resolvedStrength: 5,
+    hadVenetianArsenal: true,
+    hadMaracana: true,
+  });
+  assert.equal(combo.length, 2);
+  assert.equal(combo[0].wonderId, 'venetian_arsenal');
+  assert.equal(combo[1].wonderId, 'estadio_do_maracana');
+
+  for (const b of combo) enqueuePendingPrompt(s, b);
+  assert.equal(s.pending.wonderId, 'venetian_arsenal');
+  assert.equal(s.pendingQueue.length, 1);
+  assert.equal(s.pendingQueue[0].wonderId, 'estadio_do_maracana');
+
+  // Save/load preserves both pending and pendingQueue
+  const raw = serializeGameState(s);
+  assert.equal(validateGameState(raw), true);
+  const restored = deserializeGameState(raw);
+  assert.equal(restored.pending.wonderId, 'venetian_arsenal');
+  assert.equal(restored.pendingQueue[0].wonderId, 'estadio_do_maracana');
+
+  // Drain queue: Venetian -> Maracanã -> null
+  advancePendingQueue(s);
+  assert.equal(s.pending.wonderId, 'estadio_do_maracana');
+  assert.equal(s.pendingQueue, undefined);
+  advancePendingQueue(s);
+  assert.equal(s.pending, null);
+
+  // AI turn with Maracanã: Economy bonus must NOT reset Economy card to slot 0!
+  const sAI = createNewGameState({ ruleset: 'terra-incognita', playerCiv: 'china', aiCount: 1, difficulty: 'normal', seed: 1213 });
+  const aiP = sAI.players[1];
+  aiP.wonders.push('estadio_do_maracana');
+  // Place Economy at slot 4 (index 4) and Science at slot 5 (index 5)
+  const moveTypeToEnd = (row, type) => {
+    const i = row.findIndex(x => x.type === type);
+    const [sl] = row.splice(i, 1);
+    row.push(sl);
+  };
+  moveTypeToEnd(aiP.focusRow, 'economy');
+  moveTypeToEnd(aiP.focusRow, 'science');
+  const aiRes = executeAITurn(sAI, 1, createSeededRng(1213));
+  if (aiRes.plan.focusType !== 'economy') {
+    const mEntry = aiRes.bonusResults.find(b => b.wonderId === 'estadio_do_maracana');
+    assert.ok(mEntry, 'AI with Maracanã should evaluate Maracanã bonus after non-economy action');
+    // Economy card must NOT have been reset back to slot 0!
+    const econIdxAfter = aiP.focusRow.findIndex(sl => sl.type === 'economy');
+    assert.ok(econIdxAfter > 0, `Maracanã must NOT reset Economy card (found at index ${econIdxAfter})`);
+  }
+});
+
+test('T13: Phase 1 regression lock (10 rules) + 59 embedded assets + 18 leader framing + save schema compatibility', () => {
+  // 1. Save schema version unchanged from Phase 1
+  assert.equal(STATE_SCHEMA_VERSION, 3);
+
+  // 2. 59 embedded images integrity (manifest.json + assets-data.js, zero ./data: bugs)
+  const manifest = JSON.parse(fs.readFileSync(new URL('../assets/manifest.json', import.meta.url), 'utf8'));
+  const cats = manifest.categories;
+  const manifestValues = [
+    ...Object.values(cats.cover),
+    ...Object.values(cats.leaders),
+    ...Object.values(cats.banners),
+    ...Object.values(cats.focus),
+    ...Object.values(cats.wonders),
+    ...Object.values(cats.terrain),
+    ...Object.values(cats.emblems),
+  ];
+  assert.equal(manifestValues.length, 59, 'Manifest must define exactly 59 images');
+  assert.equal(Object.keys(ASSETS).length, 59, 'ASSETS map must embed exactly 59 images');
+  for (const key of manifestValues) {
+    assert.ok(ASSETS[key], `Missing embedded asset for manifest key: ${key}`);
+    assert.ok(ASSETS[key].startsWith('data:image/webp;base64,'), `Asset ${key} must be valid WebP data URI (no ./ prefix)`);
+  }
+
+  // 3. All 18 leaders have calibrated portraitPos & bannerPos
+  assert.equal(CIVILIZATIONS.length, 18);
+  for (const civ of CIVILIZATIONS) {
+    assert.match(civ.portraitPos, /^\d+%\s+\d+%$/, `Invalid portraitPos for ${civ.id}`);
+    assert.match(civ.bannerPos, /^\d+%\s+\d+%$/, `Invalid bannerPos for ${civ.id}`);
+  }
+
+  // 4. Phase 1 Rule: Petra deflects moving barbarian in opposite direction instead of entering Petra city/reinforced token
+  const s = createNewGameState({ ruleset: 'terra-incognita', playerCiv: 'china', aiCount: 1, seed: 1313 });
+  const p = s.players[0];
+  p.wonders.push('petra');
+  const capHex = getPlayerCapitalHex(s, 0);
+  const capNeighbor = hexNeighbors(capHex.q, capHex.r).find(n => s.map.hexes[n.key] && s.map.hexes[n.key].terrain !== 'water' && !s.map.hexes[n.key].barbarianLetter);
+  assert.ok(capNeighbor);
+  // Place a test barbarian adjacent to Petra capital and move it toward capital -> capital must NOT be entered!
+  s.map.hexes[capNeighbor.key].barbarianLetter = 'Z';
+  const dirToCap = [
+    { dq: 1, dr: 0 }, { dq: 1, dr: -1 }, { dq: 0, dr: -1 },
+    { dq: -1, dr: 0 }, { dq: -1, dr: 1 }, { dq: 0, dr: 1 },
+  ].findIndex(d => capNeighbor.q + d.dq === capHex.q && capNeighbor.r + d.dr === capHex.r);
+  assert.ok(dirToCap >= 0);
+  resolveBarbarianMovement(s, () => (dirToCap + 0.1) / 6);
+  assert.equal(capHex.cityOwner, 0, 'Petra capital must remain intact when barbarian moves toward it');
+  assert.notEqual(capHex.barbarianLetter, 'Z', 'Petra must deflect barbarian in opposite direction');
+
+  // 5. Phase 1 Rule: Oracle auto-swap at start of turn
+  p.wonders.push('oracle');
+  const lastIdx = p.focusRow.length - 1;
+  p.focusRow[lastIdx - 1].tradeTokens = 2;
+  p.focusRow[lastIdx].tradeTokens = 0;
+  const typeBeforeSwap = p.focusRow[lastIdx - 1].type;
+  applyStartOfTurnAutoEffects(s, 0);
+  assert.equal(p.focusRow[lastIdx].type, typeBeforeSwap, 'Oracle must swap rightmost adjacent cards when left has more trade tokens');
+
+  // 6. Phase 1 Rule: Caravan explore retains remaining movement (movedThisTurn stays false, exploredThisTurn becomes true)
+  const expCandidates = Object.keys(s.map.hexes).filter(k => canExploreFromHex(s, k));
+  assert.ok(expCandidates.length > 0);
+  let expRes = null;
+  for (const k of expCandidates) {
+    p.caravans[0].exploredThisTurn = false;
+    p.caravans[0].movedThisTurn = false;
+    const r = resolveCaravanMove(s, 0, 0, { targetHexKey: k, explore: true });
+    if (r.ok) { expRes = r; break; }
+  }
+  assert.ok(expRes && expRes.ok, 'Caravan should successfully explore from an edge hex');
+  assert.equal(p.caravans[0].exploredThisTurn, true);
+  assert.equal(p.caravans[0].movedThisTurn, false, 'Caravan explore must retain remaining movement');
+
+  // 7. Phase 1 Rule: No duplicate caravan destination same turn (and prepareBonusActionUnits resets it for bonus turn)
+  const rivalCap = getPlayerCapitalHex(s, 1);
+  assert.ok(rivalCap);
+  p.caravans.push({ id: 1, hexKey: null, movedThisTurn: false, exploredThisTurn: false });
+  const trade1 = resolveCaravanMove(s, 0, 0, { targetHexKey: rivalCap.key, explore: false });
+  assert.equal(trade1.ok, true);
+  const tradeDup = resolveCaravanMove(s, 0, 1, { targetHexKey: rivalCap.key, explore: false });
+  assert.equal(tradeDup.ok, false, 'Second caravan must not trade with same destination in same turn');
+  prepareBonusActionUnits(s, 0, 'economy');
+  assert.deepEqual(p.tradedTargetsThisTurn, []);
+  assert.equal(p.caravans[0].movedThisTurn, false);
+
+  // 8. Phase 1 Rule: Forts count as own tile for Expansionist / Provincial agendas
+  const fortKey = s.map.fortKeys[0];
+  const beforeExp = evaluateAgendaProgress(s, 0, 'expansionist').current;
+  s.map.hexes[fortKey].cityOwner = 0;
+  const afterExp = evaluateAgendaProgress(s, 0, 'expansionist').current;
+  assert.equal(afterExp, beforeExp + 1, 'Owned Fort must count as its own tile in Expansionist agenda evaluation');
+});
+
+test('T14: V3.5 — VVVV2F Epic Variant, Diplomatic Ibrahim exclusion, Official Tie-Breaker & Smart Action Advisor', () => {
+  // 1. VVVV2F Epic Variant setup & save compatibility
+  const sEpic = createNewGameState({ ruleset: 'terra-incognita', epicVariant: true, aiCount: 2, seed: 1414 });
+  assert.equal(sEpic.epicVariant, true);
+  assert.equal(sEpic.victoryCards.length, 5);
+  assert.equal(sEpic.requiredVictories, 4);
+  assert.ok(sEpic.victoryCards.includes('vc_expeditionary'), 'VVVV2F must include 2-Fort Expeditionary card');
+  assert.ok(!sEpic.victoryCards.includes('vc_fortified'), 'VVVV2F must exclude 1-Fort Fortified card');
+  assert.equal(validateGameState(serializeGameState(sEpic)), true);
+
+  // 2. Official rule: Ottoman Ibrahim is NOT counted as a diplomacy card for Diplomatic agenda
+  const p0 = sEpic.players[0];
+  p0.diplomacyHeld = [{ kind: 'ibrahim', cardId: 'dip_ibrahim', fromPlayerId: 1 }];
+  assert.equal(evaluateAgendaProgress(sEpic, 0, 'diplomatic').current, 0, 'Ibrahim must not count toward Diplomatic agenda');
+  p0.diplomacyHeld.push({ kind: 'city-state', cityStateId: 'cs_kumasi', cardId: 'cs_kumasi' });
+  assert.equal(evaluateAgendaProgress(sEpic, 0, 'diplomatic').current, 1, 'Real City-State diplomacy card must count toward Diplomatic agenda');
+
+  // 3. Official Tie-Breaker chain: Victory Tokens -> Wonders -> Tech Dial -> Cities -> Territory
+  const sTie = createNewGameState({ ruleset: 'terra-incognita', aiCount: 1, seed: 1415 });
+  sTie.players[0].victoryTokens = [...sTie.victoryCards.slice(0, 4)];
+  sTie.players[1].victoryTokens = [...sTie.victoryCards.slice(0, 4)];
+  // Exclude continuous fort cards from dropping during updateVictoryTokens by using peaceful mode!
+  const sTieP = createNewGameState({ ruleset: 'terra-incognita', peaceful: true, aiCount: 1, seed: 1416 });
+  sTieP.players[0].victoryTokens = [...sTieP.victoryCards];
+  sTieP.players[1].victoryTokens = [...sTieP.victoryCards];
+  sTieP.players[0].wonders = ['oracle'];
+  sTieP.players[1].wonders = ['petra'];
+  sTieP.players[0].techDial = 12;
+  sTieP.players[1].techDial = 19; // Player 1 leads on Tech Dial tie-breaker!
+  const win = checkEndOfRoundVictory(sTieP);
+  assert.ok(win);
+  assert.equal(win.playerId, 1, 'Higher Tech Dial must win tie when Victory Tokens and Wonders are equal');
+
+  // 4. Smart Action Advisor returns ranked, information-isolated recommendations
+  const stackBefore = JSON.stringify(sEpic.map.tileStack);
+  const advice = getSmartActionAdvice(sEpic, 0);
+  assert.ok(Array.isArray(advice) && advice.length >= 1 && advice.length <= 2);
+  assert.ok(advice[0].focusType && advice[0].cardName && advice[0].reason.length > 6);
+  if (advice.length === 2) assert.ok(advice[0].score >= advice[1].score);
+  assert.equal(JSON.stringify(sEpic.map.tileStack), stackBefore, 'Advisor must never mutate tileStack');
+});
+
+

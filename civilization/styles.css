@@ -874,3 +874,560 @@ body:has(.game-shell) .game-cloud-badge {
   .home-layout { max-width: 1880px; }
   .home-title { font-size: 76px; }
 }
+
+/* ================= V3.4 STAGE 2: WONDER BONUS UI & CALIBRATED LEADER FRAMING ================= */
+
+/* Calibrated Leader Portrait & Banner Framing (18 Leaders, object-fit: cover + per-leader object-position) */
+.ht-leader-avatar,
+.ai-banner-avatar,
+.cc-portrait,
+.cpc-portrait,
+.pc-civ-portrait,
+.vd-leader-portrait {
+  object-fit: cover;
+  display: block;
+}
+.ht-leader-avatar { width: 28px; height: 28px; }
+.cc-portrait { width: 44px; height: 44px; }
+.cpc-portrait { width: 60px; height: 60px; }
+.pc-civ-portrait { width: 68px; height: 68px; }
+
+.leader-banner-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 18%;
+  display: block;
+  z-index: 0;
+}
+
+.sp-leader-banner {
+  height: 228px;
+  background-color: #0b1424;
+  background-image: none;
+}
+.sp-leader-banner .sp-banner-scrim {
+  z-index: 1;
+  background: linear-gradient(180deg, rgba(9, 17, 31, 0.02) 0%, rgba(9, 17, 31, 0.14) 54%, rgba(9, 17, 31, 0.92) 100%);
+}
+
+.iw-leader-banner {
+  height: 184px;
+  background-color: #0b1424;
+  background-image: none;
+}
+.iw-leader-banner .iw-scrim {
+  z-index: 1;
+  background: linear-gradient(180deg, rgba(9, 17, 31, 0.02) 0%, rgba(9, 17, 31, 0.16) 56%, rgba(9, 17, 31, 0.92) 100%);
+}
+
+/* Civ Detail Modal: Two-column hero matching 560x360 wide portrait aspect ratio (no extreme 5:1 crop) */
+.civ-detail-hero {
+  display: grid;
+  grid-template-columns: 310px 1fr;
+  gap: 18px;
+  align-items: stretch;
+  margin-bottom: 14px;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(11, 22, 40, 0.85);
+  border: 1.5px solid var(--border-strong);
+}
+.civ-detail-portrait-frame {
+  position: relative;
+  width: 310px;
+  height: 198px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1.5px solid rgba(245, 211, 123, 0.45);
+  background: #091322;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+.civ-detail-hero-info {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+}
+.civ-detail-hero-info h2 {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.25;
+}
+.cdh-sub {
+  font-size: 15px;
+  color: var(--gold-bright);
+  font-weight: 600;
+}
+.cdh-ability {
+  margin: 4px 0 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--text-main);
+}
+
+/* Stage 2 Interactive Wonder Bonus Modal (Venetian Arsenal & Estádio do Maracanã) */
+.wonder-bonus-dialog {
+  border: 2px solid var(--gold-bright);
+  box-shadow: 0 0 42px rgba(245, 211, 123, 0.28), 0 22px 54px rgba(0, 0, 0, 0.72);
+}
+.wb-kicker {
+  text-align: center;
+  font-family: 'Cinzel', serif;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--gold-bright);
+  margin-bottom: 4px;
+}
+.wb-art-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin: 14px 0;
+}
+.wb-card-box {
+  border-radius: 10px;
+  border: 1.5px solid var(--border-strong);
+  background: rgba(12, 23, 42, 0.9);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.wb-art-strip {
+  height: 112px;
+  background-size: cover;
+  background-position: center 35%;
+  position: relative;
+  border-bottom: 1px solid var(--border);
+}
+.wb-card-desc {
+  margin: 0;
+  padding: 12px 14px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--text-main);
+}
+.wb-status {
+  padding: 11px 14px;
+  border-radius: 9px;
+  font-size: 15px;
+  font-weight: 700;
+  margin-bottom: 16px;
+}
+.wb-status.ok {
+  background: rgba(34, 197, 94, 0.14);
+  border: 1px solid rgba(74, 222, 128, 0.45);
+  color: #bbf7d0;
+}
+.wb-status.warn {
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(251, 191, 36, 0.5);
+  color: #fde68a;
+}
+.wb-actions {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+/* Active Wonder Bonus Banner in Right Inspector & Bottom Focus Dock Highlight */
+.active-bonus-banner {
+  margin: -4px 0 12px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, rgba(212, 175, 92, 0.24), rgba(180, 125, 36, 0.16));
+  border: 1.5px solid var(--gold-bright);
+  box-shadow: 0 0 18px rgba(245, 211, 123, 0.22);
+}
+.abb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 15px;
+  color: #fff6d6;
+  margin-bottom: 4px;
+}
+.abb-sub {
+  font-size: 14px;
+  color: #fde68a;
+  line-height: 1.45;
+}
+.insp-card-panel.bonus-mode {
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 22px rgba(245, 211, 123, 0.22);
+}
+.focus-slot-card.bonus-active {
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 0 2px rgba(245, 211, 123, 0.65), 0 0 24px rgba(245, 211, 123, 0.45);
+}
+.tok-pill.bonus {
+  color: #1c1304;
+  background: linear-gradient(135deg, #fde68a, #f5b942);
+  border: 1px solid #fff3c4;
+}
+
+/* ================= V3.5: TOUCH GESTURES, SMART ADVISOR, VFX & MOBILE BOTTOM SHEET ================= */
+
+.world-map-svg {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.btn-icon.active-pill {
+  border-color: var(--gold-bright);
+  background: rgba(245, 211, 123, 0.2);
+  box-shadow: 0 0 12px rgba(245, 211, 123, 0.35);
+}
+
+/* Enhanced Situational VFX Animations */
+@keyframes fxRippleInner {
+  0% { r: 6; opacity: 0.95; stroke-width: 3; }
+  100% { r: 44; opacity: 0; stroke-width: 0.5; }
+}
+@keyframes fxFloatUp {
+  0% { opacity: 0; transform: translateY(8px); }
+  18% { opacity: 1; transform: translateY(0); }
+  80% { opacity: 1; transform: translateY(-16px); }
+  100% { opacity: 0; transform: translateY(-28px); }
+}
+.fx-ripple-inner {
+  animation: fxRippleInner 0.9s ease-out forwards;
+}
+.fx-float-label {
+  font-size: 14px;
+  font-weight: 900;
+  font-family: 'Noto Sans TC', sans-serif;
+  animation: fxFloatUp 1s ease-out forwards;
+}
+
+/* Smart Action Advisor Box in Right Inspector */
+.smart-advisor-box {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 10px;
+  background: linear-gradient(160deg, rgba(22, 38, 68, 0.94), rgba(13, 24, 45, 0.96));
+  border: 1.5px solid rgba(245, 211, 123, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sab-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--gold-bright);
+}
+.sab-head small {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.sab-item {
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--gold-bright);
+  background: rgba(9, 17, 32, 0.78);
+  color: var(--text-main);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  transition: transform 0.14s, border-color 0.14s, background 0.14s;
+}
+.sab-item:hover {
+  transform: translateY(-1px);
+  border-color: var(--gold-bright);
+  background: rgba(20, 35, 62, 0.92);
+}
+.sab-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 15px;
+  flex-wrap: wrap;
+}
+.sab-tag {
+  font-size: 14px;
+  font-weight: 700;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(245, 211, 123, 0.16);
+  color: var(--gold-bright);
+}
+.sab-reason {
+  font-size: 14px;
+  line-height: 1.5;
+  color: #dbe7f8;
+}
+
+/* Lightbox Swipe Pagination Dots */
+.lb-dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: -4px 0 10px;
+}
+.lb-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  padding: 0;
+  border: 1px solid rgba(245, 211, 123, 0.55);
+  background: rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+}
+.lb-dot.active {
+  background: var(--gold-bright);
+  transform: scale(1.22);
+}
+
+/* Mobile-only Bottom Sheet handle & Drawer Backdrop (Hidden on Desktop > 1024px) */
+.sheet-handle {
+  display: none;
+}
+.mobile-drawer-backdrop {
+  display: none;
+}
+.mobile-drawer-backdrop.hidden {
+  display: none !important;
+}
+
+/* ================= MOBILE & TABLET RESPONSIVE LAYOUT (<= 1024px) ================= */
+@media (max-width: 1024px) {
+  .mobile-drawer-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(4, 9, 18, 0.58);
+    backdrop-filter: blur(2px);
+    z-index: 60;
+  }
+
+  .hud-top {
+    height: auto;
+    min-height: 52px;
+    padding: 6px 10px;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .ht-center .dial-pill small,
+  .ht-center .tile-stack-pill {
+    display: none;
+  }
+  .ht-pop-btn, .dial-pill {
+    font-size: 14px;
+    padding: 4px 9px;
+  }
+  .btn-icon {
+    min-width: 38px;
+    min-height: 38px;
+  }
+
+  /* Left Civ Roster -> Slide-Over Drawer */
+  .hud-left,
+  .hud-left.collapsed {
+    position: fixed;
+    top: 52px;
+    left: 0;
+    bottom: 0;
+    width: min(86vw, 320px);
+    max-width: 320px;
+    z-index: 68;
+    padding: 12px;
+    border-right: 1.5px solid var(--border-strong);
+    box-shadow: 12px 0 36px rgba(0, 0, 0, 0.65);
+    transform: translateX(-106%);
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    overflow-y: auto;
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .hud-left.mobile-open {
+    transform: translateX(0);
+  }
+
+  /* Right Inspector -> Mobile Bottom Sheet */
+  .hud-right,
+  .hud-right.collapsed {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-width: 100%;
+    height: min(74vh, 620px);
+    z-index: 72;
+    border-left: none;
+    border-top: 2px solid var(--gold-bright);
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.72);
+    transform: translateY(106%);
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    overflow: hidden;
+    opacity: 1;
+    pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .hud-right.mobile-open {
+    transform: translateY(0);
+  }
+  .sheet-handle {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    padding: 9px 14px 7px;
+    background: rgba(12, 23, 42, 0.98);
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    flex-shrink: 0;
+    touch-action: none;
+  }
+  .sh-pill {
+    width: 44px;
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(245, 211, 123, 0.65);
+  }
+  .sh-lbl {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--gold-bright);
+  }
+  .hud-right .hr-body {
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 24px;
+  }
+
+  /* Bottom 6 Focus Cards -> Smooth Horizontal Swipe Strip */
+  .hud-bottom {
+    height: 118px;
+    padding: 6px 8px;
+  }
+  .focus-bar-dock {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+    gap: 8px;
+    height: 100%;
+    padding-bottom: 2px;
+  }
+  .focus-slot-card {
+    flex: 0 0 158px;
+    min-width: 158px;
+    scroll-snap-align: start;
+    padding: 6px 8px;
+  }
+  .fsc-titles b { font-size: 15px; }
+  .fsc-slot-num { font-size: 16px; }
+
+  /* Map Stage Floating Controls */
+  .map-mode-bar {
+    top: 8px;
+    padding: 3px;
+    gap: 3px;
+  }
+  .mm-btn {
+    font-size: 14px;
+    padding: 5px 8px;
+  }
+  .map-terrain-legend {
+    display: none;
+  }
+  .minimap-box {
+    bottom: 10px;
+    right: 10px;
+    transform: scale(0.76);
+    transform-origin: bottom right;
+  }
+  .map-floating-tools button {
+    width: 40px;
+    height: 40px;
+    font-size: 17px;
+  }
+  body:has(.game-shell) .game-cloud-badge {
+    bottom: 126px !important;
+    left: 10px !important;
+  }
+  body:has(.hud-right.mobile-open) .game-cloud-badge,
+  body:has(.hud-left.mobile-open) .game-cloud-badge,
+  body:has(.modal-backdrop) .game-cloud-badge {
+    display: none !important;
+  }
+
+  /* Responsive Home & Modals */
+  .home-layout {
+    padding: 24px 16px 36px;
+    gap: 20px;
+  }
+  .home-title {
+    font-size: clamp(32px, 8vw, 48px);
+  }
+  .home-menu {
+    grid-template-columns: 1fr;
+  }
+  .modal-dialog {
+    width: min(96vw, 760px);
+    max-height: 92vh;
+    padding: 16px;
+  }
+  .setup-grid,
+  .wb-art-row,
+  .lightbox-body,
+  .civ-detail-hero {
+    grid-template-columns: 1fr;
+  }
+  .civ-detail-portrait-frame {
+    width: 100%;
+    height: 200px;
+  }
+  .lightbox-dialog {
+    width: 96vw;
+    max-height: 92vh;
+    padding: 14px;
+    overflow-y: auto;
+  }
+  .lightbox-nav {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 640px) {
+  .ht-center {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .ht-round, .ht-turn span {
+    font-size: 14px;
+  }
+  .minimap-box {
+    display: none;
+  }
+  .mm-btn {
+    padding: 4px 7px;
+  }
+  .focus-slot-card {
+    flex: 0 0 148px;
+    min-width: 148px;
+  }
+}
+
+

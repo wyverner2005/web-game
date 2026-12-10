@@ -9,7 +9,10 @@ import {
   RESOURCES, NATURAL_WONDERS, TERRAINS, VICTORY_CARD_MAP, SOLO_CHALLENGES,
   EVENT_DIAL_TI, EVENT_DIAL_BASE,
 } from '../data/cards-extra.js';
-import { evaluateAgendaProgress, getPlayerCities, getPlayerMatureCities, getPlayerFriendlyHexes } from '../engine/rules.js';
+import {
+  evaluateAgendaProgress, getPlayerCities, getPlayerMatureCities,
+  getPlayerFriendlyHexes, checkWonderBonusAvailability, getPlayerFocusSlot,
+} from '../engine/rules.js';
 import { hasAutoGame, listManualSlots, loadHistory } from '../services/storage.js';
 import { CLOUD_GAME_ID } from '../services/cloud.js';
 import { ASSET_PATHS } from '../services/assets.js';
@@ -28,7 +31,7 @@ export function renderHomeScreen() {
       <div class="home-vignette"></div>
       <div class="home-layout">
         <header class="home-hero">
-          <div class="home-crest">✦ TERRA INCOGNITA · DESKTOP EDITION ✦</div>
+          <div class="home-crest">✦ TERRA INCOGNITA · V3.5 COMPLETE EDITION ✦</div>
           <h1 class="home-title">文明帝國：新曙光</h1>
           <div class="home-subtitle">SID MEIER'S CIVILIZATION: A NEW DAWN — TERRA INCOGNITA</div>
           <p class="home-tagline">
@@ -38,7 +41,7 @@ export function renderHomeScreen() {
             <span>🗺️ 動態 12 格六角探索地圖</span>
             <span>🏛️ 18 完整文明＋專屬焦點卡</span>
             <span>⚔️ 軍隊／堡壘／政體／36 奇觀</span>
-            <span>🤖 三級策略 AI 與自動玩家模式</span>
+            <span>🤖 三級策略 AI 與智慧戰術顧問</span>
           </div>
         </header>
 
@@ -99,9 +102,10 @@ export function renderSetupModal(draft) {
           <div class="setup-col">
             <label class="field-lbl">規則版本</label>
             <div class="seg-group">
-              <button class="seg-btn ${draft.ruleset === 'terra-incognita' && !draft.peaceful ? 'active' : ''}" data-action="setup-set" data-key="mode" data-val="ti">Terra Incognita 完整擴充（預設）</button>
-              <button class="seg-btn ${draft.ruleset === 'terra-incognita' && draft.peaceful ? 'active' : ''}" data-action="setup-set" data-key="mode" data-val="ti-peace">TI 和平模式（無堡壘勝利卡）</button>
-              <button class="seg-btn ${draft.ruleset === 'base' ? 'active' : ''}" data-action="setup-set" data-key="mode" data-val="base">本體基礎規則（2–4 人）</button>
+              <button class="seg-btn ${draft.ruleset === 'terra-incognita' && !draft.peaceful && !draft.epicVariant ? 'active' : ''}" data-action="setup-set" data-key="mode" data-val="ti">TI 標準擴充（預設）</button>
+              <button class="seg-btn ${draft.ruleset === 'terra-incognita' && draft.epicVariant ? 'active' : ''}" data-action="setup-set" data-key="mode" data-val="ti-epic" title="移除 1-要塞卡，改為 4 張標準勝利卡＋1 張雙要塞卡">🌟 VVVV2F 史詩變體</button>
+              <button class="seg-btn ${draft.ruleset === 'terra-incognita' && draft.peaceful ? 'active' : ''}" data-action="setup-set" data-key="mode" data-val="ti-peace">TI 和平模式</button>
+              <button class="seg-btn ${draft.ruleset === 'base' ? 'active' : ''}" data-action="setup-set" data-key="mode" data-val="base">本體規則（2–4 人）</button>
             </div>
 
             <div class="setup-row-2">
@@ -132,7 +136,7 @@ export function renderSetupModal(draft) {
             <div class="civ-picker-grid">
               ${civs.map(c => `
                 <button class="civ-pick-card ${selCiv.id === c.id ? 'active' : ''}" data-action="setup-set" data-key="playerCiv" data-val="${c.id}">
-                  <img class="cpc-portrait" src="${ASSET_PATHS.leader(c.id)}" alt="${esc(c.leader)}" data-fallback-label="${esc(c.name)}" data-fallback-accent="${c.accent}"/>
+                  <img class="cpc-portrait" src="${ASSET_PATHS.leader(c.id)}" alt="${esc(c.leader)}" style="object-position:${c.portraitPos}" data-fallback-label="${esc(c.name)}" data-fallback-accent="${c.accent}"/>
                   <span class="cpc-name">${esc(c.name)}</span>
                   <span class="cpc-leader">${esc(c.leader)}</span>
                   ${c.set === 'terra-incognita' ? '<span class="cpc-ti">TI</span>' : ''}
@@ -142,7 +146,8 @@ export function renderSetupModal(draft) {
           </div>
 
           <div class="setup-preview">
-            <div class="sp-leader-banner" style="background-image:url('${ASSET_PATHS.banner(selCiv.id)}')">
+            <div class="sp-leader-banner">
+              <img class="leader-banner-img" src="${ASSET_PATHS.banner(selCiv.id)}" alt="${esc(selCiv.leader)}" style="object-position:${selCiv.bannerPos}" data-fallback-label="${esc(selCiv.name)}" data-fallback-accent="${selCiv.accent}" data-fallback-shape="banner"/>
               <div class="sp-banner-scrim">
                 <h3>${esc(selCiv.name)} · ${esc(selCiv.leader)}</h3>
                 <div class="sp-en">${esc(selCiv.enName)} — ${esc(selCiv.enLeader)}</div>
@@ -243,7 +248,7 @@ export function renderCivilopediaModal(tab = 'civs') {
         const u = FOCUS_CARD_MAP[c.uniqueCardId];
         return `<div class="pedia-card pedia-civ-card">
           <div class="pc-civ-top">
-            <img class="pc-civ-portrait" src="${ASSET_PATHS.leader(c.id)}" alt="${esc(c.leader)}" data-fallback-label="${esc(c.name)}" data-fallback-accent="${c.accent}"/>
+            <img class="pc-civ-portrait" src="${ASSET_PATHS.leader(c.id)}" alt="${esc(c.leader)}" style="object-position:${c.portraitPos}" data-fallback-label="${esc(c.name)}" data-fallback-accent="${c.accent}"/>
             <div class="pc-civ-meta">
               <div class="pc-head"><span><b>${esc(c.name)}</b> · ${esc(c.leader)}</span><span class="pc-tag">${c.set === 'base' ? '本體' : 'TI 擴充'}</span></div>
               <div class="pc-sub">領袖能力：<b>${esc(c.abilityName)}</b></div>
@@ -378,8 +383,9 @@ export function renderRulesModal() {
             <p>事件轉盤轉至政體格時，每位玩家可選擇位於最左側兩個「1」槽位上的任一張焦點卡，放上對應政體標記，此後結算該焦點卡皆視為向右偏移 2 格（>>）！</p>
           </section>
           <section>
-            <h3>6. 勝利判定</h3>
-            <p>Terra Incognita 標準模式場上共有 5 張勝利卡（2 張持續性堡壘卡＋3 張隨機標準卡），率先完成其中 <b>4 張</b> 並在輪次結束時保持條件即獲勝！平手比較：(1) 完成勝利卡數 → (2) 控制世界奇觀數 → (3) 己方領土格數。</p>
+            <h3>6. 勝利判定與 VVVV2F 史詩變體</h3>
+            <p>Terra Incognita 標準模式場上共有 5 張勝利卡（2 張持續性堡壘卡＋3 張隨機標準卡），率先完成其中 <b>4 張</b> 並在輪次結束時保持條件即獲勝！亦可在開局選擇 <b>🌟 VVVV2F 史詩變體</b>（移除 1-要塞卡，改為 4 張標準卡＋1 張雙要塞卡）。平手依序比較：(1) 完成勝利卡數 → (2) 控制世界奇觀數 → (3) 科技轉盤位置 → (4) 城市總數 → (5) 己方領土格數。</p>
+            <p class="muted-note">操作提示：桌機支援拖曳／滾輪縮放／快捷鍵 1–3；手機／平板支援單指拖曳、雙指縮放、底部 Bottom Sheet 檢視與大圖左右滑動切卡。</p>
           </section>
         </div>
       </div>
@@ -615,12 +621,16 @@ export function renderCivDetailModal(state, playerId) {
     <div class="modal-backdrop" data-backdrop="close">
       <div class="modal-dialog modal-lg" >
         <button class="modal-close" data-action="close-modal">✕</button>
-        <div class="civ-detail-banner" style="background-image:url('${ASSET_PATHS.banner(civ.id)}')">
-          <div class="civ-detail-scrim">
-            <h2 style="color:${p.colorLight}">${esc(civ.name)} · ${esc(civ.leader)} <small>(${esc(p.name)})</small></h2>
+        <div class="civ-detail-hero">
+          <div class="civ-detail-portrait-frame">
+            <img class="leader-banner-img" src="${ASSET_PATHS.banner(civ.id)}" alt="${esc(civ.leader)}" style="object-position:${civ.bannerPos}" data-fallback-label="${esc(civ.name)}" data-fallback-accent="${civ.accent}" data-fallback-shape="banner"/>
+          </div>
+          <div class="civ-detail-hero-info">
+            <h2 style="color:${p.colorLight}">${esc(civ.name)} · ${esc(civ.leader)}</h2>
+            <div class="cdh-sub">${esc(civ.enName)} — ${esc(civ.enLeader)}（${esc(p.name)}）</div>
+            <p class="cdh-ability"><b>${esc(civ.abilityName)}</b>：${esc(civ.abilityDesc)}</p>
           </div>
         </div>
-        <p class="modal-intro"><b>${esc(civ.abilityName)}</b>：${esc(civ.abilityDesc)}</p>
         <div class="stats-strip">
           <div class="stat-pill"><span>勝利議程</span><b>${p.victoryTokens.length}/${state.requiredVictories}</b></div>
           <div class="stat-pill"><span>城市（成熟）</span><b>${cities.length} (${mature.length})</b></div>
@@ -648,6 +658,72 @@ export function renderCivDetailModal(state, playerId) {
   `;
 }
 
+export function renderWonderBonusModal(state, pending) {
+  const player = state.players[pending.playerId];
+  const wonder = WONDER_MAP[pending.wonderId];
+  if (!player || !wonder) return '';
+  const info = getPlayerFocusSlot(player, pending.focusType);
+  const card = info?.card;
+  const fMeta = FOCUS_TYPES[pending.focusType];
+  const wType = WONDER_TYPES[wonder.type];
+  const avail = checkWonderBonusAvailability(state, player.id, pending);
+  const effStrength = avail.eff?.strength ?? 1;
+  const maxTerrainName = ['', '草原', '丘陵', '森林', '沙漠', '山脈'][effStrength] || '草原';
+
+  const isVenetian = pending.wonderId === 'venetian_arsenal';
+  const headline = isVenetian
+    ? `你在第 5 槽位結算了【${card?.name || fMeta.name}】，可立即發動威尼斯軍械庫追加結算！`
+    : `你結算了非經濟焦點卡，可立即發動馬拉卡納體育場免費結算經濟焦點卡！`;
+  const detailText = isVenetian
+    ? `將【${card?.name || fMeta.name}】再視為第 1 槽位結算一次（有效強度 ${effStrength}・最高可達${maxTerrainName}），不會再次重置焦點列。`
+    : `以經濟焦點卡【${card?.name || '經濟'}】目前槽位（位置 #${(info?.index ?? 0) + 1}・有效強度 ${effStrength}・最高可達${maxTerrainName}）免費結算一次，且「不會重置」經濟焦點卡位置！`;
+
+  return `
+    <div class="modal-backdrop">
+      <div class="modal-dialog modal-lg wonder-bonus-dialog">
+        <div class="wb-kicker">✦ WORLD WONDER TRIGGERED · 世界奇觀發動 ✦</div>
+        <h2 class="modal-title">${wType.icon} ${esc(wonder.name)} <small>(${esc(wonder.enName)})</small></h2>
+        <p class="modal-intro">${esc(headline)}</p>
+
+        <div class="wb-art-row">
+          <div class="wb-card-box" style="border-color:${wType.color}">
+            <div class="wb-art-strip" style="background-image:url('${ASSET_PATHS.wonder(wonder.type)}')">
+              <div class="pc-art-scrim">
+                <span>${wType.icon} <b>${esc(wonder.name)}</b></span>
+                <span class="pc-tag">${WONDER_ERAS[wonder.era].name}</span>
+              </div>
+            </div>
+            <p class="wb-card-desc">${esc(wonder.desc)}</p>
+          </div>
+
+          <div class="wb-card-box" style="border-color:${fMeta.color}">
+            <div class="wb-art-strip" style="background-image:url('${ASSET_PATHS.focus(pending.focusType)}')">
+              <div class="pc-art-scrim">
+                <span>${fMeta.icon} <b>${esc(card?.name || fMeta.name)}</b></span>
+                <span class="pc-tag">強度 ${effStrength} · Lv ${ROMAN[card?.level || 1]}</span>
+              </div>
+            </div>
+            <p class="wb-card-desc">${esc(detailText)}</p>
+          </div>
+        </div>
+
+        <div class="wb-status ${avail.available ? 'ok' : 'warn'}">
+          <span>${avail.available ? '✓' : '⚠'} ${esc(avail.reason)}</span>
+        </div>
+
+        <div class="wb-actions">
+          <button class="btn-gold btn-lg" data-action="activate-wonder-bonus" ${avail.available ? '' : 'disabled'}>
+            ✦ 發動【${esc(wonder.name)}】追加結算
+          </button>
+          <button class="btn-ghost btn-lg" data-action="skip-wonder-bonus">
+            略過此次奇觀效果
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 export function renderGameOverOverlay(state) {
   const w = state.winner;
   if (!w) return '';
@@ -658,7 +734,7 @@ export function renderGameOverOverlay(state) {
   return `
     <div class="modal-backdrop victory-backdrop">
       <div class="victory-dialog">
-        <img class="vd-leader-portrait" src="${ASSET_PATHS.leader(civ.id)}" alt="${esc(civ.leader)}" data-fallback-label="${esc(civ.name)}" data-fallback-accent="${civ.accent}"/>
+        <img class="vd-leader-portrait" src="${ASSET_PATHS.leader(civ.id)}" alt="${esc(civ.leader)}" style="object-position:${civ.portraitPos}" data-fallback-label="${esc(civ.name)}" data-fallback-accent="${civ.accent}"/>
         <div class="vd-kicker">${humanWon ? '★ IMPERIAL VICTORY ★' : 'END OF AN ERA'}</div>
         <h2>${humanWon ? '文明輝煌勝利！' : `${esc(w.name)} 贏得勝利`}</h2>
         <p class="vd-reason">第 ${w.round} 回合 · ${esc(w.reason)}</p>

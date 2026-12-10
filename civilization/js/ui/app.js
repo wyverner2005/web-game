@@ -14,14 +14,16 @@ import {
   getLegalCityTargets, getLegalDistrictTargets, getLegalReinforceTargets,
   getLegalCaravanMoves, getLegalArmyMoves, getBaseMilitaryAttackTargets,
   isLegalControlTokenSpace, isLegalCitySpace, getEffectiveTerrainDifficulty,
-  getArmiesAtHex, getCaravansAtHex, canExploreFromHex, isCityMature,
+  getArmiesAtHex, getCaravansAtHex, canExploreFromHex, isCityMature, hasWonder,
   resolveCultureAction, resolveScienceAction, applyTechUpgradeChoice,
   resolveIndustryCityAction, resolveIndustryWonderAction,
   resolveGrowthDistrictAction, resolveGrowthReinforceAction,
   resolveCaravanMove, resolveArmyMoveAndCombat, resolveGovernmentChoice,
   resetFocusCard, endPlayerTurn, evaluateAgendaProgress, pushLog,
+  enqueuePendingPrompt, advancePendingQueue, getPostActionWonderBonuses,
+  prepareBonusActionUnits,
 } from '../engine/rules.js';
-import { executeAITurn } from '../engine/ai.js';
+import { executeAITurn, getSmartActionAdvice } from '../engine/ai.js';
 import {
   loadPrefs, savePrefs, saveAutoGame, loadAutoGame, saveManualSlot,
   listManualSlots, deleteManualSlot, recordMatchHistory,
@@ -38,7 +40,7 @@ import {
   renderCivilopediaModal, renderWondersGalleryModal, renderRulesModal,
   renderHistoryModal, renderSettingsModal, renderTechUpgradeModal,
   renderGovernmentModal, renderVictoryAgendasModal, renderWonderMarketModal,
-  renderCivDetailModal, renderGameOverOverlay,
+  renderCivDetailModal, renderWonderBonusModal, renderGameOverOverlay,
 } from './modals.js';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV'];
@@ -67,9 +69,15 @@ export class CivApp {
       useCS: false,
       activeUnitIndex: 0,
       unitActionTaken: false,
+      activeBonus: null, // { type: 'wonder_bonus', wonderId, playerId, focusType, overrideSlotIndex, skipReset }
+      pendingTurnEnd: false, // true when waiting for post-action pending prompts before endPlayerTurn()
+      turnActionSnap: null, // pre-action wonder & strength snapshot for multi-unit actions
       rightTab: 'inspect', // 'inspect' | 'log'
       leftCollapsed: false,
       rightCollapsed: false,
+      mobileSheetOpen: false,
+      mobileLeftOpen: false,
+      showAdvisor: true,
       mapFullscreen: false,
       mapMode: 'terrain', // 'terrain' | 'territory' | 'action'
       lastNonActionMapMode: 'terrain',
@@ -77,6 +85,7 @@ export class CivApp {
       setupDraft: {
         ruleset: 'terra-incognita',
         peaceful: false,
+        epicVariant: false,
         aiCount: 2,
         difficulty: 'normal',
         playerCiv: 'china',
@@ -97,6 +106,7 @@ export class CivApp {
     audioEngine.setPrefs(this.prefs);
     if (this.mapRenderer) {
       this.mapRenderer.showCoords = !!this.prefs.showCoords;
+      this.mapRenderer.animSpeed = this.prefs.animSpeed ?? 1;
     }
   }
 
@@ -149,6 +159,51 @@ export class CivApp {
       if (!btn) return;
       this.handleAction(btn.dataset.action, btn.dataset, btn);
     });
+
+    // Touch swipe gestures for GWENT Card Lightbox (left/right) & Mobile Bottom Sheet (swipe down to dismiss)
+    let touchSwipe = null;
+    this.root.addEventListener('touchstart', (e) => {
+      if (!audioEngine.bgmPlaying && !this.prefs.bgmMuted) {
+        audioEngine.startBGM();
+      }
+      if (e.touches.length !== 1) { touchSwipe = null; return; }
+      const t = e.touches[0];
+      const lb = e.target.closest('[data-lightbox-swipe="1"]');
+      const handle = e.target.closest('.sheet-handle');
+      if (lb) {
+        touchSwipe = { kind: 'lightbox', x: t.clientX, y: t.clientY, el: lb };
+      } else if (handle) {
+        touchSwipe = { kind: 'sheet', x: t.clientX, y: t.clientY };
+      } else {
+        touchSwipe = null;
+      }
+    }, { passive: true });
+
+    this.root.addEventListener('touchend', (e) => {
+      if (!touchSwipe || e.changedTouches.length !== 1) { touchSwipe = null; return; }
+      const t = e.changedTouches[0];
+      const dx = t.clientX - touchSwipe.x;
+      const dy = t.clientY - touchSwipe.y;
+      if (touchSwipe.kind === 'lightbox' && this.ui.modal?.type === 'lightbox') {
+        if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+          const nav = this.ui.modal.navList || [];
+          const idx = nav.indexOf(this.ui.modal.cardId);
+          if (dx < 0 && idx >= 0 && idx < nav.length - 1) {
+            audioEngine.playSFX('click');
+            this.ui.modal.cardId = nav[idx + 1];
+            this.renderModalOnly();
+          } else if (dx > 0 && idx > 0) {
+            audioEngine.playSFX('click');
+            this.ui.modal.cardId = nav[idx - 1];
+            this.renderModalOnly();
+          }
+        }
+      } else if (touchSwipe.kind === 'sheet') {
+        if (dy > 44) this.setMobileSheet(false);
+        else if (dy < -36) this.setMobileSheet(true);
+      }
+      touchSwipe = null;
+    }, { passive: true });
 
     this.root.addEventListener('input', (e) => {
       const inp = e.target.closest('[data-setting]');
@@ -319,6 +374,9 @@ export class CivApp {
         if (this.state && this.state.phase !== 'game_over') saveAutoGame(this.state);
         this.ui.screen = 'home';
         this.ui.modal = null;
+        this.ui.activeBonus = null;
+        this.ui.pendingTurnEnd = false;
+        this.ui.turnActionSnap = null;
         this.render();
         this.cloudPanel?.refresh();
         return;
@@ -327,9 +385,10 @@ export class CivApp {
       case 'setup-set': {
         const d = this.ui.setupDraft;
         if (ds.key === 'mode') {
-          if (ds.val === 'ti') { d.ruleset = 'terra-incognita'; d.peaceful = false; }
-          else if (ds.val === 'ti-peace') { d.ruleset = 'terra-incognita'; d.peaceful = true; }
-          else { d.ruleset = 'base'; d.peaceful = false; d.aiCount = Math.min(3, d.aiCount); if (CIV_MAP[d.playerCiv]?.set !== 'base') d.playerCiv = 'rome'; }
+          if (ds.val === 'ti') { d.ruleset = 'terra-incognita'; d.peaceful = false; d.epicVariant = false; }
+          else if (ds.val === 'ti-epic') { d.ruleset = 'terra-incognita'; d.peaceful = false; d.epicVariant = true; }
+          else if (ds.val === 'ti-peace') { d.ruleset = 'terra-incognita'; d.peaceful = true; d.epicVariant = false; }
+          else { d.ruleset = 'base'; d.peaceful = false; d.epicVariant = false; d.aiCount = Math.min(3, d.aiCount); if (CIV_MAP[d.playerCiv]?.set !== 'base') d.playerCiv = 'rome'; }
         } else if (ds.key === 'aiCount') d.aiCount = Number(ds.val);
         else d[ds.key] = ds.val;
         this.renderModalOnly();
@@ -422,14 +481,42 @@ export class CivApp {
         document.querySelector('.minimap-box')?.classList.toggle('hidden', !this.prefs.showMinimap);
         return;
       case 'toggle-left':
-        this.ui.leftCollapsed = !this.ui.leftCollapsed;
-        document.querySelector('.hud-left')?.classList.toggle('collapsed', this.ui.leftCollapsed);
-        setTimeout(() => this.mapRenderer?.applyCamera(), 220);
+        if (this.isMobileViewport()) {
+          this.setMobileLeft(!this.ui.mobileLeftOpen);
+        } else {
+          this.ui.leftCollapsed = !this.ui.leftCollapsed;
+          document.querySelector('.hud-left')?.classList.toggle('collapsed', this.ui.leftCollapsed);
+          setTimeout(() => this.mapRenderer?.applyCamera(), 220);
+        }
         return;
       case 'toggle-right':
-        this.ui.rightCollapsed = !this.ui.rightCollapsed;
-        document.querySelector('.hud-right')?.classList.toggle('collapsed', this.ui.rightCollapsed);
-        setTimeout(() => this.mapRenderer?.applyCamera(), 220);
+        if (this.isMobileViewport()) {
+          this.setMobileSheet(!this.ui.mobileSheetOpen);
+        } else {
+          this.ui.rightCollapsed = !this.ui.rightCollapsed;
+          document.querySelector('.hud-right')?.classList.toggle('collapsed', this.ui.rightCollapsed);
+          setTimeout(() => this.mapRenderer?.applyCamera(), 220);
+        }
+        return;
+      case 'toggle-mobile-sheet':
+        this.setMobileSheet(!this.ui.mobileSheetOpen);
+        return;
+      case 'close-mobile-drawers':
+        this.ui.mobileLeftOpen = false;
+        this.ui.mobileSheetOpen = false;
+        this.syncMobileDrawers();
+        return;
+      case 'toggle-advisor':
+        this.ui.showAdvisor = !this.ui.showAdvisor;
+        this.ui.selectedFocusType = null;
+        this.ui.rightTab = 'inspect';
+        if (this.isMobileViewport()) {
+          this.setMobileSheet(true);
+        } else if (this.ui.rightCollapsed) {
+          this.ui.rightCollapsed = false;
+          document.querySelector('.hud-right')?.classList.remove('collapsed');
+        }
+        this.updateGamePanels();
         return;
       case 'set-map-mode':
         this.setMapMode(ds.mode);
@@ -478,36 +565,86 @@ export class CivApp {
         return;
       case 'resolve-empty': {
         const p = this.getHumanPlayer();
-        resetFocusCard(this.state, p.id, this.ui.selectedFocusType);
-        pushLog(this.state, p.name, 'info', `空放並重置【${FOCUS_TYPES[this.ui.selectedFocusType].name}】焦點卡。`);
-        this.finishHumanTurn();
+        const ft = this.ui.selectedFocusType;
+        if (this.ui.activeBonus) {
+          this.handleAction('cancel-wonder-bonus', {});
+          return;
+        }
+        const preSnap = this.snapshotPreActionWonders(p, ft);
+        resetFocusCard(this.state, p.id, ft);
+        pushLog(this.state, p.name, 'info', `空放並重置【${FOCUS_TYPES[ft].name}】焦點卡。`);
+        this.completeResolvedAction(ft, preSnap);
+        return;
+      }
+      case 'activate-wonder-bonus': {
+        const pend = this.state.pending;
+        if (!pend || pend.type !== 'wonder_bonus') return;
+        const p = this.state.players[pend.playerId];
+        const wonder = WONDER_MAP[pend.wonderId];
+        this.state.pending = null;
+        this.ui.activeBonus = { ...pend };
+        this.ui.pendingTurnEnd = true;
+        prepareBonusActionUnits(this.state, pend.playerId, pend.focusType);
+        pushLog(this.state, p.name, 'wonder', `發動世界奇觀【${wonder?.name || pend.wonderId}】追加結算【${FOCUS_TYPES[pend.focusType]?.name || pend.focusType}】！`);
+        audioEngine.playSFX('wonder');
+        this.selectFocusCard(pend.focusType);
+        this.renderGameView();
+        return;
+      }
+      case 'skip-wonder-bonus': {
+        const pend = this.state.pending;
+        if (!pend || pend.type !== 'wonder_bonus') return;
+        const p = this.state.players[pend.playerId];
+        const wonder = WONDER_MAP[pend.wonderId];
+        pushLog(this.state, p.name, 'info', `選擇略過世界奇觀【${wonder?.name || pend.wonderId}】的追加結算效果。`);
+        this.state.pending = null;
+        this.continueAfterPendingOrEndTurn();
+        return;
+      }
+      case 'cancel-wonder-bonus': {
+        const ab = this.ui.activeBonus;
+        if (!ab) return;
+        const p = this.state.players[ab.playerId];
+        const wonder = WONDER_MAP[ab.wonderId];
+        pushLog(this.state, p.name, 'info', `略過並結束世界奇觀【${wonder?.name || ab.wonderId}】的追加結算。`);
+        this.ui.activeBonus = null;
+        this.resetTurnUI();
+        this.continueAfterPendingOrEndTurn();
         return;
       }
       case 'confirm-culture': {
         const p = this.getHumanPlayer();
+        const bo = this.getBonusOpts('culture');
+        const preSnap = this.snapshotPreActionWonders(p, 'culture');
         const res = resolveCultureAction(this.state, p.id, {
           targets: this.ui.multiSelected,
           tradeTokensSpent: this.ui.tradeSpend,
           useCityStateToken: this.ui.useCS,
+          overrideSlotIndex: bo.overrideSlotIndex,
+          skipReset: bo.skipReset,
         });
         audioEngine.playSFX('expand');
         this.mapRenderer?.triggerEffect('expand', res.placed);
-        this.finishHumanTurn();
+        this.completeResolvedAction('culture', preSnap);
         return;
       }
       case 'confirm-science': {
         const p = this.getHumanPlayer();
+        const bo = this.getBonusOpts('science');
+        const preSnap = this.snapshotPreActionWonders(p, 'science');
         const res = resolveScienceAction(this.state, p.id, {
           tradeTokensSpent: this.ui.tradeSpend,
           useCityStateToken: this.ui.useCS,
+          overrideSlotIndex: bo.overrideSlotIndex,
+          skipReset: bo.skipReset,
         });
         audioEngine.playSFX('tech');
+        const capHex = getPlayerCapitalHex(this.state, p.id);
+        if (capHex) this.mapRenderer?.triggerEffect('tech', [capHex.key]);
         if (res.milestonesTriggered.length > 0) {
-          this.state.pending = { type: 'tech_upgrade', playerId: p.id, levels: [...res.milestonesTriggered] };
-          this.renderGameView();
-          return;
+          enqueuePendingPrompt(this.state, { type: 'tech_upgrade', playerId: p.id, levels: [...res.milestonesTriggered] });
         }
-        this.finishHumanTurn();
+        this.completeResolvedAction('science', preSnap);
         return;
       }
       case 'choose-tech-upgrade': {
@@ -518,8 +655,9 @@ export class CivApp {
         pend.levels.shift();
         if (pend.levels.length === 0) {
           this.state.pending = null;
-          this.finishHumanTurn();
+          this.continueAfterPendingOrEndTurn();
         } else {
+          saveAutoGame(this.state);
           this.renderGameView();
         }
         return;
@@ -529,68 +667,89 @@ export class CivApp {
         if (!pend || pend.type !== 'government') return;
         if (ds.focusType) resolveGovernmentChoice(this.state, pend.playerId, ds.focusType);
         this.state.pending = null;
-        this.renderGameView();
-        this.scheduleAIIfNeeded();
+        this.continueAfterPendingOrEndTurn();
         return;
       }
       case 'confirm-city': {
         const p = this.getHumanPlayer();
-        const res = resolveIndustryCityAction(this.state, p.id, { targetHexKey: ds.hex });
+        const bo = this.getBonusOpts('industry');
+        const preSnap = this.snapshotPreActionWonders(p, 'industry');
+        const res = resolveIndustryCityAction(this.state, p.id, {
+          targetHexKey: ds.hex,
+          overrideSlotIndex: bo.overrideSlotIndex,
+          skipReset: bo.skipReset,
+        });
         if (!res.ok) { audioEngine.playSFX('error'); this.showToast(res.reason, 'error'); return; }
         audioEngine.playSFX('build_city');
         this.mapRenderer?.triggerEffect('build_city', [ds.hex]);
-        this.finishHumanTurn();
+        this.completeResolvedAction('industry', preSnap);
         return;
       }
       case 'build-wonder': {
         const p = this.getHumanPlayer();
+        const bo = this.getBonusOpts('industry');
+        const preSnap = this.snapshotPreActionWonders(p, 'industry');
         const res = resolveIndustryWonderAction(this.state, p.id, {
           wonderType: ds.wonderType,
           tradeTokensSpent: this.ui.tradeSpend,
           useCityStateToken: this.ui.useCS,
+          overrideSlotIndex: bo.overrideSlotIndex,
+          skipReset: bo.skipReset,
         });
         if (!res.ok) { audioEngine.playSFX('error'); this.showToast(res.reason, 'error'); return; }
         audioEngine.playSFX('wonder');
         this.mapRenderer?.triggerEffect('build_wonder', [res.cityHexKey]);
-        this.finishHumanTurn();
+        this.completeResolvedAction('industry', preSnap);
         return;
       }
       case 'confirm-district': {
         const p = this.getHumanPlayer();
+        const bo = this.getBonusOpts('growth');
+        const preSnap = this.snapshotPreActionWonders(p, 'growth');
         const res = resolveGrowthDistrictAction(this.state, p.id, {
           targetHexKey: ds.hex,
           districtType: ds.dist,
           tradeTokensSpent: this.ui.tradeSpend,
           useCityStateToken: this.ui.useCS,
+          overrideSlotIndex: bo.overrideSlotIndex,
+          skipReset: bo.skipReset,
         });
         if (!res.ok) { audioEngine.playSFX('error'); this.showToast(res.reason, 'error'); return; }
         audioEngine.playSFX('district');
         this.mapRenderer?.triggerEffect('build_district', [ds.hex]);
-        this.finishHumanTurn();
+        this.completeResolvedAction('growth', preSnap);
         return;
       }
       case 'confirm-reinforce': {
         const p = this.getHumanPlayer();
+        const bo = this.getBonusOpts('growth');
+        const preSnap = this.snapshotPreActionWonders(p, 'growth');
         const res = resolveGrowthReinforceAction(this.state, p.id, {
           reinforceKeys: this.ui.multiSelected,
           tradeTokensSpent: this.ui.tradeSpend,
           useCityStateToken: this.ui.useCS,
+          overrideSlotIndex: bo.overrideSlotIndex,
+          skipReset: bo.skipReset,
         });
-        audioEngine.playSFX('expand');
+        audioEngine.playSFX('reinforce');
         this.mapRenderer?.triggerEffect('reinforce', res.reinforced);
-        this.finishHumanTurn();
+        this.completeResolvedAction('growth', preSnap);
         return;
       }
       case 'confirm-caravan':
       case 'confirm-caravan-explore': {
         const p = this.getHumanPlayer();
+        const bo = this.getBonusOpts('economy');
+        if (!bo.isBonus && !this.ui.turnActionSnap) {
+          this.ui.turnActionSnap = this.snapshotPreActionWonders(p, 'economy');
+        }
         const isExp = action === 'confirm-caravan-explore';
         const res = resolveCaravanMove(this.state, p.id, this.ui.activeUnitIndex, {
           targetHexKey: ds.hex,
           explore: isExp,
         });
         if (!res.ok) { audioEngine.playSFX('error'); this.showToast(res.reason, 'error'); return; }
-        audioEngine.playSFX(isExp ? 'explore' : 'expand');
+        audioEngine.playSFX(isExp ? 'explore' : 'trade');
         this.mapRenderer?.triggerEffect(isExp ? 'explore' : 'trade', isExp ? res.placedKeys : [ds.hex]);
         this.ui.unitActionTaken = true;
         this.ui.previewHex = null;
@@ -600,24 +759,30 @@ export class CivApp {
           this.ui.activeUnitIndex = nextIdx;
           this.renderGameView();
         } else {
-          resetFocusCard(this.state, p.id, 'economy');
-          this.finishHumanTurn();
+          if (!bo.skipReset) resetFocusCard(this.state, p.id, 'economy');
+          this.completeResolvedAction('economy', this.ui.turnActionSnap);
         }
         return;
       }
       case 'finish-economy': {
         const p = this.getHumanPlayer();
-        resetFocusCard(this.state, p.id, 'economy');
-        this.finishHumanTurn();
+        const bo = this.getBonusOpts('economy');
+        const snap = this.ui.turnActionSnap || this.snapshotPreActionWonders(p, 'economy');
+        if (!bo.skipReset) resetFocusCard(this.state, p.id, 'economy');
+        this.completeResolvedAction('economy', snap);
         return;
       }
       case 'confirm-army-move':
       case 'confirm-army-explore':
       case 'confirm-army-attack': {
         const p = this.getHumanPlayer();
+        const bo = this.getBonusOpts('military');
+        if (!bo.isBonus && !this.ui.turnActionSnap) {
+          this.ui.turnActionSnap = this.snapshotPreActionWonders(p, 'military');
+        }
         const isExp = action === 'confirm-army-explore';
         const mil = getPlayerFocusSlot(p, 'military');
-        const eff = getEffectiveSlot(this.state, p.id, 'military');
+        const eff = getEffectiveSlot(this.state, p.id, 'military', bo.overrideSlotIndex);
         const moves = this.state.ruleset === 'terra-incognita'
           ? getLegalArmyMoves(this.state, p.id, this.ui.activeUnitIndex, eff.strength, mil.card)
           : null;
@@ -630,6 +795,7 @@ export class CivApp {
           attackerSpendTrade: this.ui.tradeSpend,
           attackerUseCS: this.ui.useCS,
           prevSafeHexKey: prevSafe,
+          overrideSlotIndex: bo.overrideSlotIndex,
         });
         if (!res.ok) { audioEngine.playSFX('error'); this.showToast(res.reason, 'error'); return; }
         if (res.combat) {
@@ -651,15 +817,17 @@ export class CivApp {
           this.ui.activeUnitIndex = nextArmy;
           this.renderGameView();
         } else {
-          resetFocusCard(this.state, p.id, 'military');
-          this.finishHumanTurn();
+          if (!bo.skipReset) resetFocusCard(this.state, p.id, 'military');
+          this.completeResolvedAction('military', this.ui.turnActionSnap);
         }
         return;
       }
       case 'finish-military': {
         const p = this.getHumanPlayer();
-        resetFocusCard(this.state, p.id, 'military');
-        this.finishHumanTurn();
+        const bo = this.getBonusOpts('military');
+        const snap = this.ui.turnActionSnap || this.snapshotPreActionWonders(p, 'military');
+        if (!bo.skipReset) resetFocusCard(this.state, p.id, 'military');
+        this.completeResolvedAction('military', snap);
         return;
       }
     }
@@ -670,6 +838,76 @@ export class CivApp {
     return this.state.players.find(p => p.isHuman) || this.state.players[0];
   }
 
+  getBonusOpts(focusType) {
+    const ab = this.ui.activeBonus;
+    if (ab && ab.focusType === focusType) {
+      return {
+        isBonus: true,
+        overrideSlotIndex: ab.overrideSlotIndex ?? null,
+        skipReset: ab.skipReset !== false,
+      };
+    }
+    return { isBonus: false, overrideSlotIndex: null, skipReset: false };
+  }
+
+  snapshotPreActionWonders(player, focusType) {
+    if (this.ui.activeBonus || !player || !focusType) return null;
+    const eff = getEffectiveSlot(this.state, player.id, focusType);
+    return {
+      focusType,
+      resolvedStrength: eff.strength,
+      hadVenetianArsenal: hasWonder(player, 'venetian_arsenal'),
+      hadMaracana: hasWonder(player, 'estadio_do_maracana'),
+    };
+  }
+
+  completeResolvedAction(focusType, preSnap) {
+    const p = this.getHumanPlayer();
+    if (this.ui.activeBonus) {
+      this.ui.activeBonus = null;
+      this.ui.turnActionSnap = null;
+      this.resetTurnUI();
+      this.continueAfterPendingOrEndTurn();
+      return;
+    }
+
+    const bonuses = preSnap
+      ? getPostActionWonderBonuses(this.state, p.id, preSnap)
+      : [];
+    for (const b of bonuses) {
+      enqueuePendingPrompt(this.state, b);
+    }
+
+    this.ui.turnActionSnap = null;
+    if (this.state.pending) {
+      this.ui.pendingTurnEnd = true;
+      this.resetTurnUI();
+      saveAutoGame(this.state);
+      this.renderGameView();
+      return;
+    }
+    this.finishHumanTurn();
+  }
+
+  continueAfterPendingOrEndTurn() {
+    if (!this.state.pending) {
+      advancePendingQueue(this.state);
+    }
+    if (this.state.pending) {
+      saveAutoGame(this.state);
+      this.renderGameView();
+      return;
+    }
+    if (this.ui.pendingTurnEnd) {
+      this.ui.pendingTurnEnd = false;
+      this.finishHumanTurn();
+      return;
+    }
+    saveAutoGame(this.state);
+    this.renderGameView();
+    this.scheduleAIIfNeeded();
+  }
+
   startMatch(newState, saveNow = true) {
     this.clearAITimer();
     this.state = newState;
@@ -678,6 +916,9 @@ export class CivApp {
     this.ui.mapFullscreen = false;
     this.ui.mapMode = 'terrain';
     this.ui.lastNonActionMapMode = 'terrain';
+    this.ui.activeBonus = null;
+    this.ui.turnActionSnap = null;
+    this.ui.pendingTurnEnd = !!(this.state.pending && (this.state.pending.type === 'tech_upgrade' || this.state.pending.type === 'wonder_bonus'));
     this.resetTurnUI();
     if (saveNow) saveAutoGame(this.state);
     this.render();
@@ -725,6 +966,8 @@ export class CivApp {
     this.ui.useCS = false;
     this.ui.activeUnitIndex = 0;
     this.ui.unitActionTaken = false;
+    this.ui.mobileSheetOpen = false;
+    this.syncMobileDrawers();
     if (this.ui.mapMode === 'action') {
       this.ui.mapMode = this.ui.lastNonActionMapMode || 'terrain';
       this.mapRenderer?.setMapMode(this.ui.mapMode);
@@ -732,14 +975,46 @@ export class CivApp {
     }
   }
 
+  isMobileViewport() {
+    return typeof window !== 'undefined' && window.innerWidth <= 1024;
+  }
+
+  syncMobileDrawers() {
+    const left = document.getElementById('hud-left');
+    const right = document.getElementById('hud-right');
+    const bg = document.getElementById('mobile-drawer-backdrop');
+    left?.classList.toggle('mobile-open', !!this.ui.mobileLeftOpen);
+    right?.classList.toggle('mobile-open', !!this.ui.mobileSheetOpen);
+    bg?.classList.toggle('hidden', !(this.ui.mobileLeftOpen || this.ui.mobileSheetOpen));
+  }
+
+  setMobileSheet(open) {
+    this.ui.mobileSheetOpen = !!open;
+    if (open) this.ui.mobileLeftOpen = false;
+    this.syncMobileDrawers();
+  }
+
+  setMobileLeft(open) {
+    this.ui.mobileLeftOpen = !!open;
+    if (open) this.ui.mobileSheetOpen = false;
+    this.syncMobileDrawers();
+  }
+
   selectFocusCard(focusType) {
+    if (this.ui.activeBonus && this.ui.activeBonus.focusType !== focusType) {
+      const wName = WONDER_MAP[this.ui.activeBonus.wonderId]?.name || '世界奇觀';
+      this.showToast(`目前正在結算【${wName}】追加行動，請先完成或點選右側「略過並結束」。`, 'warn');
+      return;
+    }
     if (this.ui.unitActionTaken && this.ui.selectedFocusType && this.ui.selectedFocusType !== focusType) {
       this.showToast('請先完成目前的商隊／軍隊行動並重置焦點卡。', 'warn');
       return;
     }
     this.ui.selectedFocusType = focusType;
     this.ui.rightTab = 'inspect';
-    if (this.ui.rightCollapsed) {
+    if (this.isMobileViewport()) {
+      this.setMobileSheet(true);
+    } else if (this.ui.rightCollapsed) {
       this.ui.rightCollapsed = false;
       document.querySelector('.hud-right')?.classList.remove('collapsed');
     }
@@ -759,13 +1034,15 @@ export class CivApp {
     const isMyTurn = this.state.activePlayerIndex === p.id && !this.state.pending && this.state.phase !== 'game_over';
 
     if (!isMyTurn || !this.ui.selectedFocusType) {
+      if (this.isMobileViewport()) this.setMobileSheet(true);
       this.updateGamePanels();
       return;
     }
 
     const ft = this.ui.selectedFocusType;
     const sl = getPlayerFocusSlot(p, ft);
-    const eff = getEffectiveSlot(this.state, p.id, ft);
+    const bo = this.getBonusOpts(ft);
+    const eff = getEffectiveSlot(this.state, p.id, ft, bo.overrideSlotIndex);
     const card = sl.card;
 
     if (ft === 'culture') {
@@ -842,7 +1119,8 @@ export class CivApp {
 
     const ft = this.ui.selectedFocusType;
     const sl = getPlayerFocusSlot(p, ft);
-    const eff = getEffectiveSlot(this.state, p.id, ft);
+    const bo = this.getBonusOpts(ft);
+    const eff = getEffectiveSlot(this.state, p.id, ft, bo.overrideSlotIndex);
     const card = sl.card;
 
     if (ft === 'culture') {
@@ -886,6 +1164,9 @@ export class CivApp {
   }
 
   finishHumanTurn() {
+    this.ui.activeBonus = null;
+    this.ui.pendingTurnEnd = false;
+    this.ui.turnActionSnap = null;
     this.resetTurnUI();
     const { winner } = endPlayerTurn(this.state);
     saveAutoGame(this.state);
@@ -989,7 +1270,8 @@ export class CivApp {
             <div id="map-hover-tooltip" class="map-hover-tooltip hidden"></div>
             <div id="ai-banner" class="ai-banner hidden"></div>
           </main>
-          <aside id="hud-right" class="hud-right ${this.ui.rightCollapsed ? 'collapsed' : ''}"></aside>
+          <aside id="hud-right" class="hud-right ${this.ui.rightCollapsed ? 'collapsed' : ''} ${this.ui.mobileSheetOpen ? 'mobile-open' : ''}"></aside>
+          <div id="mobile-drawer-backdrop" class="mobile-drawer-backdrop ${this.ui.mobileLeftOpen || this.ui.mobileSheetOpen ? '' : 'hidden'}" data-action="close-mobile-drawers"></div>
         </div>
         <footer id="hud-bottom" class="hud-bottom"></footer>
       </div>
@@ -1008,6 +1290,7 @@ export class CivApp {
       }
     );
     this.mapRenderer.showCoords = !!this.prefs.showCoords;
+    this.mapRenderer.animSpeed = this.prefs.animSpeed ?? 1;
     this.mapRenderer.mapMode = this.ui.mapMode;
     this.updateMapModeBar();
     const cap = getPlayerCapitalHex(this.state, this.getHumanPlayer().id);
@@ -1137,7 +1420,7 @@ export class CivApp {
         <button class="btn-icon" data-action="toggle-left" title="收合／展開左側文明列表">☰</button>
         <div class="ht-round">第 <b>${this.state.round}</b> 回合</div>
         <div class="ht-turn" style="border-color:${active.colorHex}">
-          <img class="ht-leader-avatar" src="${ASSET_PATHS.leader(active.civId)}" alt="${esc(activeCiv.leader)}" data-fallback-label="${esc(activeCiv.name)}" data-fallback-accent="${activeCiv.accent}"/>
+          <img class="ht-leader-avatar" src="${ASSET_PATHS.leader(active.civId)}" alt="${esc(activeCiv.leader)}" style="object-position:${activeCiv.portraitPos}" data-fallback-label="${esc(activeCiv.name)}" data-fallback-accent="${activeCiv.accent}"/>
           <span><b>${esc(active.name)}</b>${active.isHuman ? ' 的行動回合' : ' 思考中...'}</span>
         </div>
       </div>
@@ -1153,6 +1436,7 @@ export class CivApp {
       </div>
 
       <div class="ht-right">
+        <button class="btn-icon ${this.ui.showAdvisor ? 'active-pill' : ''}" data-action="toggle-advisor" title="智慧行動建議">💡</button>
         <button class="btn-icon" data-action="toggle-pref" data-key="bgmMuted" title="切換背景音樂">${this.prefs.bgmMuted ? '🔇' : '🎵'}</button>
         <button class="btn-icon" data-action="manual-save" title="手動存檔">💾</button>
         <button class="btn-icon" data-action="open-rules" title="規則速查">📖</button>
@@ -1166,7 +1450,7 @@ export class CivApp {
     if (aiBanner) {
       if (!active.isHuman && this.state.phase !== 'game_over') {
         aiBanner.classList.remove('hidden');
-        aiBanner.innerHTML = `<img class="ai-banner-avatar" src="${ASSET_PATHS.leader(active.civId)}" alt="${esc(activeCiv.leader)}" data-fallback-label="${esc(activeCiv.name)}" data-fallback-accent="${activeCiv.accent}"/><span>正在觀看 <b>${esc(active.name)}</b> 行動...</span> <button class="btn-gold btn-sm" data-action="skip-ai">⏩ 跳過動畫</button>`;
+        aiBanner.innerHTML = `<img class="ai-banner-avatar" src="${ASSET_PATHS.leader(active.civId)}" alt="${esc(activeCiv.leader)}" style="object-position:${activeCiv.portraitPos}" data-fallback-label="${esc(activeCiv.name)}" data-fallback-accent="${activeCiv.accent}"/><span>正在觀看 <b>${esc(active.name)}</b> 行動...</span> <button class="btn-gold btn-sm" data-action="skip-ai">⏩ 跳過動畫</button>`;
       } else {
         aiBanner.classList.add('hidden');
       }
@@ -1191,7 +1475,7 @@ export class CivApp {
           return `
             <div class="civ-card ${isAct ? 'active-turn' : ''}" style="--pcol:${p.colorHex}" data-action="inspect-civ" data-player-id="${p.id}">
               <div class="cc-head">
-                <img class="cc-portrait" src="${ASSET_PATHS.leader(p.civId)}" alt="${esc(civ.leader)}" data-fallback-label="${esc(civ.name)}" data-fallback-accent="${civ.accent}" style="border-color:${p.colorLight}"/>
+                <img class="cc-portrait" src="${ASSET_PATHS.leader(p.civId)}" alt="${esc(civ.leader)}" data-fallback-label="${esc(civ.name)}" data-fallback-accent="${civ.accent}" style="border-color:${p.colorLight};object-position:${civ.portraitPos}"/>
                 <div class="cc-names">
                   <b>${esc(civ.name)}</b>
                   <small>${esc(p.name)}</small>
@@ -1220,7 +1504,7 @@ export class CivApp {
     if (!this.state || this.ui.screen !== 'game') return;
     const human = this.getHumanPlayer();
 
-    // Right Inspector Panel (Card / Hex + Collapsible Battle Log Tab)
+    // Right Inspector Panel (Card / Hex + Smart Action Advisor + Collapsible Battle Log Tab)
     const rightEl = document.getElementById('hud-right');
     if (rightEl) {
       let body = '';
@@ -1231,24 +1515,52 @@ export class CivApp {
         </div>`;
       } else {
         const humanCiv = CIV_MAP[human.civId];
+        const isMyTurn = this.state.activePlayerIndex === human.id && !this.state.pending && this.state.phase !== 'game_over';
+        const adviceList = !this.ui.selectedFocusType && this.ui.showAdvisor && isMyTurn
+          ? getSmartActionAdvice(this.state, human.id)
+          : [];
+        const advisorHtml = adviceList.length ? `
+          <div class="smart-advisor-box">
+            <div class="sab-head">
+              <span>💡 智慧戰術顧問</span>
+              <small>依已探索情報分析</small>
+            </div>
+            ${adviceList.map((rec, i) => {
+              const fm = FOCUS_TYPES[rec.focusType];
+              return `
+                <button class="sab-item" style="border-left-color:${fm.color}" data-action="select-focus" data-focus-type="${rec.focusType}">
+                  <div class="sab-top">
+                    <span>${i === 0 ? '★ 推薦' : '② 備選'} · ${fm.icon} <b>${esc(rec.cardName)}</b></span>
+                    <span class="sab-tag">${esc(rec.tag)} · 強度 ${rec.strength}</span>
+                  </div>
+                  <div class="sab-reason">${esc(rec.reason)}</div>
+                </button>`;
+            }).join('')}
+          </div>` : '';
+
         const focusHtml = this.ui.selectedFocusType
           ? renderFocusCardInspector(this.state, human, this.ui.selectedFocusType, this.ui)
           : `<div class="insp-welcome">
-              <div class="iw-leader-banner" style="background-image:url('${ASSET_PATHS.banner(humanCiv.id)}')">
+              <div class="iw-leader-banner">
+                <img class="leader-banner-img" src="${ASSET_PATHS.banner(humanCiv.id)}" alt="${esc(humanCiv.leader)}" style="object-position:${humanCiv.bannerPos}" data-fallback-label="${esc(humanCiv.name)}" data-fallback-accent="${humanCiv.accent}" data-fallback-shape="banner"/>
                 <div class="iw-scrim">
                   <div class="iw-civ">${esc(humanCiv.name)} · ${esc(humanCiv.leader)}</div>
                   <small>${esc(humanCiv.abilityName)}</small>
                 </div>
               </div>
               <h3>🏛️ 統帥指揮官面板</h3>
-              <p>點擊下方 <b>六張焦點卡</b> 之一即可在右側檢視完整能力並進入「行動模式」高亮合法目標；雙擊卡牌可直接開啟 GWENT 大圖檢視。</p>
-              <p class="muted-note">拖曳平移 · 滾輪縮放 · 快捷鍵 1 / 2 / 3 切換地圖模式。</p>
-            </div>`;
+              <p>點擊下方 <b>六張焦點卡</b> 之一即可在右側檢視完整能力並進入「行動模式」高亮合法目標；雙擊卡牌或點「🔍 大圖」可左右滑動比較。</p>
+              <p class="muted-note">拖曳／雙指縮放 · 快捷鍵 1 / 2 / 3 切換地圖模式。</p>
+            </div>${advisorHtml}`;
         const hexHtml = this.ui.selectedHexKey ? renderHexInspector(this.state, this.ui.selectedHexKey) : '';
         body = focusHtml + hexHtml;
       }
 
       rightEl.innerHTML = `
+        <div class="sheet-handle" data-action="toggle-mobile-sheet" title="下拉或點擊收合底部檢視面板">
+          <span class="sh-pill"></span>
+          <span class="sh-lbl">${this.ui.selectedFocusType ? `已選：${FOCUS_TYPES[this.ui.selectedFocusType].name}（點此收合看地圖）` : '行動與戰況檢視（點擊展開／收合）'}</span>
+        </div>
         <div class="hr-tabs">
           <button class="hr-tab ${this.ui.rightTab === 'inspect' ? 'active' : ''}" data-action="right-tab" data-tab="inspect">🔍 行動與資訊</button>
           <button class="hr-tab ${this.ui.rightTab === 'log' ? 'active' : ''}" data-action="right-tab" data-tab="log">📜 戰況 (${this.state.log.length})</button>
@@ -1271,21 +1583,23 @@ export class CivApp {
             const card = FOCUS_CARD_MAP[sl.cardId];
             const tMeta = FOCUS_TYPES[sl.type];
             const slotNum = strengths[idx];
-            const eff = getEffectiveSlot(this.state, human.id, sl.type);
+            const isBonusCard = this.ui.activeBonus?.focusType === sl.type;
+            const boOverride = isBonusCard ? (this.ui.activeBonus.overrideSlotIndex ?? null) : null;
+            const eff = getEffectiveSlot(this.state, human.id, sl.type, boOverride);
             const selected = this.ui.selectedFocusType === sl.type;
             const hasGov = human.government && GOVERNMENT_MAP[human.government]?.focusType === sl.type;
             const parkedArmies = sl.type === 'military' ? human.armies.filter(a => !a.hexKey).length : 0;
             const parkedCaravans = sl.type === 'economy' ? human.caravans.filter(c => !c.hexKey).length : 0;
 
             return `
-              <button class="focus-slot-card ${selected ? 'selected' : ''} ${isMyTurn ? 'interactive' : ''}"
+              <button class="focus-slot-card ${selected ? 'selected' : ''} ${isBonusCard ? 'bonus-active' : ''} ${isMyTurn ? 'interactive' : ''}"
                       style="--fcol:${tMeta.color};--fbg:${tMeta.bg};--fart:url('${ASSET_PATHS.focus(sl.type)}')"
                       data-action="select-focus" data-focus-type="${sl.type}"
                       title="點擊檢視能力與合法目標；雙擊開啟 GWENT 大圖比較">
                 <div class="fsc-art-bg"></div>
                 <div class="fsc-slot-bar">
-                  <span class="fsc-slot-num">${slotNum}${eff.strength > slotNum ? `→${eff.strength}` : ''}</span>
-                  <span class="fsc-terrain">${terrainNames[slotNum]}</span>
+                  <span class="fsc-slot-num">${isBonusCard && boOverride === 0 ? `1${eff.strength > 1 ? `→${eff.strength}` : ''}` : `${slotNum}${eff.strength > slotNum ? `→${eff.strength}` : ''}`}</span>
+                  <span class="fsc-terrain">${terrainNames[isBonusCard && boOverride === 0 ? 1 : slotNum]}</span>
                   <span class="fsc-lvl">Lv ${ROMAN[card.level]}</span>
                 </div>
                 <div class="fsc-main">
@@ -1296,6 +1610,7 @@ export class CivApp {
                   </div>
                 </div>
                 <div class="fsc-tokens">
+                  ${isBonusCard ? `<span class="tok-pill bonus">✦ 追加中</span>` : ''}
                   ${sl.tradeTokens > 0 ? `<span class="tok-pill gold">💰×${sl.tradeTokens}</span>` : ''}
                   ${hasGov ? `<span class="tok-pill gov">🏛️>></span>` : ''}
                   ${sl.cityStateTokens.length ? `<span class="tok-pill cs">🏛×${sl.cityStateTokens.length}</span>` : ''}
@@ -1322,7 +1637,7 @@ export class CivApp {
       return;
     }
 
-    // Priority 2: Required Pending Gameplay Decision (Tech Upgrade / Government)
+    // Priority 2: Required Pending Gameplay Decision (Tech Upgrade / Government / Wonder Bonus)
     if (this.ui.screen === 'game' && this.state?.pending && !this.ui.modal) {
       if (this.state.pending.type === 'tech_upgrade') {
         layer.innerHTML = renderTechUpgradeModal(this.state, this.state.pending);
@@ -1330,6 +1645,10 @@ export class CivApp {
       }
       if (this.state.pending.type === 'government') {
         layer.innerHTML = renderGovernmentModal(this.state, this.state.pending);
+        return;
+      }
+      if (this.state.pending.type === 'wonder_bonus') {
+        layer.innerHTML = renderWonderBonusModal(this.state, this.state.pending);
         return;
       }
     }

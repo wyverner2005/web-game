@@ -2414,9 +2414,12 @@ export function evaluateAgendaProgress(state, playerId, agendaId) {
       return { current: v, target: 16, met: v >= 16 };
     }
     case 'diplomatic': {
-      const sources = new Set(player.diplomacyHeld.map(d =>
-        d.kind === 'city-state' ? `cs_${d.cityStateId}` : d.kind === 'ibrahim' ? 'ibrahim' : `p_${d.fromPlayerId}`
-      ));
+      // Official TI Rulebook & rules_v3: Ottoman's Ibrahim is NOT a diplomacy card
+      const sources = new Set(
+        player.diplomacyHeld
+          .filter(d => d.kind !== 'ibrahim')
+          .map(d => (d.kind === 'city-state' ? `cs_${d.cityStateId}` : `p_${d.fromPlayerId}`))
+      );
       return { current: sources.size, target: 4, met: sources.size >= 4 };
     }
     case 'hoarder': {
@@ -2533,9 +2536,14 @@ export function checkEndOfRoundVictory(state) {
   const qualifiers = state.players.filter(p => p.victoryTokens.length >= state.requiredVictories);
   if (qualifiers.length === 0) return null;
 
+  // Official tie-breaker chain: Victory tokens -> Wonders -> Tech Dial -> Cities -> Friendly Territory
   qualifiers.sort((a, b) => {
     if (b.victoryTokens.length !== a.victoryTokens.length) return b.victoryTokens.length - a.victoryTokens.length;
     if (b.wonders.length !== a.wonders.length) return b.wonders.length - a.wonders.length;
+    if (b.techDial !== a.techDial) return b.techDial - a.techDial;
+    const ca = getPlayerCities(state, a.id).length;
+    const cb = getPlayerCities(state, b.id).length;
+    if (cb !== ca) return cb - ca;
     return getPlayerFriendlyHexes(state, b.id).length - getPlayerFriendlyHexes(state, a.id).length;
   });
 
@@ -2773,3 +2781,169 @@ export function getVisibleStateForPlayer(state, playerId) {
     ),
   };
 }
+
+// =========================================================================
+// STAGE 2: PENDING PROMPT QUEUE & WONDER BONUS ACTIONS
+// (Venetian Arsenal + Estádio do Maracanã — compatible with existing save schema)
+// =========================================================================
+
+export function enqueuePendingPrompt(state, prompt) {
+  if (!prompt) return;
+  if (!state.pending) {
+    state.pending = prompt;
+  } else {
+    state.pendingQueue = state.pendingQueue || [];
+    state.pendingQueue.push(prompt);
+  }
+}
+
+export function advancePendingQueue(state) {
+  if (Array.isArray(state.pendingQueue) && state.pendingQueue.length > 0) {
+    state.pending = state.pendingQueue.shift();
+    if (state.pendingQueue.length === 0) delete state.pendingQueue;
+  } else {
+    state.pending = null;
+  }
+  return state.pending;
+}
+
+// Determine eligible post-action bonus wonder triggers based on wonders owned BEFORE the action resolved
+export function getPostActionWonderBonuses(state, playerId, {
+  focusType,
+  resolvedStrength,
+  hadVenetianArsenal = null,
+  hadMaracana = null,
+} = {}) {
+  const player = state.players[playerId];
+  if (!player || !focusType) return [];
+  const bonuses = [];
+
+  const ownsVenetian = hadVenetianArsenal !== null ? hadVenetianArsenal : hasWonder(player, 'venetian_arsenal');
+  if (ownsVenetian && resolvedStrength >= 5) {
+    bonuses.push({
+      type: 'wonder_bonus',
+      wonderId: 'venetian_arsenal',
+      playerId,
+      focusType,
+      overrideSlotIndex: 0, // Resolve again as if in Slot 1
+      skipReset: true,
+    });
+  }
+
+  const ownsMaracana = hadMaracana !== null ? hadMaracana : hasWonder(player, 'estadio_do_maracana');
+  if (ownsMaracana && focusType !== 'economy') {
+    bonuses.push({
+      type: 'wonder_bonus',
+      wonderId: 'estadio_do_maracana',
+      playerId,
+      focusType: 'economy',
+      overrideSlotIndex: null, // Resolve Economy at its current slot WITHOUT resetting
+      skipReset: true,
+    });
+  }
+
+  return bonuses;
+}
+
+// Reset unit turn flags when activating a bonus Economy or Military resolution
+export function prepareBonusActionUnits(state, playerId, focusType) {
+  const player = state.players[playerId];
+  if (!player) return;
+  if (focusType === 'economy') {
+    player.tradedTargetsThisTurn = [];
+    for (const c of player.caravans) {
+      c.movedThisTurn = false;
+      c.exploredThisTurn = false;
+    }
+  } else if (focusType === 'military') {
+    for (const a of player.armies) {
+      a.movedThisTurn = false;
+      a.exploredThisTurn = false;
+    }
+  }
+}
+
+// Check whether a wonder bonus prompt currently has at least one legal/useful target
+export function checkWonderBonusAvailability(state, playerId, bonus) {
+  const player = state.players[playerId];
+  if (!player || !bonus) return { available: false, reason: '無效的奇觀加乘狀態。', eff: null };
+  const info = getPlayerFocusSlot(player, bonus.focusType);
+  if (!info) return { available: false, reason: '找不到對應的焦點卡。', eff: null };
+
+  const eff = getEffectiveSlot(state, playerId, bonus.focusType, bonus.overrideSlotIndex ?? null);
+  const card = info.card;
+  const ft = bonus.focusType;
+
+  if (ft === 'science') {
+    return { available: true, reason: `可額外推進科技轉盤 +${eff.strength + (card.effect?.bonusSteps || 0)} 格`, eff };
+  }
+  if (ft === 'culture') {
+    if (player.controlSupply <= 0) {
+      return { available: false, reason: '控制標記存量已耗盡，建議略過。', eff };
+    }
+    const legal = getLegalCultureTargets(state, playerId, eff.strength, card);
+    return legal.length > 0
+      ? { available: true, reason: `地圖上有 ${legal.length} 處合法格可放置控制標記`, eff }
+      : { available: false, reason: `目前無符合強度 ${eff.strength} 之合法放置格，建議略過。`, eff };
+  }
+  if (ft === 'industry') {
+    const cities = getLegalCityTargets(state, playerId, eff.strength, card);
+    const wonders = getLegalWonderOptions(state, playerId, eff.strength, card, info.slot.tradeTokens, info.slot.cityStateTokens.length > 0);
+    const canWonder = wonders.some(o => o.canBuild);
+    if (cities.length > 0 || canWonder) {
+      return {
+        available: true,
+        reason: `${cities.length > 0 ? `可建城 ${cities.length} 處` : ''}${cities.length > 0 && canWonder ? '、' : ''}${canWonder ? '可建造世界奇觀' : ''}`,
+        eff,
+      };
+    }
+    return { available: false, reason: `強度 ${eff.strength} 下目前無合法建城格且產能不足以建奇觀，建議略過。`, eff };
+  }
+  if (ft === 'growth') {
+    const { legalKeys, availableDistricts } = getLegalDistrictTargets(state, playerId, eff.strength, card);
+    const reinf = getLegalReinforceTargets(state, playerId);
+    if ((legalKeys.length > 0 && availableDistricts.length > 0) || reinf.length > 0) {
+      return {
+        available: true,
+        reason: `${legalKeys.length > 0 && availableDistricts.length > 0 ? `可建行政區 ${legalKeys.length} 處` : ''}${legalKeys.length > 0 && availableDistricts.length > 0 && reinf.length > 0 ? '、' : ''}${reinf.length > 0 ? `可強化標記 ${reinf.length} 處` : ''}`,
+        eff,
+      };
+    }
+    return { available: false, reason: `強度 ${eff.strength} 下目前無合法行政區或可強化標記，建議略過。`, eff };
+  }
+  if (ft === 'economy') {
+    // Check caravans assuming fresh bonus movement
+    const moves = getLegalCaravanMoves(state, playerId, 0, eff.strength, card, info.slot.tradeTokens);
+    const anyReachable = moves.reachable.length > 0 || player.caravans.some((c, i) => {
+      const prevMoved = c.movedThisTurn;
+      c.movedThisTurn = false;
+      const m = getLegalCaravanMoves(state, playerId, i, eff.strength, card, info.slot.tradeTokens);
+      c.movedThisTurn = prevMoved;
+      return m.reachable.length > 0;
+    });
+    return anyReachable
+      ? { available: true, reason: `商隊可免費移動／貿易（目前強度 ${eff.strength}，不重置經濟卡）`, eff }
+      : { available: false, reason: `目前無合法商隊移動格，建議略過。`, eff };
+  }
+  if (ft === 'military') {
+    if (state.ruleset === 'terra-incognita') {
+      const anyReachable = player.armies.some((a, i) => {
+        const prevMoved = a.movedThisTurn;
+        a.movedThisTurn = false;
+        const m = getLegalArmyMoves(state, playerId, i, eff.strength, card);
+        a.movedThisTurn = prevMoved;
+        return m.reachable.length > 0;
+      });
+      return anyReachable
+        ? { available: true, reason: `軍隊可於強度 ${eff.strength} 下追加行軍或進攻`, eff }
+        : { available: false, reason: `強度 ${eff.strength} 下目前無合法行軍或進攻格，建議略過。`, eff };
+    }
+    const atk = getBaseMilitaryAttackTargets(state, playerId, card);
+    return atk.length > 0
+      ? { available: true, reason: `本體規則可追加攻擊 ${atk.length} 處目標`, eff }
+      : { available: false, reason: `目前無合法攻擊目標，建議略過。`, eff };
+  }
+
+  return { available: false, reason: '無可用行動。', eff };
+}
+

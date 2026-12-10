@@ -304,9 +304,33 @@ export const CIVILIZATIONS = [
   },
 ];
 
+const LEADER_FRAME_POS = {
+  america:     { portraitPos: '50% 16%', bannerPos: '50% 18%' },
+  aztec:       { portraitPos: '50% 14%', bannerPos: '50% 16%' },
+  china:       { portraitPos: '50% 15%', bannerPos: '50% 18%' },
+  egypt:       { portraitPos: '50% 17%', bannerPos: '50% 19%' },
+  england:     { portraitPos: '50% 16%', bannerPos: '50% 18%' },
+  france:      { portraitPos: '50% 17%', bannerPos: '50% 19%' },
+  georgia:     { portraitPos: '50% 15%', bannerPos: '50% 18%' },
+  inca:        { portraitPos: '50% 14%', bannerPos: '50% 17%' },
+  indonesia:   { portraitPos: '50% 14%', bannerPos: '50% 16%' },
+  japan:       { portraitPos: '50% 18%', bannerPos: '50% 21%' },
+  netherlands: { portraitPos: '50% 18%', bannerPos: '50% 22%' },
+  nubia:       { portraitPos: '50% 16%', bannerPos: '50% 20%' },
+  ottoman:     { portraitPos: '50% 14%', bannerPos: '50% 16%' },
+  poland:      { portraitPos: '50% 16%', bannerPos: '50% 20%' },
+  rome:        { portraitPos: '50% 18%', bannerPos: '50% 22%' },
+  scythia:     { portraitPos: '50% 18%', bannerPos: '50% 22%' },
+  sumeria:     { portraitPos: '50% 16%', bannerPos: '50% 18%' },
+  zulu:        { portraitPos: '50% 14%', bannerPos: '50% 17%' },
+};
+
 for (const civ of CIVILIZATIONS) {
   civ.portrait = ASSETS[`./assets/leaders/${civ.id}.webp`];
   civ.banner = ASSETS[`./assets/leaders/${civ.id}_wide.webp`];
+  const pos = LEADER_FRAME_POS[civ.id] || { portraitPos: '50% 18%', bannerPos: '50% 20%' };
+  civ.portraitPos = pos.portraitPos;
+  civ.bannerPos = pos.bannerPos;
 }
 
 export const CIV_MAP = Object.fromEntries(CIVILIZATIONS.map(c => [c.id, c]));

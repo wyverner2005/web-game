@@ -145,30 +145,71 @@ export class WorldMapRenderer {
   }
 
   bindEvents() {
+    this.activePointers = new Map();
+    this.pinchLastDist = null;
+
     this.svg.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return;
-      this.dragging = true;
-      this.dragMoved = false;
-      this.dragStart = { x: e.clientX, y: e.clientY, camX: this.cam.x, camY: this.cam.y };
-      this.svg.classList.add('dragging');
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (this.activePointers.size === 1) {
+        this.dragging = true;
+        this.dragMoved = false;
+        this.pinchLastDist = null;
+        this.dragStart = { x: e.clientX, y: e.clientY, camX: this.cam.x, camY: this.cam.y };
+        this.svg.classList.add('dragging');
+      } else if (this.activePointers.size === 2) {
+        this.dragging = false;
+        this.dragMoved = true;
+        const pts = [...this.activePointers.values()];
+        this.pinchLastDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
+        this.cb.onHexLeave?.();
+      }
     });
 
     this._onPointerMove = (e) => {
+      if (this.activePointers.has(e.pointerId)) {
+        this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+      if (this.activePointers.size === 2) {
+        const pts = [...this.activePointers.values()];
+        const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        if (this.pinchLastDist && dist > 12) {
+          const factor = Math.max(0.82, Math.min(1.22, dist / this.pinchLastDist));
+          const rect = this.svg.getBoundingClientRect();
+          const midX = (pts[0].x + pts[1].x) / 2 - rect.left;
+          const midY = (pts[0].y + pts[1].y) / 2 - rect.top;
+          this.zoomAt(midX, midY, factor);
+          this.pinchLastDist = dist;
+        }
+        return;
+      }
       if (!this.dragging) return;
       const dx = e.clientX - this.dragStart.x;
       const dy = e.clientY - this.dragStart.y;
-      if (Math.hypot(dx, dy) > 5) this.dragMoved = true;
+      if (Math.hypot(dx, dy) > 6) this.dragMoved = true;
       this.cam.x = this.dragStart.camX + dx;
       this.cam.y = this.dragStart.camY + dy;
       this.applyCamera();
     };
-    this._onPointerUp = () => {
+    this._onPointerUp = (e) => {
+      this.activePointers.delete(e.pointerId);
+      if (this.activePointers.size < 2) {
+        this.pinchLastDist = null;
+      }
+      if (this.activePointers.size === 1) {
+        const [rem] = this.activePointers.values();
+        this.dragging = true;
+        this.dragStart = { x: rem.x, y: rem.y, camX: this.cam.x, camY: this.cam.y };
+        return;
+      }
       if (!this.dragging) return;
       this.dragging = false;
       this.svg.classList.remove('dragging');
     };
     window.addEventListener('pointermove', this._onPointerMove);
     window.addEventListener('pointerup', this._onPointerUp);
+    window.addEventListener('pointercancel', this._onPointerUp);
 
     this.svg.addEventListener('wheel', (e) => {
       e.preventDefault();
@@ -199,7 +240,8 @@ export class WorldMapRenderer {
     });
 
     this.svg.addEventListener('pointermove', (e) => {
-      if (this.dragging) {
+      if (e.pointerType === 'touch') return;
+      if (this.dragging || this.activePointers.size > 0) {
         this.cb.onHexLeave?.();
         return;
       }
@@ -234,6 +276,7 @@ export class WorldMapRenderer {
   destroy() {
     window.removeEventListener('pointermove', this._onPointerMove);
     window.removeEventListener('pointerup', this._onPointerUp);
+    window.removeEventListener('pointercancel', this._onPointerUp);
   }
 
   zoomAt(mx, my, factor) {
@@ -634,31 +677,75 @@ export class WorldMapRenderer {
     this.layers.highlights.innerHTML = html;
   }
 
-  // Trigger dramatic ripple animations for exploration, city founding, combat, districts, wonders
-  triggerEffect(type, keys = []) {
-    const colorMap = {
-      explore: '#38bdf8',
-      city: '#facc15',
-      expand: '#4ade80',
-      combat: '#ef4444',
-      district: '#c084fc',
-      wonder: '#fde047',
+  // Trigger thematic situational animations (dual concentric ripples + floating SVG callout)
+  triggerEffect(type, keys = [], labelOverride = null) {
+    if (this.animSpeed === 0) return;
+    const specMap = {
+      explore:        { col: '#38bdf8', label: '🧭 探索新大陸' },
+      city:           { col: '#facc15', label: '🏙️ 建立城市' },
+      build_city:     { col: '#facc15', label: '🏙️ 建立城市' },
+      expand:         { col: '#4ade80', label: '✦ 領土擴張' },
+      reinforce:      { col: '#93c5fd', label: '🛡️ 防禦強化' },
+      trade:          { col: '#fbbf24', label: '💰 商隊貿易' },
+      combat:         { col: '#ef4444', label: '⚔️ 交戰結算' },
+      district:       { col: '#c084fc', label: '⚙️ 行政區落成' },
+      build_district: { col: '#c084fc', label: '⚙️ 行政區落成' },
+      wonder:         { col: '#fde047', label: '🏛️ 世界奇觀落成' },
+      build_wonder:   { col: '#fde047', label: '🏛️ 世界奇觀落成' },
+      tech:           { col: '#60a5fa', label: '⚗️ 科技突破' },
     };
-    const col = colorMap[type] || '#facc15';
+    const spec = specMap[type] || { col: '#facc15', label: '' };
+    const col = spec.col;
+    const durMs = Math.round(1050 / Math.max(0.5, this.animSpeed || 1));
+    let labeled = false;
+
     for (const key of keys) {
       const h = this.state?.map.hexes[key];
       if (!h) continue;
       const { x, y } = hexToPixel(h.q, h.r);
-      const circle = document.createElementNS(SVG_NS, 'circle');
-      circle.setAttribute('cx', x);
-      circle.setAttribute('cy', y);
-      circle.setAttribute('r', '10');
-      circle.setAttribute('fill', 'none');
-      circle.setAttribute('stroke', col);
-      circle.setAttribute('stroke-width', '4');
-      circle.setAttribute('class', 'fx-ripple');
-      this.layers.effects.appendChild(circle);
-      setTimeout(() => circle.remove(), 950);
+
+      const g = document.createElementNS(SVG_NS, 'g');
+      g.setAttribute('pointer-events', 'none');
+
+      const c1 = document.createElementNS(SVG_NS, 'circle');
+      c1.setAttribute('cx', x);
+      c1.setAttribute('cy', y);
+      c1.setAttribute('r', '10');
+      c1.setAttribute('fill', col);
+      c1.setAttribute('fill-opacity', '0.18');
+      c1.setAttribute('stroke', col);
+      c1.setAttribute('stroke-width', '4');
+      c1.setAttribute('class', 'fx-ripple');
+      g.appendChild(c1);
+
+      const c2 = document.createElementNS(SVG_NS, 'circle');
+      c2.setAttribute('cx', x);
+      c2.setAttribute('cy', y);
+      c2.setAttribute('r', '6');
+      c2.setAttribute('fill', 'none');
+      c2.setAttribute('stroke', '#ffffff');
+      c2.setAttribute('stroke-width', '2');
+      c2.setAttribute('class', 'fx-ripple-inner');
+      g.appendChild(c2);
+
+      const lblText = labelOverride || spec.label;
+      if (!labeled && lblText) {
+        labeled = true;
+        const t = document.createElementNS(SVG_NS, 'text');
+        t.setAttribute('x', x);
+        t.setAttribute('y', y - 16);
+        t.setAttribute('text-anchor', 'middle');
+        t.setAttribute('fill', '#fff9e6');
+        t.setAttribute('stroke', '#07101f');
+        t.setAttribute('stroke-width', '3.6');
+        t.setAttribute('paint-order', 'stroke');
+        t.setAttribute('class', 'fx-float-label');
+        t.textContent = lblText;
+        g.appendChild(t);
+      }
+
+      this.layers.effects.appendChild(g);
+      setTimeout(() => g.remove(), durMs);
     }
   }
 

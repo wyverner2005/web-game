@@ -186,6 +186,17 @@ class CivAudioEngine {
         tone(329.63, 0.1, 0.28, 'triangle', 0.18);
         tone(523.25, 0.2, 0.38, 'sine', 0.16);
         break;
+      case 'trade': // Bright golden caravan coin chord
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, i * 0.055, 0.28, 'sine', 0.16));
+        break;
+      case 'reinforce': // Solid bronze shield lock resonance
+        tone(220, 0, 0.14, 'triangle', 0.24, 293.66);
+        tone(440, 0.08, 0.28, 'sine', 0.18);
+        break;
+      case 'barbarian': // Low barbarian war horn alert
+        tone(130.81, 0, 0.34, 'sawtooth', 0.2, 116.54);
+        tone(174.61, 0.12, 0.38, 'triangle', 0.16, 146.83);
+        break;
       case 'wonder': // Grand brass & choir-like fanfare
         [293.66, 369.99, 440, 587.33, 739.99, 880].forEach((f, i) => tone(f, i * 0.09, 0.9, 'triangle', 0.2));
         break;
