@@ -2194,3 +2194,409 @@ body:has(.game-shell) .game-cloud-badge {
     transform: scale(0.68);
   }
 }
+
+
+/* ================= V3.6.1: CORE STABILITY & MOBILE PRECISION ================= */
+
+/* Unified Bottom Action Dock (Desktop + Mobile) — Zero overlapping fixed bars */
+.bottom-action-dock {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: 100%;
+  z-index: 68;
+  background: rgba(9, 18, 34, 0.98);
+}
+
+.bottom-action-dock .action-confirm-bar {
+  position: static !important;
+  bottom: auto !important;
+  left: auto !important;
+  right: auto !important;
+  width: 100%;
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  min-height: 46px;
+  background: linear-gradient(180deg, rgba(16, 30, 54, 0.98), rgba(10, 20, 38, 0.99));
+  border-top: 2px solid var(--gold-bright);
+  border-bottom: 1px solid rgba(245, 211, 123, 0.28);
+  box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.55);
+  flex-wrap: wrap;
+}
+.bottom-action-dock .action-confirm-bar.hidden {
+  display: none !important;
+}
+
+/* Active Action Preserve Banner when viewing Advisor without cancelling action */
+.active-action-preserve-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(245, 211, 123, 0.6);
+  background: linear-gradient(135deg, rgba(245, 211, 123, 0.16), rgba(14, 28, 52, 0.92));
+  color: #fef3c7;
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+.sab-item.locked-hint {
+  opacity: 0.62;
+}
+
+/* Availability status pill in Inspector */
+.insp-avail-pill {
+  padding: 6px 10px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 28, 50, 0.85);
+  color: #cbd5e1;
+}
+.insp-avail-pill.status-needs_tokens {
+  border-color: rgba(251, 191, 36, 0.65);
+  background: rgba(120, 53, 15, 0.36);
+  color: #fde68a;
+}
+.insp-avail-pill.status-empty_reset {
+  border-color: rgba(148, 163, 184, 0.5);
+  background: rgba(30, 41, 59, 0.65);
+  color: #e2e8f0;
+}
+.insp-avail-pill.status-locked {
+  border-color: rgba(248, 113, 113, 0.6);
+  background: rgba(127, 29, 29, 0.35);
+  color: #fecaca;
+}
+
+/* Enhanced Combat Preview Breakdown (Phase C #13) */
+.combat-preview-card {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(248, 113, 113, 0.55);
+  background: linear-gradient(180deg, rgba(45, 16, 26, 0.92), rgba(18, 14, 28, 0.96));
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.cp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cp-title {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #fecaca;
+}
+.cp-prob {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 800;
+}
+.cp-prob.odds-high { background: rgba(22, 101, 52, 0.72); color: #bbf7d0; border: 1px solid #4ade80; }
+.cp-prob.odds-mid  { background: rgba(146, 64, 14, 0.72); color: #fde68a; border: 1px solid #fbbf24; }
+.cp-prob.odds-low  { background: rgba(153, 27, 27, 0.78); color: #fecaca; border: 1px solid #f87171; }
+.cp-versus {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(7, 13, 24, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.cp-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+.cp-side small { font-size: 11.5px; color: #94a3b8; }
+.cp-side.atk b { font-size: 16px; color: #fde047; }
+.cp-side.def b { font-size: 16px; color: #93c5fd; }
+.cp-vs-sep { font-weight: 900; font-size: 12px; color: #f87171; letter-spacing: 0.08em; }
+.cp-rule {
+  font-size: 12px;
+  color: #cbd5e1;
+  text-align: center;
+}
+.cp-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #e2e8f0;
+}
+.cp-outcomes {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 4px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.15);
+  font-size: 12px;
+  line-height: 1.38;
+}
+.cp-out.win { color: #86efac; }
+.cp-out.lose { color: #fca5a5; }
+
+/* Settings Version Footer */
+.settings-version-row {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(245, 211, 123, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  color: #cbd5e1;
+}
+.settings-version-row small { color: #94a3b8; font-size: 12px; }
+.home-version-badge {
+  border-color: rgba(245, 211, 123, 0.55) !important;
+  color: #fde68a !important;
+}
+
+/* Focus Card Status Badges & Non-Clipped Token Wrapping */
+.focus-slot-card.status-empty-reset {
+  filter: saturate(0.76);
+}
+.focus-slot-card.status-needs-tokens {
+  box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.55);
+}
+.focus-slot-card.status-locked {
+  opacity: 0.56;
+}
+.fsc-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  overflow: visible;
+}
+.tok-pill.status-tag {
+  font-size: 9.5px;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-weight: 800;
+}
+.tok-pill.tag-needs_tokens { background: rgba(180, 83, 9, 0.85); color: #fef3c7; }
+.tok-pill.tag-empty_reset  { background: rgba(51, 65, 85, 0.88); color: #cbd5e1; }
+.tok-pill.tag-locked       { background: rgba(127, 29, 29, 0.88); color: #fecaca; }
+
+/* Civilization Compass 2.0 Live Summary Labels */
+.compass-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+.compass-item .ci-lbl {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #f8fafc;
+  line-height: 1.15;
+}
+.compass-item .ci-sub {
+  font-size: 11px;
+  color: #fde68a;
+  font-weight: 600;
+  line-height: 1.15;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Map Focus Mode (Pure CSS, works on iOS Safari without Fullscreen API) */
+.game-shell.map-fullscreen .hud-top,
+.game-shell.map-fullscreen .hud-left,
+.game-shell.map-fullscreen .hud-right,
+.game-shell.map-fullscreen .hud-bottom,
+.game-shell.map-fullscreen .civ-compass-fab,
+.game-shell.map-fullscreen .map-terrain-legend {
+  display: none !important;
+}
+.game-shell.map-fullscreen .game-workspace {
+  height: 100% !important;
+  flex: 1 1 auto !important;
+}
+.game-shell.map-fullscreen .bottom-action-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 82;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.game-shell.map-fullscreen .exit-fullscreen-btn {
+  display: inline-flex !important;
+  align-items: center;
+  top: 56px !important;
+  right: 12px !important;
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 14px;
+  font-weight: 800;
+  z-index: 90;
+}
+
+/* ================= MOBILE PORTRAIT UNIFIED BOTTOM STACK & >=44px TOUCH TARGETS ================= */
+@media (max-width: 1024px) {
+  .game-shell {
+    --bottom-dock-h: 102px;
+    --sheet-h-collapsed: 48px;
+    --sheet-h-half: 236px;
+    --sheet-h-expanded: 540px;
+  }
+
+  .bottom-action-dock {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 70;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.7);
+  }
+  .bottom-action-dock .action-confirm-bar {
+    display: flex;
+  }
+  .bottom-action-dock .hud-bottom {
+    position: static !important;
+    bottom: auto !important;
+    padding-bottom: 4px !important;
+  }
+
+  /* Bottom Sheet sits flush above #bottom-action-dock with exact JS/CSS unified heights */
+  .hud-right,
+  .hud-right.collapsed,
+  .hud-right[data-snap="collapsed"] {
+    bottom: var(--bottom-dock-h, 102px) !important;
+    height: var(--sheet-h-collapsed, 48px) !important;
+    z-index: 65;
+  }
+  .hud-right[data-snap="half"] {
+    bottom: var(--bottom-dock-h, 102px) !important;
+    height: var(--sheet-h-half, 236px) !important;
+    z-index: 67;
+  }
+  .hud-right[data-snap="expanded"] {
+    bottom: 0 !important;
+    height: var(--sheet-h-expanded, 540px) !important;
+    z-index: 78;
+  }
+  .hud-right.sheet-dragging {
+    transition: none !important;
+    height: auto;
+  }
+
+  /* Compass FAB floats cleanly above collapsed sheet + bottom dock */
+  .civ-compass-fab {
+    bottom: calc(var(--bottom-dock-h, 102px) + 56px) !important;
+    right: 12px !important;
+    z-index: 66;
+  }
+
+  /* >= 44px touch targets for key mobile action & confirm buttons */
+  .acb-btn,
+  .sh-snap-btn,
+  .compass-quick-btn {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .sh-snap-btn {
+    padding: 4px 10px;
+    font-size: 13px;
+  }
+  .insp-action-box .btn-gold,
+  .insp-action-box .btn-danger,
+  .insp-action-box .btn-sky,
+  .insp-action-box .btn-ghost {
+    min-height: 44px;
+  }
+
+  /* 6-card compact token readability without clipping */
+  .focus-bar-dock[data-mode="compact"] .focus-slot-card {
+    min-height: 86px;
+    padding: 4px 2px;
+  }
+  .focus-bar-dock[data-mode="compact"] .fsc-tokens {
+    flex-wrap: nowrap;
+    justify-content: center;
+    gap: 1px;
+    min-height: 16px;
+  }
+  .focus-bar-dock[data-mode="compact"] .tok-pill {
+    font-size: 9px;
+    padding: 0 2px;
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+}
+
+/* Mobile Landscape Strategy Mode — keep side panel & bottom dock clean with zero overlap */
+@media (max-width: 1024px) and (orientation: landscape) and (max-height: 560px) {
+  .bottom-action-dock {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 70;
+  }
+  .hud-right,
+  .hud-right.collapsed,
+  .hud-right[data-snap="collapsed"],
+  .hud-right[data-snap="half"],
+  .hud-right[data-snap="expanded"] {
+    bottom: var(--bottom-dock-h, 76px) !important;
+    height: auto !important;
+    top: 44px !important;
+  }
+  .civ-compass-fab {
+    bottom: calc(var(--bottom-dock-h, 76px) + 12px) !important;
+    right: 12px !important;
+  }
+  .civ-compass-overlay {
+    max-height: calc(100dvh - 56px);
+    overflow-y: auto;
+  }
+}
+
+/* Desktop Large Screen Readability Polish (1366px to 4K) */
+@media (min-width: 1920px) {
+  .insp-card-desc,
+  .insp-hint,
+  .cp-breakdown,
+  .cp-outcomes {
+    font-size: 16px;
+  }
+  .hud-right {
+    width: 440px;
+  }
+}
+@media (min-width: 2560px) {
+  .insp-card-desc,
+  .insp-hint {
+    font-size: 18px;
+  }
+  .hud-right {
+    width: 490px;
+  }
+}

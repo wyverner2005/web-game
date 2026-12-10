@@ -16,6 +16,7 @@ import {
 import { hasAutoGame, listManualSlots, loadHistory } from '../services/storage.js';
 import { CLOUD_GAME_ID } from '../services/cloud.js';
 import { ASSET_PATHS } from '../services/assets.js';
+import { BUILD_VERSION, BUILD_TAG, BASE_COMMIT, getVersionDisplayLabel } from '../version.js';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV'];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -32,7 +33,7 @@ export function renderHomeScreen(uiState = {}) {
       <div class="home-vignette"></div>
       <div class="home-layout">
         <header class="home-hero">
-          <div class="home-crest">✦ TERRA INCOGNITA · V3.6 MOBILE CIVILIZATION ✦</div>
+          <div class="home-crest">✦ TERRA INCOGNITA · V${BUILD_VERSION} CORE & MOBILE ✦</div>
           <h1 class="home-title">文明帝國：新曙光</h1>
           <div class="home-subtitle">SID MEIER'S CIVILIZATION: A NEW DAWN — TERRA INCOGNITA</div>
           <p class="home-tagline">
@@ -42,7 +43,7 @@ export function renderHomeScreen(uiState = {}) {
             <span>🗺️ 動態 12 格六角探索地圖</span>
             <span>🏛️ 18 完整文明＋專屬焦點卡</span>
             <span>⚔️ 軍隊／堡壘／政體／36 奇觀</span>
-            <span>📱 V3.6 行動戰略與雲端同步</span>
+            <span class="home-version-badge">🏷️ ${esc(getVersionDisplayLabel())}</span>
           </div>
         </header>
 
@@ -514,6 +515,10 @@ export function renderSettingsModal(prefs) {
             </div>
           </div>
           <div class="settings-cloud" data-cloud-host="${CLOUD_GAME_ID}"></div>
+          <div class="settings-version-row">
+            <span>版本資訊：<b>${esc(getVersionDisplayLabel())}</b></span>
+            <small>建置標籤：${esc(BUILD_TAG)} · 基準提交：${esc(BASE_COMMIT)}</small>
+          </div>
         </div>
       </div>
     </div>
