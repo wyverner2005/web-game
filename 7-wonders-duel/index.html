@@ -8,6 +8,7 @@
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js">
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js">
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23d99b18'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-family='Georgia,serif' font-weight='900' font-size='30' fill='%231b130d'%3E7D%3C/text%3E%3C/svg%3E">
   <link rel="preload" as="image" href="art/sprites.png">
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
@@ -342,7 +343,13 @@
     .wide-tabletop .pantheon-slot > :first-child { grid-area: 2 / 1; }
     .wide-tabletop .pantheon-slot > :last-child { grid-area: 2 / 2; }
     .wide-tabletop .pantheon-slot .inspect-card img, .wide-tabletop .pantheon-socket {
-      aspect-ratio: auto; height: clamp(24px, 4.5dvh, 47px); min-height: 0;
+      aspect-ratio: auto; height: clamp(46px, 7.2dvh, 72px); min-height: 0;
+    }
+    @media (max-width: 430px) {
+      header.panel { padding-inline: 0.5rem; gap: 0.35rem; }
+      header.panel #btn-layout-mode, header.panel #btn-font-scale, header.panel #btn-new-game { padding-inline: 0.42rem; font-size: 0.7rem; }
+      header.panel #btn-sound, header.panel #btn-theme { width: 1.8rem; }
+      header.panel > div:last-child { gap: 0.25rem; }
     }
     .wide-tabletop .pantheon-slot .inspect-card span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .wide-tabletop .pantheon-slot .pantheon-fee { font-size: .55rem; }
@@ -565,10 +572,10 @@
         <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-300 via-amber-500 to-amber-800 border border-amber-200/60 flex items-center justify-center text-stone-950 font-classical font-black text-sm shrink-0 shadow">
           7D
         </div>
-        <div class="min-w-0">
-          <div class="flex items-center gap-1.5">
-            <h1 class="text-sm font-classical font-black tracking-wide truncate">七大奇蹟：對決</h1>
-            <span id="age-badge" class="text-[12px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/40 shrink-0">待機</span>
+        <div class="min-w-0 overflow-hidden">
+          <div class="flex items-center gap-1 min-w-0">
+            <h1 class="text-sm font-classical font-black tracking-wide truncate min-w-0">七大奇蹟：對決</h1>
+            <span id="age-badge" class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/40 shrink-0">待機</span>
           </div>
           <p id="turn-indicator" class="text-[13px] truncate" style="color:var(--text-muted)">選擇擴充與模式開始對戰</p>
         </div>
@@ -759,7 +766,7 @@
     </div>
   </div>
 
-  <script src="card-art.js?v=static-cards-3"></script>
+  <script src="card-art.js?v=static-cards-4"></script>
   <script>
     // =========================================================================
     // 0. BUILT-IN ARTWORK (fallback illustrations and the Leaders v1.2 card sheet)
@@ -6417,7 +6424,8 @@
         const playerHeight = document.getElementById('hud-player').offsetHeight;
         const activityHeight = document.getElementById('duel-activity').offsetHeight;
         const available = center.clientHeight - stageTop - playerHeight - activityHeight - (state.phase === 'gameover' ? 74 : 32);
-        maxCardW = Math.max(38, Math.min(104, (available - 6) / (1.44 * (1 + maxRow * rowRatio))));
+        const minWideCardW = state.age === 3 ? 56 : 64;
+        maxCardW = Math.max(minWideCardW, Math.min(104, (available - 6) / (1.44 * (1 + maxRow * rowRatio))));
       }
       const cardW = Math.max(1, Math.floor(Math.min(maxCardW, (stageWidth - gap * (numCols - 1)) / numCols)));
       const cardH = Math.floor(cardW * 1.44);
@@ -6876,8 +6884,16 @@
         showToast(`字體已切換為：${fontLabels[fontLevels[fontIdx]]}`, 'slate');
       });
       // Built-in URLs are available immediately; imported art restores in the background.
-      loadDuelCardArt(ArtPack.defaults);
+      if (typeof loadDuelCardArt === 'function') loadDuelCardArt(ArtPack.defaults);
       void ArtPack.initDB().then(() => { if (state) renderAll(); });
+      let resizeRaf = 0;
+      window.addEventListener('resize', () => {
+        if (resizeRaf) cancelAnimationFrame(resizeRaf);
+        resizeRaf = requestAnimationFrame(() => {
+          resizeRaf = 0;
+          if (state && activeTab === 'board') { syncWideTabletop(); renderCenterStage(); }
+        });
+      });
 
       document.querySelectorAll('.nav-btn').forEach(btn => btn.addEventListener('click', () => { setTab(btn.dataset.tab); }));
       const effectsButton = document.getElementById('btn-sound');
