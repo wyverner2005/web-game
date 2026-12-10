@@ -34,7 +34,7 @@ export function watchCloudStatus(onStatusChange) {
 
 export async function initGameCloud({ isHome, onBlocked, onAccountOrAdopt, onStatusChange }) {
   try {
-    const mod = await import('../../../shared/cloud-panel.mjs?v=civ-v3-6');
+    const mod = await import('../../../shared/cloud-panel.mjs?v=civ-v3-6-1');
     if (typeof mod?.createCloudPanel !== 'function') throw new Error('cloud-panel unavailable');
 
     const panel = mod.createCloudPanel({
