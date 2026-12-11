@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>七大奇蹟：對決 7 Wonders Duel — 市政廣場 Agora 完整原版</title>
-  <link rel="modulepreload" href="duel-cloud.mjs">
+  <link rel="modulepreload" href="duel-cloud.mjs?v=sync-fix-1">
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js">
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js">
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js">
@@ -1614,13 +1614,16 @@
     // =========================================================================
     const selectedExp = { leaders: false, pantheon: false, agora: true };
     const expansionNames = { leaders:'領袖', pantheon:'萬神殿', agora:'市政廣場' };
-    const difficultyNames = { easy:'簡單', normal:'一般', hard:'困難', master:'大師' };
+    const difficultyNames = { easy:'簡單', normal:'一般', hard:'困難' };
     const difficultyHelp = {
       easy:'優先建造有用的建築與奇蹟，仍會在接近的選項間變化。',
       normal:'兼顧資源、金幣與軍事、科技、政治威脅，會主動防守壓制勝利。',
-      hard:'深度推演對手回應與額外回合，強化軍事、科技、政治、萬神殿與領袖封鎖。',
-      master:'最高強度：多步元老院規劃、暴露風險推演、全擴充陰謀與神祇最佳化。'
+      hard:'最高強度：深度推演對手回應、額外回合、多步元老院規劃、暴露風險與全擴充陰謀／神祇最佳化。'
     };
+    function normalizeDifficulty(value) {
+      if (value === 'master') return 'hard';
+      return Object.hasOwn(difficultyNames, value) ? value : 'normal';
+    }
     const setupStorageKey = '7wd_match_settings';
     const matchStoragePrefix = '7wd_match_result:';
     const duelSaveKey = '7wd_unfinished_match_v1';
@@ -1648,7 +1651,7 @@
         const saved = JSON.parse(localStorage.getItem(setupStorageKey) || '{}');
         matchSettings = {
           names:[cleanPlayerName(saved?.names?.[0]), cleanPlayerName(saved?.names?.[1])],
-          difficulty:Object.hasOwn(difficultyNames, saved?.difficulty) ? saved.difficulty : 'normal'
+          difficulty:normalizeDifficulty(saved?.difficulty)
         };
       } catch (_) {}
     }
@@ -1680,7 +1683,7 @@
       const key = matchStoragePrefix + id;
       const match = {
         completedAt:new Date().toISOString(), names:state.players.map(player => player.name),
-        mode:state.mode, difficulty:state.difficulty, winner:state.winner, reason:state.winReason,
+        mode:state.mode, difficulty:normalizeDifficulty(state.difficulty), winner:state.winner, reason:state.winReason,
         scores:state.players.map((_, index) => computeScoreBreakdown(index).total),
         expansions:Object.keys(expansionNames).filter(key => state.exp[key])
       };
@@ -1698,7 +1701,7 @@
         <h3 id="completed-match-title" class="font-bold text-sm mb-2">對戰紀錄 ${matches.length ? `（${matches.length} 局）` : ''}</h3>
         ${matches.length ? `<ol class="grid gap-2 max-h-80 overflow-y-auto">${matches.map(match => {
           const winner = match.winner === null ? '平手' : escapeHtml(match.names[match.winner]) + ' 獲勝';
-          const mode = match.mode === 'pvp' ? '雙人同機' : '單人對戰 · ' + (difficultyNames[match.difficulty] || '一般');
+          const mode = match.mode === 'pvp' ? '雙人同機' : '單人對戰 · ' + (difficultyNames[normalizeDifficulty(match.difficulty)] || '一般');
           const expansions = match.expansions.map(key => Object.hasOwn(expansionNames, key) ? expansionNames[key] : '').filter(Boolean);
           return `<li class="panel rounded-lg p-2 text-xs">
             <div class="font-bold break-words">${escapeHtml(match.names[0])} vs ${escapeHtml(match.names[1])}</div>
@@ -1788,7 +1791,7 @@
       const phase = duel.nextAgeChoice ? `時代 ${['I', 'II', 'III'][duel.nextAgeChoice.age - 1]} · 選擇先手`
         : ({leader_draft:'領袖選秀', draft:'奇蹟選秀', recruit:`時代 ${roman} · 領袖招募`})[duel.phase] || `時代 ${roman}`;
       const player = duel.players[duel.nextAgeChoice?.chooser ?? duel.turn];
-      const mode = duel.mode === 'pvp' ? '雙人同機' : `單人對戰 · ${difficultyNames[duel.difficulty] || '一般'}`;
+      const mode = duel.mode === 'pvp' ? '雙人同機' : `單人對戰 · ${difficultyNames[normalizeDifficulty(duel.difficulty)] || '一般'}`;
       return `<section class="w-full elevated rounded-xl p-3" aria-labelledby="duel-save-title">
         <h3 id="duel-save-title" class="text-sm font-bold text-amber-300">未完成對局</h3>
         <p class="mt-1 text-sm break-words">${mode} · ${phase} · 輪到 ${escapeHtml(player.name)}</p>
@@ -1852,7 +1855,7 @@
           const entries = Object.keys(localStorage).filter(key => key.startsWith(matchStoragePrefix))
             .map(key => [key.slice(matchStoragePrefix.length), JSON.parse(localStorage.getItem(key))])
             .filter(([, match]) => match && !Number.isNaN(Date.parse(match.completedAt)))
-            .map(([id, match]) => [id, { ...match, difficulty:match.difficulty || 'normal' }]);
+            .map(([id, match]) => [id, { ...match, difficulty:normalizeDifficulty(match.difficulty) }]);
           const raw = localStorage.getItem(duelSaveKey);
           const copySave = readDuelSave(raw) && (raw === session.raw || window.confirm(session.raw
             ? '雲端已有對局。要用這台裝置的舊對局覆蓋嗎？取消仍會匯入戰績。'
@@ -1871,7 +1874,7 @@
       try {
         const { default:config } = await import('./duel-cloud-config.mjs');
         if (!config) return;
-        const { connectDuelCloud } = await import('./duel-cloud.mjs');
+        const { connectDuelCloud } = await import('./duel-cloud.mjs?v=sync-fix-1');
         cloudClient = connectDuelCloud(config, session => {
           if (!cloudDuel && !session) { refreshCloudHome(); return; }
           cloudDuel = session;
@@ -1997,7 +2000,7 @@
         phase: 'playing',
         matchId:globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random(),
         mode,
-        difficulty:matchSettings.difficulty,
+        difficulty:normalizeDifficulty(matchSettings.difficulty),
         exp,
         age: 1,
         turn: 0,
@@ -4689,12 +4692,11 @@
       }
 
       const rival = 1 - pIdx;
-      const master = difficulty === 'master';
-      const hard = difficulty === 'hard' || master;
+      const hard = normalizeDifficulty(difficulty) === 'hard';
       const resources = aiResourcePressure(pIdx);
       const polNow = aiPoliticalStatus(pIdx);
-      const replyWeight = master ? 1.04 : hard ? 0.90 : 0.62;
-      const dangerWeight = master ? 1.25 : hard ? 1.08 : 0.82;
+      const replyWeight = hard ? 1.04 : 0.62;
+      const dangerWeight = hard ? 1.25 : 0.82;
 
       const replyPenalty = () => {
         if (!state.pyramid.some(slot => !slot.taken)) return 0;
@@ -4754,8 +4756,8 @@
         }
         const resource = resources.get(move.uid);
         if (resource) {
-          entry.score += resource.denial * (master ? 1.55 : hard ? 1.38 : 1.0);
-          if (move.type === 'build') entry.score += resource.tariff * (master ? 1.0 : hard ? 0.85 : 0.6);
+          entry.score += resource.denial * (hard ? 1.55 : 1.0);
+          if (move.type === 'build') entry.score += resource.tariff * (hard ? 1.0 : 0.6);
         }
         entry.score += withAIMoveProjection(pIdx, move, () => {
           const remainingSlots = state.pyramid.filter(slot => !slot.taken);
@@ -4767,7 +4769,7 @@
           }
           // Exposure penalty: unlocking new face-down cards gives opponent information/options
           const newHiddenAvail = remainingSlots.filter(s => !s.faceUp && isSlotAvailable(s)).length;
-          const exposureTax = Math.max(0, newHiddenAvail - hiddenAvailableCount) * (master ? 2.4 : hard ? 1.6 : 0.8);
+          const exposureTax = Math.max(0, newHiddenAvail - hiddenAvailableCount) * (hard ? 2.4 : 0.8);
 
           const grantsExtraTurn = move.type === 'pythagoras'
             || (move.type === 'wonder' && (move.item.extraTurn || hasToken(pIdx, 'theology')))
@@ -4775,14 +4777,14 @@
 
           if (grantsExtraTurn) {
             if (!remainingSlots.length) return 0;
-            const width = master ? 6 : hard ? 4 : 3;
+            const width = hard ? 6 : 3;
             const continuations = rank(pIdx).slice(0, width);
             if (!continuations.length) return 0;
             return Math.max(...continuations.map(({ move:next, score }) => score >= aiSupremacyScore
               ? 1800 : withAIMoveProjection(pIdx, next, () => score * 0.78 - replyPenalty()))) - exposureTax * 0.4;
           }
-          // In master endgame (<= 6 cards left in Age 3), evaluate exact final score delta
-          if (master && state.age === 3 && remainingSlots.length <= 6) {
+          // In hard endgame (<= 6 cards left in Age 3), evaluate exact final score delta
+          if (hard && state.age === 3 && remainingSlots.length <= 6) {
             const ownScore = computeScoreBreakdown(pIdx);
             const otherScore = computeScoreBreakdown(rival);
             const diffBonus = (ownScore.total - otherScore.total) * 0.9;
@@ -4833,8 +4835,8 @@
         else if (cond === 'allColors7') val += 7.5;
         else val += 4.5;
       }
-      // Counter-draft bonus in hard/master if opponent is heavily threatening with this leader
-      if (opp && (state.difficulty === 'hard' || state.difficulty === 'master')) {
+      // Counter-draft bonus in hard if opponent is heavily threatening with this leader
+      if (opp && normalizeDifficulty(state.difficulty) === 'hard') {
         if (leader.passive === 'senateFive' && state.exp.agora) val += 5;
         if (leader.shields >= 2) val += 2.5;
       }
