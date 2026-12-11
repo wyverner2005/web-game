@@ -41,6 +41,8 @@
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html { font-size: 18px; }
+    #btn-fullscreen { display: inline-flex; white-space: nowrap; }
+    @media (max-width: 767px) { #btn-fullscreen { display: none; } }
     html.font-md { font-size: 16px; }
     html.font-lg { font-size: 18px; }
     html.font-xl { font-size: 20px; }
@@ -590,7 +592,7 @@
         <button id="btn-layout-mode" type="button" title="切換手機版／電腦 iPad 大螢幕三欄桌遊版" class="px-2 h-8 rounded-lg elevated flex items-center justify-center gap-1 text-xs font-black hover:border-amber-400 active:scale-95 transition">🖥️ 大螢幕</button>
         <button id="btn-font-scale" type="button" title="切換字體大小（中／大／特大）" class="px-2 h-8 rounded-lg elevated flex items-center justify-center text-xs font-black hover:opacity-90 active:scale-95 transition">A+</button>
         <button id="btn-sound" type="button" title="音效開關" class="w-8 h-8 rounded-lg elevated flex items-center justify-center text-sm hover:opacity-90 active:scale-95 transition">🔊</button>
-        <button id="btn-fullscreen" type="button" hidden title="進入全螢幕" aria-label="進入全螢幕" aria-pressed="false" class="w-8 h-8 rounded-lg elevated items-center justify-center text-sm hover:opacity-90 active:scale-95 transition" style="display:none">⛶</button>
+        <button id="btn-fullscreen" type="button" title="進入全螢幕" aria-label="進入全螢幕" aria-pressed="false" class="px-2 h-8 rounded-lg elevated items-center justify-center text-xs font-black hover:opacity-90 active:scale-95 transition">⛶ 全螢幕</button>
         <button id="btn-theme" type="button" title="切換古典深木／羊皮紙模式" class="w-8 h-8 rounded-lg elevated flex items-center justify-center text-sm hover:opacity-90 active:scale-95 transition">🌓</button>
         <button id="btn-new-game" type="button" class="px-2.5 h-8 rounded-lg bg-gradient-to-b from-amber-400 to-amber-600 text-stone-950 font-black text-xs hover:brightness-110 active:scale-95 transition border border-amber-200/50">首頁</button>
       </div>
@@ -7127,12 +7129,8 @@
       void ArtPack.initDB().then(() => { if (state && Object.keys(ArtPack.urls).length) renderAll(); });
       const full = document.getElementById('btn-fullscreen');
       const updateFull = () => {
-        const supported = Boolean(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
-        const desktop = window.matchMedia('(min-width: 1024px) and (pointer: fine)').matches;
         const on = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
-        full.hidden = !(supported && desktop);
-        full.style.display = full.hidden ? 'none' : 'flex';
-        full.textContent = on ? '⤢' : '⛶';
+        full.textContent = on ? '⤢ 退出全螢幕' : '⛶ 全螢幕';
         full.title = on ? '離開全螢幕' : '進入全螢幕';
         full.setAttribute('aria-label', full.title);
         full.setAttribute('aria-pressed', String(on));
@@ -7142,8 +7140,9 @@
           if (document.fullscreenElement) await document.exitFullscreen();
           else if (document.webkitFullscreenElement) document.webkitExitFullscreen();
           else if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
-          else document.documentElement.webkitRequestFullscreen();
-        } catch (_) { showToast('瀏覽器不允許全螢幕，請使用瀏覽器選單。', 'slate'); }
+          else if (document.documentElement.webkitRequestFullscreen) document.documentElement.webkitRequestFullscreen();
+          else showToast('此瀏覽器不支援網頁全螢幕，電腦可按 F11 或使用瀏覽器選單。', 'slate');
+        } catch (_) { showToast('瀏覽器不允許網頁全螢幕，電腦可按 F11 或使用瀏覽器選單。', 'slate'); }
       });
       document.addEventListener('fullscreenchange', updateFull);
       document.addEventListener('webkitfullscreenchange', updateFull);
