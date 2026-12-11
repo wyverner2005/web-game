@@ -1,6 +1,5 @@
-// Unified Classical Civilization SVG Token & Terrain Cartography Library
-// Zero map emojis — every terrain motif, structure, unit, resource, and action marker
-// is rendered in crisp, high-contrast vector SVG inspired by Civ VI Strategic View.
+// Unified Classical Civilization SVG Token & Terrain Cartography Library (V3.7 Strategic Clarity)
+// Zero map emojis — high-contrast vector SVG inspired by Civ VI Strategic View with colorblind-friendly motifs.
 
 import { hexPolygonPoints } from '../engine/hex.js';
 
@@ -31,6 +30,24 @@ export const STRATEGIC_TERRAINS = {
     fill: '#2b7db6', mutedFill: '#244f72', stroke: '#195078', accent: '#93dcfb',
   },
 };
+
+// Colorblind-friendly distinct geometric symbols per player slot (0..4)
+export function renderPlayerShapeGlyph(playerId = 0, fill = '#fef9e7', scale = 1) {
+  const idx = Math.abs(Number(playerId) || 0) % 5;
+  const s = scale;
+  switch (idx) {
+    case 0: // 4-point star
+      return `<polygon points="0,${-6.2 * s} ${2 * s},${-2 * s} ${6.2 * s},0 ${2 * s},${2 * s} 0,${6.2 * s} ${-2 * s},${2 * s} ${-6.2 * s},0 ${-2 * s},${-2 * s}" fill="${fill}"/>`;
+    case 1: // Diamond
+      return `<polygon points="0,${-6 * s} ${5.5 * s},0 0,${6 * s} ${-5.5 * s},0" fill="${fill}"/>`;
+    case 2: // Upward triangle
+      return `<polygon points="0,${-6 * s} ${5.8 * s},${4.8 * s} ${-5.8 * s},${4.8 * s}" fill="${fill}"/>`;
+    case 3: // Cross / Plus
+      return `<path d="M${-2 * s},${-5.5 * s} H${2 * s} V${-2 * s} H${5.5 * s} V${2 * s} H${2 * s} V${5.5 * s} H${-2 * s} V${2 * s} H${-5.5 * s} V${-2 * s} H${-2 * s} Z" fill="${fill}"/>`;
+    default: // Ring / Circle
+      return `<circle cx="0" cy="0" r="${4.8 * s}" fill="none" stroke="${fill}" stroke-width="${2.2 * s}"/><circle cx="0" cy="0" r="${1.7 * s}" fill="${fill}"/>`;
+  }
+}
 
 // Distinctive SVG terrain feature motifs (visible on top of base color + subtle WebP texture)
 export function renderTerrainFeatureSvg(terrain, cx, cy, opacity = 0.85) {
@@ -117,29 +134,92 @@ export function renderLegendTerrainSvg(terrain) {
 
 // === CLASSICAL CIVILIZATION SVG TOKENS (ZERO EMOJI) ===
 
-// 1. Capital & City Medallion
-export function renderCityTokenSvg({ x, y, colorHex, colorDark, isCapital, isFort, mature, label, wonderId, hexKey }) {
-  const r = isCapital ? 20 : 16.5;
-  const crownGlyph = `<path d="M-9,5 L-11,-5 L-5,0 L0,-8 L5,0 L11,-5 L9,5 Z" fill="#fde047" stroke="#422006" stroke-width="1.1" stroke-linejoin="round"/>
-    <rect x="-9" y="5.5" width="18" height="3" rx="1" fill="#f59e0b" stroke="#422006" stroke-width="0.8"/>`;
+// 1A. Capital Token (V3.7 Strategic Clarity: large golden crown, waving civ flag, high-contrast double frame, zoom-compensated readability)
+export function renderCapitalTokenSvg({ x, y, colorHex, colorLight, colorDark, isHuman, mature, civName, playerId, wonderId, hexKey }) {
+  const r = 23.5;
+  const labelW = Math.max(76, civName.length * 11 + 42);
+  const halfW = labelW / 2;
+
+  return `<g class="map-token map-capital-token ${isHuman ? 'is-human-capital' : 'is-enemy-capital'}" data-hex-key="${hexKey}" transform="translate(${x},${y})">
+    <g class="map-capital-scale-box" filter="url(#softShadow)">
+      <!-- High-contrast outer beacon halo -->
+      <circle cx="0" cy="0" r="${r + 6.5}" fill="${isHuman ? 'rgba(253,224,71,0.16)' : 'rgba(8,14,26,0.34)'}" stroke="${isHuman ? '#fde047' : (colorLight || '#f8fafc')}" stroke-width="${isHuman ? 2.6 : 2}" stroke-dasharray="${mature ? '6 3' : 'none'}"/>
+      <!-- Dark contrast border + Civilization color core + Gold rim -->
+      <circle cx="0" cy="0" r="${r + 2.2}" fill="#070d19"/>
+      <circle cx="0" cy="0" r="${r}" fill="${colorHex}" stroke="#fde047" stroke-width="3.6"/>
+      <circle cx="0" cy="0" r="${r - 4.2}" fill="${colorDark || 'rgba(0,0,0,0.28)'}" fill-opacity="0.44" stroke="rgba(255,255,255,0.42)" stroke-width="1.1"/>
+
+      <!-- Waving Civilization Banner Flag (top-left mast) -->
+      <g transform="translate(-17,-25)">
+        <line x1="0" y1="0" x2="0" y2="23" stroke="#fef08a" stroke-width="2.2" stroke-linecap="round"/>
+        <circle cx="0" cy="-1.5" r="2.2" fill="#fde047"/>
+        <path d="M1,0 L16,3 L12.5,7.5 L16,12 L1,10 Z" fill="${colorHex}" stroke="#fef08a" stroke-width="1.3" stroke-linejoin="round"/>
+        <path d="M1,4 L13,6 L1,8 Z" fill="${colorLight || '#ffffff'}" fill-opacity="0.72"/>
+      </g>
+
+      <!-- Large Golden Imperial Crown -->
+      <g transform="translate(0, 1) scale(1.22)">
+        <path d="M-10,5.5 L-12.5,-6 L-5.5,-0.5 L0,-10 L5.5,-0.5 L12.5,-6 L10,5.5 Z" fill="#fde047" stroke="#3b1d04" stroke-width="1.25" stroke-linejoin="round"/>
+        <circle cx="-12.5" cy="-6.8" r="1.5" fill="#fffbeb" stroke="#78350f" stroke-width="0.6"/>
+        <circle cx="0" cy="-10.8" r="1.9" fill="#fffbeb" stroke="#78350f" stroke-width="0.6"/>
+        <circle cx="12.5" cy="-6.8" r="1.5" fill="#fffbeb" stroke="#78350f" stroke-width="0.6"/>
+        <rect x="-10" y="6" width="20" height="3.6" rx="1.2" fill="#f59e0b" stroke="#3b1d04" stroke-width="0.9"/>
+        <circle cx="0" cy="1.8" r="1.7" fill="#dc2626"/>
+        <circle cx="-5.2" cy="2.2" r="1.2" fill="#38bdf8"/>
+        <circle cx="5.2" cy="2.2" r="1.2" fill="#38bdf8"/>
+      </g>
+
+      <!-- Colorblind-friendly civilization emblem badge (bottom-right rim) -->
+      <g transform="translate(18, 14)">
+        <circle r="7.2" fill="#070d19" stroke="${colorLight || '#fde047'}" stroke-width="1.6"/>
+        ${renderPlayerShapeGlyph(playerId, '#fef9e7', 0.72)}
+      </g>
+
+      ${wonderId ? `<g transform="translate(21,-20)">
+        <polygon points="0,-10 9,-3 6,8 -6,8 -9,-3" fill="#4c1d95" stroke="#fde047" stroke-width="1.8"/>
+        <path d="M-4,4 L-4,-2 L0,-5 L4,-2 L4,4 Z M-5,4 L5,4" fill="none" stroke="#fef08a" stroke-width="1.3"/>
+      </g>` : ''}
+
+      <!-- High-contrast Civilization Name + Capital Tag below -->
+      <g class="map-capital-label" transform="translate(0, ${r + 16})">
+        <rect x="${-halfW}" y="-10" width="${labelW}" height="19" rx="5.5" fill="rgba(6,11,22,0.95)" stroke="${isHuman ? '#fde047' : (colorLight || '#e2e8f0')}" stroke-width="1.8"/>
+        <rect x="${-halfW + 2.5}" y="-7.5" width="24" height="14" rx="3.2" fill="#eab308"/>
+        <text x="${-halfW + 14.5}" y="2.8" text-anchor="middle" font-size="9.5" font-weight="900" fill="#1a1204">首都</text>
+        <text x="${12}" y="3.5" text-anchor="middle" class="capital-name-lbl">${civName}${mature ? ' ★' : ''}</text>
+      </g>
+    </g>
+  </g>`;
+}
+
+// 1B. Normal City Token (Clearly smaller castle/citadel icon vs Capital)
+export function renderCityTokenSvg({ x, y, colorHex, colorLight, colorDark, isCapital, isHuman, isFort, mature, label, civName, playerId, wonderId, hexKey }) {
+  if (isCapital) {
+    return renderCapitalTokenSvg({
+      x, y, colorHex, colorLight, colorDark, isHuman, mature,
+      civName: civName || label.replace('首都', ''),
+      playerId, wonderId, hexKey,
+    });
+  }
+  const r = 14.5;
   const citadelGlyph = isFort
-    ? `<path d="M-8,6 L-8,-4 L-5,-4 L-5,-1 L-2,-1 L-2,-5 L2,-5 L2,-1 L5,-1 L5,-4 L8,-4 L8,6 Z" fill="#f8fafc" stroke="#1e293b" stroke-width="1"/>
-       <rect x="-2" y="1" width="4" height="5" fill="#1e293b"/>`
-    : `<path d="M-8,6 L-8,-2 L-4,-2 L-4,-7 L0,-9 L4,-7 L4,-2 L8,-2 L8,6 Z" fill="#fef9e7" stroke="#1e293b" stroke-width="1"/>
-       <rect x="-2" y="1" width="4" height="5" fill="#1e293b"/>`;
+    ? `<path d="M-7,5.5 L-7,-4 L-4.5,-4 L-4.5,-1 L-2,-1 L-2,-5 L2,-5 L2,-1 L4.5,-1 L4.5,-4 L7,-4 L7,5.5 Z" fill="#f8fafc" stroke="#0f172a" stroke-width="1"/>
+       <rect x="-1.8" y="1" width="3.6" height="4.5" fill="#0f172a"/>`
+    : `<path d="M-7.5,5.5 L-7.5,-3 L-5,-3 L-5,-0.8 L-2.5,-0.8 L-2.5,-6 L0,-8 L2.5,-6 L2.5,-0.8 L5,-0.8 L5,-3 L7.5,-3 L7.5,5.5 Z" fill="#fef9e7" stroke="#0f172a" stroke-width="1"/>
+       <rect x="-2" y="1" width="4" height="4.5" fill="#0f172a"/>`;
 
   return `<g class="map-token map-city" data-hex-key="${hexKey}" filter="url(#softShadow)">
-    ${mature ? `<circle cx="${x}" cy="${y}" r="${r + 4.5}" fill="none" stroke="#fde047" stroke-width="2.2" stroke-dasharray="5 3"/>` : ''}
-    <circle cx="${x}" cy="${y}" r="${r}" fill="${colorHex}" stroke="${isCapital ? '#fde047' : '#f8fafc'}" stroke-width="${isCapital ? 3 : 2.2}"/>
-    <circle cx="${x}" cy="${y}" r="${r - 3.5}" fill="${colorDark || 'rgba(0,0,0,0.22)'}" fill-opacity="0.35" stroke="rgba(255,255,255,0.28)" stroke-width="0.9"/>
-    <g transform="translate(${x},${y})">${isCapital ? crownGlyph : citadelGlyph}</g>
-    ${wonderId ? `<g transform="translate(${x + 19},${y - 17})">
-      <polygon points="0,-10 9,-3 6,8 -6,8 -9,-3" fill="#4c1d95" stroke="#fde047" stroke-width="1.6"/>
-      <path d="M-4,4 L-4,-2 L0,-5 L4,-2 L4,4 Z M-5,4 L5,4" fill="none" stroke="#fef08a" stroke-width="1.2"/>
+    ${mature ? `<circle cx="${x}" cy="${y}" r="${r + 3.8}" fill="none" stroke="#fde047" stroke-width="1.9" stroke-dasharray="4 2.5"/>` : ''}
+    <circle cx="${x}" cy="${y}" r="${r + 1.5}" fill="#070d19"/>
+    <circle cx="${x}" cy="${y}" r="${r}" fill="${colorHex}" stroke="${colorLight || '#f8fafc'}" stroke-width="2.2"/>
+    <circle cx="${x}" cy="${y}" r="${r - 3.2}" fill="${colorDark || 'rgba(0,0,0,0.22)'}" fill-opacity="0.32" stroke="rgba(255,255,255,0.28)" stroke-width="0.8"/>
+    <g transform="translate(${x},${y})">${citadelGlyph}</g>
+    ${wonderId ? `<g transform="translate(${x + 15},${y - 14})">
+      <polygon points="0,-8.5 7.5,-2.5 5,7 -5,7 -7.5,-2.5" fill="#4c1d95" stroke="#fde047" stroke-width="1.4"/>
+      <path d="M-3.2,3 L-3.2,-1.5 L0,-4 L3.2,-1.5 L3.2,3 Z" fill="none" stroke="#fef08a" stroke-width="1.1"/>
     </g>` : ''}
-    <g class="map-label-group" transform="translate(${x},${y + r + 11})">
-      <rect x="-34" y="-8.5" width="68" height="15" rx="4" fill="rgba(7,13,25,0.88)" stroke="${isCapital ? '#eab308' : 'rgba(255,255,255,0.38)'}" stroke-width="1"/>
-      <text y="3" text-anchor="middle" class="city-name-lbl">${label}${mature ? ' ★' : ''}</text>
+    <g class="map-label-group" transform="translate(${x},${y + r + 10})">
+      <rect x="-24" y="-7.5" width="48" height="13.5" rx="3.5" fill="rgba(7,13,25,0.88)" stroke="${colorLight || 'rgba(255,255,255,0.4)'}" stroke-width="1"/>
+      <text y="2.5" text-anchor="middle" class="city-name-lbl">${label}${mature ? ' ★' : ''}</text>
     </g>
   </g>`;
 }
@@ -147,65 +227,77 @@ export function renderCityTokenSvg({ x, y, colorHex, colorDark, isCapital, isFor
 // 2. Neutral Fort Bastion
 export function renderFortTokenSvg({ x, y, hexKey }) {
   return `<g class="map-token" data-hex-key="${hexKey}" filter="url(#softShadow)">
-    <polygon points="${x},${y - 20} ${x + 18},${y - 6} ${x + 12},${y + 16} ${x - 12},${y + 16} ${x - 18},${y - 6}"
+    <polygon points="${x},${y - 19} ${x + 17},${y - 5} ${x + 11},${y + 15} ${x - 11},${y + 15} ${x - 17},${y - 5}"
       fill="#475569" stroke="#e2e8f0" stroke-width="2.2" stroke-linejoin="round"/>
     <g transform="translate(${x},${y})">
-      <path d="M-8,6 L-8,-5 L-5,-5 L-5,-1.5 L-2,-1.5 L-2,-6 L2,-6 L2,-1.5 L5,-1.5 L5,-5 L8,-5 L8,6 Z" fill="#f1f5f9" stroke="#0f172a" stroke-width="1"/>
-      <rect x="-2.2" y="1" width="4.4" height="5" fill="#0f172a"/>
+      <path d="M-7.5,5.5 L-7.5,-5 L-4.8,-5 L-4.8,-1.5 L-2,-1.5 L-2,-5.8 L2,-5.8 L2,-1.5 L4.8,-1.5 L4.8,-5 L7.5,-5 L7.5,5.5 Z" fill="#f1f5f9" stroke="#0f172a" stroke-width="1"/>
+      <rect x="-2.2" y="1" width="4.4" height="4.5" fill="#0f172a"/>
     </g>
-    <g class="map-label-group" transform="translate(${x},${y + 27})">
-      <rect x="-24" y="-8" width="48" height="14" rx="4" fill="rgba(15,23,42,0.9)" stroke="#94a3b8" stroke-width="1"/>
+    <g class="map-label-group" transform="translate(${x},${y + 25})">
+      <rect x="-24" y="-7.5" width="48" height="13.5" rx="4" fill="rgba(15,23,42,0.92)" stroke="#94a3b8" stroke-width="1"/>
       <text y="2.5" text-anchor="middle" class="token-sub-lbl">堡壘 · 6</text>
     </g>
   </g>`;
 }
 
-// 3. District Hexagonal Tile Medallion (5 architectural icons)
-export function renderDistrictTokenSvg({ x, y, colorHex, districtType, districtName, reinforced, hexKey }) {
+// 3. District Hexagonal Tile Medallion (5 architectural icons + clear shield badge when reinforced)
+export function renderDistrictTokenSvg({ x, y, colorHex, colorLight, districtType, districtName, reinforced, hexKey }) {
   let glyph = '';
   switch (districtType) {
-    case 'campus': // Observatory dome / astrolabe
-      glyph = `<circle cx="0" cy="-1" r="6.5" fill="none" stroke="#f8fafc" stroke-width="1.5"/>
-        <ellipse cx="0" cy="-1" rx="8.5" ry="3.2" fill="none" stroke="#93c5fd" stroke-width="1.3" transform="rotate(-28)"/>
-        <circle cx="0" cy="-1" r="2.2" fill="#fde047"/>`;
+    case 'campus':
+      glyph = `<circle cx="0" cy="-1" r="6.2" fill="none" stroke="#f8fafc" stroke-width="1.5"/>
+        <ellipse cx="0" cy="-1" rx="8.2" ry="3" fill="none" stroke="#93c5fd" stroke-width="1.3" transform="rotate(-28)"/>
+        <circle cx="0" cy="-1" r="2.1" fill="#fde047"/>`;
       break;
-    case 'commercial': // Balanced merchant scales
-      glyph = `<path d="M0,-8 L0,6 M-7,-5 L7,-5 M-4,6 L4,6" stroke="#fde047" stroke-width="1.6" stroke-linecap="round"/>
-        <path d="M-7,-5 L-9,1 L-5,1 Z M7,-5 L5,1 L9,1 Z" fill="#fef9c3"/>`;
+    case 'commercial':
+      glyph = `<path d="M0,-7.5 L0,5.5 M-7,-4.5 L7,-4.5 M-4,5.5 L4,5.5" stroke="#fde047" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M-7,-4.5 L-9,1 L-5,1 Z M7,-4.5 L5,1 L9,1 Z" fill="#fef9c3"/>`;
       break;
-    case 'encampment': // Crossed blades & shield
-      glyph = `<path d="M-7,-7 L7,7 M7,-7 L-7,7" stroke="#f8fafc" stroke-width="2" stroke-linecap="round"/>
+    case 'encampment':
+      glyph = `<path d="M-6.5,-6.5 L6.5,6.5 M6.5,-6.5 L-6.5,6.5" stroke="#f8fafc" stroke-width="2" stroke-linecap="round"/>
         <path d="M0,-5 L5,-2 L4,4 L0,7 L-4,4 L-5,-2 Z" fill="#1e293b" stroke="#fde047" stroke-width="1.3"/>`;
       break;
-    case 'industrial': // Precision gear
-      glyph = `<circle cx="0" cy="0" r="5.5" fill="none" stroke="#fef3c7" stroke-width="2.6" stroke-dasharray="3.2 2.2"/>
-        <circle cx="0" cy="0" r="2.6" fill="#0f172a" stroke="#fde047" stroke-width="1.2"/>`;
+    case 'industrial':
+      glyph = `<circle cx="0" cy="0" r="5.2" fill="none" stroke="#fef3c7" stroke-width="2.5" stroke-dasharray="3.2 2.1"/>
+        <circle cx="0" cy="0" r="2.4" fill="#0f172a" stroke="#fde047" stroke-width="1.2"/>`;
       break;
-    default: // theater: Classical temple arch / mask
-      glyph = `<path d="M-8,6 L8,6 M-7,-3 L7,-3 L0,-8 Z M-5,-3 L-5,6 M0,-3 L0,6 M5,-3 L5,6" fill="none" stroke="#f8fafc" stroke-width="1.5" stroke-linejoin="round"/>`;
+    default:
+      glyph = `<path d="M-7.5,5.5 L7.5,5.5 M-6.8,-3 L6.8,-3 L0,-7.8 Z M-4.8,-3 L-4.8,5.5 M0,-3 L0,5.5 M4.8,-3 L4.8,5.5" fill="none" stroke="#f8fafc" stroke-width="1.5" stroke-linejoin="round"/>`;
       break;
   }
 
   return `<g class="map-token" data-hex-key="${hexKey}" filter="url(#softShadow)">
-    ${reinforced ? `<polygon points="${hexPolygonPoints(x, y, 21)}" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-dasharray="4 2.5"/>` : ''}
-    <polygon points="${hexPolygonPoints(x, y, 16.5)}" fill="${colorHex}" stroke="${reinforced ? '#ffffff' : '#fde047'}" stroke-width="${reinforced ? 2.8 : 2}"/>
+    ${reinforced ? `<polygon points="${hexPolygonPoints(x, y, 20.5)}" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-dasharray="4 2.5"/>` : ''}
+    <polygon points="${hexPolygonPoints(x, y, 16)}" fill="${colorHex}" stroke="${reinforced ? '#ffffff' : (colorLight || '#fde047')}" stroke-width="${reinforced ? 2.8 : 2}"/>
     <g transform="translate(${x},${y})">${glyph}</g>
-    <g class="map-label-group" transform="translate(${x},${y + 26})">
-      <rect x="-26" y="-8" width="52" height="14" rx="4" fill="rgba(7,13,25,0.88)" stroke="${reinforced ? '#f8fafc' : '#d8b25a'}" stroke-width="1"/>
-      <text y="2.5" text-anchor="middle" class="token-sub-lbl">${districtName}${reinforced ? ' ⛨' : ''}</text>
+    ${reinforced ? `<g transform="translate(${x + 13},${y - 12})">
+      <path d="M0,-7 L6,-4.5 L5.5,1.5 C5,4.8 2.5,6.8 0,8 C-2.5,6.8 -5,4.8 -5.5,1.5 L-6,-4.5 Z" fill="#0f172a" stroke="#fde047" stroke-width="1.4"/>
+      <path d="M-2.5,0 L0,-2.5 L2.5,0 M-2,2.5 L0,0.5 L2,2.5" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-linecap="round"/>
+    </g>` : ''}
+    <g class="map-label-group" transform="translate(${x},${y + 25})">
+      <rect x="-27" y="-7.5" width="54" height="13.5" rx="4" fill="rgba(7,13,25,0.9)" stroke="${reinforced ? '#fde047' : '#d8b25a'}" stroke-width="1"/>
+      <text y="2.5" text-anchor="middle" class="token-sub-lbl">${districtName}${reinforced ? ' +1' : ''}</text>
     </g>
   </g>`;
 }
 
-// 4. Control Token & Reinforced Shield Token
-export function renderControlTokenSvg({ x, y, colorHex, reinforced, hexKey }) {
+// 4. Control Token (Colorblind-friendly civ motif) & Reinforced Heraldic Shield Token
+export function renderControlTokenSvg({ x, y, colorHex, colorLight, reinforced, playerId = 0, hexKey }) {
   return `<g class="map-token" data-hex-key="${hexKey}" filter="url(#softShadow)">
     ${reinforced
-      ? `<polygon points="${x},${y - 16} ${x + 13},${y - 9} ${x + 13},${y + 5} ${x},${y + 16} ${x - 13},${y + 5} ${x - 13},${y - 9}"
-          fill="${colorHex}" stroke="#ffffff" stroke-width="2.8" stroke-linejoin="round"/>
-         <path d="M${x - 6},${y - 2} L${x},${y - 8} L${x + 6},${y - 2} M${x - 5},${y + 4} L${x},${y - 1} L${x + 5},${y + 4}" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`
-      : `<circle cx="${x}" cy="${y}" r="12" fill="${colorHex}" stroke="#f8fafc" stroke-width="1.8"/>
-         <polygon points="${x},${y - 6} ${x + 5.5},${y} ${x},${y + 6} ${x - 5.5},${y}" fill="#fef9e7" fill-opacity="0.92"/>`
+      ? `<g transform="translate(${x},${y})">
+          <!-- Classic Heraldic Shield Silhouette for Reinforced Control -->
+          <path d="M0,-16.5 L13.5,-11.5 L12.5,2.5 C11.5,9.5 5.5,14.5 0,17.5 C-5.5,14.5 -11.5,9.5 -12.5,2.5 L-13.5,-11.5 Z"
+            fill="#070d19" stroke="#fde047" stroke-width="2.2" stroke-linejoin="round"/>
+          <path d="M0,-14 L11,-9.8 L10.2,2 C9.4,7.8 4.6,12 0,14.5 C-4.6,12 -9.4,7.8 -10.2,2 L-11,-9.8 Z"
+            fill="${colorHex}" stroke="#ffffff" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M-5.5,-3 L0,-8 L5.5,-3 M-5,3 L0,-2 L5,3" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+        </g>`
+      : `<g transform="translate(${x},${y})">
+          <circle r="12.5" fill="#070d19"/>
+          <circle r="11" fill="${colorHex}" stroke="${colorLight || '#f8fafc'}" stroke-width="1.9"/>
+          ${renderPlayerShapeGlyph(playerId, '#fef9e7', 0.92)}
+        </g>`
     }
   </g>`;
 }
@@ -213,17 +305,17 @@ export function renderControlTokenSvg({ x, y, colorHex, reinforced, hexKey }) {
 // 5. City-State Acropolis Seal
 export function renderCityStateTokenSvg({ x, y, name, hexKey }) {
   return `<g class="map-token" data-hex-key="${hexKey}" filter="url(#softShadow)">
-    <polygon points="${x - 9},${y - 17} ${x + 9},${y - 17} ${x + 17},${y - 9} ${x + 17},${y + 9} ${x + 9},${y + 17} ${x - 9},${y + 17} ${x - 17},${y + 9} ${x - 17},${y - 9}"
+    <polygon points="${x - 8.5},${y - 16} ${x + 8.5},${y - 16} ${x + 16},${y - 8.5} ${x + 16},${y + 8.5} ${x + 8.5},${y + 16} ${x - 8.5},${y + 16} ${x - 16},${y + 8.5} ${x - 16},${y - 8.5}"
       fill="#162238" stroke="#fbbf24" stroke-width="2.2"/>
     <g transform="translate(${x},${y})" stroke="#fef3c7" stroke-width="1.5" fill="none" stroke-linejoin="round">
-      <polygon points="-9,-3 0,-10 9,-3" fill="#fbbf24" fill-opacity="0.35"/>
-      <line x1="-6" y1="-3" x2="-6" y2="7"/>
-      <line x1="0" y1="-3" x2="0" y2="7"/>
-      <line x1="6" y1="-3" x2="6" y2="7"/>
-      <line x1="-9" y1="7" x2="9" y2="7" stroke-width="2"/>
+      <polygon points="-8.5,-3 0,-9.5 8.5,-3" fill="#fbbf24" fill-opacity="0.35"/>
+      <line x1="-5.5" y1="-3" x2="-5.5" y2="6.5"/>
+      <line x1="0" y1="-3" x2="0" y2="6.5"/>
+      <line x1="5.5" y1="-3" x2="5.5" y2="6.5"/>
+      <line x1="-8.5" y1="6.5" x2="8.5" y2="6.5" stroke-width="2"/>
     </g>
-    <g class="map-label-group" transform="translate(${x},${y + 27})">
-      <rect x="-32" y="-8" width="64" height="14" rx="4" fill="rgba(15,23,42,0.92)" stroke="#fbbf24" stroke-width="1"/>
+    <g class="map-label-group" transform="translate(${x},${y + 25})">
+      <rect x="-32" y="-7.5" width="64" height="13.5" rx="4" fill="rgba(15,23,42,0.92)" stroke="#fbbf24" stroke-width="1"/>
       <text y="2.5" text-anchor="middle" class="token-sub-lbl cs-lbl">${name}</text>
     </g>
   </g>`;
@@ -232,10 +324,10 @@ export function renderCityStateTokenSvg({ x, y, name, hexKey }) {
 // 6. Barbarian Crimson War-Shield Token
 export function renderBarbarianTokenSvg({ x, y, letter, hexKey }) {
   return `<g class="map-token" data-hex-key="${hexKey}" filter="url(#softShadow)">
-    <circle cx="${x}" cy="${y}" r="14.5" fill="#991b1b" stroke="#fca5a5" stroke-width="2.2"/>
-    <path d="M${x - 8},${y - 8} L${x + 8},${y + 8} M${x + 8},${y - 8} L${x - 8},${y + 8}" stroke="#450a0a" stroke-width="2.4" stroke-linecap="round"/>
-    <circle cx="${x}" cy="${y}" r="8.5" fill="#7f1d1d" stroke="#fecaca" stroke-width="1"/>
-    <text x="${x}" y="${y + 4}" text-anchor="middle" font-size="11.5" fill="#ffffff" font-weight="900">${letter}</text>
+    <circle cx="${x}" cy="${y}" r="14" fill="#991b1b" stroke="#fca5a5" stroke-width="2.2"/>
+    <path d="M${x - 7.5},${y - 7.5} L${x + 7.5},${y + 7.5} M${x + 7.5},${y - 7.5} L${x - 7.5},${y + 7.5}" stroke="#450a0a" stroke-width="2.4" stroke-linecap="round"/>
+    <circle cx="${x}" cy="${y}" r="8" fill="#7f1d1d" stroke="#fecaca" stroke-width="1"/>
+    <text x="${x}" y="${y + 4}" text-anchor="middle" font-size="11" fill="#ffffff" font-weight="900">${letter}</text>
   </g>`;
 }
 
@@ -253,12 +345,12 @@ export function renderResourceTokenSvg({ x, y, resourceId, color, hexKey }) {
       glyph = `<circle cx="0" cy="1.5" r="4.5" fill="#cbd5e1" stroke="#38bdf8" stroke-width="1.3"/>
         <path d="M0,-6 L0,-3 M-2.5,-6 L2.5,-6" stroke="#e2e8f0" stroke-width="1.4" stroke-linecap="round"/>`;
       break;
-    default: // diamond
+    default:
       glyph = `<polygon points="0,-6 5.5,-1 0,6 -5.5,-1" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1.2"/>`;
       break;
   }
   return `<g class="map-token" data-hex-key="${hexKey}">
-    <circle cx="${x}" cy="${y}" r="10.5" fill="#0d1729" stroke="${color || '#e2e8f0'}" stroke-width="1.8"/>
+    <circle cx="${x}" cy="${y}" r="10.2" fill="#0d1729" stroke="${color || '#e2e8f0'}" stroke-width="1.8"/>
     <g transform="translate(${x},${y})">${glyph}</g>
   </g>`;
 }
@@ -266,27 +358,25 @@ export function renderResourceTokenSvg({ x, y, resourceId, color, hexKey }) {
 // 8. Natural Wonder Medallion
 export function renderNaturalWonderTokenSvg({ x, y, name, resourceColor, hexKey }) {
   return `<g class="map-token" data-hex-key="${hexKey}">
-    <circle cx="${x}" cy="${y - 2}" r="16.5" fill="#0c2640" stroke="#facc15" stroke-width="2.2" filter="url(#goldGlow)"/>
-    <polygon points="${x},${y - 13} ${x + 3.5},${y - 5} ${x + 11},${y - 2} ${x + 3.5},${y + 1.5} ${x},${y + 9} ${x - 3.5},${y + 1.5} ${x - 11},${y - 2} ${x - 3.5},${y - 5}"
+    <circle cx="${x}" cy="${y - 2}" r="16" fill="#0c2640" stroke="#facc15" stroke-width="2.2" filter="url(#goldGlow)"/>
+    <polygon points="${x},${y - 12.5} ${x + 3.5},${y - 5} ${x + 10.5},${y - 2} ${x + 3.5},${y + 1.5} ${x},${y + 8.5} ${x - 3.5},${y + 1.5} ${x - 10.5},${y - 2} ${x - 3.5},${y - 5}"
       fill="#fef08a" stroke="#ca8a04" stroke-width="0.9"/>
-    <circle cx="${x + 13}" cy="${y - 13}" r="5" fill="${resourceColor || '#38bdf8'}" stroke="#fff" stroke-width="1.2"/>
-    <g class="map-label-group" transform="translate(${x},${y + 24})">
-      <rect x="-34" y="-8" width="68" height="14" rx="4" fill="rgba(12,38,64,0.92)" stroke="#facc15" stroke-width="1"/>
+    <circle cx="${x + 12.5}" cy="${y - 12.5}" r="4.8" fill="${resourceColor || '#38bdf8'}" stroke="#fff" stroke-width="1.2"/>
+    <g class="map-label-group" transform="translate(${x},${y + 23})">
+      <rect x="-34" y="-7.5" width="68" height="13.5" rx="4" fill="rgba(12,38,64,0.92)" stroke="#facc15" stroke-width="1"/>
       <text y="2.5" text-anchor="middle" class="token-sub-lbl nw-lbl">${name}</text>
     </g>
   </g>`;
 }
 
 // 9. Military Army & Economic Caravan Unit Tokens (with stack count badge)
-export function renderUnitTokenSvg({ x, y, kind, colorHex, moved, count = 1, hexKey }) {
+export function renderUnitTokenSvg({ x, y, kind, colorHex, colorLight, moved, count = 1, hexKey }) {
   const isArmy = kind === 'army';
   const body = isArmy
-    ? // Kite war-shield with crossed spear/sword
-      `<path d="M-11,-11 L11,-11 L11,1 L0,12 L-11,1 Z" fill="${colorHex}" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>
+    ? `<path d="M-11,-11 L11,-11 L11,1 L0,12 L-11,1 Z" fill="${colorHex}" stroke="${colorLight || '#ffffff'}" stroke-width="2.1" stroke-linejoin="round"/>
        <path d="M-5,-6 L5,4 M5,-6 L-5,4" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
        <circle cx="0" cy="-1" r="2.2" fill="#fde047"/>`
-    : // Merchant caravan diamond seal with wagon wheel / trade sail
-      `<polygon points="0,-12 12,0 0,12 -12,0" fill="${colorHex}" stroke="#fde047" stroke-width="2" stroke-linejoin="round"/>
+    : `<polygon points="0,-12 12,0 0,12 -12,0" fill="${colorHex}" stroke="#fde047" stroke-width="2.1" stroke-linejoin="round"/>
        <circle cx="0" cy="0" r="4.8" fill="none" stroke="#ffffff" stroke-width="1.6"/>
        <path d="M-4.5,0 L4.5,0 M0,-4.5 L0,4.5" stroke="#ffffff" stroke-width="1.2"/>`;
 
@@ -302,7 +392,7 @@ export function renderUnitTokenSvg({ x, y, kind, colorHex, moved, count = 1, hex
 // 10. Explore Frontier Compass Pin
 export function renderExploreBeaconSvg(x, y) {
   return `<g pointer-events="none" transform="translate(${x},${y})">
-    <circle r="8.5" fill="rgba(7,26,44,0.88)" stroke="#38bdf8" stroke-width="1.4"/>
+    <circle r="8.5" fill="rgba(7,26,44,0.88)" stroke="#38bdf8" stroke-width="1.5"/>
     <polygon points="0,-5.5 2,-1.5 5.5,0 2,1.5 0,5.5 -2,1.5 -5.5,0 -2,-1.5" fill="#7dd3fc"/>
   </g>`;
 }

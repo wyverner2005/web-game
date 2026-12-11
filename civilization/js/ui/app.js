@@ -21,9 +21,9 @@ import {
   resolveCaravanMove, resolveArmyMoveAndCombat, resolveGovernmentChoice,
   resetFocusCard, endPlayerTurn, evaluateAgendaProgress, pushLog,
   enqueuePendingPrompt, advancePendingQueue, getPostActionWonderBonuses,
-  prepareBonusActionUnits, computeCombatPreview,
+  prepareBonusActionUnits, computeCombatPreview, getExplorePlacementPreview,
 } from '../engine/rules.js';
-import { executeAITurn, getSmartActionAdvice } from '../engine/ai.js';
+import { executeAITurn, getSmartActionAdvice, getStrategicInsights } from '../engine/ai.js';
 import {
   loadPrefs, savePrefs, saveAutoGame, loadAutoGame, saveManualSlot,
   listManualSlots, deleteManualSlot, recordMatchHistory,
@@ -35,7 +35,8 @@ import { ASSET_PATHS, loadAssetManifest, installGlobalImageFallbacks } from '../
 import { WorldMapRenderer } from './map-renderer.js';
 import { STRATEGIC_TERRAINS, renderLegendTerrainSvg } from './map-tokens.js';
 import { renderFocusCardInspector, renderHexInspector, renderCardLightboxModal } from './inspector.js';
-import { buildActionViewModel, evaluateFocusCardAvailability } from './action-vm.js';
+import { buildActionViewModel, evaluateFocusCardAvailability, buildActionGuidance, getFocusCardQuickSummary } from './action-vm.js';
+import { PwaManager } from '../services/pwa.js';
 import { BUILD_VERSION, BUILD_TAG } from '../version.js';
 import {
   renderHomeScreen, renderSetupModal, renderContinueModal, renderSoloModal,
@@ -84,9 +85,13 @@ export class CivApp {
       mobileMinimapOpen: false,
       homeSecondaryOpen: false,
       cloudStatusText: '☁ 雲端同步',
-      showAdvisor: true,
+      showAdvisor: this.prefs.showAdvisor !== false,
       mapFullscreen: false,
-      mapMode: 'terrain', // 'terrain' | 'territory' | 'action'
+      browserFullscreen: false,
+      exploreDraft: null, // { unitKind, unitIndex, hexKey, placements, placementIndex }
+      pwaInstall: { standalone: false, canInstallPrompt: false, showIosGuide: false, isIosSafari: false, online: true },
+      pwaUpdate: { ready: false },
+      mapMode: 'terrain', // 'terrain' (hybrid terrain + territory default) | 'territory' | 'action'
       lastNonActionMapMode: 'terrain',
       toast: null,
       setupDraft: {
@@ -102,6 +107,34 @@ export class CivApp {
 
     installGlobalImageFallbacks();
     loadAssetManifest();
+    this.pwa = new PwaManager({
+      onInstallChange: (st) => {
+        this.ui.pwaInstall = st;
+        if (this.ui.screen === 'home') this.render();
+        else if (this.ui.modal?.type === 'settings') this.renderModalOnly();
+      },
+      onUpdateReady: (info) => {
+        this.ui.pwaUpdate = info;
+        this.updatePwaUpdateBanner();
+        if (this.ui.modal?.type === 'settings') this.renderModalOnly();
+      },
+      onOnlineChange: (online) => {
+        this.ui.pwaInstall = this.pwa.getInstallState();
+        this.showToast(online ? '已恢復網路連線，將依雲端版本安全同步存檔。' : '目前離線中：進度將先安全保存於本機裝置。', online ? 'success' : 'warn');
+        if (online && this.cloudPanel?.refresh) this.cloudPanel.refresh();
+      },
+      onFullscreenChange: (isFs) => {
+        this.ui.browserFullscreen = isFs;
+        this.syncFullscreenButtons();
+        requestAnimationFrame(() => {
+          this.syncBottomDockMetrics();
+          this.mapRenderer?.preserveCenterOnResize?.();
+        });
+      },
+    });
+    this.ui.pwaInstall = this.pwa.getInstallState();
+    this.pwa.registerServiceWorker();
+
     this.applyPrefs();
     this.bindGlobalEvents();
     this.render();
@@ -109,11 +142,23 @@ export class CivApp {
   }
 
   applyPrefs() {
-    document.documentElement.style.setProperty('--base-font-size', `${this.prefs.fontSize}px`);
+    const root = document.documentElement;
+    root.style.setProperty('--base-font-size', `${this.prefs.fontSize || 17}px`);
+    root.style.setProperty('--sidebar-width', `${this.prefs.sidebarWidth || 304}px`);
+    root.dataset.cardSize = this.prefs.cardSize || 'standard';
+    root.classList.toggle('high-contrast-ui', !!this.prefs.highContrast);
+    root.classList.toggle('no-ui-fx', this.prefs.enableEffects === false || this.prefs.animSpeed === 0);
+    this.ui.showAdvisor = this.prefs.showAdvisor !== false;
     audioEngine.setPrefs(this.prefs);
     if (this.mapRenderer) {
-      this.mapRenderer.showCoords = !!this.prefs.showCoords;
-      this.mapRenderer.animSpeed = this.prefs.animSpeed ?? 1;
+      this.mapRenderer.setDisplayPrefs({
+        showCoords: !!this.prefs.showCoords,
+        animSpeed: this.prefs.animSpeed ?? 1,
+        enableEffects: this.prefs.enableEffects !== false,
+        territoryOpacity: this.prefs.territoryOpacity ?? 0.30,
+        highContrast: !!this.prefs.highContrast,
+        markerScale: this.prefs.markerScale ?? 1.0,
+      });
     }
   }
 
@@ -386,6 +431,16 @@ export class CivApp {
       const lbl = inp.closest('.setting-row')?.querySelector('label');
       if (lbl && key.includes('Volume')) {
         lbl.textContent = `${key === 'bgmVolume' ? '交響背景音樂音量' : '互動與戰鬥音效音量'}（${Math.round(this.prefs[key] * 100)}%）`;
+      } else if (lbl && key === 'territoryOpacity') {
+        const pct = Math.round(this.prefs[key] * 100);
+        lbl.textContent = `領土填色透明度（目前 ${pct}% · 建議 25–35%）`;
+        const pill = inp.closest('.setting-row')?.querySelector('.setting-val-pill');
+        if (pill) pill.textContent = `${pct}%`;
+      } else if (lbl && key === 'markerScale') {
+        const pct = Math.round(this.prefs[key] * 100);
+        lbl.textContent = `重要標記與首都大小（目前 ${pct}%）`;
+        const pill = inp.closest('.setting-row')?.querySelector('.setting-val-pill');
+        if (pill) pill.textContent = `${pct}%`;
       }
     });
 
@@ -432,8 +487,31 @@ export class CivApp {
           this.renderModalOnly();
           return;
         }
+        if (this.ui.exploreDraft) {
+          this.ui.exploreDraft = null;
+          this.updateGamePanels();
+          return;
+        }
         if (this.ui.mapFullscreen) {
           this.toggleMapFullscreen(false);
+          return;
+        }
+      }
+      if (this.ui.screen === 'game' && !this.ui.modal && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
+        if (e.key === 'h' || e.key === 'H' || e.key === 'Home') {
+          e.preventDefault();
+          const cap = getPlayerCapitalHex(this.state, this.getHumanPlayer().id);
+          if (cap) this.mapRenderer?.focusOnHex(cap.key, 1.12 * (this.prefs.mapZoomPreset || 1.0));
+          return;
+        }
+        if (e.shiftKey && (e.key === 'F' || e.key === 'f')) {
+          e.preventDefault();
+          this.toggleBrowserFullscreen();
+          return;
+        }
+        if (!e.shiftKey && !e.ctrlKey && !e.metaKey && (e.key === 'f' || e.key === '0')) {
+          e.preventDefault();
+          this.mapRenderer?.fitAll();
           return;
         }
       }
@@ -824,6 +902,102 @@ export class CivApp {
       case 'toggle-fullscreen':
         this.toggleMapFullscreen();
         return;
+      case 'toggle-browser-fullscreen':
+        this.toggleBrowserFullscreen();
+        return;
+      case 'pwa-install':
+        this.pwa?.promptInstall().then((res) => {
+          if (res?.outcome === 'accepted') this.showToast('已安裝為獨立 PWA 應用程式！', 'success');
+        });
+        return;
+      case 'dismiss-ios-pwa':
+        this.pwa?.dismissIosHint();
+        return;
+      case 'pwa-check-update':
+        this.pwa?.checkForUpdates().then((has) => {
+          this.showToast(has ? '發現新版本！請點選安全更新按鈕。' : `目前已是最新版本 V${BUILD_VERSION}`, 'info');
+        });
+        return;
+      case 'pwa-apply-update':
+        this.pwa?.applyUpdateAfterSave(() => {
+          if (this.state) saveAutoGame(this.state);
+        });
+        return;
+      case 'rotate-explore': {
+        const d = this.ui.exploreDraft;
+        if (!d || !d.placements?.length) return;
+        const delta = Number(ds.delta || 1);
+        d.placementIndex = (d.placementIndex + delta + d.placements.length) % d.placements.length;
+        audioEngine.playSFX('click');
+        this.updateGamePanels();
+        return;
+      }
+      case 'cancel-explore-place':
+        this.ui.exploreDraft = null;
+        this.updateGamePanels();
+        return;
+      case 'confirm-explore-place': {
+        const d = this.ui.exploreDraft;
+        if (!d) return;
+        this.ui.exploreDraft = null;
+        const p = this.getHumanPlayer();
+        if (d.unitKind === 'caravan') {
+          const bo = this.getBonusOpts('economy');
+          if (!bo.isBonus && !this.ui.turnActionSnap) {
+            this.ui.turnActionSnap = this.snapshotPreActionWonders(p, 'economy');
+          }
+          const res = resolveCaravanMove(this.state, p.id, d.unitIndex, {
+            targetHexKey: d.hexKey,
+            explore: true,
+            explorePlacementIndex: d.placementIndex,
+          });
+          if (!res.ok) { audioEngine.playSFX('error'); this.showToast(res.reason, 'error'); this.renderGameView(); return; }
+          audioEngine.playSFX('explore');
+          this.mapRenderer?.triggerEffect('explore', res.placedKeys || [d.hexKey]);
+          this.ui.unitActionTaken = true;
+          this.ui.previewHex = null;
+          const nextIdx = p.caravans.findIndex(c => !c.movedThisTurn);
+          if (nextIdx !== -1) {
+            this.ui.activeUnitIndex = nextIdx;
+            this.renderGameView();
+          } else {
+            if (!bo.skipReset) resetFocusCard(this.state, p.id, 'economy');
+            this.completeResolvedAction('economy', this.ui.turnActionSnap);
+          }
+        } else {
+          const bo = this.getBonusOpts('military');
+          if (!bo.isBonus && !this.ui.turnActionSnap) {
+            this.ui.turnActionSnap = this.snapshotPreActionWonders(p, 'military');
+          }
+          const res = resolveArmyMoveAndCombat(this.state, p.id, d.unitIndex, {
+            targetHexKey: d.hexKey,
+            explore: true,
+            explorePlacementIndex: d.placementIndex,
+            overrideSlotIndex: bo.overrideSlotIndex,
+          });
+          if (!res.ok) { audioEngine.playSFX('error'); this.showToast(res.reason, 'error'); this.renderGameView(); return; }
+          audioEngine.playSFX('explore');
+          this.mapRenderer?.triggerEffect('explore', res.placedKeys || [d.hexKey]);
+          this.ui.unitActionTaken = true;
+          this.ui.previewHex = null;
+          const nextArmy = p.armies.findIndex(a => !a.movedThisTurn);
+          if (nextArmy !== -1) {
+            this.ui.activeUnitIndex = nextArmy;
+            this.renderGameView();
+          } else {
+            if (!bo.skipReset) resetFocusCard(this.state, p.id, 'military');
+            this.completeResolvedAction('military', this.ui.turnActionSnap);
+          }
+        }
+        return;
+      }
+      case 'locate-hex':
+        if (ds.hex && this.state?.map.hexes[ds.hex]) {
+          this.mapRenderer?.focusOnHex(ds.hex, 1.15);
+          this.ui.selectedHexKey = ds.hex;
+          this.mapRenderer?.setOverlay(this.computeMapOverlay());
+        }
+        return;
       case 'right-tab':
         this.ui.rightTab = ds.tab;
         this.updateGamePanels();
@@ -1048,11 +1222,25 @@ export class CivApp {
       case 'confirm-caravan':
       case 'confirm-caravan-explore': {
         const p = this.getHumanPlayer();
+        const isExp = action === 'confirm-caravan-explore';
+        if (isExp) {
+          const prev = getExplorePlacementPreview(this.state, ds.hex);
+          if (!prev.ok) { audioEngine.playSFX('error'); this.showToast(prev.reason, 'error'); return; }
+          this.ui.exploreDraft = {
+            unitKind: 'caravan',
+            unitIndex: this.ui.activeUnitIndex,
+            hexKey: ds.hex,
+            placements: prev.placements,
+            placementIndex: 0,
+          };
+          this.mapRenderer?.focusOnHex(ds.hex, Math.min(this.mapRenderer.cam.scale, 0.95));
+          this.updateGamePanels();
+          return;
+        }
         const bo = this.getBonusOpts('economy');
         if (!bo.isBonus && !this.ui.turnActionSnap) {
           this.ui.turnActionSnap = this.snapshotPreActionWonders(p, 'economy');
         }
-        const isExp = action === 'confirm-caravan-explore';
         const res = resolveCaravanMove(this.state, p.id, this.ui.activeUnitIndex, {
           targetHexKey: ds.hex,
           explore: isExp,
@@ -1085,11 +1273,25 @@ export class CivApp {
       case 'confirm-army-explore':
       case 'confirm-army-attack': {
         const p = this.getHumanPlayer();
+        const isExp = action === 'confirm-army-explore';
+        if (isExp) {
+          const prev = getExplorePlacementPreview(this.state, ds.hex);
+          if (!prev.ok) { audioEngine.playSFX('error'); this.showToast(prev.reason, 'error'); return; }
+          this.ui.exploreDraft = {
+            unitKind: 'army',
+            unitIndex: this.ui.activeUnitIndex,
+            hexKey: ds.hex,
+            placements: prev.placements,
+            placementIndex: 0,
+          };
+          this.mapRenderer?.focusOnHex(ds.hex, Math.min(this.mapRenderer.cam.scale, 0.95));
+          this.updateGamePanels();
+          return;
+        }
         const bo = this.getBonusOpts('military');
         if (!bo.isBonus && !this.ui.turnActionSnap) {
           this.ui.turnActionSnap = this.snapshotPreActionWonders(p, 'military');
         }
-        const isExp = action === 'confirm-army-explore';
         const mil = getPlayerFocusSlot(p, 'military');
         const eff = getEffectiveSlot(this.state, p.id, 'military', bo.overrideSlotIndex);
         const moves = this.state.ruleset === 'terra-incognita'
@@ -1256,7 +1458,7 @@ export class CivApp {
     // Center camera smoothly on the player's capital on match open (never reset during AI turns!)
     setTimeout(() => {
       const cap = getPlayerCapitalHex(this.state, this.getHumanPlayer().id);
-      if (cap) this.mapRenderer?.focusOnHex(cap.key, 1.08);
+      if (cap) this.mapRenderer?.focusOnHex(cap.key, 1.08 * (this.prefs.mapZoomPreset || 1.0));
       else this.mapRenderer?.fitAll();
     }, 60);
     this.scheduleAIIfNeeded();
@@ -1294,8 +1496,72 @@ export class CivApp {
     this.syncMobileDrawers();
     setTimeout(() => {
       this.syncBottomDockMetrics();
-      this.mapRenderer?.applyCamera();
+      this.mapRenderer?.preserveCenterOnResize?.();
     }, 80);
+  }
+
+  async toggleBrowserFullscreen(forceState = null) {
+    const res = await this.pwa.toggleBrowserFullscreen(forceState);
+    if (!res.supported) {
+      // Graceful fallback for Safari iOS or browsers without Fullscreen API
+      this.toggleMapFullscreen(forceState);
+      this.showToast('此瀏覽器不支援原生全螢幕，已切換為沉浸式地圖版面。', 'info');
+      return;
+    }
+    this.ui.browserFullscreen = res.active;
+    this.syncFullscreenButtons();
+    requestAnimationFrame(() => {
+      this.syncBottomDockMetrics();
+      this.mapRenderer?.preserveCenterOnResize?.();
+    });
+  }
+
+  syncFullscreenButtons() {
+    const isFs = !!this.ui.browserFullscreen;
+    document.querySelectorAll('[data-action="toggle-browser-fullscreen"]').forEach((btn) => {
+      btn.classList.toggle('active-pill', isFs);
+      btn.title = isFs ? '退出全螢幕 (Esc / Shift+F)' : '進入真正全螢幕 (Shift+F)';
+      if (btn.classList.contains('ht-fs-btn')) {
+        btn.textContent = isFs ? '🗗 退出全螢幕' : '⛶ 全螢幕';
+      }
+    });
+  }
+
+  updatePwaUpdateBanner() {
+    const el = document.getElementById('pwa-update-banner');
+    if (!el) return;
+    if (this.ui.pwaUpdate?.ready) {
+      el.classList.remove('hidden');
+      el.innerHTML = `
+        <span>✨ 偵測到新版本，對局進度將安全保留</span>
+        <button class="btn-gold btn-sm" data-action="pwa-apply-update">存檔並更新</button>
+      `;
+    } else {
+      el.classList.add('hidden');
+      el.innerHTML = '';
+    }
+  }
+
+  updateActionGuidanceBar(prebuiltVm = null) {
+    const el = document.getElementById('action-guidance-bar');
+    if (!el || !this.state) return;
+    const human = this.getHumanPlayer();
+    const g = buildActionGuidance(this.state, human, this.ui, prebuiltVm);
+    const stepLabels = ['選行動', '選目標', '確認', '完成'];
+    el.dataset.tone = g.tone || 'ready';
+    el.innerHTML = `
+      <div class="agb-main">
+        <span class="agb-badge">${esc(g.badge)}</span>
+        <span class="agb-headline">${esc(g.headline)}</span>
+      </div>
+      <div class="agb-steps" aria-hidden="true">
+        ${stepLabels.map((lbl, idx) => {
+          const n = idx + 1;
+          const cls = g.step === n ? 'active' : g.step > n ? 'done' : '';
+          return `<span class="agb-step ${cls}">${n}.${lbl}</span>`;
+        }).join('')}
+      </div>
+    `;
   }
 
   getActiveActionContext() {
@@ -1317,6 +1583,7 @@ export class CivApp {
 
   resetTurnUI() {
     this.ui.selectedFocusType = null;
+    this.ui.exploreDraft = null;
     this.ui.panelView = 'action';
     this.ui.previewHex = null;
     this.ui.multiSelected = [];
@@ -1620,8 +1887,13 @@ export class CivApp {
   }
 
   computeMapOverlay() {
-    const empty = { legalKeys: [], attackKeys: [], exploreKeys: [], selectedKey: this.ui.selectedHexKey, multiSelected: this.ui.multiSelected, previewPath: null };
+    const epDraft = this.ui.exploreDraft;
+    const explorePreview = epDraft && epDraft.placements?.[epDraft.placementIndex]
+      ? { hexes: epDraft.placements[epDraft.placementIndex].hexes, index: epDraft.placementIndex, total: epDraft.placements.length }
+      : null;
+    const empty = { legalKeys: [], attackKeys: [], exploreKeys: [], selectedKey: this.ui.selectedHexKey, multiSelected: this.ui.multiSelected, previewPath: null, explorePreview };
     if (!this.state) return empty;
+    if (explorePreview) return { ...empty, selectedKey: epDraft.hexKey, explorePreview };
     const p = this.getHumanPlayer();
     if (!p || this.state.activePlayerIndex !== p.id || !this.ui.selectedFocusType || this.state.phase === 'game_over') {
       return empty;
@@ -1762,6 +2034,8 @@ export class CivApp {
           <aside id="hud-left" class="hud-left ${this.ui.leftCollapsed ? 'collapsed' : ''}"></aside>
           <main class="map-stage">
             <div id="world-map-mount" class="world-map-mount"></div>
+            <div id="pwa-update-banner" class="pwa-update-banner hidden"></div>
+            <div id="action-guidance-bar" class="action-guidance-bar" role="status" aria-live="polite"></div>
             <div id="map-mode-bar" class="map-mode-bar" role="tablist" aria-label="地圖圖層模式"></div>
             <button id="exit-fullscreen-btn" class="exit-fullscreen-btn ${this.ui.mapFullscreen ? '' : 'hidden'}" data-action="toggle-fullscreen">✕ 退出地圖專注 (ESC)</button>
             <div class="map-floating-tools">
@@ -1814,11 +2088,19 @@ export class CivApp {
         onHexHover: (k, cx, cy) => this.showHexHoverTooltip(k, cx, cy),
         onHexLeave: () => this.hideHexHoverTooltip(),
         getBottomObstacleHeight: () => this.getMapBottomObstacleHeight(),
+        onExplorePreviewClick: () => this.handleAction('rotate-explore', { delta: '1' }),
       }
     );
-    this.mapRenderer.showCoords = !!this.prefs.showCoords;
-    this.mapRenderer.animSpeed = this.prefs.animSpeed ?? 1;
+    this.mapRenderer.setDisplayPrefs({
+      showCoords: !!this.prefs.showCoords,
+      animSpeed: this.prefs.animSpeed ?? 1,
+      enableEffects: this.prefs.enableEffects !== false,
+      territoryOpacity: this.prefs.territoryOpacity ?? 0.30,
+      highContrast: !!this.prefs.highContrast,
+      markerScale: this.prefs.markerScale ?? 1.0,
+    });
     this.mapRenderer.mapMode = this.ui.mapMode;
+    this.updatePwaUpdateBanner();
     this.updateMapModeBar();
     const cap = getPlayerCapitalHex(this.state, this.getHumanPlayer().id);
     this.renderGameView(false, cap?.key || null);
@@ -1846,7 +2128,7 @@ export class CivApp {
     const el = document.getElementById('map-mode-bar');
     if (!el) return;
     const modes = [
-      { id: 'terrain', label: '1. 地形模式', hint: '強調地形難度、資源與自然奇觀（快捷鍵 1）' },
+      { id: 'terrain', label: '1. 混合模式', hint: '預設地形＋領土混合顯示（快捷鍵 1）' },
       { id: 'territory', label: '2. 領土模式', hint: '強調文明勢力範圍與外圍連續邊界（快捷鍵 2）' },
       { id: 'action', label: '3. 行動模式', hint: '高亮合法目標、攻擊範圍、探索與行軍路徑（快捷鍵 3）' },
     ];
@@ -1969,6 +2251,7 @@ export class CivApp {
         <button class="btn-icon ht-desk-only" data-action="manual-save" title="手動存檔">💾</button>
         <button class="btn-icon ht-desk-only" data-action="open-rules" title="規則速查">📖</button>
         <button class="btn-icon ht-desk-only" data-action="open-settings" title="設定">⚙️</button>
+        <button class="btn-ghost btn-sm ht-desk-only ht-fs-btn ${this.ui.browserFullscreen ? 'active-pill' : ''}" data-action="toggle-browser-fullscreen" title="進入／退出真正全螢幕 (Shift+F)">${this.ui.browserFullscreen ? '🗗 退出全螢幕' : '⛶ 全螢幕'}</button>
         <button class="btn-icon ht-desk-only" data-action="toggle-right" title="收合／展開右側檢視面板">◨</button>
         <button class="btn-ghost btn-sm ht-desk-only" data-action="return-home">首頁</button>
       </div>
@@ -2025,6 +2308,31 @@ export class CivApp {
           `;
         }).join('')}
       </div>
+      <div class="hl-victory-tracker">
+        <div class="hl-subhead">
+          <span>🏆 勝利目標即時追蹤</span>
+          <small>需達 ${this.state.requiredVictories} 枚</small>
+        </div>
+        ${(this.state.victoryCards || []).map(vcId => {
+          const vc = VICTORY_CARD_MAP[vcId];
+          if (!vc) return '';
+          const human = this.getHumanPlayer();
+          return `<div class="vt-card">
+            ${vc.agendas.map(ag => {
+              const prog = evaluateAgendaProgress(this.state, human.id, ag.id);
+              const done = human.victoryTokens.includes(ag.id);
+              const pct = prog.target > 0 ? Math.min(100, Math.round((prog.current / prog.target) * 100)) : (done ? 100 : 0);
+              return `<div class="vt-row ${done ? 'done' : ''}">
+                <div class="vt-top">
+                  <span>${done ? '✓ ' : ''}${esc(ag.name)}</span>
+                  <b>${prog.current}/${prog.target}</b>
+                </div>
+                <div class="vt-bar"><div class="vt-fill" style="width:${pct}%"></div></div>
+              </div>`;
+            }).join('')}
+          </div>`;
+        }).join('')}
+      </div>
     `;
   }
 
@@ -2042,7 +2350,14 @@ export class CivApp {
       if (this.ui.rightTab === 'log') {
         const logs = [...this.state.log].reverse().slice(0, 60);
         body = `<div class="battle-log-list">
-          ${logs.map(l => `<div class="log-entry log-${l.type}"><span class="le-rnd">R${l.round}</span> <b>${esc(l.actor)}</b>：${esc(l.text)}</div>`).join('')}
+          ${logs.map(l => {
+            const m = String(l.text || '').match(/\((-?\d+,-?\d+)\)/);
+            const locKey = m && this.state.map.hexes[m[1]] ? m[1] : null;
+            return `<div class="log-entry log-${l.type}">
+              <span class="le-rnd">R${l.round}</span> <b>${esc(l.actor)}</b>：${esc(l.text)}
+              ${locKey ? `<button class="le-loc-btn" data-action="locate-hex" data-hex="${locKey}" title="定位至事件位置">📍</button>` : ''}
+            </div>`;
+          }).join('')}
         </div>`;
       } else {
         const humanCiv = CIV_MAP[human.civId];
@@ -2058,12 +2373,20 @@ export class CivApp {
             <button class="btn-gold btn-sm" data-action="resume-active-action">返回目前行動</button>
           </div>` : '';
 
+        const insights = (viewingAdvisor && this.ui.showAdvisor) ? getStrategicInsights(this.state, human.id) : null;
+        const insightsHtml = insights && (insights.nearVictory.length || insights.threats.length || insights.opportunities.length) ? `
+          <div class="sab-insights">
+            ${insights.threats.map(t => `<div class="sabi-item threat">⚠ ${esc(t)}</div>`).join('')}
+            ${insights.nearVictory.map(v => `<div class="sabi-item victory">🏆 ${esc(v)}</div>`).join('')}
+            ${insights.opportunities.map(o => `<div class="sabi-item opp">✦ ${esc(o)}</div>`).join('')}
+          </div>` : '';
         const advisorHtml = adviceList.length ? `
           <div class="smart-advisor-box">
             <div class="sab-head">
-              <span>💡 智慧戰術顧問</span>
-              <small>依已探索情報分析（檢視不中斷行動）</small>
+              <span>💡 智慧戰略顧問</span>
+              <small>僅用公開可見情報（絕不代操作）</small>
             </div>
+            ${insightsHtml}
             ${adviceList.map((rec, i) => {
               const fm = FOCUS_TYPES[rec.focusType];
               const isLockedOther = (this.ui.unitActionTaken || this.ui.activeBonus) && this.ui.selectedFocusType && this.ui.selectedFocusType !== rec.focusType;
@@ -2292,9 +2615,10 @@ export class CivApp {
           <span class="fsc-icon">${tMeta.icon}</span>
           <div class="fsc-titles">
             <b>${esc(card.name)}</b>
-            <small>${tMeta.name}${card.unique ? ' ★' : ''}</small>
+            <small>${tMeta.name}${card.unique ? ' ★' : ''}${isMyTurn && avail.legalCount > 0 ? ` · 合法 ${avail.legalCount}` : ''}</small>
           </div>
         </div>
+        <div class="fsc-quick-summary">${esc(getFocusCardQuickSummary(this.state, human, sl.type, avail))}</div>
         <div class="fsc-tokens">
           ${isBonusCard ? `<span class="tok-pill bonus">✦追加</span>` : ''}
           ${sl.tradeTokens > 0 ? `<span class="tok-pill gold">💰${sl.tradeTokens}</span>` : ''}
@@ -2334,15 +2658,38 @@ export class CivApp {
 
   // Sticky Contextual Action Confirmation Bar consuming shared Action View Model
   updateActionConfirmBar(prebuiltVm = null) {
+    this.updateActionGuidanceBar(prebuiltVm);
     const bar = document.getElementById('action-confirm-bar');
     if (!bar || !this.state) return;
     const human = this.getHumanPlayer();
     const isMyTurn = this.state.activePlayerIndex === human.id && !this.state.pending && this.state.phase !== 'game_over';
-    const ft = this.ui.selectedFocusType;
 
+    // Interactive Explore Tile Placement Bar (Mobile tap-rotate & Desktop click-rotate)
+    if (isMyTurn && this.ui.exploreDraft) {
+      const d = this.ui.exploreDraft;
+      const cur = d.placements[d.placementIndex];
+      bar.classList.remove('hidden');
+      bar.innerHTML = `
+        <div class="acb-left">
+          <span class="acb-badge" style="border-color:#38bdf8;color:#7dd3fc">🧭 探索新板塊</span>
+          <span class="acb-info">合法方案 <b>${d.placementIndex + 1} / ${d.placements.length}</b>（面 ${cur.side} · 旋轉 ${cur.rot * 60}°）</span>
+        </div>
+        <div class="acb-actions">
+          <button class="acb-btn ghost" data-action="rotate-explore" data-delta="-1" title="向左旋轉／上一合法位置">◀ 左旋</button>
+          <button class="acb-btn ghost" data-action="rotate-explore" data-delta="1" title="向右旋轉／下一合法位置">右旋 ▶</button>
+          <button class="acb-btn ghost" data-action="cancel-explore-place">取消</button>
+          <button class="acb-btn primary" data-action="confirm-explore-place">✓ 確認放置</button>
+        </div>
+      `;
+      this.syncBottomDockMetrics();
+      return;
+    }
+
+    const ft = this.ui.selectedFocusType;
     if (!isMyTurn || !ft) {
       bar.classList.add('hidden');
       bar.innerHTML = '';
+      this.syncBottomDockMetrics();
       return;
     }
 
@@ -2417,7 +2764,7 @@ export class CivApp {
     else if (m.type === 'wonders') html = renderWondersGalleryModal(m.era, m.wtype);
     else if (m.type === 'rules') html = renderRulesModal();
     else if (m.type === 'history') html = renderHistoryModal();
-    else if (m.type === 'settings') html = renderSettingsModal(this.prefs);
+    else if (m.type === 'settings') html = renderSettingsModal(this.prefs, { install: this.pwa?.getInstallState(), update: this.pwa?.getUpdateInfo() });
     else if (m.type === 'victory-agendas') html = renderVictoryAgendasModal(this.state);
     else if (m.type === 'wonder-market') html = renderWonderMarketModal(this.state);
     else if (m.type === 'civ-detail') html = renderCivDetailModal(this.state, m.playerId);

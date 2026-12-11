@@ -1,20 +1,17 @@
-// Interactive SVG World Map Renderer — Civilization VI Strategic View × Terra Incognita
-// Features:
-// - 3 Map Modes: 'terrain' (default), 'territory' (continuous borders), 'action' (legal targets & paths)
-// - 6 unmistakable terrains: base strategic color + subtle WebP texture + iconic SVG terrain motifs
-// - 100% unified Classical Civilization SVG tokens (zero map emojis) with non-overlapping stacking
-// - True continuous exterior perimeter territory borders (no thick internal seams)
-// - Smart camera: opens centered on player capital, tight fitAll(), preserves view during AI turns
-// - Zoom-compensated readable labels + live clickable minimap + hover tooltip events
+// Interactive SVG World Map Renderer — V3.7 Strategic Clarity (Civ VI Strategic View × Terra Incognita)
+// Strict Layer Priority:
+//   1. Fog -> 2. Terrain -> 3. Territory Fill (Hybrid 30% default) -> 4. Continuous Double-Layer Borders
+//   -> 5. Action Dim -> 6. Legal Targets & Attack Warnings -> 7. Cities & Tokens -> 8. Units
+//   -> 9. Capitals & Important Labels (always on top!) -> 10. Selection, Path & Explore Tile Preview -> 11. Effects
 
-import { TERRAINS, RESOURCES, NATURAL_WONDER_MAP, DISTRICT_MAP, CITY_STATE_MAP } from '../data/cards-extra.js';
+import { RESOURCES, NATURAL_WONDER_MAP, DISTRICT_MAP, CITY_STATE_MAP } from '../data/cards-extra.js';
 import { CIV_MAP } from '../data/civilizations.js';
 import { HEX_SIZE, hexToPixel, hexPolygonPoints, hexNeighbors, hexKey } from '../engine/hex.js';
 import { isCityMature, canExploreFromHex, getEffectiveTerrainDifficulty } from '../engine/rules.js';
 import { ASSET_PATHS } from '../services/assets.js';
 import {
   STRATEGIC_TERRAINS, renderTerrainFeatureSvg,
-  renderCityTokenSvg, renderFortTokenSvg, renderDistrictTokenSvg,
+  renderCityTokenSvg, renderCapitalTokenSvg, renderFortTokenSvg, renderDistrictTokenSvg,
   renderControlTokenSvg, renderCityStateTokenSvg, renderBarbarianTokenSvg,
   renderResourceTokenSvg, renderNaturalWonderTokenSvg, renderUnitTokenSvg,
   renderExploreBeaconSvg,
@@ -23,9 +20,6 @@ import {
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 // Exact correspondence between pointy-top hex edge i (vertex i -> vertex (i+1)%6) and axial neighbor
-// Vertex i is at angle (60*i - 30) deg:
-// Edge 0 (0° E): (1,0), Edge 1 (+60° SE): (0,1), Edge 2 (+120° SW): (-1,1),
-// Edge 3 (180° W): (-1,0), Edge 4 (+240° NW): (0,-1), Edge 5 (+300° NE): (1,-1)
 const EDGE_NEIGHBORS = [
   { dq: 1, dr: 0 },
   { dq: 0, dr: 1 },
@@ -48,9 +42,9 @@ export class WorldMapRenderer {
   constructor(containerEl, minimapCanvasEl, callbacks) {
     this.container = containerEl;
     this.minimap = minimapCanvasEl;
-    this.cb = callbacks; // { onHexClick, onHexDoubleClick, onHexHover, onHexLeave }
+    this.cb = callbacks; // { onHexClick, onHexDoubleClick, onHexHover, onHexLeave, onHexLongPress, getBottomObstacleHeight, onExplorePreviewClick }
     this.state = null;
-    this.mapMode = 'terrain'; // 'terrain' | 'territory' | 'action'
+    this.mapMode = 'terrain'; // 'terrain' (hybrid terrain + territory default) | 'territory' | 'action'
     this.overlay = {
       legalKeys: new Set(),
       attackKeys: new Set(),
@@ -58,10 +52,18 @@ export class WorldMapRenderer {
       selectedKey: null,
       previewPath: null,
       multiSelected: new Set(),
+      explorePreview: null, // { hexes: [{q,r,terrain}], valid: boolean, index, total }
     };
-    this.showCoords = false;
 
-    // Camera transform (pan + zoom) — preserved across turns, AI actions & orientation changes
+    // Device-local visual display settings (never synced to Firebase)
+    this.showCoords = false;
+    this.animSpeed = 1;
+    this.enableEffects = true;
+    this.territoryOpacity = 0.30; // Default 30% hybrid visibility
+    this.highContrast = false;
+    this.markerScale = 1.0;
+
+    // Camera transform (pan + zoom) — preserved across turns, AI actions, fullscreen & re-renders
     this.cam = { x: 0, y: 0, scale: 1 };
     this.dragging = false;
     this.dragMoved = false;
@@ -103,11 +105,35 @@ export class WorldMapRenderer {
         <pattern id="tex-water" patternUnits="userSpaceOnUse" width="160" height="160">
           <image href="${ASSET_PATHS.terrain('water')}" width="160" height="160" preserveAspectRatio="xMidYMid slice"/>
         </pattern>
+
+        <!-- Colorblind-friendly subtle territory patterns (enabled in High Contrast mode) -->
+        <pattern id="cb-pat-0" patternUnits="userSpaceOnUse" width="12" height="12" patternTransform="rotate(45)">
+          <line x1="0" y1="0" x2="0" y2="12" stroke="#ffffff" stroke-opacity="0.34" stroke-width="2.2"/>
+        </pattern>
+        <pattern id="cb-pat-1" patternUnits="userSpaceOnUse" width="12" height="12" patternTransform="rotate(-45)">
+          <line x1="0" y1="0" x2="0" y2="12" stroke="#ffffff" stroke-opacity="0.34" stroke-width="2.2"/>
+        </pattern>
+        <pattern id="cb-pat-2" patternUnits="userSpaceOnUse" width="11" height="11">
+          <circle cx="5.5" cy="5.5" r="1.8" fill="#ffffff" fill-opacity="0.36"/>
+        </pattern>
+        <pattern id="cb-pat-3" patternUnits="userSpaceOnUse" width="12" height="12">
+          <path d="M0,6 H12 M6,0 V12" stroke="#ffffff" stroke-opacity="0.28" stroke-width="1.5"/>
+        </pattern>
+        <pattern id="cb-pat-4" patternUnits="userSpaceOnUse" width="10" height="10">
+          <line x1="0" y1="5" x2="10" y2="5" stroke="#ffffff" stroke-opacity="0.32" stroke-width="2"/>
+        </pattern>
+
+        <!-- Enemy Attack Target Warning Hazard Pattern -->
+        <pattern id="attackHazard" patternUnits="userSpaceOnUse" width="10" height="10" patternTransform="rotate(45)">
+          <rect width="10" height="10" fill="rgba(239,68,68,0.16)"/>
+          <line x1="0" y1="0" x2="0" y2="10" stroke="#fb923c" stroke-opacity="0.55" stroke-width="2.6"/>
+        </pattern>
+
         <filter id="goldGlow" x="-30%" y="-30%" width="160%" height="160%">
           <feDropShadow dx="0" dy="0" stdDeviation="3.2" flood-color="#f5c969" flood-opacity="0.9"/>
         </filter>
         <filter id="softShadow" x="-25%" y="-25%" width="150%" height="150%">
-          <feDropShadow dx="0" dy="1.8" stdDeviation="1.8" flood-color="#000" flood-opacity="0.65"/>
+          <feDropShadow dx="0" dy="1.8" stdDeviation="1.8" flood-color="#000" flood-opacity="0.68"/>
         </filter>
         <marker id="pathArrow" viewBox="0 0 12 12" refX="8" refY="6" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
           <path d="M2,2 L10,6 L2,10 Z" fill="#fde047"/>
@@ -120,9 +146,11 @@ export class WorldMapRenderer {
         <g class="layer-territory-fill"></g>
         <g class="layer-borders"></g>
         <g class="layer-action-dim"></g>
+        <g class="layer-legal-targets"></g>
         <g class="layer-tokens"></g>
         <g class="layer-units"></g>
-        <g class="layer-highlights"></g>
+        <g class="layer-capitals"></g>
+        <g class="layer-selection"></g>
         <g class="layer-effects"></g>
       </g>
     `;
@@ -136,13 +164,29 @@ export class WorldMapRenderer {
       territoryFill: this.svg.querySelector('.layer-territory-fill'),
       borders: this.svg.querySelector('.layer-borders'),
       actionDim: this.svg.querySelector('.layer-action-dim'),
+      legalTargets: this.svg.querySelector('.layer-legal-targets'),
       tokens: this.svg.querySelector('.layer-tokens'),
       units: this.svg.querySelector('.layer-units'),
-      highlights: this.svg.querySelector('.layer-highlights'),
+      capitals: this.svg.querySelector('.layer-capitals'),
+      selection: this.svg.querySelector('.layer-selection'),
       effects: this.svg.querySelector('.layer-effects'),
     };
 
     this.bindEvents();
+  }
+
+  setDisplayPrefs({ showCoords, animSpeed, enableEffects, territoryOpacity, highContrast, markerScale } = {}) {
+    if (typeof showCoords === 'boolean') this.showCoords = showCoords;
+    if (Number.isFinite(animSpeed)) this.animSpeed = animSpeed;
+    if (typeof enableEffects === 'boolean') this.enableEffects = enableEffects;
+    if (Number.isFinite(territoryOpacity)) this.territoryOpacity = Math.max(0.15, Math.min(0.55, territoryOpacity));
+    if (typeof highContrast === 'boolean') this.highContrast = highContrast;
+    if (Number.isFinite(markerScale)) this.markerScale = Math.max(0.8, Math.min(1.4, markerScale));
+    this.svg.classList.toggle('no-map-fx', !this.enableEffects || this.animSpeed === 0);
+    this.svg.classList.toggle('high-contrast-map', this.highContrast);
+    if (this.state) {
+      this.render(this.state);
+    }
   }
 
   setMapMode(mode) {
@@ -240,6 +284,7 @@ export class WorldMapRenderer {
       try { this.svg.setPointerCapture?.(e.pointerId); } catch {}
 
       if (this.activePointers.size === 1) {
+        const exploreEl = e.target.closest?.('[data-explore-preview]');
         const hexEl = e.target.closest?.('[data-hex-key]');
         const hexKeyVal = hexEl?.dataset?.hexKey || null;
         this.dragging = true;
@@ -250,6 +295,7 @@ export class WorldMapRenderer {
         this._tapCandidate = {
           pointerId: e.pointerId,
           hexKey: hexKeyVal,
+          isExplorePreview: !!exploreEl,
           x: e.clientX,
           y: e.clientY,
           time: Date.now(),
@@ -257,7 +303,7 @@ export class WorldMapRenderer {
         };
         this.svg.classList.add('dragging');
 
-        // Touch long-press detection (460ms stationary) to inspect hex without triggering action
+        // Long-press detection (460ms stationary) for touch/pen to inspect hex without committing action
         if (hexKeyVal && e.pointerType !== 'mouse') {
           this._longPressTimer = setTimeout(() => {
             this._longPressTimer = null;
@@ -269,9 +315,11 @@ export class WorldMapRenderer {
           }, 460);
         }
       } else if (this.activePointers.size >= 2) {
+        // Multi-touch pinch zoom anchored at midpoint of the two fingers
         this.dragging = false;
         this.dragMoved = true;
         this._tapCandidate = null;
+        this.clearLongPress();
         const pts = [...this.activePointers.values()];
         const rect = this.svg.getBoundingClientRect();
         this.pinchLastDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
@@ -317,7 +365,8 @@ export class WorldMapRenderer {
       if (!this.dragging) return;
       const dx = e.clientX - this.dragStart.x;
       const dy = e.clientY - this.dragStart.y;
-      if (Math.hypot(dx, dy) > 8) {
+      const threshold = e.pointerType === 'touch' ? 9 : 6;
+      if (Math.hypot(dx, dy) > threshold) {
         this.dragMoved = true;
         this._tapCandidate = null;
         this.clearLongPress();
@@ -341,10 +390,14 @@ export class WorldMapRenderer {
       } catch {}
 
       if (this.activePointers.size < 2) {
+        if (this.pinchLastDist !== null) {
+          // Suppress accidental hex tap right after pinch-zoom finishes
+          this._lastGestureEndAt = Date.now();
+        }
         this.pinchLastDist = null;
         this.pinchLastMid = null;
       }
-      // Seamless 2-finger -> 1-finger handoff without jumping camera or triggering accidental tap
+      // Seamless 2-finger -> 1-finger handoff without camera jump or accidental tap
       if (this.activePointers.size === 1) {
         const [rem] = this.activePointers.values();
         this.dragging = true;
@@ -367,18 +420,22 @@ export class WorldMapRenderer {
       this._longPressFired = false;
       this.svg.classList.remove('dragging');
 
-      // Unified hex tap handling on pointerup (never duplicated by click, immune to Pointer Capture retargeting)
+      // Unified hex tap handling on pointerup (immune to pointer-capture retargeting & post-pinch misfires)
       if (
         !isCancelled &&
         cand &&
         cand.pointerId === e.pointerId &&
         !wasMoved &&
         !wasLongPress &&
-        (Date.now() - this._lastGestureEndAt) >= 140
+        (Date.now() - this._lastGestureEndAt) >= 220
       ) {
         const moveDist = Math.hypot(e.clientX - cand.x, e.clientY - cand.y);
         const duration = Date.now() - cand.time;
-        if (moveDist <= 10 && duration < 500) {
+        if (moveDist <= 11 && duration < 500) {
+          if (cand.isExplorePreview) {
+            this.cb.onExplorePreviewClick?.();
+            return;
+          }
           let key = cand.hexKey;
           if (!key && document.elementFromPoint) {
             const elAtPt = document.elementFromPoint(e.clientX, e.clientY);
@@ -394,7 +451,6 @@ export class WorldMapRenderer {
           );
           if (isDoubleTap) {
             this._lastTap = { time: 0, x: 0, y: 0, hexKey: null };
-            // Double-tap zooms & focuses cleanly without causing extra territory selection or action commit
             this.focusOnHex(key, Math.max(1.22, this.cam.scale));
             this.cb.onHexDoubleClick?.(key);
             return;
@@ -510,6 +566,19 @@ export class WorldMapRenderer {
     this.applyCamera();
   }
 
+  focusOnWorldPoint(wx, wy, targetScale = null) {
+    const rect = this.svg.getBoundingClientRect();
+    if (rect.width < 50 || rect.height < 50) return;
+    const minScale = this.getDynamicMinScale();
+    if (targetScale !== null) {
+      this.cam.scale = Math.max(minScale, Math.min(2.1, targetScale));
+    }
+    const bottomObs = Math.min(rect.height * 0.55, this.getBottomObstacleHeight());
+    this.cam.x = rect.width / 2 - wx * this.cam.scale;
+    this.cam.y = (rect.height - bottomObs) / 2 - wy * this.cam.scale;
+    this.applyCamera();
+  }
+
   ensureHexVisible(key) {
     const h = this.state?.map.hexes[key];
     if (!h) return;
@@ -529,7 +598,6 @@ export class WorldMapRenderer {
     }
   }
 
-  // Dynamic, bottom-aware full-map view fitting late-game large explored maps without clipping
   fitAll() {
     if (!this.state) return;
     const hexes = Object.values(this.state.map.hexes);
@@ -561,7 +629,7 @@ export class WorldMapRenderer {
       if (y < minY) minY = y;
       if (y > maxY) maxY = y;
     }
-    const pad = HEX_SIZE * 1.35;
+    const pad = HEX_SIZE * 1.45;
     this.bounds = { minX: minX - pad, maxX: maxX + pad, minY: minY - pad, maxY: maxY + pad };
   }
 
@@ -589,9 +657,12 @@ export class WorldMapRenderer {
       'transform',
       `translate(${this.cam.x.toFixed(1)}, ${this.cam.y.toFixed(1)}) scale(${this.cam.scale.toFixed(3)})`
     );
-    // Keep city names and labels crisp & readable even when zoomed out
-    const invLabelScale = Math.max(0.92, Math.min(1.45, 1 / Math.pow(this.cam.scale, 0.45)));
+    // Zoom-compensated minimum readable sizes for capitals & labels when zoomed out!
+    const mScale = this.markerScale || 1.0;
+    const invLabelScale = Math.max(0.95, Math.min(1.65, (1 / Math.pow(this.cam.scale, 0.48)) * mScale));
+    const invCapScale = Math.max(0.94, Math.min(1.75, (1 / Math.pow(this.cam.scale, 0.54)) * mScale));
     this.svg.style.setProperty('--map-label-scale', invLabelScale.toFixed(3));
+    this.svg.style.setProperty('--map-capital-scale', invCapScale.toFixed(3));
     this.renderMinimap();
   }
 
@@ -603,6 +674,7 @@ export class WorldMapRenderer {
       multiSelected: new Set(overlay.multiSelected || []),
       selectedKey: overlay.selectedKey || null,
       previewPath: overlay.previewPath || null,
+      explorePreview: overlay.explorePreview || null,
     };
     if (this.state) {
       this.renderActionDimming();
@@ -617,15 +689,14 @@ export class WorldMapRenderer {
     return null;
   }
 
-  render(state, { autoFit = false, focusHexKey = null } = {}) {
+  render(state, { autoFit = false, focusHexKey = null, focusScale = 1.08 } = {}) {
     this.state = state;
     const hexes = Object.values(state.map.hexes);
     this.computeBounds(hexes);
 
     const isTerritoryMode = this.mapMode === 'territory';
-    // Showcase the official-style hand-painted cartographic WebP terrain textures!
-    const texOpacity = isTerritoryMode ? 0.48 : 0.86;
-    const featureOpacity = isTerritoryMode ? 0.22 : 0.28;
+    const texOpacity = isTerritoryMode ? 0.45 : (this.highContrast ? 0.62 : 0.80);
+    const featureOpacity = isTerritoryMode ? 0.22 : 0.30;
     const activePlayerId = state.activePlayerIndex ?? 0;
 
     // 1. Unexplored Terra Incognita Fog Halo around frontier edges
@@ -637,17 +708,23 @@ export class WorldMapRenderer {
           if (state.map.hexes[n.key] || fogSet.has(n.key)) continue;
           fogSet.add(n.key);
           const { x, y } = hexToPixel(n.q, n.r);
-          fogHtml += `<polygon points="${hexPolygonPoints(x, y, HEX_SIZE - 1)}" fill="#0e1e34" fill-opacity="0.52" stroke="#c9a24b" stroke-opacity="0.2" stroke-dasharray="4 4" stroke-width="1"/>`;
+          fogHtml += `<polygon points="${hexPolygonPoints(x, y, HEX_SIZE - 1)}" fill="#0e1e34" fill-opacity="0.52" stroke="#c9a24b" stroke-opacity="0.22" stroke-dasharray="4 4" stroke-width="1"/>`;
         }
       }
     }
     this.layers.fog.innerHTML = fogHtml;
 
-    // 2. Hex Tiles, Territory Fills, Continuous Perimeter Borders & SVG Tokens
+    // 2. Terrain Hexes, 3. Territory Fill (Hybrid 30% default), 4. Continuous Borders, 7. Tokens, 9. Capitals
     let hexHtml = '';
     let terrFillHtml = '';
     let tokenHtml = '';
-    const borderSegmentsByPlayer = new Map(); // playerId -> array of SVG path 'M x1,y1 L x2,y2'
+    let capitalHtml = '';
+    const borderSegmentsByPlayer = new Map();
+
+    // Base fill opacity: default Hybrid mode uses user's territoryOpacity (0.30 default), Territory mode boosts it
+    const baseFillAlpha = isTerritoryMode
+      ? Math.min(0.58, this.territoryOpacity + 0.16)
+      : this.territoryOpacity;
 
     for (const h of hexes) {
       const { x, y } = hexToPixel(h.q, h.r);
@@ -659,7 +736,6 @@ export class WorldMapRenderer {
       const baseDiff = h.naturalWonderId ? 5 : h.isFort ? 3 : st.difficulty;
       const isModifiedDiff = !st.isWater && effDiff !== baseDiff;
 
-      // Base strategic color + rich hand-painted WebP texture + subtle bevel & board-tile seam
       const baseFill = isTerritoryMode ? st.mutedFill : st.fill;
       const innerPts = hexPolygonPoints(x, y, HEX_SIZE - 2.6);
       hexHtml += `<g class="map-hex" data-hex-key="${h.key}">
@@ -668,14 +744,14 @@ export class WorldMapRenderer {
         <polygon points="${innerPts}" fill="none" stroke="rgba(255, 245, 215, 0.16)" stroke-width="0.9" pointer-events="none"/>
         ${renderTerrainFeatureSvg(tKey, x, y, featureOpacity)}
         ${st.isWater ? '' : `<g class="hex-diff-pill" pointer-events="none" transform="translate(${x - 22},${y - 19})">
-          <circle r="9.2" fill="${h.naturalWonderId ? '#1e1b4b' : isModifiedDiff ? '#064e3b' : 'rgba(9, 16, 29, 0.86)'}" stroke="${h.naturalWonderId ? '#fde047' : isModifiedDiff ? '#4ade80' : '#e2c275'}" stroke-width="1.3"/>
+          <circle r="9.2" fill="${h.naturalWonderId ? '#1e1b4b' : isModifiedDiff ? '#064e3b' : 'rgba(9, 16, 29, 0.88)'}" stroke="${h.naturalWonderId ? '#fde047' : isModifiedDiff ? '#4ade80' : '#e2c275'}" stroke-width="1.35"/>
           <text y="3.8" text-anchor="middle" class="hex-diff-badge">${effDiff}</text>
         </g>`}
         ${isExplorable ? renderExploreBeaconSvg(x + 20, y - 18) : ''}
         ${this.showCoords ? `<text x="${x}" y="${y + 33}" text-anchor="middle" class="hex-coord-lbl">${h.q},${h.r}</text>` : ''}
       </g>`;
 
-      // Board-Game Map Tile Seam (subtle antique gold outline where two 12-hex tiles meet)
+      // Board-Game Map Tile Seam
       if (h.tileId) {
         const seamVerts = hexVertices(x, y, HEX_SIZE - 0.6);
         for (let edgeIdx = 0; edgeIdx < 6; edgeIdx++) {
@@ -689,14 +765,20 @@ export class WorldMapRenderer {
         }
       }
 
-      // Territory Continuous Fill & Exterior-Only Perimeter Segments
+      // Layer 3 & 4: Territory Fill + Exterior-Only Continuous Double-Layer Perimeter Segments
       const ownerId = this.getHexOwner(h);
       if (ownerId !== null) {
         const owner = state.players[ownerId];
-        const fillAlpha = isTerritoryMode ? 0.44 : 0.16;
-        terrFillHtml += `<polygon points="${hexPolygonPoints(x, y, HEX_SIZE - 0.8)}" fill="${owner.colorHex}" fill-opacity="${fillAlpha}" pointer-events="none"/>`;
+        // Slight terrain-aware contrast boost on darker forest/mountain hexes so territory stays readable
+        const terrainBoost = (tKey === 'forest' || tKey === 'mountain') ? 0.05 : 0;
+        const fillAlpha = Math.min(0.62, baseFillAlpha + terrainBoost);
+        const polyPts = hexPolygonPoints(x, y, HEX_SIZE - 0.8);
+        terrFillHtml += `<polygon points="${polyPts}" fill="${owner.colorHex}" fill-opacity="${fillAlpha.toFixed(2)}" pointer-events="none"/>`;
+        if (this.highContrast || isTerritoryMode) {
+          terrFillHtml += `<polygon points="${polyPts}" fill="url(#cb-pat-${ownerId % 5})" fill-opacity="${this.highContrast ? 0.72 : 0.35}" pointer-events="none"/>`;
+        }
 
-        const verts = hexVertices(x, y, HEX_SIZE - 1.6);
+        const verts = hexVertices(x, y, HEX_SIZE - 1.5);
         let segs = borderSegmentsByPlayer.get(ownerId);
         if (!segs) {
           segs = [];
@@ -715,7 +797,7 @@ export class WorldMapRenderer {
         }
       }
 
-      // === UNIFIED CLASSICAL SVG TOKENS (ZERO EMOJI, NON-OVERLAPPING ANCHORS) ===
+      // Layer 7: Tokens & Normal Cities (Capitals routed to Layer 9!)
       if (h.isFort && h.cityOwner === null) {
         tokenHtml += renderFortTokenSvg({ x, y, hexKey: h.key });
       }
@@ -728,7 +810,6 @@ export class WorldMapRenderer {
         });
       } else if (h.resource) {
         const res = RESOURCES[h.resource];
-        // Offset resource cleanly to bottom-right so it never collides with center token
         tokenHtml += renderResourceTokenSvg({
           x: x + 19, y: y + 14, resourceId: h.resource, color: res?.color, hexKey: h.key,
         });
@@ -744,12 +825,13 @@ export class WorldMapRenderer {
         if (h.district) {
           const dist = DISTRICT_MAP[h.district.type];
           tokenHtml += renderDistrictTokenSvg({
-            x, y, colorHex: owner.colorHex, districtType: h.district.type,
+            x, y, colorHex: owner.colorHex, colorLight: owner.colorLight, districtType: h.district.type,
             districtName: dist.name, reinforced: !!h.reinforced, hexKey: h.key,
           });
         } else {
           tokenHtml += renderControlTokenSvg({
-            x, y, colorHex: owner.colorHex, reinforced: !!h.reinforced, hexKey: h.key,
+            x, y, colorHex: owner.colorHex, colorLight: owner.colorLight,
+            reinforced: !!h.reinforced, playerId: owner.id, hexKey: h.key,
           });
         }
       }
@@ -758,12 +840,21 @@ export class WorldMapRenderer {
         const owner = state.players[h.cityOwner];
         const isCap = h.capitalOwner === h.cityOwner;
         const mature = isCityMature(state, h.key);
-        const label = isCap ? `${CIV_MAP[owner.civId].name}首都` : (h.isFort ? '堡壘城' : '城市');
-        tokenHtml += renderCityTokenSvg({
-          x, y, colorHex: owner.colorHex, colorDark: owner.colorDark,
-          isCapital: isCap, isFort: !!h.isFort, mature, label,
-          wonderId: h.wonderId, hexKey: h.key,
-        });
+        const civName = CIV_MAP[owner.civId]?.name || owner.name;
+        if (isCap) {
+          capitalHtml += renderCapitalTokenSvg({
+            x, y, colorHex: owner.colorHex, colorLight: owner.colorLight, colorDark: owner.colorDark,
+            isHuman: !!owner.isHuman, mature, civName, playerId: owner.id,
+            wonderId: h.wonderId, hexKey: h.key,
+          });
+        } else {
+          tokenHtml += renderCityTokenSvg({
+            x, y, colorHex: owner.colorHex, colorLight: owner.colorLight, colorDark: owner.colorDark,
+            isCapital: false, isHuman: !!owner.isHuman, isFort: !!h.isFort, mature,
+            label: h.isFort ? '堡壘城' : '城市', civName, playerId: owner.id,
+            wonderId: h.wonderId, hexKey: h.key,
+          });
+        }
       }
 
       if (h.barbarianLetter) {
@@ -771,17 +862,18 @@ export class WorldMapRenderer {
       }
     }
 
-    // Build continuous exterior border paths (dark contrast halo + vivid empire stroke)
+    // Continuous double-layer exterior borders: Outer dark contrast stroke + Inner bright civ color
     let borderHtml = '';
-    const haloW = isTerritoryMode ? 7.6 : 5.4;
-    const innerW = isTerritoryMode ? 4.4 : 3.0;
+    const hcBonus = this.highContrast ? 1.5 : 0;
+    const haloW = (isTerritoryMode ? 8.2 : 6.4) + hcBonus;
+    const innerW = (isTerritoryMode ? 4.6 : 3.5) + hcBonus * 0.6;
     for (const [ownerId, segs] of borderSegmentsByPlayer.entries()) {
       if (segs.length === 0) continue;
       const owner = state.players[ownerId];
       const d = segs.join(' ');
       borderHtml += `<g class="empire-border" pointer-events="none">
-        <path d="${d}" fill="none" stroke="#08101e" stroke-opacity="0.88" stroke-width="${haloW}" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="${d}" fill="none" stroke="${owner.colorLight}" stroke-width="${innerW}" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="${d}" fill="none" stroke="#060c18" stroke-opacity="0.94" stroke-width="${haloW.toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="${d}" fill="none" stroke="${owner.colorLight}" stroke-width="${innerW.toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"/>
       </g>`;
     }
 
@@ -789,8 +881,9 @@ export class WorldMapRenderer {
     this.layers.territoryFill.innerHTML = terrFillHtml;
     this.layers.borders.innerHTML = borderHtml;
     this.layers.tokens.innerHTML = tokenHtml;
+    this.layers.capitals.innerHTML = capitalHtml;
 
-    // 3. Units Layer (Grouped per hex/player/kind so stacked units never collide)
+    // Layer 8: Units Layer (Grouped per hex/player/kind)
     let unitHtml = '';
     const unitBuckets = new Map();
     for (const p of state.players) {
@@ -822,13 +915,15 @@ export class WorldMapRenderer {
       const h = state.map.hexes[k];
       if (!h) continue;
       const { x, y } = hexToPixel(h.q, h.r);
+      const isCapHex = h.capitalOwner !== null && h.capitalOwner === h.cityOwner;
       const hasCenterToken = h.cityOwner !== null || h.controlOwner !== null || h.cityStateId || h.isFort || h.naturalWonderId || h.barbarianLetter;
-      const baseOy = hasCenterToken ? -21 : -4;
+      // Offset units cleanly above capital/center token so capital crown & label remain 100% unobstructed
+      const baseOy = isCapHex ? -30 : hasCenterToken ? -21 : -4;
       groups.forEach((g, idx) => {
         const ox = (idx - (groups.length - 1) / 2) * 24;
         unitHtml += renderUnitTokenSvg({
           x: x + ox, y: y + baseOy,
-          kind: g.kind, colorHex: g.player.colorHex,
+          kind: g.kind, colorHex: g.player.colorHex, colorLight: g.player.colorLight,
           moved: g.allMoved, count: g.count, hexKey: k,
         });
       });
@@ -840,7 +935,7 @@ export class WorldMapRenderer {
     this.renderMinimapBase();
 
     if (focusHexKey) {
-      this.focusOnHex(focusHexKey, 1.08);
+      this.focusOnHex(focusHexKey, focusScale);
     } else if (autoFit) {
       this.fitAll();
     } else {
@@ -848,7 +943,6 @@ export class WorldMapRenderer {
     }
   }
 
-  // In Action Mode, gently dim non-legal hexes so legal targets / attacks / explore tiles pop unmistakably
   renderActionDimming() {
     if (!this.state) return;
     const hasLegal = this.overlay.legalKeys.size > 0 || this.overlay.attackKeys.size > 0 || this.overlay.exploreKeys.size > 0;
@@ -871,9 +965,11 @@ export class WorldMapRenderer {
     this.layers.actionDim.innerHTML = dimHtml;
   }
 
+  // Layer 6 (Legal Targets & Attack Warnings) + Layer 10 (Selection, Path Preview & Explore Tile Preview)
   renderHighlights() {
     if (!this.state) return;
-    let html = '';
+    let legalHtml = '';
+    let selHtml = '';
 
     for (const key of this.overlay.legalKeys) {
       const h = this.state.map.hexes[key];
@@ -881,34 +977,50 @@ export class WorldMapRenderer {
       const { x, y } = hexToPixel(h.q, h.r);
       const isAtk = this.overlay.attackKeys.has(key);
       const isExp = this.overlay.exploreKeys.has(key);
-      const stroke = isAtk ? '#ff4d4f' : isExp ? '#38bdf8' : '#22c55e';
-      const fillAlpha = isAtk ? 0.24 : isExp ? 0.22 : 0.20;
-      const dash = isExp ? '6 4' : 'none';
-      html += `<g class="hex-highlight-ring ${isAtk ? 'atk' : isExp ? 'exp' : 'ok'}" data-hex-key="${key}">
-        <polygon points="${hexPolygonPoints(x, y, HEX_SIZE - 3.5)}" fill="${stroke}" fill-opacity="${fillAlpha}" stroke="${stroke}" stroke-width="3.6" stroke-dasharray="${dash}"/>
-        ${isAtk ? `<g pointer-events="none" transform="translate(${x + 21},${y - 18})">
-          <circle r="8.5" fill="#7f1d1d" stroke="#fca5a5" stroke-width="1.4"/>
-          <path d="M-4,-4 L4,4 M4,-4 L-4,4" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round"/>
-        </g>` : isExp ? '' : `<g pointer-events="none" transform="translate(${x + 21},${y - 18})">
-          <circle r="7.5" fill="#14532d" stroke="#86efac" stroke-width="1.3"/>
-          <path d="M-3.5,0 L-1,2.8 L4,-2.8" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-        </g>`}
-      </g>`;
+
+      if (isAtk) {
+        // Distinct enemy attack warning target (never confused with normal enemy territory)
+        legalHtml += `<g class="hex-highlight-ring atk" data-hex-key="${key}">
+          <polygon points="${hexPolygonPoints(x, y, HEX_SIZE - 3.2)}" fill="url(#attackHazard)" stroke="#ff4d4f" stroke-width="3.8"/>
+          <polygon points="${hexPolygonPoints(x, y, HEX_SIZE - 6.8)}" fill="none" stroke="#fb923c" stroke-width="1.6" stroke-dasharray="5 3" pointer-events="none"/>
+          <g pointer-events="none" transform="translate(${x + 21},${y - 18})">
+            <circle r="9.2" fill="#7f1d1d" stroke="#fde047" stroke-width="1.6"/>
+            <path d="M-4.2,-4.2 L4.2,4.2 M4.2,-4.2 L-4.2,4.2" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+          </g>
+        </g>`;
+      } else if (isExp) {
+        // Explore frontier highlight
+        legalHtml += `<g class="hex-highlight-ring exp" data-hex-key="${key}">
+          <polygon points="${hexPolygonPoints(x, y, HEX_SIZE - 3.4)}" fill="#38bdf8" fill-opacity="0.24" stroke="#38bdf8" stroke-width="3.6" stroke-dasharray="7 4"/>
+        </g>`;
+      } else {
+        // Standard legal action target: green dashed hex + checkmark badge + pulse
+        legalHtml += `<g class="hex-highlight-ring ok" data-hex-key="${key}">
+          <polygon points="${hexPolygonPoints(x, y, HEX_SIZE - 3.4)}" fill="#22c55e" fill-opacity="0.22" stroke="#22c55e" stroke-width="3.6" stroke-dasharray="7 4"/>
+          <g pointer-events="none" transform="translate(${x + 21},${y - 18})">
+            <circle r="8" fill="#14532d" stroke="#86efac" stroke-width="1.5"/>
+            <path d="M-3.5,0 L-1,2.8 L4,-2.8" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </g>
+        </g>`;
+      }
     }
 
+    // Multi-selected hexes (e.g. Culture / Reinforce)
     for (const key of this.overlay.multiSelected) {
       const h = this.state.map.hexes[key];
       if (!h) continue;
       const { x, y } = hexToPixel(h.q, h.r);
-      html += `<polygon points="${hexPolygonPoints(x, y, HEX_SIZE - 5.5)}" fill="#facc15" fill-opacity="0.32" stroke="#fde047" stroke-width="3.8" pointer-events="none"/>`;
+      selHtml += `<polygon points="${hexPolygonPoints(x, y, HEX_SIZE - 5.2)}" fill="#facc15" fill-opacity="0.34" stroke="#fde047" stroke-width="4" pointer-events="none"/>`;
     }
 
+    // Active selected hex ring (topmost selection highlight)
     if (this.overlay.selectedKey && this.state.map.hexes[this.overlay.selectedKey]) {
       const h = this.state.map.hexes[this.overlay.selectedKey];
       const { x, y } = hexToPixel(h.q, h.r);
-      html += `<polygon class="hex-selected-ring" points="${hexPolygonPoints(x, y, HEX_SIZE - 1.5)}" fill="none" stroke="#fde047" stroke-width="4.2" filter="url(#goldGlow)" pointer-events="none"/>`;
+      selHtml += `<polygon class="hex-selected-ring" points="${hexPolygonPoints(x, y, HEX_SIZE - 1.5)}" fill="none" stroke="#fde047" stroke-width="4.4" filter="url(#goldGlow)" pointer-events="none"/>`;
     }
 
+    // Movement preview path
     if (Array.isArray(this.overlay.previewPath) && this.overlay.previewPath.length >= 2) {
       const pts = this.overlay.previewPath
         .map((k) => this.state.map.hexes[k])
@@ -918,15 +1030,30 @@ export class WorldMapRenderer {
           return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
         })
         .join(' ');
-      html += `<polyline points="${pts}" fill="none" stroke="#fde047" stroke-width="4.5" stroke-dasharray="9 6" stroke-linecap="round" marker-end="url(#pathArrow)" pointer-events="none" filter="url(#goldGlow)"/>`;
+      selHtml += `<polyline points="${pts}" fill="none" stroke="#fde047" stroke-width="4.5" stroke-dasharray="9 6" stroke-linecap="round" marker-end="url(#pathArrow)" pointer-events="none" filter="url(#goldGlow)"/>`;
     }
 
-    this.layers.highlights.innerHTML = html;
+    // Interactive Semi-Transparent Explore Tile Preview (Mobile tap-rotate & Desktop click-cycle)
+    if (this.overlay.explorePreview && Array.isArray(this.overlay.explorePreview.hexes)) {
+      const ep = this.overlay.explorePreview;
+      let epHtml = `<g class="explore-tile-preview" data-explore-preview="1">`;
+      for (const ph of ep.hexes) {
+        const { x, y } = hexToPixel(ph.q, ph.r);
+        const st = STRATEGIC_TERRAINS[ph.terrain] || STRATEGIC_TERRAINS.grassland;
+        const pts = hexPolygonPoints(x, y, HEX_SIZE - 1.2);
+        epHtml += `<polygon points="${pts}" fill="${st.fill}" fill-opacity="0.58" stroke="#38bdf8" stroke-width="2.6" stroke-dasharray="6 3"/>`;
+        epHtml += `<text x="${x}" y="${y + 4}" text-anchor="middle" font-size="11" font-weight="800" fill="#ffffff" stroke="#07101f" stroke-width="2.6" paint-order="stroke" pointer-events="none">${st.name}</text>`;
+      }
+      epHtml += `</g>`;
+      selHtml += epHtml;
+    }
+
+    this.layers.legalTargets.innerHTML = legalHtml;
+    this.layers.selection.innerHTML = selHtml;
   }
 
-  // Trigger thematic situational animations (dual concentric ripples + floating SVG callout)
   triggerEffect(type, keys = [], labelOverride = null) {
-    if (this.animSpeed === 0) return;
+    if (!this.enableEffects || this.animSpeed === 0) return;
     const specMap = {
       explore:        { col: '#38bdf8', label: '🧭 探索新大陸' },
       city:           { col: '#facc15', label: '🏙️ 建立城市' },
@@ -1033,8 +1160,9 @@ export class WorldMapRenderer {
       ctx.arc(mx, my, Math.max(2.6, HEX_SIZE * s * 0.72), 0, Math.PI * 2);
       ctx.fill();
       if (hex.cityOwner !== null) {
-        ctx.strokeStyle = hex.capitalOwner !== null ? '#fde047' : '#ffffff';
-        ctx.lineWidth = hex.capitalOwner !== null ? 1.8 : 1.1;
+        const isCap = hex.capitalOwner === hex.cityOwner;
+        ctx.strokeStyle = isCap ? '#fde047' : '#ffffff';
+        ctx.lineWidth = isCap ? 2.2 : 1.1;
         ctx.stroke();
       }
     }
@@ -1053,7 +1181,6 @@ export class WorldMapRenderer {
       ctx.drawImage(this._minimapBaseCanvas, 0, 0);
     }
 
-    // Current viewport box overlay only (O(1) during drag/zoom!)
     const vp = this.svg.getBoundingClientRect();
     const meta = this._minimapMeta;
     if (vp.width > 0 && vp.height > 0 && meta) {

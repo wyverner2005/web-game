@@ -1542,6 +1542,46 @@ export function resolveGrowthReinforceAction(state, playerId, {
 // EXPLORATION (Official TI Rulebook p. 12)
 // =========================================================================
 
+
+// Preview valid 12-hex tile placements & rotations around a frontier hex (shares exact findValidTilePlacements rules)
+// Uses shape footprint without peeking at hidden tileStack contents to preserve hidden-information rules.
+export function getExplorePlacementPreview(state, fromHexKey) {
+  if (!state || state.ruleset !== 'terra-incognita') {
+    return { ok: false, reason: '僅《未知領域》擴充模式支援探索新地圖板塊。', placements: [] };
+  }
+  if (!state.map?.tileStack?.length) {
+    return { ok: false, reason: '地圖板塊堆已全數探索完畢。', placements: [] };
+  }
+  if (!canExploreFromHex(state, fromHexKey)) {
+    return { ok: false, reason: '此格並非可探索的邊疆位置。', placements: [] };
+  }
+  const placements = findValidTilePlacements(state.map.hexes, TILE_SHAPE_A, TILE_SHAPE_B, {
+    minContacts: 4,
+    requiredContactKey: fromHexKey,
+    maxResults: 16,
+  });
+  if (placements.length === 0) {
+    return { ok: false, reason: '此邊緣位置無法滿足至少接觸 4 格的板塊放置規則。', placements: [] };
+  }
+  const enriched = placements.map((p, idx) => {
+    const shape = p.side === 'B' ? TILE_SHAPE_B : TILE_SHAPE_A;
+    const hexes = shape.map((pt) => {
+      const dq = Array.isArray(pt) ? pt[0] : pt.q;
+      const dr = Array.isArray(pt) ? pt[1] : pt.r;
+      let rq = dq, rr = dr;
+      for (let r = 0; r < (p.rot % 6); r++) {
+        const nq = -rr;
+        const nr = rq + rr;
+        rq = nq;
+        rr = nr;
+      }
+      return { q: p.originQ + rq, r: p.originR + rr, terrain: 'grassland' };
+    });
+    return { index: idx, side: p.side, rot: p.rot, originQ: p.originQ, originR: p.originR, hexes };
+  });
+  return { ok: true, placements: enriched, count: enriched.length };
+}
+
 export function resolveExploreFromHex(state, playerId, fromHexKey, placementIndex = 0) {
   if (state.map.tileStack.length === 0) {
     return { ok: false, reason: '地圖板塊堆已全數探索完畢。' };
@@ -1581,6 +1621,7 @@ export function resolveExploreFromHex(state, playerId, fromHexKey, placementInde
 export function resolveCaravanMove(state, playerId, caravanIndex, {
   targetHexKey,
   explore = false,
+  explorePlacementIndex = 0,
   preferredFocusTypes = null,
   preferredDiplomacyId = null,
   conquerCSWithOrszaghaz = false,
@@ -1600,7 +1641,7 @@ export function resolveCaravanMove(state, playerId, caravanIndex, {
     if (!canExploreFromHex(state, targetHexKey)) {
       return { ok: false, reason: '僅能在首都板塊的地圖邊緣格進行探索。' };
     }
-    const exp = resolveExploreFromHex(state, playerId, targetHexKey);
+    const exp = resolveExploreFromHex(state, playerId, targetHexKey, explorePlacementIndex);
     caravan.hexKey = targetHexKey;
     caravan.exploredThisTurn = true;
     // Official TI Rulebook p. 12: Exploring costs 1 movement point; unit may continue moving with remaining movement
@@ -1801,6 +1842,7 @@ export function resolveArmyMoveAndCombat(state, playerId, armyIndex, {
   targetHexKey,
   targetKind = null,
   explore = false,
+  explorePlacementIndex = 0,
   attackerSpendTrade = 0,
   attackerUseCS = false,
   attackerRerollThreshold = 2,
@@ -1830,7 +1872,7 @@ export function resolveArmyMoveAndCombat(state, playerId, armyIndex, {
     if (!canExploreFromHex(state, targetHexKey)) {
       return { ok: false, reason: '僅能在首都板塊的地圖邊緣格進行探索。' };
     }
-    const exp = resolveExploreFromHex(state, playerId, targetHexKey);
+    const exp = resolveExploreFromHex(state, playerId, targetHexKey, explorePlacementIndex);
     army.hexKey = targetHexKey;
     army.exploredThisTurn = true;
     // Official TI Rulebook p. 12: Exploring costs 1 movement point; army may continue moving with remaining movement

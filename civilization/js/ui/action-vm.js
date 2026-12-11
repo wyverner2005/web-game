@@ -657,3 +657,321 @@ export function buildActionViewModel(state, player, focusType, uiState = {}) {
 
   return vm;
 }
+
+/**
+ * Concise 1-line ability summary shown directly on Desktop Focus Cards (V3.7)
+ * so players can read primary card effects without opening a modal every time.
+ */
+export function getFocusCardQuickSummary(state, player, focusType, avail = null) {
+  const sl = getPlayerFocusSlot(player, focusType);
+  if (!sl) return '';
+  const eff = getEffectiveSlot(state, player.id, focusType);
+  const card = sl.card;
+  const maxTerrain = TERRAIN_NAMES[eff.strength] || '山脈';
+  switch (focusType) {
+    case 'culture': {
+      const toks = card.effect?.tokens || 2;
+      return `放 ${toks} 枚標記 · ≤${maxTerrain}`;
+    }
+    case 'science': {
+      const steps = eff.strength + (card.effect?.bonusSteps || 0);
+      return `科技轉盤 +${steps} 格`;
+    }
+    case 'industry':
+      return `建城 ≤${maxTerrain} 或建奇觀`;
+    case 'growth':
+      return `建行政區 ≤${maxTerrain} 或強化`;
+    case 'economy':
+      return `商隊移動 · 上限 ${Math.max(3, eff.strength + 1)} 步`;
+    case 'military':
+      return state.ruleset === 'terra-incognita'
+        ? `軍隊行軍／交戰 · 戰力 ${eff.strength}`
+        : `遠距攻擊 · 戰力 ${eff.strength}`;
+    default:
+      return avail?.statusLabel || '';
+  }
+}
+
+/**
+ * Contextual rules card for the currently selected Focus Type & Ruleset (P1)
+ */
+export function getContextualActionRule(focusType, ruleset) {
+  const isTI = ruleset === 'terra-incognita';
+  switch (focusType) {
+    case 'culture':
+      return {
+        title: '文化行動速查',
+        bullets: [
+          '只能放置於鄰近己方城市或控制標記的空地，且地形難度 ≤ 焦點強度。',
+          '放置於資源或自然奇觀格時，立即獲得該資源（奇觀建造成本可折抵）。',
+          '無法放置任何標記時，依官方規則可空放重置焦點卡至 1 號槽。',
+        ],
+      };
+    case 'science':
+      return {
+        title: '科技行動速查',
+        bullets: [
+          '依焦點強度推進科技轉盤（花費貿易／城邦標記可額外 +1 格）。',
+          '經過 3、6（Lv II）、10、14（Lv III）、19、24（Lv IV）立即升級對應等級焦點卡。',
+          '超過 24 格後循環回到 15 格繼續推進。',
+        ],
+      };
+    case 'industry':
+      return {
+        title: '工業行動速查',
+        bullets: [
+          '二選一：於地形難度 ≤ 強度的合法空地建城（須距其他城市 ≥ 2 格），或建造世界奇觀。',
+          '奇觀費用 = 基礎費用 - 持有對應資源數 - 事件盤折扣，產能 = 焦點強度 + 貿易標記。',
+          isTI ? 'TI 擴充：建城須位於己方軍隊／控制範圍相鄰或邊界合法格。' : '基本版：建城須鄰近己方既有領土。',
+        ],
+      };
+    case 'growth':
+      return {
+        title: '成長行動速查（TI 擴充）',
+        bullets: [
+          '二選一：在己方城市 2 格內合法地格建造行政區，或強化己方控制標記（+1 防禦，顯示盾牌）。',
+          '每種行政區全場限建 1 座，事件盤轉至行政區時全部已建行政區皆會觸發效果。',
+        ],
+      };
+    case 'economy':
+      return {
+        title: '經濟行動速查',
+        bullets: [
+          '移動己方商隊（可依序移動所有未動商隊），抵達城邦或他國城市可獲得貿易標記與外交卡。',
+          isTI ? 'TI 擴充：商隊抵達邊疆探索格時可點擊「🧭 探索」旋轉放置新 12 格板塊。' : '基本版：無探索新板塊，專注商路與貿易標記累積。',
+        ],
+      };
+    case 'military':
+      return {
+        title: isTI ? '軍事行動速查（TI 擴充）' : '軍事行動速查（基本版）',
+        bullets: isTI ? [
+          '移動己方軍隊進行行軍、探索邊疆，或向鄰近敵方單位／蠻族／堡壘／城邦／城市發動進攻。',
+          '戰鬥公式：攻方 1d6 + 戰力 vs 守方 1d6 + 防禦力（平手守方勝），進攻前可加壓貿易標記。',
+          '尚有未移動軍隊時，可點擊「完成軍事並重置」結束行動，不會提前遺失操作。',
+        ] : [
+          '基本版不移動軍隊模型，改為在己方領土攻擊範圍內直接發動遠距進攻。',
+          '戰鬥公式：攻方 1d6 + 戰力 vs 守方 1d6 + 防禦力（平手守方勝）。',
+        ],
+      };
+    default:
+      return null;
+  }
+}
+
+/**
+ * Civilization Action Compass 3.0 — Unified Next-Step Guidance (Single Source of Truth)
+ * Standard flow: 1. 選行動 -> 2. 選目標 -> 3. 預覽確認 -> 4. 剩餘效果 / 回合完成
+ */
+export function buildActionGuidance(state, player, uiState = {}, prebuiltVm = null) {
+  if (!state || !player) {
+    return { step: 0, totalSteps: 4, tone: 'neutral', badge: '待機', headline: '準備開始對局', detail: '', remainingEffects: 0 };
+  }
+
+  if (state.phase === 'game_over' || state.winner) {
+    return {
+      step: 4, totalSteps: 4, tone: 'gold', badge: '對局結束',
+      headline: `🏆 ${state.winner?.name || '勝利者'} 贏得本局勝利！`,
+      detail: state.winner?.reason || '',
+      remainingEffects: 0,
+    };
+  }
+
+  const activePlayer = state.players[state.activePlayerIndex];
+  if (!activePlayer?.isHuman) {
+    return {
+      step: 0, totalSteps: 4, tone: 'ai', badge: 'AI 回合',
+      headline: `正在執行 ${activePlayer?.name || 'AI'} 的行動...`,
+      detail: '地圖視角已保留，可隨時點擊「跳過動畫」加速。',
+      remainingEffects: 0,
+    };
+  }
+
+  if (state.pending) {
+    const pMap = {
+      tech_upgrade: '科技突破升級：請選擇一張新等級焦點卡',
+      government: '政體改革：請選擇或切換政體卡',
+      wonder_bonus: '奇觀追加效果：請選擇是否發動追加行動',
+    };
+    return {
+      step: 4, totalSteps: 4, tone: 'warn', badge: '必要效果待處理',
+      headline: `尚有 1 項行動效果未完成：${pMap[state.pending.type] || '請完成必要決策'}`,
+      detail: '必須先處理此效果才能結束回合。',
+      remainingEffects: 1,
+    };
+  }
+
+  if (uiState.exploreDraft) {
+    const d = uiState.exploreDraft;
+    return {
+      step: 3, totalSteps: 4, tone: 'sky', badge: '探索新板塊',
+      headline: `探索預覽（方案 ${d.placementIndex + 1}/${d.placements.length}）：請左右旋轉方向並確認放置`,
+      detail: '使用下方旋轉按鈕調整角度，確認後立即揭開 12 格未知領域。',
+      remainingEffects: 1,
+    };
+  }
+
+  const ft = uiState.selectedFocusType;
+  if (!ft) {
+    const bonusNote = uiState.activeBonus ? '（奇觀追加行動待執行）' : '';
+    return {
+      step: 1, totalSteps: 4, tone: 'ready', badge: '步驟 1/4 · 選行動',
+      headline: `現在是你的回合，請選擇一張行動卡${bonusNote}`,
+      detail: '點擊下方 6 張焦點卡檢視合法目標與預期結果。',
+      remainingEffects: uiState.activeBonus ? 1 : 0,
+    };
+  }
+
+  const vm = prebuiltVm || buildActionViewModel(state, player, ft, uiState);
+  if (!vm) {
+    return {
+      step: 1, totalSteps: 4, tone: 'ready', badge: '選行動',
+      headline: '現在是你的回合，請選擇一張行動卡',
+      detail: '',
+      remainingEffects: 0,
+    };
+  }
+
+  if (ft === 'science') {
+    const steps = vm.extra.steps || vm.eff.strength;
+    return {
+      step: 3, totalSteps: 4, tone: 'confirm', badge: '步驟 3/4 · 確認科技',
+      headline: `科技行動：請確認推進科技進度（+${steps} 格）並處理升級效果`,
+      detail: '無須選擇地圖格，點擊「確認推進」即可結算。',
+      remainingEffects: 0,
+    };
+  }
+
+  if (ft === 'culture') {
+    const picked = vm.extra.picked?.length || 0;
+    const maxTokens = vm.extra.maxTokens || 2;
+    const legal = vm.extra.legal?.length || 0;
+    if (legal === 0) {
+      return {
+        step: 3, totalSteps: 4, tone: 'warn', badge: '無合法格',
+        headline: '文化行動：目前無可放置控制標記的地格（可空放重置或改選他卡）',
+        detail: `需要地形難度 ≤ ${vm.eff.strength}（${vm.maxTerrainName}）且鄰近己方領土。`,
+        remainingEffects: 0,
+      };
+    }
+    return {
+      step: picked > 0 ? 3 : 2, totalSteps: 4, tone: picked > 0 ? 'confirm' : 'target',
+      badge: picked > 0 ? '步驟 3/4 · 確認擴張' : '步驟 2/4 · 選目標',
+      headline: picked > 0
+        ? `文化行動：已選 ${picked}/${maxTokens} 格，可繼續選取或點擊確認`
+        : `文化行動：請選擇可放置控制標記的地格（合法 ${legal} 處）`,
+      detail: '綠色虛線格為合法擴張目標，點擊即可預覽選取。',
+      remainingEffects: 0,
+    };
+  }
+
+  if (ft === 'industry') {
+    const cityCnt = vm.extra.cityLegal?.length || 0;
+    const wonderCnt = vm.extra.buildableWonders?.length || 0;
+    if (vm.subMode === 'wonder') {
+      return {
+        step: 2, totalSteps: 4, tone: wonderCnt > 0 ? 'confirm' : 'warn',
+        badge: '步驟 2/4 · 建奇觀',
+        headline: wonderCnt > 0
+          ? `工業行動：可建造 ${wonderCnt} 座奇觀，請於面板點選建造`
+          : '工業行動：目前產能不足以建奇觀（可花費貿易標記或切換建城）',
+        detail: '可隨時於面板切換「建造城市」與「建造奇觀」。',
+        remainingEffects: 0,
+      };
+    }
+    const validPrev = !!vm.extra.validPrev;
+    return {
+      step: validPrev ? 3 : 2, totalSteps: 4, tone: validPrev ? 'confirm' : (cityCnt > 0 ? 'target' : 'warn'),
+      badge: validPrev ? '步驟 3/4 · 確認建城' : '步驟 2/4 · 建城／奇觀',
+      headline: validPrev
+        ? `工業行動：已選定城址 (${vm.previewHex})，請確認建城`
+        : cityCnt > 0
+          ? `工業行動：請選擇建城地格（${cityCnt} 處）或切換建造奇觀（${wonderCnt} 座）`
+          : (wonderCnt > 0 ? `工業行動：無合法城址，可切換建造 ${wonderCnt} 座奇觀` : '工業行動：目前無合法建城或奇觀（可空放重置）'),
+      detail: '城市須距離既有城市 ≥ 2 格且符合地形難度限制。',
+      remainingEffects: 0,
+    };
+  }
+
+  if (ft === 'growth') {
+    if (vm.subMode === 'reinforce') {
+      const picked = vm.multiSelected?.length || 0;
+      const maxReinf = vm.extra.maxReinf || 1;
+      const cnt = vm.extra.reinfKeys?.length || 0;
+      return {
+        step: picked > 0 ? 3 : 2, totalSteps: 4, tone: picked > 0 ? 'confirm' : 'target',
+        badge: picked > 0 ? '步驟 3/4 · 確認強化' : '步驟 2/4 · 選強化',
+        headline: picked > 0
+          ? `成長行動：已選 ${picked}/${maxReinf} 個控制標記，請確認強化（+1 防禦盾牌）`
+          : `成長行動：請選擇要強化的己方控制標記（共 ${cnt} 處）`,
+        detail: '強化後標記將顯示高辨識盾牌並提供 +1 防禦力。',
+        remainingEffects: 0,
+      };
+    }
+    const validPrev = !!vm.extra.validPrev;
+    const cnt = vm.extra.legalKeys?.length || 0;
+    return {
+      step: validPrev ? 3 : 2, totalSteps: 4, tone: validPrev ? 'confirm' : 'target',
+      badge: validPrev ? '步驟 3/4 · 確認行政區' : '步驟 2/4 · 建行政區',
+      headline: validPrev
+        ? `成長行動：預覽於 (${vm.previewHex}) 建造${vm.extra.distName}，請確認`
+        : `成長行動：請選擇行政區類型並點選合法地格（${cnt} 處）`,
+      detail: '也可切換為「強化標記」提升既有領土防禦力。',
+      remainingEffects: 0,
+    };
+  }
+
+  if (ft === 'economy') {
+    const unmoved = vm.extra.unmovedCnt || 0;
+    const validPrev = !!vm.extra.validPrev;
+    const taken = !!uiState.unitActionTaken;
+    if (taken && unmoved > 0) {
+      return {
+        step: 4, totalSteps: 4, tone: 'warn', badge: `剩餘 ${unmoved} 支商隊`,
+        headline: validPrev
+          ? `尚有 ${unmoved} 支商隊未移動：請確認移動至 (${vm.previewHex}) 或結束經濟行動`
+          : `尚有 ${unmoved} 支商隊未移動：請選擇下一支商隊目的地，或點「完成經濟並重置」`,
+        detail: '已有商隊完成結算，無法取消改選其他行動卡。',
+        remainingEffects: unmoved,
+      };
+    }
+    return {
+      step: validPrev ? 3 : 2, totalSteps: 4, tone: validPrev ? 'confirm' : 'target',
+      badge: validPrev ? '步驟 3/4 · 確認商隊' : '步驟 2/4 · 選目的地',
+      headline: validPrev
+        ? `經濟行動：預覽路徑 ${vm.extra.pathSteps} 步${vm.extra.canExplorePrev ? '（可點擊探索新板塊）' : ''}，請確認移動`
+        : `經濟行動：請選擇商隊及合法目的地（未動 ${unmoved} 支，可達 ${vm.legalCount} 格）`,
+      detail: '抵達城邦或敵方城市可獲貿易標記；邊疆格可發動探索。',
+      remainingEffects: taken ? unmoved : 0,
+    };
+  }
+
+  // military
+  const isTI = !!vm.extra.isTI;
+  const unmoved = vm.extra.unmovedCnt || 0;
+  const validPrev = !!vm.extra.validPrev;
+  const isAtk = !!vm.extra.isAtk;
+  const taken = !!uiState.unitActionTaken;
+  if (isTI && taken && unmoved > 0) {
+    return {
+      step: 4, totalSteps: 4, tone: 'warn', badge: `剩餘 ${unmoved} 支軍隊`,
+      headline: validPrev
+        ? `尚有 ${unmoved} 支軍隊未行動：請確認${isAtk ? '進攻' : '行軍'}或點「完成軍事並重置」`
+        : `尚有 ${unmoved} 支軍隊未行動：請選擇下一支軍隊目標，或完成軍事並重置`,
+      detail: '已有軍隊結算完成，須完成或點擊結束按鈕以重置軍事卡。',
+      remainingEffects: unmoved,
+    };
+  }
+  return {
+    step: validPrev ? 3 : 2, totalSteps: 4, tone: isAtk ? 'danger' : (validPrev ? 'confirm' : 'target'),
+    badge: isAtk ? '步驟 3/4 · 預覽交戰' : (validPrev ? '步驟 3/4 · 確認行軍' : '步驟 2/4 · 選目標'),
+    headline: validPrev
+      ? (isAtk
+          ? `軍事行動：預覽進攻 (${vm.previewHex}) · 勝率 ${vm.combatPreview?.winProb ?? '?'}%，請確認開戰`
+          : `軍事行動：預覽行軍至 (${vm.previewHex})（${vm.extra.pathSteps} 步），請確認`)
+      : (isTI
+          ? `軍事行動：請選擇軍隊及合法移動／攻擊目標（合法 ${vm.legalCount} 處）`
+          : `軍事行動（基本版）：請選擇合法遠距攻擊目標（共 ${vm.legalCount} 個）`),
+    detail: isAtk ? '紅色警戒格為敵方目標，可先加壓貿易標記提高勝率。' : '綠格為安全行軍，紅橙警戒格為可進攻目標。',
+    remainingEffects: taken ? unmoved : 0,
+  };
+}

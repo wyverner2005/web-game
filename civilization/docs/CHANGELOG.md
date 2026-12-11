@@ -1,39 +1,52 @@
-## Civilopedia 2.0 (2026-12-11) — 文明百科與互動規則指南升級
+# CHANGELOG — Civilization: A New Dawn (Terra Incognita)
 
-- **P0 官方規則全面校對 (`docs/RULES_AUDIT.md`)**：逐條核對 Base Game、Terra Incognita (p.1–16)、Unified Rules Rev.7 (p.1–32) 與 Official FAQ v1.0，完成 12 大核心系統出處標註與 8 項引擎差異列冊（未更動 V3.6.1 規則引擎）。
-- **P1 規則頁資訊架構與閱讀介面升級 (`rules.html`, `css/civilopedia.css`)**：
-  - 建立八大核心入口（新手入門、完整遊戲規則、六大行動、文明百科、地圖與城市、軍事與探索、互動規則實驗室、策略研究與常見問題）。
-  - 新增本體（Base）／完整擴充版（Terra Incognita，預設）即時切換。
-  - 桌機三欄固定目錄／主文（17.5px, 行高 1.72）／右側即時百科詳情，支援全螢幕閱讀與羊皮紙古金／深色護眼雙主題；手機單欄搭配可收合目錄抽屜與固定搜尋／返回遊戲列。
-- **P1 六大行動十段完整圖文教學 (`js/ui/civilopedia-svg.js`)**：涵蓋科技、文化、經濟、工業、軍事、成長，每項完整包含 10 大單元與專屬繁體中文六角地圖／轉盤 SVG 圖解。
-- **P1 GWENT 風格完整文明百科 (`js/data/civilopedia-data.js`, `js/ui/civilopedia.js`)**：直接共用遊戲既有的 `js/data/*.js` 與 `js/services/assets.js`，零重複資料庫與圖檔；支援中英文搜尋、分類／等級／版本篩選、點擊即時顯示詳情、科技 Lv.I–IV 升級比較、領袖↔專屬卡雙向跳轉，以及大圖燈箱與手機左右滑動切換。
-- **隔離互動規則實驗室**：整合行動列與政體增幅模擬器、科技轉盤 24→15 循環模擬器、官方校準 1d6 戰力勝率試算器，與 Firebase 正式遊戲存檔 100% 隔離。
-- **零破壞相容**：完整保留既有開局檢核清單（自動存檔）、老手策略折疊區與 V3.6.1 全部遊戲與雲端同步功能。
+## V3.7.0 (`v3-7-0`) — Strategic Clarity & Cross-Device Experience (2026-12-10)
 
----
+本次更新以 **UI/UX 戰略清晰度、手機手勢與探索操作、PWA 獨立應用程式支援、電腦全螢幕／大螢幕三欄體驗與裝置獨立顯示設定** 為核心，完整保留 V3.6.1 既有的規則引擎、AI 邏輯與 Firebase 雲端存檔架構。
 
-# Changelog — Civilization: A New Dawn — Terra Incognita
+### P0-1：首都與領土視覺辨識（Civilization VI 戰略視圖風格）
+- **首都與城市層級區分**（`js/ui/map-tokens.js`, `js/ui/map-renderer.js`）：
+  - 首都升級為大型金色皇冠、飄揚文明旗幟、高對比雙層外框，底部附雙層標籤（金色「首都」徽章＋文明名稱）。
+  - 普通城市改採較小尺寸城堡圖示與簡潔底座，與首都一眼區分。
+  - 縮放補償機制：地圖縮小時，首都與關鍵標籤維持最低可讀尺寸。
+  - 新增快捷定位鍵：`H`／`Home` 定位我方首都、`F`／`0` 檢視全圖。
+- **領土與色弱友善呈現**：
+  - 預設採「地形＋領土混合模式」，領土填色透明度預設提升至 `30%`（可於本機顯示設定在 `15%–45%` 間自由調整）。
+  - 同一文明相連領土改為**連續雙層外邊框**（深色外描邊＋文明亮色內框），消除相鄰格間多餘粗線。
+  - 強化控制標記改為紋章盾牌造型，並為五位玩家配置專屬幾何圖形標記（菱形／星形／三角形／方形／圓環）與高對比斜紋圖樣，不單靠顏色區分。
+  - 合法行動目標採綠色虛線＋勾選徽章＋微弱脈衝；敵方攻擊目標採獨立紅橘色警示準星與外框，避免與一般領土混淆。
+- **嚴格圖層優先順序**：地形 → 領土填色 → 領土邊界 → 合法目標 → 城市與單位 → 首都與重要標籤 → 選取與特效。
 
-## [V3.6.0] — 2026-12-10 — Mobile Civilization（手機操作革命版）
+### P0-2：文明行動羅盤 3.0（Action Guidance UI）
+- 沿用 `js/ui/action-vm.js` 與 `js/engine/rules.js` 單一狀態來源，新增 `buildActionGuidance()`、`getFocusCardQuickSummary()` 與 `getContextualActionRule()`。
+- **固定下一步提示列**：桌機與手機皆常駐顯示 `步驟 1/4（選行動）→ 2/4（選目標）→ 3/4（確認）→ 4/4（完成）` 與具體中文引導（涵蓋文化、工業、經濟、軍事、科技、成長與剩餘未完成效果）。
+- 行動卡直接顯示強度、核心能力與合法目標數量；不可執行時說明原因。
+- 檢視面板（`js/ui/inspector.js`）依目前所選行動顯示可收合的對應規則速查。
+- 保留基本版（Base）與擴充版（Terra Incognita）實際規則差異，並防止尚有未完成必要效果時提前結束回合。
 
-### 新增（Added）
-- **三段式 Bottom Sheet（`sheetSnapState`）**：支援 `collapsed`（約 8–12%）、`half`（約 25–35%）與 `expanded`（約 65–85%）三段高度，支援手指拖曳速度吸附與快捷段位按鈕；收合與半開狀態不啟用阻塞式遮罩，背景地圖保持完整互動。
-- **六張焦點卡同時總覽（`focusBarMode: 'compact'`）**：手機預設單畫面同時呈現全部 6 張焦點卡（依實際焦點列動態排序），支援長按 460ms 開啟 GWENT 大圖燈箱、FLIP 平滑滑動重排動畫，並於設定與羅盤中提供切換回 V3.5 橫向大卡（`wide` 模式）並持久化記憶。
-- **情境式固定行動確認列（`#action-confirm-bar`）**：位於焦點列上方，即時顯示焦點卡強度、領土多選計數、軍隊／商隊剩餘未動單位與路徑步數、交戰預估勝率、取消（僅限未結算目標選取）／重選／確認／完成重置操作。
-- **文明行動羅盤（`#civ-compass-fab` / `#civ-compass-overlay`）**：古代航海星盤金色線條＋深藍玻璃風格，整合 9 項核心次要功能（參戰文明、科技發展、世界奇觀、外交關係、勝利議程、戰況紀錄、戰術顧問、規則速查、設定存檔）與快速存檔／模式切換／回首頁入口。
-- **手機橫向戰略模式（Landscape Strategy Mode）**：針對 `max-width: 1024px` 且 `orientation: landscape` 與短視窗高度提供 40px 單列頂欄、右側可收合面板、底部六卡總覽與 68–75% 寬廣地圖區。
-- **手機可展開小地圖**：640px 以下改為可點擊展開的浮動互動小地圖，點擊區域可直接平移主地圖視角。
-- **手機頂部整合式雲端同步狀態（`#mobile-cloud-pill`）**：透過 `cloud.js` 的 `watchCloudStatus()` 即時同步顯示 Firebase 狀態並點擊開啟雲端面板，手機遊戲中隱藏原浮動徽章避免遮擋地圖。
+### P0-3：手機地圖手勢與探索板塊互動
+- 保留手機版「最大化地圖＋底部行動塢＋三段式 Bottom Sheet（收合／半開／全開）」架構。
+- 精修 Pointer Events：明確區分 `tap`、`pan`、`pinch`、`long press`；新增雙指縮放結束後 `220ms` 防誤觸緩衝；妥善處理 `pointercancel` 與 `lostpointercapture`；確保觸控按鈕達 `>= 44×44 CSS px`。
+- **手機探索新板塊**：改為「點擊合法邊疆 → 半透明 12 格板塊預覽 → 左右旋轉 → 確認放置／取消重選」，與桌機共用 `findValidTilePlacements`、`getExplorePlacementPreview` 與 `placeTileOnMap`。
+- 修正窄螢幕地圖專注模式下退出按鈕與模式切換列重疊問題，完整支援直向與橫向配置。
 
-### 改善（Changed）
-- **地圖手勢引擎（`js/ui/map-renderer.js`）**：新增雙指中心點同步平移、2 指轉 1 指無縫鏡頭接續、`requestAnimationFrame` 合併更新（平移／縮放不重建 SVG）、長按檢視六角格（`onHexLongPress`）、觸控雙擊定位、手勢結束後 180ms 防誤選保護、`pointercancel`/`lostpointercapture`/`blur` 狀態清理，以及螢幕旋轉時 `preserveCenterOnResize()` 保留世界中心點。
-- **不合法目標提示（`js/ui/app.js` / `js/ui/inspector.js`）**：商隊與軍隊點擊不合法格時明確顯示地形難度、渡海科技、蠻族阻擋或步數上限原因；無合法格時卡片仍可完整檢視能力與原因。
-- **iOS Safari 與手機首頁（`styles.css` / `js/ui/modals.js`）**：套用 `100dvh` 搭配 `100vh` 回退與 `safe-area-inset-*`、支援 `prefers-reduced-motion`；手機首頁改為單欄布局，將「開始新遊戲／繼續遊戲」與雲端登入置於首屏，次要選單可收合展開。
+### P0-4：PWA 獨立應用程式
+- 新增 `manifest.webmanifest`（名稱 `Civilization — A New Dawn`、`display: standalone`、`scope: "./"`、`start_url: "./index.html"`）與四組應用程式圖示（192×192、512×512、Maskable 512×512、Apple Touch Icon 180×180）。
+- 新增 `sw.js`（版本化分層快取 `civ-new-dawn-v3-7-0-core` / `civ-new-dawn-v3-7-0-assets`）：
+  - HTML／JS／CSS 採 Network-First，避免更新後新舊混版。
+  - 嚴格放行所有 Firebase Auth、Firestore、Google Identity 與跨網域請求（絕不攔截快取）。
+  - 偵測到新版時顯示非侵入式更新橫幅，於玩家確認並完成本機存檔後才安全切換，絕不在對局中強制重載。
+- 新增 `js/services/pwa.js` 管理 Android 安裝提示、iOS Safari「加入主畫面」操作指引與 `safe-area-inset`／`100dvh` 適配。
 
-### 保留與相容性（Preserved）
-- 完整保留 V3.5 官方規則引擎、59 張內嵌素材、18 位領袖、智慧戰術顧問、奇觀追加行動、`STATE_SCHEMA_VERSION = 3` 存檔相容性與 `shared/` 共用 Firebase 模組（零改動）。
+### P0-5：電腦全螢幕、大螢幕三欄與裝置獨立顯示設定
+- 右上角新增「全螢幕」按鈕，整合 Fullscreen API、`fullscreenchange` 同步、`Esc`／`Shift+F` 快捷鍵與瀏覽器不支援時的沉浸式地圖專注備援，切換過程保留地圖視角與對局狀態。
+- 優化 1080p（含 32 吋閱讀舒適度）、1440p、4K 與超寬螢幕三欄配置：左側文明與勝利目標即時追蹤、中央最大化戰略地圖、右側統帥面板／戰況時間軸／戰略顧問、下方六張可直接閱讀摘要的行動卡。
+- **裝置獨立顯示設定**（僅存於各裝置 `localStorage`，絕不透過 Firebase 覆蓋其他裝置）：UI 字體大小、預設地圖縮放、卡牌尺寸、側欄寬度、標記大小、領土透明度、高對比／色弱輔助模式、動畫與特效開關。
 
----
+### P1 & P2：策略資訊強化與智慧戰略顧問
+- **P1**：左側欄新增「勝利目標即時追蹤」、戰況時間軸新增 `📍` 一鍵定位事件座標、卡牌圖鑑（Card Codex）開啟與瀏覽不干擾目前對局狀態。
+- **P2**：新增可隨時開關的「智慧戰略顧問」（`getStrategicInsights()`），嚴格透過 `getVisibleStateForPlayer()` 僅使用玩家依法可見的公開資訊，提供接近達成勝利條件、潛在威脅與奇觀／擴張建議，絕不讀取敵方隱藏資訊或自動代操。
 
-## [V3.5.0] — Commit `be18478`
-- 初版跨裝置策略版：雙指縮放、單段 Bottom Sheet、卡牌燈箱滑動、智慧戰術顧問、VVVV2F 史詩變體、外交議程排除易卜拉欣與官方平手判定鏈。
+### Firebase 與存檔保護
+- 維持 `CLOUD_GAME_ID = 'civilization-a-new-dawn'` 與 `../../../shared/cloud-panel.mjs` 整合。
+- 存檔新增 `savedAt` 時間戳與離線本機優先寫入保護，並與雲端同步分離 `PREFS_KEY`，避免本機顯示設定污染跨裝置存檔或舊存檔誤覆蓋較新雲端存檔。

@@ -14,7 +14,7 @@ import {
   canExploreFromHex, getArmiesAtHex, getCaravansAtHex,
 } from '../engine/rules.js';
 import { ASSET_PATHS } from '../services/assets.js';
-import { buildActionViewModel, ROMAN } from './action-vm.js';
+import { buildActionViewModel, getContextualActionRule, ROMAN } from './action-vm.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -281,7 +281,16 @@ export function renderFocusCardInspector(state, player, focusType, uiState, preb
         ` : ''}
       </div>
 
+
       ${actionControls}
+      ${(() => {
+        const rule = getContextualActionRule(focusType, state.ruleset);
+        if (!rule) return '';
+        return `<details class="insp-context-rule">
+          <summary>📖 ${esc(rule.title)}（點擊展開）</summary>
+          <ul>${rule.bullets.map(b => `<li>${esc(b)}</li>`).join('')}</ul>
+        </details>`;
+      })()}
     </div>
   `;
 }

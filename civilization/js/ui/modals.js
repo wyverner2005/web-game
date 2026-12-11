@@ -33,7 +33,7 @@ export function renderHomeScreen(uiState = {}) {
       <div class="home-vignette"></div>
       <div class="home-layout">
         <header class="home-hero">
-          <div class="home-crest">✦ TERRA INCOGNITA · V${BUILD_VERSION} CORE & MOBILE ✦</div>
+          <div class="home-crest">✦ TERRA INCOGNITA · V${BUILD_VERSION} STRATEGIC CLARITY ✦</div>
           <h1 class="home-title">文明帝國：新曙光</h1>
           <div class="home-subtitle">SID MEIER'S CIVILIZATION: A NEW DAWN — TERRA INCOGNITA</div>
           <p class="home-tagline">
@@ -45,6 +45,17 @@ export function renderHomeScreen(uiState = {}) {
             <span>⚔️ 軍隊／堡壘／政體／36 奇觀</span>
             <span class="home-version-badge">🏷️ ${esc(getVersionDisplayLabel())}</span>
           </div>
+          ${uiState.pwaInstall?.canInstallPrompt ? `
+            <div class="pwa-install-banner">
+              <span>📲 可安裝為獨立 PWA 應用程式（離線啟動・全螢幕體驗）</span>
+              <button class="btn-gold btn-sm" data-action="pwa-install">立即安裝</button>
+            </div>
+          ` : uiState.pwaInstall?.showIosGuide ? `
+            <div class="pwa-install-banner ios-guide">
+              <span>🍎 iPhone／iPad 可點 Safari 底部「分享 ⬆」→「加入主畫面」以獨立全螢幕遊玩</span>
+              <button class="btn-ghost btn-sm" data-action="dismiss-ios-pwa">知道了</button>
+            </div>
+          ` : ''}
         </header>
 
         <nav class="home-menu" aria-label="主選單">
@@ -462,13 +473,80 @@ export function renderHistoryModal() {
   `;
 }
 
-export function renderSettingsModal(prefs) {
+export function renderSettingsModal(prefs, pwaInfo = {}) {
+  const terrPct = Math.round((prefs.territoryOpacity ?? 0.30) * 100);
+  const markerPct = Math.round((prefs.markerScale ?? 1.0) * 100);
+  const zoomPct = Math.round((prefs.mapZoomPreset ?? 1.0) * 100);
+  const installState = pwaInfo.install || {};
+  const updateInfo = pwaInfo.update || {};
+
   return `
     <div class="modal-backdrop" data-backdrop="close">
-      <div class="modal-dialog modal-lg" >
+      <div class="modal-dialog modal-lg">
         <button class="modal-close" data-action="close-modal">✕</button>
-        <h2 class="modal-title">⚙️ 遊戲設定與資料管理</h2>
+        <h2 class="modal-title">⚙️ 遊戲設定與裝置顯示偏好</h2>
         <div class="settings-body">
+          <div class="settings-section-note">🖥️ 以下顯示與視覺設定僅保存在<b>此裝置本機</b>，不會透過 Firebase 雲端同步覆蓋您的手機或桌機偏好。</div>
+
+          <div class="setting-row">
+            <label>介面字體大小（目前 ${prefs.fontSize}px）</label>
+            <div class="seg-group">
+              ${[[15, '精巧 15px'], [17, '舒適 17px'], [19, '放大 19px'], [21, '特大 21px']].map(([v, l]) => `
+                <button class="seg-btn ${prefs.fontSize === v ? 'active' : ''}" data-action="set-pref" data-key="fontSize" data-val="${v}">${l}</button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <label>領土填色透明度（目前 ${terrPct}% · 建議 25–35%）</label>
+            <div class="setting-ctrl">
+              <input type="range" min="0.16" max="0.50" step="0.02" value="${prefs.territoryOpacity ?? 0.30}" data-setting="territoryOpacity">
+              <span class="setting-val-pill">${terrPct}%</span>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <label>重要標記與首都大小（目前 ${markerPct}%）</label>
+            <div class="setting-ctrl">
+              <input type="range" min="0.85" max="1.35" step="0.05" value="${prefs.markerScale ?? 1.0}" data-setting="markerScale">
+              <span class="setting-val-pill">${markerPct}%</span>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <label>地圖開局縮放基準（目前 ${zoomPct}%）</label>
+            <div class="seg-group">
+              ${[[0.85, '廣角 85%'], [1.0, '標準 100%'], [1.15, '清晰 115%'], [1.3, '近景 130%']].map(([v, l]) => `
+                <button class="seg-btn ${Math.abs((prefs.mapZoomPreset ?? 1.0) - v) < 0.01 ? 'active' : ''}" data-action="set-pref" data-key="mapZoomPreset" data-val="${v}">${l}</button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <label>桌機卡牌尺寸與側欄寬度</label>
+            <div class="setting-ctrl" style="flex-wrap:wrap">
+              <div class="seg-group">
+                ${[['compact', '精巧卡'], ['standard', '標準卡'], ['large', '寬大卡']].map(([v, l]) => `
+                  <button class="seg-btn ${(prefs.cardSize || 'standard') === v ? 'active' : ''}" data-action="set-pref-str" data-key="cardSize" data-val="${v}">${l}</button>
+                `).join('')}
+              </div>
+              <div class="seg-group">
+                ${[[256, '窄欄 256'], [304, '標準 304'], [356, '寬欄 356']].map(([v, l]) => `
+                  <button class="seg-btn ${(prefs.sidebarWidth || 304) === v ? 'active' : ''}" data-action="set-pref" data-key="sidebarWidth" data-val="${v}">${l}</button>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <label>視覺輔助、特效與智慧戰略顧問</label>
+            <div class="setting-ctrl" style="flex-wrap:wrap">
+              <button class="seg-btn ${prefs.highContrast ? 'active' : ''}" data-action="toggle-pref" data-key="highContrast">${prefs.highContrast ? '✓ 高對比／色弱花紋：開' : '高對比／色弱花紋：關'}</button>
+              <button class="seg-btn ${prefs.enableEffects !== false ? 'active' : ''}" data-action="toggle-pref" data-key="enableEffects">${prefs.enableEffects !== false ? '✓ 動畫與特效：開' : '動畫與特效：關'}</button>
+              <button class="seg-btn ${prefs.showAdvisor !== false ? 'active' : ''}" data-action="toggle-pref" data-key="showAdvisor">${prefs.showAdvisor !== false ? '✓ 智慧戰略顧問：開' : '智慧戰略顧問：關'}</button>
+            </div>
+          </div>
+
           <div class="setting-row">
             <label>交響背景音樂音量（${Math.round(prefs.bgmVolume * 100)}%）</label>
             <div class="setting-ctrl">
@@ -476,6 +554,7 @@ export function renderSettingsModal(prefs) {
               <button class="btn-ghost btn-sm" data-action="toggle-pref" data-key="bgmMuted">${prefs.bgmMuted ? '🔇 已靜音' : '🔊 開啟'}</button>
             </div>
           </div>
+
           <div class="setting-row">
             <label>互動與戰鬥音效音量（${Math.round(prefs.sfxVolume * 100)}%）</label>
             <div class="setting-ctrl">
@@ -484,6 +563,7 @@ export function renderSettingsModal(prefs) {
               <button class="btn-ghost btn-sm" data-action="test-sfx">試聽</button>
             </div>
           </div>
+
           <div class="setting-row">
             <label>AI 行動與動畫速度</label>
             <div class="seg-group">
@@ -492,21 +572,29 @@ export function renderSettingsModal(prefs) {
               `).join('')}
             </div>
           </div>
-          <div class="setting-row">
-            <label>主要介面字體大小（確保 16–20px 清晰閱讀）</label>
-            <div class="seg-group">
-              ${[[16, '標準 16px'], [17, '舒適 17px'], [19, '放大 19px']].map(([v, l]) => `
-                <button class="seg-btn ${prefs.fontSize === v ? 'active' : ''}" data-action="set-pref" data-key="fontSize" data-val="${v}">${l}</button>
-              `).join('')}
-            </div>
-          </div>
+
           <div class="setting-row">
             <label>手機底部焦點列顯示模式</label>
             <div class="seg-group">
               <button class="seg-btn ${(prefs.focusBarMode || 'compact') === 'compact' ? 'active' : ''}" data-action="set-pref-str" data-key="focusBarMode" data-val="compact">六卡同時總覽（預設）</button>
-              <button class="seg-btn ${prefs.focusBarMode === 'wide' ? 'active' : ''}" data-action="set-pref-str" data-key="focusBarMode" data-val="wide">V3.5 橫向大卡滑動</button>
+              <button class="seg-btn ${prefs.focusBarMode === 'wide' ? 'active' : ''}" data-action="set-pref-str" data-key="focusBarMode" data-val="wide">橫向大卡滑動</button>
             </div>
           </div>
+
+          <div class="setting-row">
+            <label>PWA 獨立應用程式與更新</label>
+            <div class="setting-ctrl" style="flex-wrap:wrap">
+              ${installState.standalone
+                ? `<span class="setting-val-pill">✓ 已於獨立 App 模式運行</span>`
+                : installState.canInstallPrompt
+                  ? `<button class="btn-gold btn-sm" data-action="pwa-install">📲 安裝為獨立 App</button>`
+                  : `<span class="setting-val-pill">${installState.isIosSafari ? '🍎 Safari 分享 → 加入主畫面' : '🌐 瀏覽器模式'}</span>`}
+              ${updateInfo.ready
+                ? `<button class="btn-gold btn-sm" data-action="pwa-apply-update">✨ 存檔並更新至最新版</button>`
+                : `<button class="btn-ghost btn-sm" data-action="pwa-check-update">🔄 檢查版本更新</button>`}
+            </div>
+          </div>
+
           <div class="setting-row">
             <label>備份與還原（JSON）</label>
             <div class="setting-ctrl">
@@ -514,10 +602,11 @@ export function renderSettingsModal(prefs) {
               <label class="btn-ghost file-btn">⬆ 匯入 JSON 備份<input type="file" accept=".json" data-action="import-json" hidden></label>
             </div>
           </div>
+
           <div class="settings-cloud" data-cloud-host="${CLOUD_GAME_ID}"></div>
           <div class="settings-version-row">
             <span>版本資訊：<b>${esc(getVersionDisplayLabel())}</b></span>
-            <small>建置標籤：${esc(BUILD_TAG)} · 基準提交：${esc(BASE_COMMIT)}</small>
+            <small>建置標籤：${esc(BUILD_TAG)} · 基準：${esc(BASE_COMMIT)}</small>
           </div>
         </div>
       </div>

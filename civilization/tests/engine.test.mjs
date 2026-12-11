@@ -582,3 +582,81 @@ test('T14: V3.5 — VVVV2F Epic Variant, Diplomatic Ibrahim exclusion, Official 
 });
 
 
+// =========================================================================
+// T15: V3.7 Strategic Clarity — Action Compass 3.0, Explore Preview,
+//      Strategic Insights (Public Info Only), Device-Local Prefs & PWA Checks
+// =========================================================================
+import { getExplorePlacementPreview } from '../js/engine/rules.js';
+import { getStrategicInsights } from '../js/engine/ai.js';
+import { buildActionGuidance, buildActionViewModel, getFocusCardQuickSummary, getContextualActionRule } from '../js/ui/action-vm.js';
+import { defaultPrefs, PREFS_KEY, SAVE_KEY, HISTORY_KEY } from '../js/services/storage.js';
+
+test('T15: V3.7 — Action Compass 3.0 (all 6 types + Base/TI), Explore Placement Preview, Strategic Insights & PWA Spec', () => {
+  // 1. Action Guidance across all 6 focus types in Terra Incognita
+  const stTI = createNewGameState({ ruleset: 'terra-incognita', playerCount: 3, humanCivId: 'china', seed: 3701 });
+  const human = stTI.players[0];
+
+  const idleGuide = buildActionGuidance(stTI, human, {});
+  assert.equal(idleGuide.step, 1);
+  assert.ok(idleGuide.headline.includes('選擇一張行動卡'));
+
+  for (const ft of ['culture', 'science', 'industry', 'growth', 'economy', 'military']) {
+    const vm = buildActionViewModel(stTI, human, ft, { selectedFocusType: ft });
+    assert.ok(vm, `VM missing for ${ft}`);
+    const g = buildActionGuidance(stTI, human, { selectedFocusType: ft }, vm);
+    assert.ok(g.headline.length > 5, `Empty guidance headline for ${ft}`);
+    const qs = getFocusCardQuickSummary(stTI, human, ft);
+    assert.ok(qs.length > 2, `Empty quick summary for ${ft}`);
+    const rule = getContextualActionRule(ft, 'terra-incognita');
+    assert.ok(rule && rule.bullets.length >= 2, `Missing contextual rule for ${ft}`);
+  }
+
+  // 2. Base Game ruleset guidance difference for Military
+  const stBase = createNewGameState({ ruleset: 'base', playerCount: 2, humanCivId: 'rome', seed: 3702 });
+  const baseMilVm = buildActionViewModel(stBase, stBase.players[0], 'military', { selectedFocusType: 'military' });
+  const baseMilGuide = buildActionGuidance(stBase, stBase.players[0], { selectedFocusType: 'military' }, baseMilVm);
+  assert.ok(baseMilGuide.headline.includes('基本版'), 'Base game military guidance should distinguish Base ruleset');
+
+  // 3. Explore Tile Placement Preview shares findValidTilePlacements rules & respects Base Game restriction
+  const baseExp = getExplorePlacementPreview(stBase, Object.keys(stBase.map.hexes)[0]);
+  assert.equal(baseExp.ok, false, 'Base game must not allow exploration');
+
+  const edgeKey = Object.keys(stTI.map.hexes).find(k => canExploreFromHex(stTI, k));
+  assert.ok(edgeKey, 'TI map should have an explorable frontier hex');
+  const tiPrev = getExplorePlacementPreview(stTI, edgeKey);
+  assert.equal(tiPrev.ok, true, 'Explore preview should succeed on frontier hex');
+  assert.ok(tiPrev.placements.length >= 1, 'Should return at least 1 valid placement');
+  assert.equal(tiPrev.placements[0].hexes.length, 12, 'Each map tile preview must have 12 hexes');
+
+  // Explore guidance state
+  const expGuide = buildActionGuidance(stTI, human, {
+    exploreDraft: { hexKey: edgeKey, placements: tiPrev.placements, placementIndex: 0 }
+  });
+  assert.equal(expGuide.badge, '探索新板塊');
+
+  // 4. P2 Strategic Insights strictly use public visible state
+  const insights = getStrategicInsights(stTI, human.id);
+  assert.ok(Array.isArray(insights.nearVictory) && Array.isArray(insights.threats) && Array.isArray(insights.opportunities));
+
+  // 5. Device-local display preferences isolation check
+  const prefs = defaultPrefs();
+  assert.ok(prefs.territoryOpacity >= 0.25 && prefs.territoryOpacity <= 0.35, 'Default territoryOpacity should be 25-35%');
+  assert.equal(typeof prefs.highContrast, 'boolean');
+  assert.equal(typeof prefs.markerScale, 'number');
+  assert.equal(typeof prefs.sidebarWidth, 'number');
+  assert.notEqual(PREFS_KEY, SAVE_KEY);
+  assert.notEqual(PREFS_KEY, HISTORY_KEY);
+
+  // 6. PWA manifest & Service Worker verification
+  const manifest = JSON.parse(fs.readFileSync(new URL('../manifest.webmanifest', import.meta.url), 'utf8'));
+  assert.equal(manifest.name, 'Civilization — A New Dawn');
+  assert.equal(manifest.display, 'standalone');
+  assert.equal(manifest.scope, './');
+  assert.ok(manifest.icons.some(i => i.sizes === '192x192'));
+  assert.ok(manifest.icons.some(i => i.sizes === '512x512' && i.purpose.includes('maskable')));
+
+  const swSrc = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.ok(swSrc.includes('firebase'), 'SW must explicitly bypass firebase');
+  assert.ok(swSrc.includes('/__/auth/'), 'SW must explicitly bypass auth handlers');
+  assert.ok(swSrc.includes('SKIP_WAITING'), 'SW must support safe user-triggered SKIP_WAITING');
+});

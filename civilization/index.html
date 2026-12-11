@@ -1,46 +1,55 @@
 <!DOCTYPE html>
-<html lang="zh-Hant" data-civ-build="3.6.1" data-civ-tag="v3-6-1-rc2">
+<html lang="zh-Hant" data-civ-build="3.7.0" data-civ-tag="v3-7-0">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>文明帝國：新曙光 — Terra Incognita｜V3.6.1 核心穩定與行動精修版</title>
-  <meta name="description" content="Sid Meier's Civilization: A New Dawn — Terra Incognita V3.6.1 完整跨裝置策略桌遊：核心行動鎖定與 Pointer 事件修正、共用規則 Action View Model、整合底部行動塢、動態地圖縮放、文明行動羅盤 2.0、完整戰鬥預測與 Firebase 雲端同步。">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Civilization — A New Dawn｜V3.7 Strategic Clarity</title>
+  <meta name="description" content="Sid Meier's Civilization: A New Dawn — Terra Incognita V3.7 戰略清晰度與跨裝置獨立 PWA 版：高對比首都與連續領土邊界、文明行動羅盤 3.0、手機點擊旋轉探索、真正全螢幕與桌機大螢幕三欄式、裝置獨立顯示設定與 Firebase 雲端同步。">
+  <meta name="theme-color" content="#0b1424">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Civilization — A New Dawn">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="./manifest.webmanifest?v=v3-7-0">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230d1a2e' stroke='%23e5be63' stroke-width='4'/%3E%3Cpolygon points='32,8 39,25 56,32 39,39 32,56 25,39 8,32 25,25' fill='%23f5d37b'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%230d1a2e'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=v3-6-1-rc2">
+  <link rel="stylesheet" href="./styles.css?v=v3-7-0">
   <script type="importmap">
     {
       "imports": {
-        "./js/version.js": "./js/version.js?v=v3-6-1-rc2",
-        "./js/main.js": "./js/main.js?v=v3-6-1-rc2",
-        "./js/data/cards-extra.js": "./js/data/cards-extra.js?v=v3-6-1-rc2",
-        "./js/data/civilizations.js": "./js/data/civilizations.js?v=v3-6-1-rc2",
-        "./js/data/focus-cards.js": "./js/data/focus-cards.js?v=v3-6-1-rc2",
-        "./js/data/map-tiles.js": "./js/data/map-tiles.js?v=v3-6-1-rc2",
-        "./js/data/wonders.js": "./js/data/wonders.js?v=v3-6-1-rc2",
-        "./js/engine/ai.js": "./js/engine/ai.js?v=v3-6-1-rc2",
-        "./js/engine/hex.js": "./js/engine/hex.js?v=v3-6-1-rc2",
-        "./js/engine/rules.js": "./js/engine/rules.js?v=v3-6-1-rc2",
-        "./js/engine/state.js": "./js/engine/state.js?v=v3-6-1-rc2",
-        "./js/services/assets-data.js": "./js/services/assets-data.js?v=v3-6-1-rc2",
-        "./js/services/assets.js": "./js/services/assets.js?v=v3-6-1-rc2",
-        "./js/services/audio.js": "./js/services/audio.js?v=v3-6-1-rc2",
-        "./js/services/cloud.js": "./js/services/cloud.js?v=v3-6-1-rc2",
-        "./js/services/storage.js": "./js/services/storage.js?v=v3-6-1-rc2",
-        "./js/ui/action-vm.js": "./js/ui/action-vm.js?v=v3-6-1-rc2",
-        "./js/ui/app.js": "./js/ui/app.js?v=v3-6-1-rc2",
-        "./js/ui/inspector.js": "./js/ui/inspector.js?v=v3-6-1-rc2",
-        "./js/ui/map-renderer.js": "./js/ui/map-renderer.js?v=v3-6-1-rc2",
-        "./js/ui/map-tokens.js": "./js/ui/map-tokens.js?v=v3-6-1-rc2",
-        "./js/ui/modals.js": "./js/ui/modals.js?v=v3-6-1-rc2"
+        "./js/version.js": "./js/version.js?v=v3-7-0",
+        "./js/main.js": "./js/main.js?v=v3-7-0",
+        "./js/data/cards-extra.js": "./js/data/cards-extra.js?v=v3-7-0",
+        "./js/data/civilizations.js": "./js/data/civilizations.js?v=v3-7-0",
+        "./js/data/focus-cards.js": "./js/data/focus-cards.js?v=v3-7-0",
+        "./js/data/map-tiles.js": "./js/data/map-tiles.js?v=v3-7-0",
+        "./js/data/wonders.js": "./js/data/wonders.js?v=v3-7-0",
+        "./js/engine/ai.js": "./js/engine/ai.js?v=v3-7-0",
+        "./js/engine/hex.js": "./js/engine/hex.js?v=v3-7-0",
+        "./js/engine/rules.js": "./js/engine/rules.js?v=v3-7-0",
+        "./js/engine/state.js": "./js/engine/state.js?v=v3-7-0",
+        "./js/services/assets-data.js": "./js/services/assets-data.js?v=v3-7-0",
+        "./js/services/assets.js": "./js/services/assets.js?v=v3-7-0",
+        "./js/services/audio.js": "./js/services/audio.js?v=v3-7-0",
+        "./js/services/cloud.js": "./js/services/cloud.js?v=v3-7-0",
+        "./js/services/pwa.js": "./js/services/pwa.js?v=v3-7-0",
+        "./js/services/storage.js": "./js/services/storage.js?v=v3-7-0",
+        "./js/ui/action-vm.js": "./js/ui/action-vm.js?v=v3-7-0",
+        "./js/ui/app.js": "./js/ui/app.js?v=v3-7-0",
+        "./js/ui/inspector.js": "./js/ui/inspector.js?v=v3-7-0",
+        "./js/ui/map-renderer.js": "./js/ui/map-renderer.js?v=v3-7-0",
+        "./js/ui/map-tokens.js": "./js/ui/map-tokens.js?v=v3-7-0",
+        "./js/ui/modals.js": "./js/ui/modals.js?v=v3-7-0"
       }
     }
   </script>
 </head>
-<body><nav style="display:flex;flex-wrap:wrap;gap:10px;padding:14px;background:#2a1a0e;border-bottom:1px solid #8a6a2f"><a href="https://wyverner2005.github.io/beyond-the-sky/" style="color:#f5e6c8;border:1px solid #a8843c;border-radius:14px;padding:10px 16px;text-decoration:none;background:#3a2412">返回天空之外 · Web Game</a><a href="./rules.html" style="color:#f5e6c8;border:1px solid #a8843c;border-radius:14px;padding:10px 16px;text-decoration:none;background:#3a2412">圖文規則書</a></nav>
+<body><nav id="portal-top-nav" class="portal-top-nav" style="display:flex;flex-wrap:wrap;gap:10px;padding:10px 14px;background:#161e2e;border-bottom:1px solid #8a6a2f"><a href="https://wyverner2005.github.io/beyond-the-sky/" style="color:#f5e6c8;border:1px solid #a8843c;border-radius:12px;padding:7px 14px;text-decoration:none;background:#242e42;font-size:13px">返回天空之外 · Web Game</a><a href="./rules.html" style="color:#f5e6c8;border:1px solid #a8843c;border-radius:12px;padding:7px 14px;text-decoration:none;background:#242e42;font-size:13px">圖文規則書</a></nav>
   <div id="app"></div>
-  <script type="module" src="./js/main.js?v=v3-6-1-rc2"></script>
+  <script type="module" src="./js/main.js?v=v3-7-0"></script>
 </body>
 </html>

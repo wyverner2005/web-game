@@ -817,3 +817,81 @@ export function getSmartActionAdvice(realState, playerId) {
     .slice(0, 2);
 }
 
+// P2 Smart Strategic Insights (strictly uses getVisibleStateForPlayer — never reads hidden enemy or stack info)
+export function getStrategicInsights(realState, playerId) {
+  if (!realState || realState.phase === 'game_over') {
+    return { nearVictory: [], threats: [], opportunities: [] };
+  }
+  const vis = getVisibleStateForPlayer(realState, playerId);
+  const player = vis.players[playerId];
+  if (!player) return { nearVictory: [], threats: [], opportunities: [] };
+
+  const nearVictory = [];
+  const threats = [];
+  const opportunities = [];
+
+  // 1. Victory Agenda progress (visible public agendas)
+  for (const cardId of (vis.victoryCards || [])) {
+    const vc = VICTORY_CARD_MAP[cardId];
+    if (!vc) continue;
+    for (const ag of vc.agendas) {
+      if (player.victoryTokens.includes(ag.id)) continue;
+      const prog = evaluateAgendaProgress(vis, playerId, ag.id);
+      if (prog.met) {
+        nearVictory.push(`【${ag.name}】條件已達成，回合結束結算即可獲勝點！`);
+      } else if (prog.target > 0 && (prog.target - prog.current) <= 1) {
+        nearVictory.push(`【${ag.name}】僅差 1 步（目前 ${prog.current}/${prog.target}）`);
+      }
+    }
+  }
+
+  // 2. Visible threats: rivals near victory or enemy armies near our cities
+  for (const rival of vis.players) {
+    if (rival.id === playerId) continue;
+    if (rival.victoryTokens.length >= vis.requiredVictories - 1) {
+      threats.push(`${rival.name} 已持有 ${rival.victoryTokens.length}/${vis.requiredVictories} 枚勝利標記，即將獲勝！`);
+    }
+  }
+  const myCities = getPlayerCities(vis, playerId);
+  for (const rival of vis.players) {
+    if (rival.id === playerId) continue;
+    for (const army of (rival.armies || [])) {
+      if (!army.hexKey || !vis.map.hexes[army.hexKey]) continue;
+      const ah = vis.map.hexes[army.hexKey];
+      for (const ch of myCities) {
+        const dist = hexDistance(ah.q, ah.r, ch.q, ch.r);
+        if (dist <= 2) {
+          const isCap = ch.capitalOwner === playerId;
+          threats.push(`${rival.name} 的軍隊逼近我方${isCap ? '首都' : '城市'}（距離 ${dist} 格）`);
+          break;
+        }
+      }
+    }
+  }
+
+  // 3. Visible opportunities: buildable wonders or nearby unclaimed resources / natural wonders
+  const indSl = getPlayerFocusSlot(player, 'industry');
+  if (indSl) {
+    const eff = getEffectiveSlot(vis, playerId, 'industry');
+    const wOpts = getLegalWonderOptions(vis, playerId, eff.strength, indSl.card, indSl.slot.tradeTokens, indSl.slot.cityStateTokens.length > 0);
+    const buildable = wOpts.filter(w => w.wonder && w.canBuild);
+    if (buildable.length > 0) {
+      opportunities.push(`目前可建造奇觀：${buildable.map(w => w.wonder.name).join('、')}`);
+    }
+  }
+  const culSl = getPlayerFocusSlot(player, 'culture');
+  if (culSl) {
+    const eff = getEffectiveSlot(vis, playerId, 'culture');
+    const legalCul = getLegalCultureTargets(vis, playerId, eff.strength, culSl.card);
+    const resHits = legalCul.filter(k => vis.map.hexes[k]?.resource || vis.map.hexes[k]?.naturalWonderId);
+    if (resHits.length > 0) {
+      opportunities.push(`文化擴張可直接取得 ${resHits.length} 處資源／自然奇觀格`);
+    }
+  }
+
+  return {
+    nearVictory: nearVictory.slice(0, 3),
+    threats: threats.slice(0, 3),
+    opportunities: opportunities.slice(0, 3),
+  };
+}

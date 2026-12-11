@@ -2600,3 +2600,427 @@ body:has(.game-shell) .game-cloud-badge {
     width: 490px;
   }
 }
+
+/* =====================================================================
+   V3.7 STRATEGIC CLARITY · PWA STANDALONE · FULLSCREEN · LARGE SCREENS
+   ===================================================================== */
+
+:root {
+  --sidebar-width: 304px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+/* Dynamic viewport height + clean flex column so portal-top-nav never clips bottom dock */
+html, body {
+  height: 100vh;
+  height: 100dvh;
+}
+body {
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--safe-top);
+  padding-bottom: var(--safe-bottom);
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
+}
+#app {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto !important;
+  position: relative;
+}
+.game-shell {
+  height: 100%;
+  min-height: 0;
+}
+
+/* Hide external portal nav in PWA Standalone, Browser Fullscreen, or Map Focus mode */
+.is-pwa-standalone #portal-top-nav,
+.is-browser-fullscreen #portal-top-nav,
+body:has(.game-shell.map-fullscreen) #portal-top-nav {
+  display: none !important;
+}
+
+/* ===== P0-1: Strategic Clarity Map Tokens, Capitals & Highlights ===== */
+.map-capital-scale-box {
+  transform: scale(var(--map-capital-scale, 1));
+  transform-box: fill-box;
+  transform-origin: center center;
+}
+.capital-name-lbl {
+  font-size: 11.5px;
+  font-weight: 900;
+  fill: #fffbeb;
+  letter-spacing: 0.3px;
+}
+.world-map-svg .hex-highlight-ring.ok polygon {
+  animation: v37PulseOk 2.1s ease-in-out infinite;
+}
+.world-map-svg .hex-highlight-ring.atk polygon:first-child {
+  animation: v37PulseAtk 1.5s ease-in-out infinite;
+}
+.world-map-svg .explore-tile-preview polygon {
+  cursor: pointer;
+  animation: v37PulseExp 1.8s ease-in-out infinite;
+}
+.world-map-svg.no-map-fx *,
+.no-ui-fx * {
+  animation: none !important;
+  transition-duration: 0.01ms !important;
+}
+@keyframes v37PulseOk {
+  0%, 100% { stroke-opacity: 1; fill-opacity: 0.22; }
+  50% { stroke-opacity: 0.58; fill-opacity: 0.12; }
+}
+@keyframes v37PulseAtk {
+  0%, 100% { stroke-opacity: 1; }
+  50% { stroke-opacity: 0.55; }
+}
+@keyframes v37PulseExp {
+  0%, 100% { fill-opacity: 0.62; stroke-opacity: 1; }
+  50% { fill-opacity: 0.38; stroke-opacity: 0.65; }
+}
+
+/* High Contrast & Colorblind Accessibility Boost */
+.high-contrast-ui {
+  --border: rgba(253, 224, 71, 0.55);
+  --border-strong: #fde047;
+  --text: #ffffff;
+  --text-muted: #dbeafe;
+}
+.high-contrast-ui .action-guidance-bar,
+.high-contrast-ui .focus-slot-card,
+.high-contrast-ui .civ-card {
+  border-width: 2px;
+}
+
+/* ===== P0-2: Persistent Action Guidance Bar (Compass 3.0) ===== */
+.action-guidance-bar {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 28;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: min(92%, 780px);
+  padding: 7px 14px;
+  border-radius: 12px;
+  background: rgba(8, 16, 30, 0.92);
+  border: 1.5px solid rgba(245, 211, 123, 0.52);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(8px);
+  pointer-events: auto;
+  font-size: 13.5px;
+}
+.action-guidance-bar[data-tone="confirm"] { border-color: #22c55e; }
+.action-guidance-bar[data-tone="danger"] { border-color: #ef4444; }
+.action-guidance-bar[data-tone="warn"] { border-color: #f59e0b; }
+.action-guidance-bar[data-tone="sky"] { border-color: #38bdf8; }
+.action-guidance-bar[data-tone="ai"] { border-color: #94a3b8; }
+
+.agb-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.agb-badge {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  background: rgba(245, 211, 123, 0.16);
+  color: #fde047;
+  border: 1px solid rgba(245, 211, 123, 0.42);
+  white-space: nowrap;
+}
+.action-guidance-bar[data-tone="confirm"] .agb-badge { background: rgba(34, 197, 94, 0.18); color: #86efac; border-color: #22c55e; }
+.action-guidance-bar[data-tone="danger"] .agb-badge { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border-color: #ef4444; }
+.action-guidance-bar[data-tone="sky"] .agb-badge { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; border-color: #38bdf8; }
+.agb-headline {
+  font-weight: 700;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.agb-steps {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+}
+.agb-step {
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  color: #94a3b8;
+  background: rgba(255, 255, 255, 0.05);
+  white-space: nowrap;
+}
+.agb-step.active {
+  color: #0b1424;
+  background: #fde047;
+  font-weight: 800;
+}
+.agb-step.done {
+  color: #86efac;
+  background: rgba(34, 197, 94, 0.16);
+}
+
+/* Push map-mode-bar neatly below action-guidance-bar so they never overlap */
+.map-mode-bar {
+  top: 56px !important;
+}
+
+/* ===== PWA Install & Safe Update Banners ===== */
+.pwa-install-banner {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(16, 32, 58, 0.9);
+  border: 1px solid rgba(245, 211, 123, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13.5px;
+  color: #f8fafc;
+}
+.pwa-update-banner {
+  position: absolute;
+  top: 10px;
+  right: 60px;
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgba(20, 44, 72, 0.95);
+  border: 1.5px solid #38bdf8;
+  color: #e0f2fe;
+  font-size: 12.5px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+}
+.pwa-update-banner.hidden { display: none !important; }
+
+/* ===== Desktop Focus Card Direct Ability Summary & Card Size Prefs ===== */
+.fsc-quick-summary {
+  font-size: 11.5px;
+  color: #cbd5e1;
+  padding: 0 2px;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html[data-card-size="compact"] .focus-slot-card { min-height: 76px; padding: 5px 7px; }
+html[data-card-size="compact"] .fsc-quick-summary { font-size: 10.5px; }
+html[data-card-size="large"] .focus-slot-card { min-height: 110px; padding: 9px 11px; }
+html[data-card-size="large"] .fsc-quick-summary { font-size: 12.5px; white-space: normal; }
+
+/* ===== P1: Left Panel Live Victory Tracker ===== */
+.hl-victory-tracker {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.hl-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--gold-bright);
+  margin-bottom: 8px;
+}
+.vt-card {
+  background: rgba(12, 22, 39, 0.72);
+  border: 1px solid rgba(216, 178, 90, 0.24);
+  border-radius: 10px;
+  padding: 7px 9px;
+  margin-bottom: 7px;
+}
+.vt-row { margin-bottom: 6px; }
+.vt-row:last-child { margin-bottom: 0; }
+.vt-row.done .vt-top { color: #86efac; }
+.vt-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  margin-bottom: 3px;
+}
+.vt-bar {
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+.vt-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #d8b25a, #fde047);
+  border-radius: 99px;
+}
+.vt-row.done .vt-fill { background: #22c55e; }
+
+/* ===== P1: Contextual Quick Rule & Log Locate Button ===== */
+.insp-context-rule {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(15, 28, 48, 0.72);
+  border: 1px solid rgba(216, 178, 90, 0.25);
+  font-size: 12.5px;
+}
+.insp-context-rule summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--gold-bright);
+}
+.insp-context-rule ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: var(--text-muted);
+}
+.insp-context-rule li { margin-bottom: 4px; }
+
+.le-loc-btn {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  font-size: 11.5px;
+  color: #bae6fd;
+}
+
+/* ===== P2: Smart Strategic Insights ===== */
+.sab-insights {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.sabi-item {
+  font-size: 12px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  line-height: 1.35;
+}
+.sabi-item.threat { background: rgba(239, 68, 68, 0.16); border-left: 3px solid #ef4444; color: #fecaca; }
+.sabi-item.victory { background: rgba(234, 179, 8, 0.16); border-left: 3px solid #eab308; color: #fef08a; }
+.sabi-item.opp { background: rgba(34, 197, 94, 0.14); border-left: 3px solid #22c55e; color: #bbf7d0; }
+
+/* Settings Enhancements */
+.settings-section-note {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #bae6fd;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+.setting-val-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--gold-bright);
+}
+
+/* ===== Desktop Customizable Sidebar Width & Large Screen Optimization (1080p / 1440p / 4K / Ultrawide) ===== */
+@media (min-width: 1025px) {
+  .hud-left:not(.collapsed) {
+    width: calc(var(--sidebar-width, 304px) - 24px);
+  }
+  .hud-right:not(.collapsed) {
+    width: calc(var(--sidebar-width, 304px) + 56px);
+  }
+}
+
+/* 32-inch 1080p & Full HD Desktop Comfort */
+@media (min-width: 1920px) and (max-width: 2559px) {
+  .action-guidance-bar { font-size: 14.5px; max-width: 860px; padding: 8px 16px; }
+  .fsc-quick-summary { font-size: 12.5px; }
+  .hud-left:not(.collapsed) { width: max(290px, calc(var(--sidebar-width, 304px) - 10px)); }
+  .hud-right:not(.collapsed) { width: max(390px, calc(var(--sidebar-width, 304px) + 90px)); }
+}
+
+/* 2560x1440 & Ultrawide */
+@media (min-width: 2560px) {
+  .action-guidance-bar { font-size: 15.5px; max-width: 980px; padding: 9px 18px; }
+  .fsc-quick-summary { font-size: 13px; }
+  .hud-left:not(.collapsed) { width: max(320px, var(--sidebar-width, 304px)); }
+  .hud-right:not(.collapsed) { width: max(440px, calc(var(--sidebar-width, 304px) + 120px)); }
+}
+
+/* 3840x2160 4K Display (independent typography/card sizing without blind uniform scaling) */
+@media (min-width: 3400px) {
+  .action-guidance-bar { font-size: 17px; max-width: 1120px; }
+  .hud-left:not(.collapsed) { width: 380px; }
+  .hud-right:not(.collapsed) { width: 520px; }
+  .focus-slot-card { min-height: 112px; }
+}
+
+/* ===== Mobile Touch Targets (>=44x44px), Portrait & Landscape Polish ===== */
+@media (max-width: 1024px) {
+  .action-guidance-bar {
+    top: 6px;
+    left: 8px;
+    right: 8px;
+    transform: none;
+    max-width: none;
+    padding: 6px 10px;
+    font-size: 12.5px;
+    gap: 6px;
+  }
+  .agb-steps { display: none; }
+  .agb-headline { font-size: 12.5px; }
+  .map-mode-bar { top: 48px !important; }
+  .fsc-quick-summary { display: none; }
+
+  /* Guarantee >= 44x44 CSS px touch targets on mobile controls */
+  .map-floating-tools button,
+  .acb-btn,
+  .btn-icon,
+  .sh-snap-btn,
+  .mm-btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .sh-snap-btn { padding: 0 10px; }
+}
+
+/* Mobile Landscape Compact Guidance */
+@media (max-height: 500px) and (orientation: landscape) {
+  .action-guidance-bar {
+    top: 4px;
+    padding: 4px 10px;
+    font-size: 12px;
+  }
+  .map-mode-bar { top: 38px !important; }
+  .agb-steps { display: none; }
+}
+
+/* V3.7 Mobile map-focus exit button anti-overlap */
+@media (max-width: 768px) {
+  .game-shell.map-fullscreen .exit-fullscreen-btn {
+    top: 112px !important;
+    right: 10px !important;
+    min-height: 44px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+}
