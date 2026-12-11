@@ -10,6 +10,12 @@
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23d99b18'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-family='Georgia,serif' font-weight='900' font-size='30' fill='%231b130d'%3E7D%3C/text%3E%3C/svg%3E">
   <link rel="preload" as="image" href="art/sprites.png">
+  <link rel="preload" as="image" href="leader-thumbnails.webp">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#1b130d">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="apple-touch-icon" href="duel-app-icon.svg">
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -584,6 +590,7 @@
         <button id="btn-layout-mode" type="button" title="切換手機版／電腦 iPad 大螢幕三欄桌遊版" class="px-2 h-8 rounded-lg elevated flex items-center justify-center gap-1 text-xs font-black hover:border-amber-400 active:scale-95 transition">🖥️ 大螢幕</button>
         <button id="btn-font-scale" type="button" title="切換字體大小（中／大／特大）" class="px-2 h-8 rounded-lg elevated flex items-center justify-center text-xs font-black hover:opacity-90 active:scale-95 transition">A+</button>
         <button id="btn-sound" type="button" title="音效開關" class="w-8 h-8 rounded-lg elevated flex items-center justify-center text-sm hover:opacity-90 active:scale-95 transition">🔊</button>
+        <button id="btn-fullscreen" type="button" hidden title="進入全螢幕" aria-label="進入全螢幕" aria-pressed="false" class="w-8 h-8 rounded-lg elevated items-center justify-center text-sm hover:opacity-90 active:scale-95 transition" style="display:none">⛶</button>
         <button id="btn-theme" type="button" title="切換古典深木／羊皮紙模式" class="w-8 h-8 rounded-lg elevated flex items-center justify-center text-sm hover:opacity-90 active:scale-95 transition">🌓</button>
         <button id="btn-new-game" type="button" class="px-2.5 h-8 rounded-lg bg-gradient-to-b from-amber-400 to-amber-600 text-stone-950 font-black text-xs hover:brightness-110 active:scale-95 transition border border-amber-200/50">首頁</button>
       </div>
@@ -1618,7 +1625,7 @@
     const difficultyHelp = {
       easy:'優先建造有用的建築與奇蹟，仍會在接近的選項間變化。',
       normal:'兼顧資源、金幣與軍事、科技、政治威脅，會主動防守壓制勝利。',
-      hard:'最高強度：深度推演對手回應、額外回合、多步元老院規劃、暴露風險與全擴充陰謀／神祇最佳化。'
+      hard:'最高強度：多步公開資訊推演、額外回合、元老院規劃、資源封鎖及壓制勝利防守。'
     };
     function normalizeDifficulty(value) {
       if (value === 'master') return 'hard';
@@ -1775,6 +1782,7 @@
       if (!duel) { renderCenterStage(); return; }
       state = duel;
       Object.assign(selectedExp, state.exp);
+      if (state.phase !== 'setup' && state.phase !== 'gameover') warmPublicAgeArt(state.age || 1);
       if (Sound.enabled) Sound.init();
       setTab('board');
       renderAll();
@@ -2045,6 +2053,7 @@
         winReason: ''
       };
 
+      warmPublicAgeArt(1);
       if (quickDraft) {
         if (exp.leaders) {
           state.players[0].leaderPool = draftLeaders.slice(0, 4);
@@ -2117,6 +2126,7 @@
 
     function startAge(age, starter) {
       setupAge(age, starter);
+      warmPublicAgeArt(age);
       const effects = state.afterAgeSetup.splice(0);
       for (const pIdx of [starter, 1 - starter]) {
         effects.push(done => resolveLeaderAgeBonus(pIdx, 'croesus', done));
@@ -4437,12 +4447,8 @@
       if (item.triggerUnpreparedConspiracy && p.conspiracies.some(c => !c.prepared && !c.triggered)) value += 9;
       if (item.senateInfluence) value += 2.8 * item.senateInfluence;
       if (item.id === 'gate') {
-        const topGods = Object.values(state.divinityDecks).filter(d => d.length).map(d => d[0]);
-        if (topGods.length) {
-          const bestTop = Math.max(...topGods.map(g => aiItemValue(pIdx, g, 'god', 0, military.position, military.minerva, science)));
-          if (bestTop >= aiSupremacyScore) return aiSupremacyScore;
-          value += bestTop * 0.9;
-        }
+        // Gate is a choice from unrevealed decks; estimate its value without peeking.
+        value += Object.values(state.divinityDecks).some(deck => deck.length) ? 8 : 0;
       }
       if (item.freeGod) value += 8;
       if (item.guild) {
@@ -4511,7 +4517,7 @@
           conspiracies:player.conspiracies.map(c => ({ ...c }))
         })),
         pyramid:actual.pyramid.map(slot => {
-          if (slot.uid !== move.uid) return slot;
+          if (move.type === 'flip' || slot.uid !== move.uid) return slot;
           return { uid:slot.uid, r:slot.r, x:slot.x, taken:true };
         }),
         pantheonSlots:actual.pantheonSlots.slice(),
@@ -4793,7 +4799,43 @@
           return -replyPenalty() - exposureTax;
         });
       }
-      return scores.sort((a, b) => b.score - a.score)[0].move;
+      scores.sort((a, b) => b.score - a.score);
+      if (hard) {
+        // Bounded public-information beam search: own move, rival best reply, own response.
+        // The existing heuristic remains the fallback for unknown flips and complex effects.
+        const deadline = performance.now() + 180;
+        const safeProjection = m => ['build','discard','wonder','god'].includes(m.type);
+        const extra = (who, m) => (m.type === 'wonder' && (m.item.extraTurn || hasToken(who, 'theology')))
+          || (m.type === 'build' && m.item.senatorType === 'conspirator' && controlsDecreeProp(who, 'conspiratorExtraTurn'));
+        const beam = scores.slice(0, 8);
+        const results = [];
+        for (const entry of beam) {
+          if (performance.now() > deadline) break;
+          const move = entry.move;
+          if (!safeProjection(move) || extra(pIdx, move)) { results.push(entry); continue; }
+          const future = withAIMoveProjection(pIdx, move, () => {
+            if (!state.pyramid.some(s => !s.taken)) return 0;
+            const replies = rank(rival).slice(0, 4);
+            if (!replies.length) return 0;
+            let worst = Infinity;
+            for (const { move:reply, score } of replies) {
+              if (performance.now() > deadline) return null;
+              if (score >= aiSupremacyScore) return -2400;
+              if (!safeProjection(reply) || extra(rival, reply)) { worst = Math.min(worst, -Math.max(0, score) * 0.25); continue; }
+              const value = withAIMoveProjection(rival, reply, () => {
+                const next = rank(pIdx)[0]?.score || 0;
+                return next >= aiSupremacyScore ? 60 : Math.min(30, Math.max(0,next)) * 0.52;
+              });
+              worst = Math.min(worst, value - Math.max(0,score)*0.25);
+            }
+            return Number.isFinite(worst) ? worst : 0;
+          });
+          if (future === null) break;
+          results.push({ move, score:entry.score + future });
+        }
+        if (results.length === beam.length) return results.sort((a,b) => b.score-a.score)[0].move;
+      }
+      return scores[0].move;
     }
 
     function aiLeaderValue(leader, pIdx = state.turn) {
@@ -5094,14 +5136,68 @@
     const LEADER_THUMB_IDS = 'abu_simbel aganice alexander amytis aquilia archimedes aristotle arsinoe aspasia berenice bilkis brutus caesar caligula cicero cleopatra cornelia croesus da_vinci darius diocletian enheduanna euclid hammurabi hannibal hatshepsut hiram hypatia imhotep justinian leonidas livia maecenas makeda midas nebuchadnezzar nefertiti nero nimrod nitocris pericles phidias phryne plato praxiteles ptolemy pythagoras ramses rome roxana sappho semiramis solomon theano tiberius tomyris varro vitruvius xenophon zenobia'.split(' ');
     const leaderThumbIndex = new Map(LEADER_THUMB_IDS.map((id, index) => [id, index]));
 
-    function preloadLeaderThumbnails() {
-      if (document.getElementById('leader-thumbnails-preload')) return;
-      const link = document.createElement('link');
-      link.id = 'leader-thumbnails-preload';
-      link.rel = 'preload';
-      link.as = 'image';
-      link.href = 'leader-thumbnails.webp';
-      document.head.append(link);
+    // Hold a bounded set of decoded images. No hidden-card IDs enter the UI.
+    const warmedArt = new Map(), artWarmQueue = [];
+    let artWarmActive = 0;
+    function pumpArtWarmQueue() {
+      while (artWarmActive < 4 && artWarmQueue.length) {
+        const url = artWarmQueue.shift(), entry = warmedArt.get(url);
+        if (!entry) continue;
+        artWarmActive++;
+        const img = entry.img;
+        let finished = false;
+        const finish = (ok) => {
+          if (finished) return;
+          finished = true; artWarmActive--;
+          entry.done = true;
+          if (!ok) warmedArt.delete(url);
+          if (warmedArt.size > 80) {
+            for (const [key, value] of warmedArt) {
+              if (warmedArt.size <= 80) break;
+              if (value.done && key !== 'leader-thumbnails.webp') warmedArt.delete(key);
+            }
+          }
+          pumpArtWarmQueue();
+        };
+        img.onload = () => { if (img.decode) img.decode().then(() => finish(true), () => finish(true)); else finish(true); };
+        img.onerror = () => finish(false);
+        img.src = url;
+      }
+    }
+    function warmArt(url, priority = false) {
+      if (!url) return;
+      if (warmedArt.has(url)) {
+        if (priority) {
+          const index = artWarmQueue.indexOf(url);
+          if (index >= 0) { artWarmQueue.splice(index, 1); artWarmQueue.unshift(url); }
+        }
+        return;
+      }
+      const img = new Image();
+      warmedArt.set(url, { img, done:false });
+      if (priority) artWarmQueue.unshift(url); else artWarmQueue.push(url);
+      pumpArtWarmQueue();
+    }
+    function preloadLeaderThumbnails() { warmArt('leader-thumbnails.webp', true); }
+    function warmPublicAgeArt(age) {
+      const publicDeck = [...([AGE_I_CARDS, AGE_II_CARDS, AGE_III_CARDS][age - 1] || [])];
+      if (age === 3) publicDeck.push(...(state.exp.pantheon ? GRAND_TEMPLES : GUILD_CARDS));
+      if (state.exp.agora) {
+        for (const section of [0,1,2]) publicDeck.push({color:'senator', senatorType:'politician', section});
+        publicDeck.push({color:'senator', senatorType:'conspirator'});
+      }
+      for (const card of publicDeck) warmArt(cardArtUrl(card));
+    }
+    function warmVisibleArt() {
+      if (!state) return;
+      if (state.phase === 'leader_draft') {
+        preloadLeaderThumbnails();
+        for (const card of state.leaderDraft.pool) warmArt(cardArtUrl(card, 'leader'), true);
+      } else if (state.phase === 'recruit') {
+        for (const card of state.players[state.turn].leaderPool) warmArt(cardArtUrl(card, 'leader'), true);
+      } else if (state.phase === 'playing') {
+        for (const slot of state.pyramid) if (slot.faceUp && !slot.taken) warmArt(cardArtUrl(slot.card), true);
+      }
     }
 
     function leaderPreviewArt(card) {
@@ -6170,6 +6266,13 @@
 
     function renderCenterStage() {
       const stage = document.getElementById('center-stage');
+      warmVisibleArt();
+      if (state.phase === 'leader_draft') {
+        const d = state.leaderDraft;
+        const signature = JSON.stringify([d.round, state.turn, state.players[state.turn].name, d.pool.map(l => [l.id, ArtPack.urls[l.id] || ''])]);
+        if (stage.dataset.leaderSignature === signature) return;
+        stage.dataset.leaderSignature = signature;
+      } else delete stage.dataset.leaderSignature;
 
       if (state.phase === 'setup') {
         stage.innerHTML = `
@@ -6887,13 +6990,41 @@
       });
       // Built-in URLs are available immediately; imported art restores in the background.
       if (typeof loadDuelCardArt === 'function') loadDuelCardArt(ArtPack.defaults);
-      void ArtPack.initDB().then(() => { if (state) renderAll(); });
+      preloadLeaderThumbnails();
+      void ArtPack.initDB().then(() => { if (state && Object.keys(ArtPack.urls).length) renderAll(); });
+      const full = document.getElementById('btn-fullscreen');
+      const updateFull = () => {
+        const supported = Boolean(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+        const desktop = window.matchMedia('(min-width: 1024px) and (pointer: fine)').matches;
+        const on = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+        full.hidden = !(supported && desktop);
+        full.style.display = full.hidden ? 'none' : 'flex';
+        full.textContent = on ? '⤢' : '⛶';
+        full.title = on ? '離開全螢幕' : '進入全螢幕';
+        full.setAttribute('aria-label', full.title);
+        full.setAttribute('aria-pressed', String(on));
+      };
+      full.addEventListener('click', async () => {
+        try {
+          if (document.fullscreenElement) await document.exitFullscreen();
+          else if (document.webkitFullscreenElement) document.webkitExitFullscreen();
+          else if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
+          else document.documentElement.webkitRequestFullscreen();
+        } catch (_) { showToast('瀏覽器不允許全螢幕，請使用瀏覽器選單。', 'slate'); }
+      });
+      document.addEventListener('fullscreenchange', updateFull);
+      document.addEventListener('webkitfullscreenchange', updateFull);
+      window.addEventListener('resize', updateFull);
+      updateFull();
+      if ('serviceWorker' in navigator && location.protocol === 'https:') {
+        navigator.serviceWorker.register('./sw.js', { scope:'./' }).catch(console.warn);
+      }
       let resizeRaf = 0;
       window.addEventListener('resize', () => {
         if (resizeRaf) cancelAnimationFrame(resizeRaf);
         resizeRaf = requestAnimationFrame(() => {
           resizeRaf = 0;
-          if (state && activeTab === 'board') { syncWideTabletop(); renderCenterStage(); }
+          if (state && activeTab === 'board') { syncWideTabletop(); if (['playing','gameover'].includes(state.phase)) renderCenterStage(); }
         });
       });
 
@@ -7018,11 +7149,6 @@
         b.classList.toggle('bg-amber-500', window._filterWondersOnly);
         b.classList.toggle('text-stone-950', window._filterWondersOnly);
         renderArtSlots();
-      });
-      window.addEventListener('resize', () => {
-        if (!state || activeTab !== 'board') return;
-        if (document.body.classList.contains('wide-tabletop') || wideScreenEnabled()) renderAll();
-        else if (['playing', 'gameover'].includes(state.phase)) renderCenterStage();
       });
       document.getElementById('app').addEventListener('click', event => {
         const player = event.target.closest('[data-player-intelligence]');

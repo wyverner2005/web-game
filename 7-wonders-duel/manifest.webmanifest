@@ -1,0 +1,25 @@
+{
+  "id": "./",
+  "name": "七大奇蹟：對決",
+  "short_name": "七大奇蹟",
+  "lang": "zh-Hant",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1b130d",
+  "theme_color": "#1b130d",
+  "icons": [
+    {
+      "src": "duel-app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "duel-app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
