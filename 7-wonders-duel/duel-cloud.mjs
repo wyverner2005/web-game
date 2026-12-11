@@ -6,6 +6,27 @@ import {
   collection, doc, getFirestore, onSnapshot, orderBy, query, runTransaction, serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
 
+const VALID_DIFFICULTIES = new Set(['easy', 'normal', 'hard']);
+
+function normalizeDifficulty(value) {
+  if (value === 'master') return 'hard';
+  return VALID_DIFFICULTIES.has(value) ? value : 'normal';
+}
+
+function normalizeMatch(match) {
+  if (!match || typeof match !== 'object') return match;
+  return { ...match, difficulty: normalizeDifficulty(match.difficulty) };
+}
+
+function formatCloudError(errorCode) {
+  if (!errorCode) return '同步暫時無法連線';
+  if (errorCode === 'permission-denied') return '同步權限遭拒（permission-denied）';
+  if (errorCode === 'unauthenticated') return '登入已過期，請重新登入（unauthenticated）';
+  if (errorCode === 'unavailable') return '同步暫時無法連線（網路或伺服器無回應）';
+  if (errorCode === 'resource-exhausted') return '雲端配額已達上限（resource-exhausted）';
+  return `同步暫時無法連線（${errorCode}）`;
+}
+
 export function connectDuelCloud(config, onAccount) {
   const app = initializeApp(config, 'seven-wonders-duel');
   const auth = getAuth(app);
@@ -24,15 +45,50 @@ function createSession(database, user, logOut) {
   const historyRef = collection(database, 'duelAccounts', user.uid, 'results');
   const cacheKey = '7wd_cloud_cache_v1:' + user.uid;
   let cache = { base:null, raw:null, pending:null };
-  try { cache = JSON.parse(localStorage.getItem(cacheKey)) || cache; } catch (_) {}
+  try {
+    const parsed = JSON.parse(localStorage.getItem(cacheKey));
+    if (parsed && typeof parsed === 'object') {
+      cache = {
+        base: parsed.base ?? null,
+        raw: parsed.raw ?? null,
+        pending: parsed.pending ?? null
+      };
+      if (cache.pending?.result?.match) {
+        cache.pending = {
+          ...cache.pending,
+          result: {
+            ...cache.pending.result,
+            match: normalizeMatch(cache.pending.result.match)
+          }
+        };
+      }
+    }
+  } catch (_) {}
+
   let remote = null;
   let results = [];
   let closed = false;
   let busy = false;
   let failed = false;
+  let lastErrorCode = '';
   let cacheFailed = false;
   let notify = () => {};
   let isHome = () => true;
+
+  let stopSave = null;
+  let stopResults = null;
+  let saveListenerAlive = false;
+  let resultsListenerAlive = false;
+
+  function recordError(context, err) {
+    const code = typeof err?.code === 'string' ? err.code.replace(/^firestore\//, '') : 'unknown';
+    console.error(`[7WD Cloud] ${context} failed (${code}):`, err);
+    if (!closed) {
+      failed = true;
+      lastErrorCode = code;
+      notify();
+    }
+  }
 
   function updateCache(updates) {
     Object.assign(cache, updates);
@@ -59,6 +115,7 @@ function createSession(database, user, logOut) {
     const pending = cache.pending;
     busy = true;
     failed = false;
+    lastErrorCode = '';
     notify();
     try {
       const revision = await runTransaction(database, async transaction => {
@@ -66,8 +123,10 @@ function createSession(database, user, logOut) {
         const current = snapshot.exists() ? snapshot.data() : { revision:0, raw:null };
         if (current.revision !== base) return current;
         if (pending.result) {
-          const result = doc(historyRef, pending.result.id);
-          if (!(await transaction.get(result)).exists()) transaction.set(result, pending.result.match);
+          const resultRef = doc(historyRef, pending.result.id);
+          if (!(await transaction.get(resultRef)).exists()) {
+            transaction.set(resultRef, normalizeMatch(pending.result.match));
+          }
         }
         transaction.set(saveRef, { revision:base + 1, raw:pending.raw, updatedAt:serverTimestamp() });
         return base + 1;
@@ -79,8 +138,8 @@ function createSession(database, user, logOut) {
         if (!remote || revision >= remote.revision) remote = { revision, raw:pending.raw };
         updateCache({ base:revision, raw:pending.raw, pending:cache.pending === pending ? null : cache.pending });
       }
-    } catch (_) {
-      if (!closed) failed = true;
+    } catch (err) {
+      recordError('flush', err);
     } finally {
       busy = false;
       if (!closed) {
@@ -90,23 +149,51 @@ function createSession(database, user, logOut) {
     }
   }
 
-  const stopSave = onSnapshot(saveRef, { includeMetadataChanges:true }, snapshot => {
-    if (closed || snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) return;
-    const value = snapshot.exists() ? snapshot.data() : { revision:0, raw:null };
-    if (!remote || value.revision >= remote.revision) remote = value;
-    failed = false;
-    reconcile();
-    void flush();
-  }, () => { failed = true; notify(); });
+  function detachListeners() {
+    if (stopSave) { stopSave(); stopSave = null; }
+    if (stopResults) { stopResults(); stopResults = null; }
+    saveListenerAlive = false;
+    resultsListenerAlive = false;
+  }
 
-  const stopResults = onSnapshot(query(historyRef, orderBy('completedAt', 'desc')), snapshot => {
+  function attachListeners() {
     if (closed) return;
-    results = snapshot.docs.map(entry => entry.data());
-    notify();
-  }, () => { failed = true; notify(); });
+    detachListeners();
+    saveListenerAlive = true;
+    resultsListenerAlive = true;
+
+    stopSave = onSnapshot(saveRef, { includeMetadataChanges:true }, snapshot => {
+      if (closed || snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) return;
+      const value = snapshot.exists() ? snapshot.data() : { revision:0, raw:null };
+      if (!remote || value.revision >= remote.revision) remote = value;
+      failed = false;
+      lastErrorCode = '';
+      reconcile();
+      void flush();
+    }, err => {
+      saveListenerAlive = false;
+      recordError('saveListener', err);
+    });
+
+    stopResults = onSnapshot(query(historyRef, orderBy('completedAt', 'desc')), snapshot => {
+      if (closed) return;
+      results = snapshot.docs.map(entry => normalizeMatch(entry.data()));
+      notify();
+    }, err => {
+      resultsListenerAlive = false;
+      recordError('resultsListener', err);
+    });
+  }
+
+  attachListeners();
 
   function retry() {
+    if (closed) return;
     failed = false;
+    lastErrorCode = '';
+    if (!saveListenerAlive || !resultsListenerAlive) {
+      attachListeners();
+    }
     reconcile();
     void flush();
   }
@@ -120,10 +207,11 @@ function createSession(database, user, logOut) {
     get pending() { return Boolean(cache.pending); },
     get pendingResult() { return Boolean(cache.pending?.result); },
     get conflict() { return hasConflict(); },
+    get errorCode() { return lastErrorCode; },
     get status() {
       if (hasConflict()) return '另一台裝置已更新對局';
       if (cacheFailed && cache.pending) return '此裝置無法暫存同步佇列，請保持頁面開啟';
-      if (failed) return '同步暫時無法連線';
+      if (failed) return formatCloudError(lastErrorCode);
       if (!remote) return '正在讀取雲端存檔';
       if (busy || cache.pending) return '同步中';
       return '已同步';
@@ -136,7 +224,8 @@ function createSession(database, user, logOut) {
       if (closed || cache.base === null) return false;
       if (!result && raw === this.raw) return true;
       if (cache.pending?.result && !result) return false;
-      updateCache({ pending:{ raw, result } });
+      const normalizedResult = result ? { ...result, match: normalizeMatch(result.match) } : null;
+      updateCache({ pending:{ raw, result: normalizedResult } });
       void flush();
       return true;
     },
@@ -155,7 +244,9 @@ function createSession(database, user, logOut) {
         await runTransaction(database, async transaction => {
           const records = await Promise.all(group.map(([id]) => transaction.get(doc(historyRef, id))));
           records.forEach((record, offset) => {
-            if (!record.exists()) transaction.set(doc(historyRef, group[offset][0]), group[offset][1]);
+            if (!record.exists()) {
+              transaction.set(doc(historyRef, group[offset][0]), normalizeMatch(group[offset][1]));
+            }
           });
         });
       }
@@ -163,8 +254,7 @@ function createSession(database, user, logOut) {
     logOut,
     close() {
       closed = true;
-      stopSave();
-      stopResults();
+      detachListeners();
       window.removeEventListener('online', retry);
     }
   };
