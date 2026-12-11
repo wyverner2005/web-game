@@ -942,6 +942,7 @@
     /* Two-Layer Chamber Tile with Full-Background Control Distinction */
     .senate-chamber {
       position:relative; min-width:0; min-height:74px; width:100%;
+      container-type:inline-size; container-name:senate-ch;
       display:flex; flex-direction:column; justify-content:space-between; gap:6px;
       padding:7px 8px; border-radius:9px; text-align:left; cursor:pointer;
       border:1.5px solid rgba(166,135,98,0.5);
@@ -1034,21 +1035,35 @@
       font-size:clamp(0.68rem, 1.5vw, 0.78rem); /* 12-14px */
       color:var(--s-muted); line-height:1.35;
     }
+    @container senate-ch (max-width: 132px) {
+      .senate-ch-top { flex-direction:column; align-items:stretch; gap:4px; }
+      .senate-ch-tl { display:flex; width:100%; justify-content:space-between; }
+      .senate-ch-tr { display:flex; width:100%; justify-content:space-between; }
+    }
 
     /* Mobile Modal Touch Targets (44px+) */
     #mobile-expansion-host .pantheon-row { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
-    #mobile-expansion-host .pantheon-btn, #mobile-expansion-host .senate-btn { min-height:36px; padding:4px 10px; }
-    #mobile-expansion-host .senate-chamber { min-height:62px; }
-    @media (max-width: 520px) {
+    #mobile-expansion-host .pantheon-btn, #mobile-expansion-host .senate-btn { min-height:32px; padding:4px 10px; }
+    #mobile-expansion-host .senate-chamber { min-height:76px; }
+    @media (max-width: 640px) {
+      .senate-header { flex-wrap:wrap; align-items:center; gap:6px 8px; margin-bottom:7px; }
+      .senate-title { font-size:1.04rem; white-space:nowrap; }
+      .senate-header .pantheon-actions { flex-wrap:nowrap; gap:6px; margin-left:auto; }
+      .senate-btn { min-height:30px; padding:3px 9px; font-size:0.76rem; }
       .senate-summary-bar { grid-template-columns:1fr; gap:5px; }
       .senate-sections { grid-template-columns:minmax(0,1fr) 8px minmax(0,1fr) 8px minmax(0,1fr); gap:0 2px; padding:5px 3px; }
       .senate-col-divider svg { width:8px; }
       .senate-section { padding:1px 2px; gap:5px; }
-      .senate-chambers { grid-template-columns:1fr; gap:5px; }
-      .senate-chamber { min-height:66px; padding:6px 6px; gap:4px; }
-      .senate-ch-num { font-size:0.95rem; }
-      .senate-vp-chip { font-size:0.78rem; padding:1px 4px; }
-      .senate-inf { font-size:0.92rem; gap:2.5px; }
+      .senate-chambers { grid-template-columns:1fr; gap:6px; }
+      .senate-chamber { min-height:78px; padding:6px 6px; gap:5px; }
+      .senate-ch-top { flex-direction:column; align-items:stretch; gap:4px; }
+      .senate-ch-tl { display:flex; width:100%; justify-content:space-between; }
+      .senate-ch-tr { display:flex; width:100%; justify-content:space-between; }
+      .senate-ch-num { font-size:1.0rem; }
+      .senate-ctrl-mark { width:17px; height:17px; }
+      .senate-vp-chip { font-size:0.78rem; padding:1px 5px; }
+      .senate-decree-badge { width:19px; height:19px; }
+      .senate-inf { font-size:0.94rem; gap:2.5px; }
       .senate-cube-svg { width:14px; height:14px; }
       .pantheon-row { gap:5px; }
     }
