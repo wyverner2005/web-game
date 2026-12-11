@@ -1,5 +1,5 @@
 // Versioned, scope-isolated cache; never force an update during a match.
-const VERSION = '7wd-20261211-r2-master';
+const VERSION = '7wd-20261211-r3-fullscreen';
 const SHELL = VERSION + '-shell';
 const ART = '7wd-card-art-v1';
 const scope = new URL(self.registration.scope);
@@ -20,7 +20,7 @@ const shell = [
 ];
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(SHELL).then(cache => cache.addAll(shell)));
+  event.waitUntil(caches.open(SHELL).then(cache => cache.addAll(shell.map(url => new Request(new URL(url, scope), { cache:'reload' })))));
 });
 
 self.addEventListener('activate', event => {
