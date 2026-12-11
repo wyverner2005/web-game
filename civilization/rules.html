@@ -1,1861 +1,484 @@
 <!DOCTYPE html>
-<html lang="zh-Hant" data-theme="dark">
+<html lang="zh-Hant" data-theme="dark" data-civ-build="3.6.1" data-civilopedia="2.0">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>文明帝國：新黎明 ＋ 未知領域（Terra Incognita）官方規則繁中譯解與完全攻略</title>
-  <style>
-    :root {
-      --bg: #0c131d;
-      --bg-elev: #131e2d;
-      --bg-card: #182536;
-      --bg-soft: #1f3047;
-      --border: rgba(212, 168, 79, 0.24);
-      --border-strong: rgba(212, 168, 79, 0.55);
-      --text: #e9eef5;
-      --text-muted: #a6b4c8;
-      --gold: #d9ae56;
-      --gold-bright: #f3ce7a;
-      --teal: #38b2ac;
-      --crimson: #e05a47;
-      --science: #4a9ae6;
-      --culture: #a77bf3;
-      --industry: #e58e3c;
-      --growth: #48bb78;
-      --shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
-      --radius: 14px;
-      --font-sans: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
-      --font-serif: "Noto Serif TC", "Songti TC", Georgia, serif;
-    }
-
-    [data-theme="light"] {
-      --bg: #f6f1e3;
-      --bg-elev: #efe7d2;
-      --bg-card: #fcf8ee;
-      --bg-soft: #e7dec5;
-      --border: rgba(139, 98, 36, 0.22);
-      --border-strong: rgba(139, 98, 36, 0.5);
-      --text: #221d15;
-      --text-muted: #5c5140;
-      --gold: #9a6d1f;
-      --gold-bright: #7d5410;
-      --teal: #1d7a75;
-      --crimson: #b83b2a;
-      --science: #2463a8;
-      --culture: #6f42c1;
-      --industry: #b86214;
-      --growth: #27794a;
-      --shadow: 0 8px 24px rgba(68, 49, 18, 0.12);
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; }
-    body {
-      font-family: var(--font-sans);
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.72;
-      font-size: 16px;
-      overflow-x: hidden;
-      transition: background 0.25s ease, color 0.25s ease;
-    }
-
-    /* Reading Progress Bar */
-    .progress-wrap {
-      position: fixed;
-      top: 0; left: 0; right: 0;
-      height: 4px;
-      background: rgba(212, 168, 79, 0.12);
-      z-index: 1000;
-    }
-    .progress-bar {
-      height: 100%;
-      width: 0%;
-      background: linear-gradient(90deg, var(--teal), var(--gold), var(--crimson));
-      transition: width 0.1s linear;
-    }
-
-    /* Layout */
-    .layout {
-      display: grid;
-      grid-template-columns: 268px minmax(0, 1fr);
-      max-width: 1380px;
-      margin: 0 auto;
-      gap: 28px;
-      padding: 24px 24px 72px;
-    }
-
-    /* Sidebar TOC */
-    .sidebar {
-      position: sticky;
-      top: 24px;
-      height: fit-content;
-      max-height: calc(100vh - 48px);
-      overflow-y: auto;
-      background: var(--bg-elev);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 20px 16px;
-      box-shadow: var(--shadow);
-    }
-    .sidebar-brand {
-      font-family: var(--font-serif);
-      font-size: 15px;
-      font-weight: 700;
-      color: var(--gold-bright);
-      letter-spacing: 0.04em;
-      padding-bottom: 12px;
-      margin-bottom: 12px;
-      border-bottom: 1px solid var(--border);
-    }
-    .toc-list { list-style: none; display: flex; flex-direction: column; gap: 4px; }
-    .toc-list a {
-      display: block;
-      padding: 8px 10px;
-      border-radius: 8px;
-      color: var(--text-muted);
-      text-decoration: none;
-      font-size: 14px;
-      transition: all 0.2s;
-      border-left: 3px solid transparent;
-    }
-    .toc-list a:hover, .toc-list a.active {
-      background: var(--bg-soft);
-      color: var(--gold-bright);
-      border-left-color: var(--gold);
-    }
-    .theme-toggle {
-      margin-top: 16px;
-      width: 100%;
-      padding: 10px 12px;
-      border-radius: 10px;
-      border: 1px solid var(--border-strong);
-      background: var(--bg-card);
-      color: var(--text);
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      transition: all 0.2s;
-    }
-    .theme-toggle:hover { background: var(--bg-soft); border-color: var(--gold); }
-
-    /* Mobile Floating TOC */
-    .mobile-toc-btn {
-      display: none;
-      position: fixed;
-      right: 18px;
-      bottom: 18px;
-      z-index: 999;
-      background: linear-gradient(135deg, var(--gold), #b47d24);
-      color: #111;
-      border: none;
-      border-radius: 999px;
-      padding: 12px 18px;
-      font-weight: 700;
-      font-size: 14px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-      cursor: pointer;
-    }
-    .mobile-toc-drawer {
-      display: none;
-      position: fixed;
-      right: 18px;
-      bottom: 72px;
-      width: min(300px, calc(100vw - 36px));
-      max-height: 70vh;
-      overflow-y: auto;
-      background: var(--bg-elev);
-      border: 1px solid var(--border-strong);
-      border-radius: var(--radius);
-      padding: 16px;
-      z-index: 998;
-      box-shadow: var(--shadow);
-    }
-    .mobile-toc-drawer.open { display: block; }
-
-    /* Main Content */
-    .main { min-width: 0; display: flex; flex-direction: column; gap: 28px; }
-
-    /* Hero */
-    .hero {
-      position: relative;
-      border-radius: 18px;
-      overflow: hidden;
-      background: linear-gradient(135deg, #101b2a 0%, #1c2c42 55%, #2b2214 100%);
-      border: 1px solid var(--border-strong);
-      box-shadow: var(--shadow);
-      padding: 32px;
-      display: grid;
-      grid-template-columns: 1.35fr 0.95fr;
-      gap: 28px;
-      align-items: center;
-    }
-    [data-theme="light"] .hero {
-      background: linear-gradient(135deg, #213247 0%, #2d4059 55%, #4a381d 100%);
-      color: #f5f1e6;
-    }
-    .hero-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 5px 12px;
-      border-radius: 999px;
-      background: rgba(217, 174, 86, 0.18);
-      border: 1px solid rgba(217, 174, 86, 0.5);
-      color: #f3ce7a;
-      font-size: 13px;
-      font-weight: 600;
-      margin-bottom: 14px;
-    }
-    .hero h1 {
-      font-family: var(--font-serif);
-      font-size: clamp(25px, 3.1vw, 36px);
-      line-height: 1.25;
-      color: #fff8e7;
-      margin-bottom: 10px;
-    }
-    .hero-sub {
-      color: #cfd9e6;
-      font-size: 15px;
-      margin-bottom: 20px;
-    }
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 10px;
-    }
-    .kpi-item {
-      background: rgba(12, 19, 29, 0.62);
-      border: 1px solid rgba(217, 174, 86, 0.28);
-      border-radius: 10px;
-      padding: 10px 12px;
-    }
-    .kpi-label { font-size: 12px; color: #b5c3d6; display: block; }
-    .kpi-val { font-size: 16px; font-weight: 700; color: #f3ce7a; }
-
-    .hero-cover {
-      border-radius: 12px;
-      overflow: hidden;
-      border: 2px solid rgba(217, 174, 86, 0.45);
-      background: #0c131d;
-      aspect-ratio: 4 / 3;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .hero-cover img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
-
-    /* Section Cards */
-    .section {
-      background: var(--bg-elev);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 28px;
-      box-shadow: var(--shadow);
-    }
-    .section-header {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 18px;
-      padding-bottom: 12px;
-      border-bottom: 1px solid var(--border);
-    }
-    .sec-num {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 34px; height: 34px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, var(--gold), #a6741d);
-      color: #111;
-      font-weight: 800;
-      font-size: 15px;
-      flex-shrink: 0;
-    }
-    .section h2 {
-      font-family: var(--font-serif);
-      font-size: 22px;
-      color: var(--gold-bright);
-    }
-    .section h3 {
-      font-size: 17px;
-      color: var(--text);
-      margin: 22px 0 10px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    p { margin-bottom: 12px; }
-    ul, ol { padding-left: 22px; margin-bottom: 14px; }
-    li { margin-bottom: 6px; }
-    a { color: var(--teal); text-decoration: none; }
-    a:hover { text-decoration: underline; }
-
-    /* Callouts & Subcards */
-    .callout {
-      background: var(--bg-card);
-      border-left: 4px solid var(--gold);
-      border-radius: 10px;
-      padding: 14px 16px;
-      margin: 14px 0;
-    }
-    .callout.warn { border-left-color: var(--crimson); }
-    .callout.tip { border-left-color: var(--teal); }
-    .callout-title {
-      font-weight: 700;
-      color: var(--gold-bright);
-      margin-bottom: 4px;
-      font-size: 15px;
-    }
-    .callout.warn .callout-title { color: var(--crimson); }
-    .callout.tip .callout-title { color: var(--teal); }
-
-    .card-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-      gap: 14px;
-      margin: 14px 0;
-    }
-    .subcard {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px;
-      transition: transform 0.2s, border-color 0.2s;
-    }
-    .subcard:hover { transform: translateY(-2px); border-color: var(--border-strong); }
-    .subcard-tag {
-      display: inline-block;
-      font-size: 12px;
-      font-weight: 700;
-      padding: 2px 9px;
-      border-radius: 999px;
-      margin-bottom: 8px;
-      background: var(--bg-soft);
-      color: var(--gold-bright);
-    }
-
-    /* Interactive Action Card Tabs */
-    .tab-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin: 14px 0 12px;
-    }
-    .tab-btn {
-      padding: 8px 14px;
-      border-radius: 10px;
-      border: 1px solid var(--border-strong);
-      background: var(--bg-card);
-      color: var(--text-muted);
-      font-size: 14px;
-      font-weight: 700;
-      cursor: pointer;
-      transition: all 0.2s;
-    }
-    .tab-btn.active, .tab-btn:hover {
-      background: var(--gold);
-      color: #111;
-      border-color: var(--gold);
-    }
-    .tab-panel {
-      display: none;
-      background: var(--bg-card);
-      border: 1px solid var(--border-strong);
-      border-radius: 12px;
-      padding: 18px 20px;
-    }
-    .tab-panel.active { display: block; }
-    .tab-panel h4 {
-      color: var(--gold-bright);
-      font-size: 16px;
-      margin-bottom: 10px;
-    }
-
-    /* Terrain Strip */
-    .terrain-grid {
-      display: grid;
-      grid-template-columns: repeat(6, minmax(0, 1fr));
-      gap: 10px;
-      margin: 14px 0;
-    }
-    .terrain-chip {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px;
-      text-align: center;
-    }
-    .terrain-num {
-      display: inline-flex;
-      width: 26px; height: 26px;
-      align-items: center; justify-content: center;
-      border-radius: 50%;
-      background: var(--gold);
-      color: #111;
-      font-weight: 800;
-      font-size: 13px;
-      margin-bottom: 6px;
-    }
-    .terrain-name { display: block; font-weight: 700; font-size: 14px; }
-    .terrain-note { display: block; font-size: 12px; color: var(--text-muted); margin-top: 2px; }
-
-    /* SVG Container */
-    .svg-box {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px;
-      margin: 18px 0;
-      overflow-x: auto;
-    }
-    .svg-box svg {
-      width: 100%;
-      height: auto;
-      display: block;
-      min-width: 560px;
-    }
-    .scroll-hint {
-      display: none;
-      font-size: 12px;
-      color: var(--text-muted);
-      text-align: right;
-      margin-top: 6px;
-    }
-
-    /* Responsive Tables */
-    .table-wrap { width: 100%; overflow-x: auto; margin: 14px 0; }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      background: var(--bg-card);
-      border-radius: 10px;
-      overflow: hidden;
-    }
-    th, td {
-      padding: 12px 14px;
-      text-align: left;
-      border-bottom: 1px solid var(--border);
-      font-size: 14.5px;
-      vertical-align: top;
-    }
-    th {
-      background: var(--bg-soft);
-      color: var(--gold-bright);
-      font-weight: 700;
-    }
-    tr:last-child td { border-bottom: none; }
-
-    /* Combat Calculator */
-    .calc-panel {
-      background: var(--bg-card);
-      border: 1px solid var(--border-strong);
-      border-radius: 12px;
-      padding: 20px;
-      margin: 16px 0;
-    }
-    .calc-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 18px;
-      margin-bottom: 16px;
-    }
-    .calc-col h4 {
-      font-size: 15px;
-      color: var(--gold-bright);
-      margin-bottom: 10px;
-      padding-bottom: 6px;
-      border-bottom: 1px solid var(--border);
-    }
-    .calc-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 10px;
-      font-size: 14px;
-    }
-    .calc-row select, .calc-row input[type="number"] {
-      background: var(--bg-elev);
-      color: var(--text);
-      border: 1px solid var(--border-strong);
-      border-radius: 8px;
-      padding: 6px 10px;
-      font-size: 14px;
-      min-width: 110px;
-    }
-    .calc-result {
-      background: var(--bg-soft);
-      border-radius: 10px;
-      padding: 14px 16px;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-    }
-    .calc-score { font-size: 18px; font-weight: 800; color: var(--gold-bright); }
-
-    /* Filter Chips */
-    .filter-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 16px;
-    }
-    .filter-btn {
-      padding: 7px 14px;
-      border-radius: 999px;
-      border: 1px solid var(--border-strong);
-      background: var(--bg-card);
-      color: var(--text-muted);
-      font-size: 13.5px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.2s;
-    }
-    .filter-btn.active, .filter-btn:hover {
-      background: var(--gold);
-      color: #111;
-      border-color: var(--gold);
-    }
-    .leader-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
-      gap: 14px;
-    }
-    .leader-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 15px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .leader-card.hidden { display: none; }
-    .leader-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-    }
-    .leader-name { font-weight: 700; font-size: 16px; color: var(--gold-bright); }
-    .badge-exp {
-      font-size: 11px;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: rgba(56, 178, 172, 0.2);
-      color: var(--teal);
-      border: 1px solid rgba(56, 178, 172, 0.45);
-      font-weight: 700;
-    }
-    .badge-base {
-      font-size: 11px;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: rgba(217, 174, 86, 0.16);
-      color: var(--gold);
-      border: 1px solid rgba(217, 174, 86, 0.4);
-      font-weight: 700;
-    }
-    .leader-meta { font-size: 13px; color: var(--text-muted); }
-
-    /* Spoiler Blur */
-    .spoiler-wrap {
-      position: relative;
-      background: var(--bg-card);
-      border: 1px dashed var(--crimson);
-      border-radius: 12px;
-      padding: 18px;
-      margin: 14px 0;
-    }
-    .spoiler-content { transition: filter 0.3s ease; }
-    .spoiler-wrap.blurred .spoiler-content {
-      filter: blur(7px);
-      user-select: none;
-      pointer-events: none;
-    }
-    .spoiler-toggle {
-      padding: 8px 16px;
-      border-radius: 8px;
-      border: 1px solid var(--crimson);
-      background: rgba(224, 90, 71, 0.16);
-      color: var(--text);
-      font-weight: 700;
-      font-size: 13.5px;
-      cursor: pointer;
-      margin-bottom: 12px;
-    }
-
-    /* Gallery */
-    .gallery-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 16px;
-      margin-top: 12px;
-    }
-    .gallery-item {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-    }
-    .gallery-img-box {
-      aspect-ratio: 16 / 10;
-      background: #0d1520;
-      overflow: hidden;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .gallery-img-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .gallery-cap { padding: 12px 14px; font-size: 13.5px; color: var(--text-muted); }
-
-    /* Checklist */
-    .check-progress {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 14px;
-    }
-    .check-bar-bg {
-      flex: 1;
-      height: 10px;
-      background: var(--bg-soft);
-      border-radius: 999px;
-      overflow: hidden;
-    }
-    .check-bar-fill {
-      height: 100%;
-      width: 0%;
-      background: linear-gradient(90deg, var(--teal), var(--gold));
-      transition: width 0.25s ease;
-    }
-    .checklist { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-    .checklist label {
-      display: flex;
-      align-items: flex-start;
-      gap: 10px;
-      padding: 10px 12px;
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      cursor: pointer;
-      font-size: 14.5px;
-    }
-    .checklist input[type="checkbox"] {
-      width: 18px; height: 18px;
-      margin-top: 3px;
-      accent-color: var(--gold);
-      flex-shrink: 0;
-    }
-    .checklist label.done { opacity: 0.65; text-decoration: line-through; }
-
-    /* Mobile Optimization */
-    @media (max-width: 960px) {
-      .layout { grid-template-columns: 1fr; padding: 16px 14px 86px; }
-      .sidebar { display: none; }
-      .mobile-toc-btn { display: inline-flex; align-items: center; gap: 6px; }
-      .hero { grid-template-columns: 1fr; padding: 22px 18px; }
-      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .calc-grid { grid-template-columns: 1fr; }
-      .terrain-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    }
-    @media (max-width: 720px) {
-      .section { padding: 20px 16px; }
-      .scroll-hint { display: block; }
-      .terrain-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      table.rwd-table thead { display: none; }
-      table.rwd-table, table.rwd-table tbody, table.rwd-table tr, table.rwd-table td {
-        display: block;
-        width: 100%;
-      }
-      table.rwd-table tr {
-        margin-bottom: 12px;
-        border: 1px solid var(--border);
-        border-radius: 10px;
-        padding: 10px 12px;
-        background: var(--bg-card);
-      }
-      table.rwd-table td {
-        border: none;
-        padding: 6px 0;
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-      }
-      table.rwd-table td::before {
-        content: attr(data-label);
-        font-size: 12px;
-        font-weight: 700;
-        color: var(--gold-bright);
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Civilopedia 2.0｜文明帝國：新曙光 ＋ 未知領域（Terra Incognita）官方規則與互動百科</title>
+  <meta name="description" content="Sid Meier's Civilization: A New Dawn — Terra Incognita Civilopedia 2.0 文明百科與互動規則指南：官方規則書校對、六大行動十段圖文教學、GWENT 風格完整卡牌百科、本體／擴充切換與互動規則實驗室。" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230d1a2e' stroke='%23e5be63' stroke-width='4'/%3E%3Cpolygon points='32,8 39,25 56,32 39,39 32,56 25,39 8,32 25,25' fill='%23f5d37b'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%230d1a2e'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/civilopedia.css?v=cp2-0-0" />
+  <script type="importmap">
+    {
+      "imports": {
+        "./js/data/cards-extra.js": "./js/data/cards-extra.js?v=v3-6-1-rc2",
+        "./js/data/civilizations.js": "./js/data/civilizations.js?v=v3-6-1-rc2",
+        "./js/data/focus-cards.js": "./js/data/focus-cards.js?v=v3-6-1-rc2",
+        "./js/data/wonders.js": "./js/data/wonders.js?v=v3-6-1-rc2",
+        "./js/services/assets-data.js": "./js/services/assets-data.js?v=v3-6-1-rc2",
+        "./js/services/assets.js": "./js/services/assets.js?v=v3-6-1-rc2",
+        "./js/data/civilopedia-data.js": "./js/data/civilopedia-data.js?v=cp2-0-0",
+        "./js/ui/civilopedia-svg.js": "./js/ui/civilopedia-svg.js?v=cp2-0-0",
+        "./js/ui/civilopedia.js": "./js/ui/civilopedia.js?v=cp2-0-0"
       }
     }
-  </style>
+  </script>
 </head>
-<body><nav style="display:flex;flex-wrap:wrap;gap:10px;padding:14px;background:#2a1a0e;border-bottom:1px solid #8a6a2f"><a href="./?v=v3-6-1-rc2" style="color:#f5e6c8;border:1px solid #a8843c;border-radius:14px;padding:10px 16px;text-decoration:none;background:#3a2412">返回遊戲首頁</a><a href="https://wyverner2005.github.io/beyond-the-sky/" style="color:#f5e6c8;border:1px solid #a8843c;border-radius:14px;padding:10px 16px;text-decoration:none;background:#3a2412">天空之外</a></nav>
-  <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
+<body>
+  <div class="cp-progress-wrap"><div class="cp-progress-bar" id="cpProgressBar"></div></div>
 
-  <div class="layout">
-    <!-- Desktop Sidebar -->
-    <aside class="sidebar">
-      <div class="sidebar-brand">🏛️ 文明帝國：新黎明<br><span style="font-size:12px;font-weight:500;color:var(--teal);">官方規則繁中譯解 × 未知領域攻略</span></div>
-      <ul class="toc-list" id="desktopToc">
-        <li><a href="#sec-rules">01. 基本遊玩規則（官方說明書譯解）</a></li>
-        <li><a href="#sec-setup">02. 擴充整合開局與行動列</a></li>
-        <li><a href="#sec-districts">03. 五大區域與六大政體</a></li>
-        <li><a href="#sec-combat">04. 探索、軍隊與戰力試算</a></li>
-        <li><a href="#sec-leaders">05. 18 大領袖圖鑑與篩選</a></li>
-        <li><a href="#sec-victory">06. 勝利競速與史詩變體</a></li>
-        <li><a href="#sec-gallery">07. 官方說明書 PDF 與資源</a></li>
-        <li><a href="#sec-checklist">08. 開局與實戰檢核清單</a></li>
+  <!-- Sticky Top Bar -->
+  <header class="cp-topbar">
+    <div class="cp-topbar-inner">
+      <button type="button" class="cp-btn cp-mobile-only" id="btnMobileToc" aria-label="開啟章節目錄">☰ 目錄</button>
+      <a class="cp-brand" href="#top">
+        <span>🏛️ CIVILOPEDIA</span>
+        <span class="cp-brand-sub">2.0 · V3.6.1</span>
+      </a>
+
+      <div class="cp-search-wrap">
+        <span class="cp-search-icon">🔍</span>
+        <input type="search" id="globalSearch" class="cp-search-input" placeholder="搜尋中／英文卡牌、領袖、奇觀、規則…" aria-label="搜尋文明百科" />
+      </div>
+
+      <div class="cp-controls">
+        <div class="cp-segmented" role="group" aria-label="規則版本切換">
+          <button type="button" class="cp-seg-btn active" data-ruleset-btn="terra-incognita">Terra Incognita 完整版</button>
+          <button type="button" class="cp-seg-btn" data-ruleset-btn="base">Base 本體</button>
+        </div>
+        <button type="button" class="cp-btn" id="btnTheme">☀️ 羊皮紙亮色</button>
+        <button type="button" class="cp-btn" id="btnFullscreen">⛶ 全螢幕閱讀</button>
+        <a class="cp-btn cp-btn-primary" href="./index.html">🎮 返回遊戲</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- 3-Column Desktop Workspace -->
+  <div class="cp-shell" id="top">
+    <!-- Left Fixed TOC Sidebar -->
+    <aside class="cp-left-rail" aria-label="章節目錄">
+      <div class="cp-rail-title">Civilopedia 章節目錄</div>
+      <ul class="cp-toc">
+        <li><a href="#getting-started">🧭 新手入門</a></li>
+        <li>
+          <a href="#full-rules">📜 完整遊戲規則</a>
+          <ul class="cp-toc-sub">
+            <li><a href="#focus-row">行動列與有效槽位</a></li>
+            <li><a href="#tech-dial">科技轉盤與升級</a></li>
+            <li><a href="#government">六大政體與改革</a></li>
+            <li><a href="#victory">勝利條件與平手</a></li>
+          </ul>
+        </li>
+        <li>
+          <a href="#six-actions">🃏 六大行動教學</a>
+          <ul class="cp-toc-sub">
+            <li><a href="#science-action">⚗️ 科技 Science</a></li>
+            <li><a href="#culture-action">🎭 文化 Culture</a></li>
+            <li><a href="#economy-action">⚖️ 經濟 Economy</a></li>
+            <li><a href="#industry-build-city">⚒️ 工業 Industry</a></li>
+            <li><a href="#military-combat">⚔️ 軍事 Military</a></li>
+            <li><a href="#growth-district">🌱 成長 Growth</a></li>
+          </ul>
+        </li>
+        <li><a href="#codex">🏛️ 文明百科 Codex</a></li>
+        <li><a href="#map-and-cities">🗺️ 地圖、區域與事件轉盤</a></li>
+        <li><a href="#military-and-exploration">⚔️ 軍事、堡壘與探索</a></li>
+        <li><a href="#rules-lab">🧪 互動規則實驗室</a></li>
+        <li><a href="#strategy-faq">⚖️ 策略研究與 FAQ</a></li>
       </ul>
-      <button class="theme-toggle" id="themeToggleDesktop">☀️ 切換淺色羊皮模式</button>
+      <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:6px;">
+        <a class="cp-btn cp-btn-primary" style="justify-content:center;" href="./index.html">🎮 回到文明帝國對戰</a>
+        <a class="cp-btn" style="justify-content:center;" href="https://wyverner2005.github.io/beyond-the-sky/">🌌 返回天空之外</a>
+      </div>
     </aside>
 
-    <!-- Main Column -->
-    <main class="main">
-      <!-- HERO -->
-      <section class="hero">
+    <!-- Center Main Content -->
+    <main class="cp-main">
+      <!-- Compact Editorial Hero -->
+      <section class="cp-hero">
         <div>
-          <div class="hero-badge">📖 官方雙規則書整合繁中譯解（Base + Terra Incognita）</div>
-          <h1>文明帝國：新黎明<br>＋ 未知領域 規則與攻略</h1>
-          <p class="hero-sub">
-            整合 Fantasy Flight Games 官方《主遊戲》與《未知領域 Terra Incognita》雙規則書，以<strong>繁體中文一次講透完整基本玩法</strong>：回合流程、地形難度、6 大行動卡、成熟城市、奇觀建造、事件轉盤與蠻族規則，並附戰力試算器與 18 位領袖圖鑑。
-          </p>
-          <div class="kpi-grid">
-            <div class="kpi-item"><span class="kpi-label">遊玩人數</span><span class="kpi-val">2–5 人</span></div>
-            <div class="kpi-item"><span class="kpi-label">遊戲時間</span><span class="kpi-val">60–120 分</span></div>
-            <div class="kpi-item"><span class="kpi-label">可選文明</span><span class="kpi-val">18 位領袖</span></div>
-            <div class="kpi-item"><span class="kpi-label">勝利門檻</span><span class="kpi-val">完成 4/5 卡</span></div>
+          <div class="cp-meta-chips" style="margin-bottom:8px;">
+            <span class="cp-chip" style="background:rgba(216,174,86,.2);color:#f5d37d;border-color:rgba(216,174,86,.5);">Civilopedia 2.0</span>
+            <span class="cp-chip" style="background:rgba(62,196,188,.18);color:#7ef0e8;border-color:rgba(62,196,188,.45);">官方規則書逐條校對</span>
+            <span class="cp-chip" style="background:rgba(255,255,255,.08);color:#e2e8f0;">與遊戲引擎共用資料庫</span>
+          </div>
+          <h1>文明帝國：新曙光 ＋ 未知領域<br>Civilopedia 2.0 互動文明百科</h1>
+          <p>整合本體與 Terra Incognita 完整規則、六大行動地圖圖解、GWENT 風格即時卡牌圖鑑與離線互動規則實驗室。與遊戲內素材及判定邏輯保持單一資料來源。</p>
+          <div class="cp-hero-actions">
+            <a class="cp-btn cp-btn-primary" href="#getting-started">🧭 1 分鐘新手入門</a>
+            <a class="cp-btn" style="background:rgba(255,255,255,.1);color:#fff;border-color:rgba(245,211,125,.5);" href="#codex">🏛️ 探索完整卡牌百科</a>
+            <a class="cp-btn" style="background:rgba(255,255,255,.1);color:#fff;border-color:rgba(245,211,125,.5);" href="#rules-lab">🧪 開啟規則實驗室</a>
           </div>
         </div>
-        <div class="hero-cover">
-          <img
-            src="https://i.ebayimg.com/images/g/Z~sAAeSweQFrFEi0/s-l1200.webp"
-            alt="Civilization A New Dawn Terra Incognita 官方盒繪"
-            onerror="this.outerHTML = makeFallbackSvg('未知領域 Terra Incognita', '官方主視覺備援卡・動態探索 × 軍隊 × 區域')"
-          />
+        <div class="cp-hero-media" id="heroMediaBox" data-zoom-title="文明帝國：新曙光 ＋ 未知領域" data-zoom-desc="Civilization: A New Dawn — Terra Incognita 視覺主圖">
+          <img id="heroCoverImg" alt="文明帝國：新曙光主視覺" />
         </div>
       </section>
 
-      <!-- SECTION 1: BASIC GAMEPLAY RULES (OFFICIAL RULEBOOK TRANSLATION) -->
-      <section class="section" id="sec-rules">
-        <div class="section-header">
-          <span class="sec-num">01</span>
-          <h2>基本遊玩規則（官方說明書完整繁中譯解）</h2>
-        </div>
+      <!-- Eight Main Portals -->
+      <nav aria-label="八大核心入口">
+        <div class="cp-portals" id="portalGrid"></div>
+      </nav>
 
-        <div class="callout tip">
-          <div class="callout-title">📄 關於官方說明書原檔</div>
-          <p style="margin-bottom:0;">
-            FFG 原廠僅提供英文版官方 PDF 規則書（本頁底部第 07 節已附上<a href="https://images-cdn.fantasyflightgames.com/filer_public/7c/3e/7c3e0d26-830d-48ac-b7dd-93c492bdfc6e/civ01_rulebook_compressed.pdf" target="_blank" rel="noopener">主遊戲官方 PDF</a>與<a href="https://images-cdn.fantasyflightgames.com/filer_public/b0/f0/b0f0f980-a6fc-480a-a711-8ee599d21501/civ02_rulebook-for-web.pdf" target="_blank" rel="noopener">未知領域官方 PDF</a>直連）。下方已依兩本官方說明書合併後的最新規則，完整翻譯整理為可直接照著開局遊玩的繁中規則手冊！
-          </p>
+      <!-- 1. GETTING STARTED -->
+      <section class="cp-section" id="getting-started">
+        <div class="cp-section-header">
+          <h2>🧭 新手入門：一分鐘學會每回合 3 步驟</h2>
+          <span class="cp-source-tag">Unified Rules p. 11｜TI Rulebook p. 8</span>
         </div>
+        <p>在《文明帝國：新曙光 ＋ 未知領域》中，每位玩家扮演歷史文明領袖，透過控制面前 <strong>6 張焦點卡（Focus Row）</strong> 的強弱節奏來擴張領土、建造城市與奇觀、研發科技並搶奪中立堡壘。標準擴充局中，率先於回合結束時完成 <strong>5 張勝利卡中的 4 張</strong>（含 2 張堡壘持續卡）即獲得勝利。</p>
 
-        <h3>🔄 一、每回合 3 步驟（Turn Sequence）</h3>
-        <div class="card-grid">
-          <div class="subcard">
-            <span class="subcard-tag">步驟 1｜選擇行動卡</span>
-            <p>從你 6 格行動列中任選 <strong>1 張行動卡</strong>並略微推出表示選定。（官方規則允許你選擇一張卡並刻意「不結算任何效果」只為了推動版面順序。）</p>
+        <div class="cp-grid-2">
+          <div class="cp-box">
+            <h4>🔄 每回合固定 3 步驟（Turn Sequence）</h4>
+            <ol>
+              <li><strong>回合開始被動：</strong>觸發「回合開始時」奇觀與領袖能力（如空中花園、紫禁城、羅馬競技場）。</li>
+              <li><strong>選擇並結算 1 張焦點卡：</strong>從 6 張焦點卡中任選 1 張，依其「有效槽位強度（1–5）」結算效果（可花費該卡上的貿易標記強化）。</li>
+              <li><strong>重置行動列：</strong>將剛結算的焦點卡移回最左側第 1 槽位，原在其左側的所有卡片向右滑動 1 格（強度自然隨時間上升！）。</li>
+            </ol>
           </div>
-          <div class="subcard">
-            <span class="subcard-tag">步驟 2｜結算卡片效果</span>
-            <p>依照該卡片目前所在<strong>槽位數字（1～5）</strong>結算效果。若有政體增幅標記或花費該卡上的貿易標記，可額外提高有效槽位強度或產能／戰力。</p>
-          </div>
-          <div class="subcard">
-            <span class="subcard-tag">步驟 3｜重置行動卡</span>
-            <p>拿起剛使用的卡片，將原本在它<strong>左側</strong>的所有卡片統一向<strong>右推 1 格</strong>，再把剛用完的卡片放回最左側的<strong>槽位 1</strong>。接著換下一位玩家。</p>
-          </div>
-        </div>
-        <p style="font-size:14.5px;color:var(--text-muted);">
-          ※ <strong>輪次結束與事件轉盤</strong>：當所有玩家皆完成行動、輪回起始玩家前，先檢查是否已有玩家達成 <strong>4 張勝利卡</strong>；若無人獲勝，起始玩家將<strong>事件轉盤順時針推進 1 格</strong>並結算圖示效果（遊戲第 1 輪開始前不轉動事件轉盤）。
-        </p>
-
-        <!-- Visual Rule Diagram 1: Turn Sequence & Event Dial -->
-        <div class="svg-box">
-          <svg viewBox="0 0 860 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="每回合3步驟與事件轉盤循環圖解">
-            <rect x="0" y="0" width="860" height="250" rx="12" fill="#132032" stroke="#d9ae56" stroke-opacity="0.45"/>
-            <text x="24" y="34" fill="#f3ce7a" font-size="16.5" font-weight="700">📌 圖解一：每回合 3 步驟與輪次結束判定流程</text>
-
-            <!-- Step 1 -->
-            <rect x="24" y="56" width="172" height="102" rx="10" fill="#18273a" stroke="#38b2ac" stroke-width="2"/>
-            <circle cx="48" cy="80" r="13" fill="#38b2ac"/>
-            <text x="48" y="85" text-anchor="middle" fill="#111" font-size="13" font-weight="800">1</text>
-            <text x="70" y="85" fill="#9ae6b4" font-size="14.5" font-weight="700">選擇 1 張卡</text>
-            <text x="36" y="112" fill="#e9eef5" font-size="12.5">從行動列 6 張卡中</text>
-            <text x="36" y="132" fill="#e9eef5" font-size="12.5">挑選 1 張推出結算</text>
-            <text x="36" y="150" fill="#a6b4c8" font-size="11.5">（可選擇不執行效果）</text>
-
-            <path d="M 198 107 L 224 107" stroke="#f3ce7a" stroke-width="2.5" marker-end="url(#arrowGold)"/>
-
-            <!-- Step 2 -->
-            <rect x="228" y="56" width="186" height="102" rx="10" fill="#18273a" stroke="#d9ae56" stroke-width="2"/>
-            <circle cx="252" cy="80" r="13" fill="#d9ae56"/>
-            <text x="252" y="85" text-anchor="middle" fill="#111" font-size="13" font-weight="800">2</text>
-            <text x="274" y="85" fill="#f3ce7a" font-size="14.5" font-weight="700">依槽位結算效果</text>
-            <text x="240" y="112" fill="#e9eef5" font-size="12.5">強度＝槽位數字（1–5）</text>
-            <text x="240" y="132" fill="#e9eef5" font-size="12.5">＋政體增幅（+2 格）</text>
-            <text x="240" y="150" fill="#a6b4c8" font-size="11.5">＋花費貿易標記（每顆+1）</text>
-
-            <path d="M 416 107 L 442 107" stroke="#f3ce7a" stroke-width="2.5" marker-end="url(#arrowGold)"/>
-
-            <!-- Step 3 -->
-            <rect x="446" y="56" width="182" height="102" rx="10" fill="#18273a" stroke="#a77bf3" stroke-width="2"/>
-            <circle cx="470" cy="80" r="13" fill="#a77bf3"/>
-            <text x="470" y="85" text-anchor="middle" fill="#111" font-size="13" font-weight="800">3</text>
-            <text x="492" y="85" fill="#d6bcfa" font-size="14.5" font-weight="700">抽回最左格</text>
-            <text x="458" y="112" fill="#e9eef5" font-size="12.5">剛用完的卡放回槽位 1</text>
-            <text x="458" y="132" fill="#e9eef5" font-size="12.5">左側其餘卡片右移 1 格</text>
-            <text x="458" y="150" fill="#a6b4c8" font-size="11.5">接著換下一位玩家</text>
-
-            <path d="M 630 107 L 656 107" stroke="#f3ce7a" stroke-width="2.5" marker-end="url(#arrowGold)"/>
-
-            <!-- Round End -->
-            <rect x="660" y="56" width="176" height="102" rx="10" fill="#2c191a" stroke="#e05a47" stroke-width="2"/>
-            <text x="748" y="82" text-anchor="middle" fill="#feb2b2" font-size="14.5" font-weight="700">🏆 全員輪完判定</text>
-            <text x="674" y="108" fill="#e9eef5" font-size="12.5">① 先查是否有人 4/5 勝</text>
-            <text x="674" y="128" fill="#e9eef5" font-size="12.5">② 無人獲勝 → 轉動</text>
-            <text x="674" y="148" fill="#f3ce7a" font-size="12.5" font-weight="700">   事件轉盤 1 格結算！</text>
-
-            <!-- Event Dial Strip -->
-            <rect x="24" y="176" width="812" height="54" rx="10" fill="#0f1826" stroke="#d9ae56" stroke-opacity="0.35"/>
-            <text x="42" y="208" fill="#f3ce7a" font-size="13.5" font-weight="700">事件轉盤 5 大圖示：</text>
-            <rect x="186" y="187" width="114" height="32" rx="8" fill="#2c191a" stroke="#e05a47"/>
-            <text x="243" y="208" text-anchor="middle" fill="#feb2b2" font-size="12.5" font-weight="700">🪓 蠻族移動</text>
-            <rect x="312" y="187" width="114" height="32" rx="8" fill="#2c191a" stroke="#e05a47"/>
-            <text x="369" y="208" text-anchor="middle" fill="#feb2b2" font-size="12.5" font-weight="700">💀 蠻族重生</text>
-            <rect x="438" y="187" width="118" height="32" rx="8" fill="#292313" stroke="#d9ae56"/>
-            <text x="497" y="208" text-anchor="middle" fill="#f3ce7a" font-size="12.5" font-weight="700">💰 成熟城貿易</text>
-            <rect x="568" y="187" width="122" height="32" rx="8" fill="#152b2b" stroke="#38b2ac"/>
-            <text x="629" y="208" text-anchor="middle" fill="#81e6d9" font-size="12.5" font-weight="700">🏙️ 區域觸發</text>
-            <rect x="702" y="187" width="118" height="32" rx="8" fill="#231c36" stroke="#a77bf3"/>
-            <text x="761" y="208" text-anchor="middle" fill="#d6bcfa" font-size="12.5" font-weight="700">🏛️ 切換政體</text>
-          </svg>
-          <div class="scroll-hint">← 左右滑動檢視完整回合循環圖 →</div>
-        </div>
-
-
-        <h3>⛰️ 二、地形難度與核心名詞定義</h3>
-        <p>地圖上的每個六角格都對應 1～5 的<strong>地形難度（Terrain Difficulty）</strong>，你的行動卡必須處於<strong>等於或高於該地形難度的槽位</strong>，才能在該格放標記、建城或讓單位進入：</p>
-        <div class="terrain-grid">
-          <div class="terrain-chip"><span class="terrain-num">1</span><span class="terrain-name">草原</span><span class="terrain-note">含城邦格</span></div>
-          <div class="terrain-chip"><span class="terrain-num">2</span><span class="terrain-name">丘陵</span><span class="terrain-note">基礎山地</span></div>
-          <div class="terrain-chip"><span class="terrain-num">3</span><span class="terrain-name">森林</span><span class="terrain-note">含要塞格</span></div>
-          <div class="terrain-chip"><span class="terrain-num">4</span><span class="terrain-name">沙漠</span><span class="terrain-note">高難度地形</span></div>
-          <div class="terrain-chip"><span class="terrain-num">5</span><span class="terrain-name">山脈</span><span class="terrain-note">含自然奇觀</span></div>
-          <div class="terrain-chip"><span class="terrain-num" style="background:var(--science);color:#fff;">水</span><span class="terrain-name">水域</span><span class="terrain-note">預設不可進入</span></div>
-        </div>
-
-        <ul>
-          <li><strong>成熟城市（Mature City）</strong>：當一座己方城市<strong>周圍所有相鄰格子</strong>皆放有己方控制標記（含區域）或為水域時，該城市即成為「成熟城市」。貼近地圖邊緣的城市相鄰格較少，更容易成熟！</li>
-          <li><strong>貿易標記（Trade Tokens）</strong>：每張行動卡上<strong>最多只能放置 3 顆貿易標記</strong>。花費貿易標記可提高行動強度（+1 產能／+1 戰力／依卡片效果加乘）。</li>
-          <li><strong>資源與自然奇觀</strong>：每當你的城市或控制標記佔領印有資源（或自然奇觀）的格子，立刻從供應堆拿取 1 個對應資源標記；若失去該格控制權則歸還供應堆。</li>
-          <li><strong>配件上限規則</strong>：除貿易標記外，所有模型與控制標記皆有數量上限；若被摧毀則歸還玩家可再次建造。若控制標記用完仍須放置，可先主動收回地圖上 1 個己方標記再放。</li>
-        </ul>
-
-        <!-- Visual Rule Diagram 2: Hex Map Mature City & Control Tokens -->
-        <div class="svg-box">
-          <svg viewBox="0 0 860 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="成熟城市、強化控制標記與區域相鄰圖解">
-            <rect x="0" y="0" width="860" height="300" rx="12" fill="#132032" stroke="#38b2ac" stroke-opacity="0.45"/>
-            <text x="24" y="34" fill="#f3ce7a" font-size="16.5" font-weight="700">📌 圖解二：六角格地圖示範 — 什麼是「成熟城市」與「強化標記」？</text>
-
-            <!-- Left Hex Cluster (Mature City Example) -->
-            <g transform="translate(215, 165)">
-              <!-- Center Hex: City -->
-              <polygon points="48,0 24,42 -24,42 -48,0 -24,-42 24,-42" fill="#2d3b1e" stroke="#f3ce7a" stroke-width="2.5"/>
-              <text x="0" y="-6" text-anchor="middle" fill="#f3ce7a" font-size="20">🏛️</text>
-              <text x="0" y="16" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">己方城市</text>
-              <text x="0" y="31" text-anchor="middle" fill="#9ae6b4" font-size="10.5">（已成熟！）</text>
-
-              <!-- Top Hex: Water -->
-              <g transform="translate(0, -84)">
-                <polygon points="48,0 24,42 -24,42 -48,0 -24,-42 24,-42" fill="#193b5c" stroke="#4a9ae6" stroke-width="1.8"/>
-                <text x="0" y="-4" text-anchor="middle" fill="#90cdf4" font-size="14" font-weight="700">🌊 水域</text>
-                <text x="0" y="15" text-anchor="middle" fill="#cfd9e6" font-size="11">自動算滿足</text>
-                <text x="0" y="29" text-anchor="middle" fill="#90cdf4" font-size="10.5">成熟條件！</text>
-              </g>
-
-              <!-- Top-Right Hex: Reinforced Control Token -->
-              <g transform="translate(72, -42)">
-                <polygon points="48,0 24,42 -24,42 -48,0 -24,-42 24,-42" fill="#2e4028" stroke="#48bb78" stroke-width="1.8"/>
-                <circle cx="0" cy="-6" r="17" fill="#1d4ed8" stroke="#ffffff" stroke-width="3"/>
-                <text x="0" y="-1" text-anchor="middle" fill="#fff" font-size="11" font-weight="800">強化</text>
-                <text x="0" y="24" text-anchor="middle" fill="#fff" font-size="10.5">白圈防禦 +1</text>
-              </g>
-
-              <!-- Bottom-Right Hex: Campus District -->
-              <g transform="translate(72, 42)">
-                <polygon points="48,0 24,42 -24,42 -48,0 -24,-42 24,-42" fill="#3a3326" stroke="#d9ae56" stroke-width="1.8"/>
-                <circle cx="0" cy="-6" r="16" fill="#2b6cb0" stroke="#90cdf4" stroke-width="2"/>
-                <text x="0" y="-1" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">🔬區</text>
-                <text x="0" y="24" text-anchor="middle" fill="#f3ce7a" font-size="10.5">學院區(視同控制)</text>
-              </g>
-
-              <!-- Bottom Hex: Mountain Resource -->
-              <g transform="translate(0, 84)">
-                <polygon points="48,0 24,42 -24,42 -48,0 -24,-42 24,-42" fill="#463b36" stroke="#e58e3c" stroke-width="1.8"/>
-                <circle cx="0" cy="-6" r="15" fill="#1d4ed8"/>
-                <text x="0" y="-1" text-anchor="middle" fill="#fff" font-size="10.5">一般</text>
-                <text x="0" y="23" text-anchor="middle" fill="#fbd38d" font-size="10.5">⛰️ 山脈(難度5)</text>
-              </g>
-
-              <!-- Bottom-Left Hex: Resource Control -->
-              <g transform="translate(-72, 42)">
-                <polygon points="48,0 24,42 -24,42 -48,0 -24,-42 24,-42" fill="#3b3822" stroke="#d9ae56" stroke-width="1.8"/>
-                <circle cx="0" cy="-6" r="15" fill="#1d4ed8"/>
-                <text x="0" y="-1" text-anchor="middle" fill="#fff" font-size="10.5">一般</text>
-                <text x="0" y="23" text-anchor="middle" fill="#f3ce7a" font-size="10.5">💎 佔領拿資源</text>
-              </g>
-
-              <!-- Top-Left Hex: Reinforced Control -->
-              <g transform="translate(-72, -42)">
-                <polygon points="48,0 24,42 -24,42 -48,0 -24,-42 24,-42" fill="#2e4028" stroke="#48bb78" stroke-width="1.8"/>
-                <circle cx="0" cy="-6" r="17" fill="#1d4ed8" stroke="#ffffff" stroke-width="3"/>
-                <text x="0" y="-1" text-anchor="middle" fill="#fff" font-size="11" font-weight="800">強化</text>
-                <text x="0" y="24" text-anchor="middle" fill="#9ae6b4" font-size="10.5">可擋蠻族 1 次</text>
-              </g>
-            </g>
-
-            <!-- Right Explanation Panel -->
-            <g transform="translate(390, 58)">
-              <rect x="0" y="0" width="446" height="218" rx="10" fill="#18273a" stroke="#d9ae56" stroke-opacity="0.4"/>
-              <text x="18" y="28" fill="#f3ce7a" font-size="15" font-weight="700">看懂左圖 4 大關鍵規則：</text>
-
-              <text x="18" y="58" fill="#9ae6b4" font-size="13.5" font-weight="700">1. 成熟城市（Mature City）條件</text>
-              <text x="18" y="78" fill="#e9eef5" font-size="12.5">城市周圍 6 格全部放滿「己方控制標記／區域」或「水域」</text>
-              <text x="18" y="96" fill="#a6b4c8" font-size="12">→ 成為成熟城！可出發商隊、貿易事件多拿 1 顆貿易標記。</text>
-
-              <text x="18" y="124" fill="#90cdf4" font-size="13.5" font-weight="700">2. 白圈強化標記（Reinforced）威力</text>
-              <text x="18" y="144" fill="#e9eef5" font-size="12.5">左圖城市旁有 2 個白圈強化標記 → 城市防禦直接 +2！</text>
-              <text x="18" y="162" fill="#a6b4c8" font-size="12">且蠻族撞到強化標記時只會翻回一般面，不會被摧毀。</text>
-
-              <text x="18" y="190" fill="#fbd38d" font-size="13.5" font-weight="700">3. 區域相鄰連動（District Adjacency）</text>
-              <text x="18" y="208" fill="#e9eef5" font-size="12.5">學院區緊鄰己方山脈 → 每次區域事件自動為科技卡 +1 貿易！</text>
-            </g>
-          </svg>
-          <div class="scroll-hint">← 左右滑動檢視完整六角格地圖示範 →</div>
-        </div>
-
-
-        <h3>🃏 三、六大行動卡完整結算規則（點選切換）</h3>
-        <div class="tab-bar" id="ruleTabs">
-          <button class="tab-btn active" data-tab="t-sci">🔬 科技 Science</button>
-          <button class="tab-btn" data-tab="t-cul">🎭 文化 Culture</button>
-          <button class="tab-btn" data-tab="t-eco">💰 經濟 Economy</button>
-          <button class="tab-btn" data-tab="t-ind">🏗️ 工業 Industry</button>
-          <button class="tab-btn" data-tab="t-mil">⚔️ 軍事 Military</button>
-          <button class="tab-btn" data-tab="t-gro">🌱 成長 Growth</button>
-        </div>
-
-        <div class="tab-panel active" id="t-sci">
-          <h4>🔬 科技行動卡（Science）— 推進科技轉盤與升級卡片</h4>
-          <ul>
-            <li>將你的<strong>科技轉盤（Tech Dial）</strong>順時針推進等於此卡槽位數字的格數。</li>
-            <li>每當指針抵達或跨過帶有科技等級（<strong>II、III、IV</strong>）的格子，你可從個人牌庫中任選 1 張<strong>確切等於該等級</strong>的行動卡（包含同等級的領袖專屬行動卡），直接替換行動列上同類型的舊卡，舊卡放回牌庫。</li>
-            <li>若單回合跨越 2 個升級格，兩個升級效果皆可獲得；若指針超過第 24 格，下一格循環回到第 <strong>15 格</strong>。</li>
-          </ul>
-        </div>
-        <div class="tab-panel" id="t-cul">
-          <h4>🎭 文化行動卡（Culture）— 鋪設控制標記與擴張領土</h4>
-          <ul>
-            <li>依照卡片文字，在相鄰於己方城市（或高階卡允許的己方空間）的空格放置<strong>未強化面（無白圈）</strong>的控制標記。</li>
-            <li><strong>限制條件</strong>：不可放於水域、不可放於地形難度高於文化卡槽位的格子（自然奇觀一律視為難度 5）、不可放於已有蠻族／城邦／城市／控制標記的格子。</li>
-            <li>放置於資源格或自然奇觀格時，立即拿取對應資源標記；填滿城市周圍空格即可讓城市變為「成熟城市」。</li>
-          </ul>
-        </div>
-        <div class="tab-panel" id="t-eco">
-          <h4>💰 經濟行動卡（Economy）— 商隊貿易、外交與探索</h4>
-          <ul>
-            <li>從經濟卡出發的商隊，必須從你的<strong>首都或任一成熟城市</strong>起算移動（視為已在該城格上）。隨經濟卡升級可解鎖第 2、第 3 台商隊。</li>
-            <li><strong>移動限制</strong>：不可進入水域、蠻族格或地形高於經濟卡槽位的格子（可穿過軍隊）；同回合不可派超過 1 台商隊進入同一座城邦或敵城。</li>
-            <li><strong>抵達城邦／敵城結算</strong>：立即將商隊收回經濟卡（本回合不可再動），接著依序執行：
-              <ol style="margin-top:6px;">
-                <li><strong>拿 2 顆貿易標記</strong>：抵達城邦時必須放在「與該城邦同類型」的行動卡上；抵達敵城（或被敵人佔領的城邦）時可自由分配於行動列任意卡（每卡上限 3 顆）。</li>
-                <li><strong>拿 1 張外交卡</strong>：抵達城邦可拿 1 張該城邦外交卡（同城邦不可重複持有）；抵達敵城可從對方牌庫挑 1 張對方顏色的外交卡（若已持有對方另一張須先歸還）。</li>
-              </ol>
-            </li>
-            <li><strong>探索地圖（擴充）</strong>：位於「有首都板塊」邊緣時，花 1 點移動力抽底層新板塊拼接。</li>
-          </ul>
-        </div>
-        <div class="tab-panel" id="t-ind">
-          <h4>🏗️ 工業行動卡（Industry）— 建造城市或世界奇觀</h4>
-          <ul>
-            <li><strong>選項 A｜建造城市</strong>：在卡片指定距離內的「合法格」放上 1 座己方城市。合法格不得為水域、不得相鄰任何城市／城邦／要塞、地形不可超過工業卡槽位，且計算距離時<strong>不可穿過水域、敵方空間、蠻族或高於槽位的地形</strong>。若建在己方控制標記上，收回該標記；若建在商隊或友軍上則共存。</li>
-            <li><strong>選項 B｜建造世界奇觀（World Wonder）</strong>：選擇奇觀牌堆頂端任一張面朝上奇觀，支付其左下角費用。你的總產能＝<strong>工業卡槽位數 ＋ 每花費 1 個符合奇觀右下角圖示的資源（+2 產能）＋ 工業卡每花費 1 顆貿易標記（+1 產能）＋ 奇觀卡本身若有貿易標記（+1 產能）</strong>。</li>
-            <li>建完後將奇觀卡置於領袖板旁，奇觀標記放於一座<strong>尚未有奇觀的己方城市下方（每城限 1 座奇觀）</strong>。</li>
-          </ul>
-        </div>
-        <div class="tab-panel" id="t-mil">
-          <h4>⚔️ 軍事行動卡（Military，未知領域軍隊制）— 行軍、探索與戰鬥</h4>
-          <ul>
-            <li>移動地圖上已解鎖的塑膠<strong>軍隊模型</strong>（起始 1 支，升級軍事卡解鎖第 2 支）。軍隊移動與探索規則同商隊；進入蠻族、城邦、無主要塞、敵方控制標記／區域／城市即觸發戰鬥。</li>
-            <li><strong>戰鬥結算</strong>：雙方各擲 1 顆 d6，加上各自基礎戰力（詳見第 04 節試算器），接著<strong>攻擊方先、防禦方後</strong>各有一次機會花費自己軍事卡上的貿易標記（每顆 +1）。戰力高者獲勝，<strong>平手由防禦方獲勝</strong>。</li>
-            <li><strong>勝方效果</strong>：攻陷敵方普通城市／要塞改放己方城市；攻陷敵方區域改放己方普通控制標記（區域歸還對方）；攻陷<strong>敵方首都</strong>時從對方行動列搶走最多 2 顆貿易標記（若有奇觀且你有空城可一併奪走）；攻陷<strong>被敵人佔領的城邦</strong>時可選擇佔領或<strong>解放城邦</strong>（放回城邦標記並免費拿 1 張其外交卡）。</li>
-          </ul>
-        </div>
-        <div class="tab-panel" id="t-gro">
-          <h4>🌱 成長行動卡（Growth，未知領域新增）— 建造區域與強化防禦</h4>
-          <ul>
-            <li><strong>選項 A｜放置城市區域（District）</strong>：在相鄰於己方城市的合法地形格（難度 ≤ 槽位）放置 1 個己方區域標記（起始為未強化面，視同控制標記可協助城市成熟與佔領資源）。</li>
-            <li><strong>選項 B｜強化控制標記</strong>：將最多等於此卡槽位數字的己方控制標記（含區域）翻至<strong>強化面（有白圈）</strong>，提供本身 +1 與相鄰防禦 +1 加成，並可抵擋蠻族一次撞擊！</li>
-          </ul>
-        </div>
-
-        <!-- Visual Rule Diagram 3: Caravan Trade & Wonder Cost Formula -->
-        <div class="svg-box">
-          <svg viewBox="0 0 860 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="商隊貿易與世界奇觀計費公式圖解">
-            <rect x="0" y="0" width="860" height="230" rx="12" fill="#132032" stroke="#e58e3c" stroke-opacity="0.45"/>
-            <text x="24" y="34" fill="#f3ce7a" font-size="16.5" font-weight="700">📌 圖解三：商隊貿易結算 vs 世界奇觀建造公式</text>
-
-            <!-- Left Box: Caravan Trade -->
-            <rect x="24" y="54" width="398" height="156" rx="10" fill="#18273a" stroke="#d9ae56" stroke-width="2"/>
-            <text x="42" y="80" fill="#f3ce7a" font-size="14.5" font-weight="700">🐫 經濟商隊抵達目標（收回經濟卡＋領雙獎勵）</text>
-
-            <rect x="42" y="94" width="174" height="100" rx="8" fill="#122130" stroke="#38b2ac"/>
-            <text x="129" y="116" text-anchor="middle" fill="#81e6d9" font-size="13" font-weight="700">抵達「城邦」</text>
-            <text x="54" y="138" fill="#e9eef5" font-size="12">① +2 貿易標記</text>
-            <text x="54" y="156" fill="#a6b4c8" font-size="11.5">  (放於同類型行動卡)</text>
-            <text x="54" y="178" fill="#e9eef5" font-size="12">② 拿該城邦外交卡</text>
-
-            <rect x="230" y="94" width="174" height="100" rx="8" fill="#122130" stroke="#e05a47"/>
-            <text x="317" y="116" text-anchor="middle" fill="#feb2b2" font-size="13" font-weight="700">抵達「敵方城市」</text>
-            <text x="242" y="138" fill="#e9eef5" font-size="12">① +2 貿易標記</text>
-            <text x="242" y="156" fill="#a6b4c8" font-size="11.5">  (自由分配任意卡)</text>
-            <text x="242" y="178" fill="#e9eef5" font-size="12">② 挑 1 張對手外交卡</text>
-
-            <!-- Right Box: Wonder Cost Formula -->
-            <rect x="438" y="54" width="398" height="156" rx="10" fill="#18273a" stroke="#e58e3c" stroke-width="2"/>
-            <text x="456" y="80" fill="#fbd38d" font-size="14.5" font-weight="700">🏗️ 工業建造「世界奇觀」產能湊數公式</text>
-
-            <!-- Formula blocks -->
-            <rect x="456" y="96" width="84" height="58" rx="8" fill="#2a1f16" stroke="#e58e3c"/>
-            <text x="498" y="120" text-anchor="middle" fill="#fbd38d" font-size="12.5" font-weight="700">工業槽位</text>
-            <text x="498" y="140" text-anchor="middle" fill="#fff" font-size="12">1～5 點</text>
-
-            <text x="550" y="130" text-anchor="middle" fill="#f3ce7a" font-size="18" font-weight="800">+</text>
-
-            <rect x="560" y="96" width="86" height="58" rx="8" fill="#152b2b" stroke="#38b2ac"/>
-            <text x="603" y="120" text-anchor="middle" fill="#81e6d9" font-size="12.5" font-weight="700">符合資源</text>
-            <text x="603" y="140" text-anchor="middle" fill="#fff" font-size="12">每個 +2</text>
-
-            <text x="656" y="130" text-anchor="middle" fill="#f3ce7a" font-size="18" font-weight="800">+</text>
-
-            <rect x="666" y="96" width="82" height="58" rx="8" fill="#292313" stroke="#d9ae56"/>
-            <text x="707" y="120" text-anchor="middle" fill="#f3ce7a" font-size="12.5" font-weight="700">貿易標記</text>
-            <text x="707" y="140" text-anchor="middle" fill="#fff" font-size="12">每顆 +1</text>
-
-            <text x="758" y="130" text-anchor="middle" fill="#f3ce7a" font-size="16" font-weight="800">≥</text>
-
-            <rect x="768" y="96" width="54" height="58" rx="8" fill="#2c191a" stroke="#e05a47"/>
-            <text x="795" y="120" text-anchor="middle" fill="#feb2b2" font-size="12" font-weight="700">奇觀</text>
-            <text x="795" y="140" text-anchor="middle" fill="#fff" font-size="12">費用</text>
-
-            <text x="456" y="182" fill="#e9eef5" font-size="12">★ 奇觀卡本身若有貿易標記再 +1；完成後標記放至無奇觀己方城市下方</text>
-            <text x="456" y="200" fill="#a6b4c8" font-size="11.5">★ 提示：每座城市限放 1 座世界奇觀，每張行動卡最多存 3 顆貿易標記</text>
-          </svg>
-          <div class="scroll-hint">← 左右滑動檢視商隊與奇觀圖解 →</div>
-        </div>
-
-
-        <h3>⚙️ 四、事件轉盤（Event Dial）與蠻族規則</h3>
-        <div class="table-wrap">
-          <table class="rwd-table">
-            <thead>
-              <tr>
-                <th>事件圖示</th>
-                <th>官方說明書結算規則</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td data-label="事件圖示"><strong>🪓 蠻族移動</strong></td>
-                <td data-label="官方說明書結算規則">起始玩家擲 1 顆 d6 對照方向標記，場上所有蠻族往該方向移 1 格（遇水持續滑行至登陸；撞地圖邊緣則反向移動；兩蠻族重疊則重擲移動其一）。撞擊玩家配件時：<strong>商隊／未強化標記／非首都城市直接摧毀</strong>；<strong>強化標記</strong>翻回未強化面且蠻族退回原格；撞<strong>首都</strong>時該玩家從行動列自選棄 2 顆貿易標記且蠻族退回原格。</td>
-              </tr>
-              <tr>
-                <td data-label="事件圖示"><strong>💀 蠻族重生</strong></td>
-                <td data-label="官方說明書結算規則">所有已被擊敗的蠻族依標記上的英文字母，放回地圖對應的蠻族出生格（僅當該格全空或只有商隊時重生，商隊會被摧毀；若已被佔領則留在場外等下次機會）。</td>
-              </tr>
-              <tr>
-                <td data-label="事件圖示"><strong>💰 貿易事件</strong></td>
-                <td data-label="官方說明書結算規則">每位玩家依自己目前擁有的<strong>成熟城市數量</strong>，從供應堆拿取等量貿易標記，自由分配在行動列卡片上（每卡上限 3 顆）。</td>
-              </tr>
-              <tr>
-                <td data-label="事件圖示"><strong>🏙️ 區域事件（擴充）</strong></td>
-                <td data-label="官方說明書結算規則">由起始玩家起依順時針順序，每位玩家自由決定順序結算自己地圖上所有<strong>城市區域（Districts）</strong>的能力（距離無視地形、水域與敵格）。</td>
-              </tr>
-              <tr>
-                <td data-label="事件圖示"><strong>🏛️ 政體事件（擴充）</strong></td>
-                <td data-label="官方說明書結算規則">玩家可選擇啟用或切換 6 大政體之一，並將政體增幅標記放至行動列對應類型卡上方。</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- SECTION 2: SETUP & FOCUS BAR -->
-      <section class="section" id="sec-setup">
-        <div class="section-header">
-          <span class="sec-num">02</span>
-          <h2>擴充整合開局與 6 格行動列系統</h2>
-        </div>
-        <p>
-          《文明帝國：新黎明》加上《未知領域》擴充後，才成為一款真正完整的 4X 歐式競速策略遊戲。請在第一次開箱時<strong>直接將擴充永久合併</strong>，不要分開遊玩主遊戲。
-        </p>
-
-        <div class="callout warn">
-          <div class="callout-title">⚠️ 一次性合併防呆（務必先移除這些舊主遊戲配件）</div>
-          <ul>
-            <li><strong>移除舊行動卡</strong>：各色牌庫中的「貨幣 Currency」、「畜牧 Animal Husbandry」及<strong>全部舊版軍事卡</strong>（全面換成擴充版的軍隊制軍事卡，並加入全新的「成長 Growth」卡）。</li>
-            <li><strong>替換核心圖板</strong>：將舊版 5 格行動列、舊版事件轉盤收進盒底，全面改用擴充版 <strong>6 格行動列（1-1-2-3-4-5）</strong> 與<strong>擴充事件轉盤</strong>。</li>
-            <li><strong>移除舊奇觀與外交卡</strong>：移除「五角大廈 Pentagon」、「馬丘比丘 Machu Picchu」、舊版「開放邊界 Open Borders」外交卡，以及舊勝利卡「科技狂熱／博學 Technophile/Scholarly」。</li>
-            <li><strong>領袖專屬行動卡</strong>：將背面印有領袖頭像的 18 張專屬行動卡分開存放。開局若你的領袖專屬卡是 <strong>等級 I</strong>，直接替換起始行動列的同類型卡片；若為 <strong>等級 II 以上</strong>，則待科技轉盤升到該等級時可選擇取得。</li>
-          </ul>
-        </div>
-
-        <h3>🗺️ 未知領域開局地圖與行動列運作</h3>
-        <div class="card-grid">
-          <div class="subcard">
-            <span class="subcard-tag">步驟 1｜核心地圖與要塞</span>
-            <p>不再開局鋪滿整張地圖！先建立中央核心區域，接著依順位每位玩家放置<strong>要塞標記（Fort）</strong>（須貼合核心至少 2 格，不可相鄰其他要塞或城邦），再放置自己的<strong>首都板塊</strong>（自由選 A/B 面，貼合至少 4 格含要塞）。</p>
-          </div>
-          <div class="subcard">
-            <span class="subcard-tag">步驟 2｜6 張起始行動卡</span>
-            <p>依領袖卡指示順序，將 6 張 Lv.I 行動卡（科技、經濟、軍事、文化、工業、成長）排入行動列。並在經濟卡放 <strong>1 台商隊</strong>、軍事卡放 <strong>1 支軍隊</strong>。</p>
-          </div>
-          <div class="subcard">
-            <span class="subcard-tag">步驟 3｜勝利卡配置</span>
-            <p>標準規則固定擺出 <strong>2 張要塞勝利卡（Fortified / Expeditionary）＋ 3 張隨機勝利卡</strong>（詳見第 06 節老手激推變體）。</p>
-          </div>
-        </div>
-
-        <!-- SVG 1: Focus Bar & Government Booster -->
-        <div class="svg-box">
-          <svg viewBox="0 0 860 280" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="6格行動列與政體增幅運作圖">
-            <defs>
-              <linearGradient id="bgGrad1" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stop-color="#132032"/>
-                <stop offset="100%" stop-color="#1c2a3e"/>
-              </linearGradient>
-              <marker id="arrowGold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#f3ce7a"/>
-              </marker>
-            </defs>
-            <rect x="0" y="0" width="860" height="280" rx="12" fill="url(#bgGrad1)" stroke="#d9ae56" stroke-opacity="0.35"/>
-            <text x="24" y="34" fill="#f3ce7a" font-size="17" font-weight="700">6 格行動列（Focus Bar）與政體增幅機制</text>
-            <text x="24" y="56" fill="#a6b4c8" font-size="13">每回合選 1 張卡結算（強度＝所在槽位數字），隨後抽回最左第 1 格，左側其餘卡片統一向右推 1 格</text>
-
-            <g transform="translate(24, 82)">
-              <rect x="0" y="0" width="122" height="120" rx="10" fill="#18273a" stroke="#48bb78" stroke-width="2"/>
-              <text x="61" y="24" text-anchor="middle" fill="#48bb78" font-size="14" font-weight="700">槽位 1</text>
-              <text x="61" y="46" text-anchor="middle" fill="#e9eef5" font-size="15" font-weight="700">成長 Growth</text>
-              <text x="61" y="68" text-anchor="middle" fill="#a6b4c8" font-size="12">灌溉（Lv I）</text>
-              <text x="61" y="92" text-anchor="middle" fill="#9ae6b4" font-size="11.5">蓋區域／強化標記</text>
-              <text x="61" y="110" text-anchor="middle" fill="#a6b4c8" font-size="11">草原地形</text>
-
-              <rect x="136" y="0" width="122" height="120" rx="10" fill="#18273a" stroke="#4a9ae6" stroke-width="2"/>
-              <text x="197" y="24" text-anchor="middle" fill="#4a9ae6" font-size="14" font-weight="700">槽位 1</text>
-              <text x="197" y="46" text-anchor="middle" fill="#e9eef5" font-size="15" font-weight="700">科技 Science</text>
-              <text x="197" y="68" text-anchor="middle" fill="#a6b4c8" font-size="12">占星術（Lv I）</text>
-              <text x="197" y="92" text-anchor="middle" fill="#90cdf4" font-size="11.5">推進科技轉盤</text>
-              <text x="197" y="110" text-anchor="middle" fill="#a6b4c8" font-size="11">草原地形</text>
-
-              <rect x="272" y="0" width="122" height="120" rx="10" fill="#18273a" stroke="#d9ae56" stroke-width="2"/>
-              <text x="333" y="24" text-anchor="middle" fill="#d9ae56" font-size="14" font-weight="700">槽位 2</text>
-              <text x="333" y="46" text-anchor="middle" fill="#e9eef5" font-size="15" font-weight="700">經濟 Economy</text>
-              <text x="333" y="68" text-anchor="middle" fill="#a6b4c8" font-size="12">對外貿易（Lv I）</text>
-              <text x="333" y="92" text-anchor="middle" fill="#f3ce7a" font-size="11.5">移動商隊＋探索</text>
-              <text x="333" y="110" text-anchor="middle" fill="#a6b4c8" font-size="11">丘陵地形</text>
-
-              <rect x="408" y="0" width="122" height="120" rx="10" fill="#25213a" stroke="#a77bf3" stroke-width="2.5"/>
-              <rect x="420" y="-14" width="98" height="22" rx="11" fill="#a77bf3"/>
-              <text x="469" y="1" text-anchor="middle" fill="#111" font-size="11.5" font-weight="800">🏛️ 政體增幅 +2</text>
-              <text x="469" y="26" text-anchor="middle" fill="#d6bcfa" font-size="14" font-weight="700">槽位 3 → 視為 5</text>
-              <text x="469" y="48" text-anchor="middle" fill="#e9eef5" font-size="15" font-weight="700">文化 Culture</text>
-              <text x="469" y="70" text-anchor="middle" fill="#a6b4c8" font-size="12">早期帝國（Lv I）</text>
-              <text x="469" y="92" text-anchor="middle" fill="#d6bcfa" font-size="11.5">擴張領土控制</text>
-              <text x="469" y="110" text-anchor="middle" fill="#a6b4c8" font-size="11">森林地形</text>
-
-              <rect x="544" y="0" width="122" height="120" rx="10" fill="#18273a" stroke="#e58e3c" stroke-width="2"/>
-              <text x="605" y="24" text-anchor="middle" fill="#e58e3c" font-size="14" font-weight="700">槽位 4</text>
-              <text x="605" y="46" text-anchor="middle" fill="#e9eef5" font-size="15" font-weight="700">工業 Industry</text>
-              <text x="605" y="68" text-anchor="middle" fill="#a6b4c8" font-size="12">製陶術（Lv I）</text>
-              <text x="605" y="92" text-anchor="middle" fill="#fbd38d" font-size="11.5">建城／建奇觀</text>
-              <text x="605" y="110" text-anchor="middle" fill="#a6b4c8" font-size="11">沙漠地形</text>
-
-              <rect x="680" y="0" width="122" height="120" rx="10" fill="#2c191a" stroke="#e05a47" stroke-width="2.5"/>
-              <text x="741" y="24" text-anchor="middle" fill="#e05a47" font-size="14" font-weight="700">槽位 5（滿額）</text>
-              <text x="741" y="46" text-anchor="middle" fill="#e9eef5" font-size="15" font-weight="700">軍事 Military</text>
-              <text x="741" y="68" text-anchor="middle" fill="#a6b4c8" font-size="12">砌磚術（Lv I）</text>
-              <text x="741" y="92" text-anchor="middle" fill="#feb2b2" font-size="11.5">軍隊行軍＋攻打</text>
-              <text x="741" y="110" text-anchor="middle" fill="#a6b4c8" font-size="11">山脈／自然奇觀</text>
-            </g>
-
-            <path d="M 765 206 C 765 252, 85 252, 85 212" fill="none" stroke="#f3ce7a" stroke-width="2.5" stroke-dasharray="6 4" marker-end="url(#arrowGold)"/>
-            <rect x="295" y="230" width="270" height="28" rx="14" fill="#0c131d" stroke="#f3ce7a" stroke-width="1"/>
-            <text x="430" y="249" text-anchor="middle" fill="#f3ce7a" font-size="12.5" font-weight="700">結算後歸回最左槽位 1，其餘卡片向右滑動</text>
-          </svg>
-          <div class="scroll-hint">← 左右滑動檢視完整行動列圖解 →</div>
-        </div>
-      </section>
-
-      <!-- SECTION 3: DISTRICTS & GOVERNMENTS -->
-      <section class="section" id="sec-districts">
-        <div class="section-header">
-          <span class="sec-num">03</span>
-          <h2>五大城市區域（Districts）與六大政體</h2>
-        </div>
-        <p>
-          透過 <strong>成長（Growth）</strong> 行動卡，你可以將地圖上的區域標記鋪設於城市旁合法格子（起始為未強化面，後續可強化）。當事件轉盤轉至<strong>區域圖示</strong>時，依玩家順位結算所有己方區域的能力——且結算區域距離時<strong>無視地形難度、水域與敵方空間</strong>！
-        </p>
-
-        <div class="table-wrap">
-          <table class="rwd-table">
-            <thead>
-              <tr>
-                <th>區域名稱</th>
-                <th>地形／觸發條件</th>
-                <th>事件轉盤結算效果</th>
-                <th>實戰評價與策略</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td data-label="區域名稱"><strong>🔬 學院區（Campus）</strong></td>
-                <td data-label="地形／觸發條件">所在格與相鄰格內的己方<strong>山脈／自然奇觀</strong></td>
-                <td data-label="事件轉盤結算效果">每有 1 格符合條件，在<strong>科技行動卡</strong>上放 1 顆貿易標記。</td>
-                <td data-label="實戰評價與策略">科技衝刺引擎。若能卡在 2 座山脈交界處，每次區域事件穩定白嫖 2 顆科技貿易，快速跳上 Lv III 軍事／經濟卡。</td>
-              </tr>
-              <tr>
-                <td data-label="區域名稱"><strong>💰 商業中心（Commercial Hub）</strong></td>
-                <td data-label="地形／觸發條件">己方<strong>成熟城市</strong>數，或相鄰己方<strong>沙漠格</strong></td>
-                <td data-label="事件轉盤結算效果">二選一：① 每個成熟城市在行動列任意卡放 1 顆貿易標記；② 每個相鄰己方沙漠格在經濟卡放 1 顆貿易標記。</td>
-                <td data-label="實戰評價與策略"><strong>T0 萬用神區</strong>！選項①可將貿易標記直接灌進「軍事卡」或「工業卡」，後期 3～4 座成熟城市一次爆發極度恐怖。</td>
-              </tr>
-              <tr>
-                <td data-label="區域名稱"><strong>⚙️ 工業區（Industrial Zone）</strong></td>
-                <td data-label="地形／觸發條件">相鄰己方<strong>森林格</strong>，或消耗工業卡 3 貿易</td>
-                <td data-label="事件轉盤結算效果">二選一：① 每個相鄰己方森林格在工業卡放 1 顆貿易標記；② 棄除工業卡 3 顆貿易標記，在己方領土 2 格內直接<strong>免費建 1 座城市</strong>。</td>
-                <td data-label="實戰評價與策略"><strong>節奏破局核心</strong>！用事件免費建城完全不佔用行動列回合，極大加速「5 座成熟城市」或「擴張佔地」目標。</td>
-              </tr>
-              <tr>
-                <td data-label="區域名稱"><strong>🎭 劇院廣場（Theater Square）</strong></td>
-                <td data-label="地形／觸發條件">區域 2 格內，或<strong>擁有奇觀的己方城市</strong> 2 格內</td>
-                <td data-label="事件轉盤結算效果">二選一：① 在區域 2 格內放 1 個控制標記；② 在有奇觀的己方城市 2 格內放 1 個控制標記。</td>
-                <td data-label="實戰評價與策略">低調但極強的「免費擴張」引擎，可輕鬆幫城市湊滿周圍控制標記變為成熟城市，還能順手搶占資源格。</td>
-              </tr>
-              <tr>
-                <td data-label="區域名稱"><strong>🛡️ 軍營（Encampment）</strong></td>
-                <td data-label="地形／觸發條件">區域 2 格內的蠻族／敵軍與己方控制標記</td>
-                <td data-label="事件轉盤結算效果"><strong>可擇一或同時執行</strong>：① 直接擊敗 2 格內 1 個蠻族或敵方軍隊（殺蠻族拿 1 貿易）；② 強化 2 格內 1 個己方控制標記。</td>
-                <td data-label="實戰評價與策略">前線要塞的夢魘！放在要塞或邊境旁，等於每輪自動清除貼臉蠻族與敵軍並幫周圍強化防線。</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div class="callout tip">
-          <div class="callout-title">🏛️ 六大政體（Governments）運作心法</div>
-          <p style="margin-bottom:0;">
-            擴充提供 6 種政體（如民主制 Democracy、共產主義 Communism 等），當事件轉盤轉至政體事件時即可啟用或切換，並在你下次切換前持續生效。政體的核心價值是提供<strong>行動列特定類型卡的強度增幅（等同往前推進 2 格）</strong>——例如將政體放在「工業」或「軍事」上，讓你在槽位 2～3 就能打出接近滿額槽位 4～5 的高強度爆發，徹底打破行動列冷卻限制！
-          </p>
-        </div>
-      </section>
-
-      <!-- SECTION 4: EXPLORATION, ARMIES & COMBAT CALCULATOR -->
-      <section class="section" id="sec-combat">
-        <div class="section-header">
-          <span class="sec-num">04</span>
-          <h2>動態探索、軍隊作戰與戰力試算器</h2>
-        </div>
-
-        <div class="card-grid">
-          <div class="subcard">
-            <span class="subcard-tag">🧭 探索規則（最常玩錯！）</span>
-            <p>當商隊或軍隊位於地圖邊緣，且<strong>該格必須位於「有首都的板塊」上</strong>時，才可花費 1 點移動力從板塊疊<strong>底部</strong>抽 1 張新板塊自由選面拼接！（除非擁有如阿帕達納宮 Apadana 等特殊奇觀能力，否則不可從外圍探索板塊無限延伸。）</p>
-          </div>
-          <div class="subcard">
-            <span class="subcard-tag">⚔️ 實體軍隊與攻打要塞</span>
-            <p>軍隊像商隊一樣在地圖上移動，走進敵方單位、蠻族、城邦或要塞即發起攻擊。<strong>無主蠻族要塞基礎防禦＝6</strong>（視為難度 3 森林），攻下後立即放上己方一座城市，即宣告控制該要塞！</p>
-          </div>
-          <div class="subcard">
-            <span class="subcard-tag">🔥 貿易標記才是勝負手</span>
-            <p>雙方擲完骰子後，<strong>攻擊方先、防禦方後</strong>各有一次機會花費自己軍事卡上的貿易標記，<strong>每顆 +1 戰力</strong>。記住：<strong>平手一律由防禦方獲勝</strong>，且攻佔敵方區域時，敵方區域歸還供應堆，改放你的普通控制標記。</p>
-          </div>
-        </div>
-
-        <!-- Interactive Combat Calculator -->
-        <div class="calc-panel">
-          <h3 style="margin-top:0;color:var(--gold-bright);">🎲 互動式戰鬥戰力試算器（Terra Incognita 軍隊制）</h3>
-          <p style="font-size:13.5px;color:var(--text-muted);margin-bottom:14px;">快速確認攻打要塞、城邦或敵方城市的勝算（雙方各擲 1 顆 d6，平手防禦方勝）。</p>
-          <div class="calc-grid">
-            <div class="calc-col">
-              <h4>⚔️ 攻擊方（Attacker）</h4>
-              <div class="calc-row">
-                <label for="atkSlot">軍事卡槽位強度（1–5）</label>
-                <select id="atkSlot">
-                  <option value="1">槽位 1（+1）</option>
-                  <option value="2">槽位 2（+2）</option>
-                  <option value="3" selected>槽位 3（+3）</option>
-                  <option value="4">槽位 4（+4）</option>
-                  <option value="5">槽位 5（+5）</option>
-                </select>
-              </div>
-              <div class="calc-row">
-                <label for="atkTrade">軍事卡花費貿易標記</label>
-                <input type="number" id="atkTrade" min="0" max="15" value="2" />
-              </div>
-              <div class="calc-row">
-                <label for="atkBonus">奇觀／領袖／外交額外加成</label>
-                <input type="number" id="atkBonus" min="0" max="10" value="0" />
-              </div>
-            </div>
-
-            <div class="calc-col">
-              <h4>🛡️ 防禦方（Defender）</h4>
-              <div class="calc-row">
-                <label for="defType">防禦目標類型</label>
-                <select id="defType">
-                  <option value="fort">無主蠻族要塞（基礎 6）</option>
-                  <option value="citystate">城邦（基礎 8）</option>
-                  <option value="barb">蠻族（地形難度 1–5）</option>
-                  <option value="token">敵方控制標記／區域</option>
-                  <option value="city" selected>敵方城市／已佔領要塞（地形雙倍）</option>
-                </select>
-              </div>
-              <div class="calc-row" id="terrainRow">
-                <label for="defTerrain">目標格地形難度（1–5）</label>
-                <select id="defTerrain">
-                  <option value="1">草原（1）</option>
-                  <option value="2">丘陵（2）</option>
-                  <option value="3" selected>森林／要塞（3）</option>
-                  <option value="4">沙漠（4）</option>
-                  <option value="5">山脈／自然奇觀（5）</option>
-                </select>
-              </div>
-              <div class="calc-row" id="reinfRow">
-                <label for="defReinf">強化標記加成（本身＋相鄰強化數）</label>
-                <input type="number" id="defReinf" min="0" max="7" value="1" />
-              </div>
-              <div class="calc-row" id="armyRow">
-                <label for="defArmy">是否有友方軍隊駐守該格（+2）</label>
-                <select id="defArmy">
-                  <option value="0">無（+0）</option>
-                  <option value="2" selected>有軍隊駐守（+2）</option>
-                </select>
-              </div>
-              <div class="calc-row" id="defTradeRow">
-                <label for="defTrade">防禦方軍事卡貿易標記</label>
-                <input type="number" id="defTrade" min="0" max="15" value="0" />
-              </div>
-            </div>
-          </div>
-
-          <div class="calc-result">
-            <div>
-              <div style="font-size:13px;color:var(--text-muted);">未擲骰前基礎戰力對比（各加 1d6，平手防禦勝）</div>
-              <div class="calc-score" id="calcSummary">攻擊方 5 vs 防禦方 9</div>
-            </div>
-            <div style="text-align:right;">
-              <div style="font-size:13px;color:var(--text-muted);">攻擊方勝率（精確 36 種骰面）</div>
-              <div class="calc-score" id="calcWinRate" style="color:var(--teal);">16.7%</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- SVG 2: Game Tempo Flow -->
-        <div class="svg-box">
-          <svg viewBox="0 0 860 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="全場節奏推進拓樸圖">
-            <rect x="0" y="0" width="860" height="230" rx="12" fill="#132032" stroke="#38b2ac" stroke-opacity="0.4"/>
-            <text x="24" y="34" fill="#f3ce7a" font-size="17" font-weight="700">全場節奏推進拓樸圖（開局 → 中期引擎 → 終局競速）</text>
-
-            <rect x="24" y="58" width="246" height="148" rx="10" fill="#18273a" stroke="#38b2ac" stroke-width="2"/>
-            <text x="147" y="84" text-anchor="middle" fill="#38b2ac" font-size="15" font-weight="700">前期（第 1–2 輪循環）</text>
-            <text x="40" y="110" fill="#e9eef5" font-size="13">• 鎖定 4 張最速勝利卡路徑</text>
-            <text x="40" y="132" fill="#e9eef5" font-size="13">• 商隊連通城邦賺貿易標記</text>
-            <text x="40" y="154" fill="#e9eef5" font-size="13">• 蓋 1–2 個高產出關鍵區域</text>
-            <text x="40" y="176" fill="#a6b4c8" font-size="12.5">• 升級 Lv II 經濟／工業卡</text>
-
-            <path d="M 274 132 L 304 132" stroke="#f3ce7a" stroke-width="2.5" marker-end="url(#arrowGold)"/>
-
-            <rect x="308" y="58" width="246" height="148" rx="10" fill="#18273a" stroke="#d9ae56" stroke-width="2"/>
-            <text x="431" y="84" text-anchor="middle" fill="#f3ce7a" font-size="15" font-weight="700">中期（第 3–4 輪循環）</text>
-            <text x="324" y="110" fill="#e9eef5" font-size="13">• 啟用政體 +2 增幅核心卡</text>
-            <text x="324" y="132" fill="#e9eef5" font-size="13">• 軍隊推進拿下第 1 座要塞</text>
-            <text x="324" y="154" fill="#e9eef5" font-size="13">• 升級 Lv III 軍事（解鎖雙軍）</text>
-            <text x="324" y="176" fill="#a6b4c8" font-size="12.5">• 搶佔 1–2 張永久彩色勝利卡</text>
-
-            <path d="M 558 132 L 588 132" stroke="#f3ce7a" stroke-width="2.5" marker-end="url(#arrowGold)"/>
-
-            <rect x="592" y="58" width="244" height="148" rx="10" fill="#2c191a" stroke="#e05a47" stroke-width="2"/>
-            <text x="714" y="84" text-anchor="middle" fill="#e05a47" font-size="15" font-weight="700">終局（衝刺第 4 張卡）</text>
-            <text x="608" y="110" fill="#e9eef5" font-size="13">• 軍事卡囤積貿易防反殺</text>
-            <text x="608" y="132" fill="#e9eef5" font-size="13">• 優先鎖定不會失去的彩色卡</text>
-            <text x="608" y="154" fill="#e9eef5" font-size="13">• 最後一回合奇襲對手要塞</text>
-            <text x="608" y="176" fill="#feb2b2" font-size="12.5">• 回合末事件前判定 4/5 獲勝</text>
-          </svg>
-          <div class="scroll-hint">← 左右滑動檢視完整節奏圖 →</div>
-        </div>
-      </section>
-
-      <!-- SECTION 5: 18 LEADERS -->
-      <section class="section" id="sec-leaders">
-        <div class="section-header">
-          <span class="sec-num">05</span>
-          <h2>18 大文明領袖圖鑑與流派篩選</h2>
-        </div>
-        <p>
-          完整版共收錄 <strong>18 位領袖</strong>（擴充新增 10 位＋主遊戲 8 位），且<strong>每一位皆擁有專屬行動卡（Unique Focus Card）</strong>。點選下方按鈕篩選適合你的開局風格：
-        </p>
-
-        <div class="filter-bar" id="leaderFilters">
-          <button class="filter-btn active" data-filter="all">全部 18 國</button>
-          <button class="filter-btn" data-filter="exp">擴充新增（10）</button>
-          <button class="filter-btn" data-filter="base">主遊戲經典（8）</button>
-          <button class="filter-btn" data-filter="mil">⚔️ 軍事侵略</button>
-          <button class="filter-btn" data-filter="eco">💰 經濟貿易</button>
-          <button class="filter-btn" data-filter="ind">🏗️ 奇觀工業</button>
-          <button class="filter-btn" data-filter="cul">🎭 文化外交</button>
-        </div>
-
-        <div class="leader-grid" id="leaderGrid">
-          <div class="leader-card" data-tags="exp mil">
-            <div class="leader-head"><span class="leader-name">祖魯・恰卡（Shaka）</span><span class="badge-exp">未知領域</span></div>
-            <div class="leader-meta">流派：極致軍事閃電戰</div>
-            <p style="font-size:13.5px;margin:0;">專屬卡<strong>「焦土政策 Scorched Earth（Lv II 軍事）」</strong>：擊敗敵方控制標記時可選擇棄除而非佔領，換取該軍隊同回合<strong>再次移動並發動第二次攻擊</strong>，破防搶要塞無人能擋。</p>
-          </div>
-          <div class="leader-card" data-tags="exp ind cul">
-            <div class="leader-head"><span class="leader-name">英國・維多利亞（Victoria）</span><span class="badge-exp">未知領域</span></div>
-            <div class="leader-meta">流派：殖民擴張 × 科技衝刺</div>
-            <p style="font-size:13.5px;margin:0;">在無其他城市的板塊建城時直接贈送 1 個強化控制標記（Pax Britannica）。專屬卡<strong>「自然史 Natural History（Lv III 科技）」</strong>依擁有資源種類額外推進科技轉盤。</p>
-          </div>
-          <div class="leader-card" data-tags="exp eco">
-            <div class="leader-head"><span class="leader-name">荷蘭・威廉明娜（Wilhelmina）</span><span class="badge-exp">未知領域</span></div>
-            <div class="leader-meta">流派：跨海商貿 × 遠洋建城</div>
-            <p style="font-size:13.5px;margin:0;">專屬卡<strong>「製圖學 Cartography（Lv III 經濟）」</strong>讓商隊可跨越水域，且當商隊抵達距首都 8 格以上的敵城時，可直接於 2 格內免費建城！</p>
-          </div>
-          <div class="leader-card" data-tags="exp ind">
-            <div class="leader-head"><span class="leader-name">努比亞・阿曼尼托爾（Amanitore）</span><span class="badge-exp">未知領域</span></div>
-            <div class="leader-meta">流派：奇觀速建之王</div>
-            <p style="font-size:13.5px;margin:0;">專屬卡<strong>「建築學 Construction（Lv II 工業）」</strong>建造奇觀時，每花費 1 個資源額外 +1 產能，能用極低成本橫掃古代／中世紀奇觀目標。</p>
-          </div>
-          <div class="leader-card" data-tags="exp eco mil">
-            <div class="leader-head"><span class="leader-name">鄂圖曼・蘇萊曼（Suleiman）</span><span class="badge-exp">未知領域</span></div>
-            <div class="leader-meta">流派：總督滲透 × 貿易勒索</div>
-            <p style="font-size:13.5px;margin:0;">每回合開始可自由指派「易卜拉欣 Ibrahim」給對手（非外交卡，開戰不歸還）。專屬卡<strong>「銀行業 Banking（Lv III 經濟）」</strong>商隊造訪持有易卜拉欣的對手首都可額外獲得資源。</p>
-          </div>
-          <div class="leader-card" data-tags="exp eco mil">
-            <div class="leader-head"><span class="leader-name">印尼・吉他雅（Gitarja）</span><span class="badge-exp">未知領域</span></div>
-            <div class="leader-meta">流派：水域機動 × 兩棲突襲</div>
-            <p style="font-size:13.5px;margin:0;">天生掌控海洋優勢，讓商隊與軍隊能直接跨越水域空間，輕鬆繞過敵方陸地防線偷襲後方城市或探索孤島板塊。</p>
-          </div>
-          <div class="leader-card" data-tags="exp cul">
-            <div class="leader-head"><span class="leader-name">波蘭・雅德維加（Jadwiga）</span><span class="badge-exp">未知領域</span></div>
-            <div class="leader-meta">流派：外交紅利 × 領土壓制</div>
-            <p style="font-size:13.5px;margin:0;">重度獎勵外交卡與文化擴張，能透過外交與文化滲透穩定吃下場上關鍵地形與勝利條件，後期爆發力極佳。</p>
-          </div>
-          <div class="leader-card" data-tags="exp ind">
-            <div class="leader-head"><span class="leader-name">中國・秦始皇（Qin Shi Huang）</span><span class="badge-exp">未知領域</span></div>
-            <div class="leader-meta">流派：防禦工事 × 奇觀引擎</div>
-            <p style="font-size:13.5px;margin:0;">擅長穩固本土防線與早期奇觀建設，配合工業區與強化控制標記，讓對手難以攻破核心領土。</p>
-          </div>
-          <div class="leader-card" data-tags="exp ind eco">
-            <div class="leader-head"><span class="leader-name">印加・帕查庫特克（Pachacuti）</span><span class="badge-exp">未知領域</span></div>
-            <div class="leader-meta">流派：山脈天險 × 高地經濟</div>
-            <p style="font-size:13.5px;margin:0;">將他人難以逾越的山脈轉化為己方高價值領土與學院區加成來源，極度適合山脈密集的地圖配置。</p>
-          </div>
-          <div class="leader-card" data-tags="exp cul">
-            <div class="leader-head"><span class="leader-name">俄羅斯・彼得（Peter）</span><span class="badge-exp">未知領域</span></div>
-            <div class="leader-meta">流派：廣域鋪城 × 科技文化追趕</div>
-            <p style="font-size:13.5px;margin:0;">擅長快速圈地與在大地圖中吃下大量資源格，當對手領先科技或文化時也能藉機追趕反超。</p>
-          </div>
-
-          <div class="leader-card" data-tags="base eco">
-            <div class="leader-head"><span class="leader-name">羅馬・圖拉真（Trajan）</span><span class="badge-base">主遊戲＋專屬卡</span></div>
-            <div class="leader-meta">流派：全圖貿易網（新手首選）</div>
-            <p style="font-size:13.5px;margin:0;">「條條大路通羅馬」讓商隊可從<strong>任意己方城市（含未成熟城市）</strong>出發，無須等待城市成熟即可串聯遠方城邦與對手首都。</p>
-          </div>
-          <div class="leader-card" data-tags="base cul">
-            <div class="leader-head"><span class="leader-name">法國・凱薩琳（Catherine）</span><span class="badge-base">主遊戲＋專屬卡</span></div>
-            <div class="leader-meta">流派：文化暴鋪 × 外交情報</div>
-            <p style="font-size:13.5px;margin:0;">專屬卡<strong>「人文主義 Humanism（Lv III 文化）」</strong>依己方成熟城市數量額外鋪設控制標記，瞬間填滿版圖並搶占自然奇觀與資源。</p>
-          </div>
-          <div class="leader-card" data-tags="base mil">
-            <div class="leader-head"><span class="leader-name">斯基泰・托米麗絲（Tomyris）</span><span class="badge-base">主遊戲＋專屬卡</span></div>
-            <div class="leader-meta">流派：騎兵壓制 × 清剿蠻族</div>
-            <p style="font-size:13.5px;margin:0;">軍事起手極具壓迫感，適合在開局迅速清剿周圍蠻族賺取貿易標記，並搶在對手站穩前拿下中央要塞。</p>
-          </div>
-          <div class="leader-card" data-tags="base mil ind">
-            <div class="leader-head"><span class="leader-name">日本・北條時宗（Hojo Tokimune）</span><span class="badge-base">主遊戲＋專屬卡</span></div>
-            <div class="leader-meta">流派：沿海要塞 × 攻守均衡</div>
-            <p style="font-size:13.5px;margin:0;">沿海與地圖邊緣作戰與發展優勢顯著，實戰中常透過最後一回合雙軍隊突襲一次拿下雙要塞與城市目標逆轉勝。</p>
-          </div>
-          <div class="leader-card" data-tags="base ind cul">
-            <div class="leader-head"><span class="leader-name">埃及・克麗奧佩脫拉（Cleopatra）</span><span class="badge-base">主遊戲＋專屬卡</span></div>
-            <div class="leader-meta">流派：沙漠奇觀 × 貿易吸金</div>
-            <p style="font-size:13.5px;margin:0;">與商業中心（沙漠加成）和奇觀建設相性極佳，能輕鬆利用貿易貨物推進經濟與奇觀勝利卡。</p>
-          </div>
-          <div class="leader-card" data-tags="base eco cul">
-            <div class="leader-head"><span class="leader-name">美國・羅斯福（Teddy Roosevelt）</span><span class="badge-base">主遊戲＋專屬卡</span></div>
-            <div class="leader-meta">流派：本土防衛 × 自然奇觀</div>
-            <p style="font-size:13.5px;margin:0;">在本土與自然奇觀周圍享有強大優勢，適合穩健防守兼搶「自然奇觀」與「文化／外交」勝利卡。</p>
-          </div>
-          <div class="leader-card" data-tags="base mil eco">
-            <div class="leader-head"><span class="leader-name">西班牙・腓力二世（Philip II）</span><span class="badge-base">主遊戲＋專屬卡</span></div>
-            <div class="leader-meta">流派：跨洲征服 × 遠征擴張</div>
-            <p style="font-size:13.5px;margin:0;">鼓勵跨板塊探索與遠征作戰，與《未知領域》的探索新大陸主題高度契合。</p>
-          </div>
-          <div class="leader-card" data-tags="base mil ind">
-            <div class="leader-head"><span class="leader-name">阿茲特克・蒙特蘇馬（Montezuma）</span><span class="badge-base">主遊戲＋專屬卡</span></div>
-            <div class="leader-meta">流派：資源強化 × 以戰養戰</div>
-            <p style="font-size:13.5px;margin:0;">多樣化資源能直接強化戰力，適合中期積極搶奪資源格並壓迫鄰國要塞。</p>
-          </div>
-        </div>
-      </section>
-
-      <!-- SECTION 6: VICTORY & EPIC VARIANT -->
-      <section class="section" id="sec-victory">
-        <div class="section-header">
-          <span class="sec-num">06</span>
-          <h2>勝利條件、結局分歧與「VVVV2F 史詩變體」</h2>
-        </div>
-
-        <div class="svg-box">
-          <svg viewBox="0 0 860 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="勝利條件與要塞反殺判定流程圖">
-            <rect x="0" y="0" width="860" height="250" rx="12" fill="#132032" stroke="#d9ae56" stroke-opacity="0.4"/>
-            <text x="24" y="34" fill="#f3ce7a" font-size="17" font-weight="700">勝利卡判定邏輯：永久彩色卡 vs 可奪取要塞卡</text>
-
-            <rect x="24" y="58" width="370" height="82" rx="10" fill="#18273a" stroke="#4a9ae6" stroke-width="2"/>
-            <text x="42" y="84" fill="#90cdf4" font-size="15" font-weight="700">🎨 一般彩色勝利卡（永久保留）</text>
-            <text x="42" y="106" fill="#e9eef5" font-size="13">• 一旦達成卡上任一議程即放上標記</text>
-            <text x="42" y="126" fill="#a6b4c8" font-size="12.5">• 即使後續失去城市／奇觀，標記永不收回！</text>
-
-            <rect x="24" y="152" width="370" height="82" rx="10" fill="#2c191a" stroke="#e05a47" stroke-width="2"/>
-            <text x="42" y="178" fill="#feb2b2" font-size="15" font-weight="700">🏰 古銅要塞勝利卡（必須持續維持）</text>
-            <text x="42" y="200" fill="#e9eef5" font-size="13">• Fortified（1 要塞）／Expeditionary（2 要塞）</text>
-            <text x="42" y="220" fill="#feb2b2" font-size="12.5">• 一旦要塞城市被對手攻陷，立即失去該勝利卡！</text>
-
-            <path d="M 398 99 L 460 138" stroke="#4a9ae6" stroke-width="2.5" marker-end="url(#arrowGold)"/>
-            <path d="M 398 193 L 460 154" stroke="#e05a47" stroke-width="2.5" marker-end="url(#arrowGold)"/>
-
-            <rect x="466" y="74" width="370" height="144" rx="12" fill="#1d2b3d" stroke="#f3ce7a" stroke-width="2.5"/>
-            <text x="651" y="104" text-anchor="middle" fill="#f3ce7a" font-size="16" font-weight="800">🏆 回合結束檢查（事件轉盤前）</text>
-            <text x="486" y="132" fill="#e9eef5" font-size="13.5">1. 是否已有玩家在 5 張勝利卡中完成 4 張？</text>
-            <text x="486" y="156" fill="#9ae6b4" font-size="13.5">2. 若多人同時達標 → 標記總數多者勝！</text>
-            <text x="486" y="180" fill="#a6b4c8" font-size="13">3. 仍平手 → 依序比拼科技轉盤、城市數等主遊戲規則</text>
-            <text x="486" y="204" fill="#f3ce7a" font-size="12.5" font-weight="700">★ 最後順位玩家擁有「終局奇襲要塞」的巨大資訊優勢</text>
-          </svg>
-          <div class="scroll-hint">← 左右滑動檢視勝利判定流程 →</div>
-        </div>
-
-        <h3>⚖️ 官方標準模式 vs 社群激推「VVVV2F 史詩變體」</h3>
-        <div class="table-wrap">
-          <table class="rwd-table">
-            <thead>
-              <tr>
-                <th>模式名稱</th>
-                <th>勝利卡組合（共 5 張）</th>
-                <th>獲勝門檻</th>
-                <th>體驗差異與推薦族群</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td data-label="模式名稱"><strong>官方標準模式</strong></td>
-                <td data-label="勝利卡組合"><code>[V][V][V][1F][2F]</code><br>（3 一般＋1 要塞＋2 要塞）</td>
-                <td data-label="獲勝門檻">完成 4 張</td>
-                <td data-label="體驗差異與推薦族群">節奏最快（約 90 分鐘），但因「1 要塞卡」太容易拿，往往在第 3–4 輪就結束，較難體驗到 Lv IV 科技與現代奇觀。適合<strong>新手首局教學</strong>。</td>
-              </tr>
-              <tr>
-                <td data-label="模式名稱"><strong>🌟 VVVV2F 史詩變體（BGG 激推）</strong></td>
-                <td data-label="勝利卡組合"><code>[V][V][V][V][2F]</code><br>（4 一般＋2 要塞，<strong>移除 1 要塞卡</strong>）</td>
-                <td data-label="獲勝門檻">完成 4 張</td>
-                <td data-label="體驗差異與推薦族群"><strong>老手公認最佳解！</strong>移除過於容易白嫖的 1F 卡後，遊戲多出 2～3 輪精華時光，Lv IV 科技與現代奇觀真正派上用場，且和平種田流與軍事雙要塞流都能公平競逐。</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <h3>🔒 老手高階心機與防呆陷阱（防雷折疊）</h3>
-        <div class="spoiler-wrap blurred" id="spoilerBox">
-          <button class="spoiler-toggle" id="spoilerBtn">👁️ 點擊揭開進階反殺套路與老手防呆提醒</button>
-          <div class="spoiler-content">
+          <div class="cp-box">
+            <h4>⏱️ 每輪結束檢查與事件轉盤</h4>
             <ul>
-              <li><strong>陷阱 1：區域勝利卡的誘餌效應</strong> — 許多玩家看到場上有區域目標就猛點「成長 Growth」，結果拖垮科技與經濟節奏。正確做法是只蓋最能幫你「加速其他 3 張目標」的區域（例如商業中心配成熟城市、工業區配免費建城）。</li>
-              <li><strong>陷阱 2：盲目等第 5 格才出卡</strong> — 這是一款極致效率競速歐策！如果槽位 3 的經濟或軍事已經足夠達成目標，立刻出卡並把強卡往右推，遠比為了多賺 1 顆貿易標記而空轉 2 回合更賺。</li>
-              <li><strong>終局反殺套路（Last-Turn Heist）</strong> — 因為勝利判定是在「整輪結束、事件轉盤前」，當領先者靠著要塞卡湊滿 4 張時，後順位玩家只要保留 1 張高槽位軍事卡＋滿載貿易標記，就能在同回合最後一動直接拔掉他的要塞，瞬間讓他從 4 分跌回 3 分，甚至自己反殺奪冠！</li>
+              <li>當所有玩家皆完成本輪行動後，<strong>先檢查是否有人達標勝利</strong>（TI p. 8：在事件轉盤之前！）。</li>
+              <li>若無人獲勝，起始玩家將 <strong>事件轉盤順時針轉 1 格</strong>（首輪除外），結算蠻族重生／移動、行政區收益、政體更迭或奇觀市場流轉。</li>
+              <li><strong>核心節奏口訣：</strong>越久沒用的行動卡會滑到最右側 4–5 號高強度槽位；善用「政體 +2 槽」與「貿易標記」打破節奏瓶頸！</li>
             </ul>
           </div>
         </div>
       </section>
 
-      <!-- SECTION 7: OFFICIAL GALLERY & RULEBOOK PDFs -->
-      <section class="section" id="sec-gallery">
-        <div class="section-header">
-          <span class="sec-num">07</span>
-          <h2>官方說明書 PDF、視覺畫廊與權威資源</h2>
+      <!-- 2. FULL RULES (12 AUDITED PILLARS) -->
+      <section class="cp-section" id="full-rules">
+        <div class="cp-section-header">
+          <h2>📜 完整遊戲規則（12 大核心系統官方校對）</h2>
+          <span class="cp-source-tag">點擊各項展開詳細條文與頁碼</span>
         </div>
-
-        <div class="gallery-grid">
-          <div class="gallery-item">
-            <div class="gallery-img-box">
-              <img
-                src="https://i.etsystatic.com/30704452/r/il/b02f49/3245070857/il_570xN.3245070857_cwn3.jpg"
-                alt="主遊戲與未知領域擴充雙盒展示"
-                onerror="this.outerHTML = makeFallbackSvg('主遊戲＋未知領域雙盒', 'Base Game + Terra Incognita 完整收納展示')"
-              />
-            </div>
-            <div class="gallery-cap">主遊戲與《Terra Incognita》擴充雙盒與行動列配件實拍。</div>
-          </div>
-          <div class="gallery-item">
-            <div class="gallery-img-box">
-              <img
-                src="https://images.steamusercontent.com/ugc/1764818283967806918/5D5557A3E738CDC0B865E40182F1ED2F2EC45D84/?imw=637&imh=358&ima=fit&impolicy=Letterbox&imcolor=%23000000&letterbox=true"
-                alt="未知領域擴充地圖探索與區域實機佈局"
-                onerror="this.outerHTML = makeFallbackSvg('動態探索地圖佈局', '六角格地形 × 城市區域 × 軍隊與要塞')"
-              />
-            </div>
-            <div class="gallery-cap">探索展開後的六角格地圖，清晰可見城市、區域標記與要塞防線。</div>
-          </div>
-          <div class="gallery-item">
-            <div class="gallery-img-box">
-              <img
-                src="https://i.etsystatic.com/19555149/r/il/9f4b4f/5089610429/il_1080xN.5089610429_ozyl.jpg"
-                alt="全套圖板與指示物收納展示"
-                onerror="this.outerHTML = makeFallbackSvg('全套豪華配件總覽', '5 位玩家模型 × 科技轉盤 × 控制標記')"
-              />
-            </div>
-            <div class="gallery-cap">完整配件與分類收納概覽（建議準備分格盒大幅縮短開局時間）。</div>
-          </div>
-        </div>
-
-        <h3>🔗 官方說明書原檔與權威資源連結</h3>
-        <ul>
-          <li>📘 <a href="https://images-cdn.fantasyflightgames.com/filer_public/7c/3e/7c3e0d26-830d-48ac-b7dd-93c492bdfc6e/civ01_rulebook_compressed.pdf" target="_blank" rel="noopener">Fantasy Flight Games 官方《Civilization: A New Dawn》主遊戲規則書 PDF（英文原檔）</a></li>
-          <li>📗 <a href="https://images-cdn.fantasyflightgames.com/filer_public/b0/f0/b0f0f980-a6fc-480a-a711-8ee599d21501/civ02_rulebook-for-web.pdf" target="_blank" rel="noopener">Fantasy Flight Games 官方《Terra Incognita》未知領域擴充規則書 PDF（英文原檔）</a></li>
-          <li>📑 <a href="https://playeraid.net/modules/civ_a_new_dawn/en" target="_blank" rel="noopener">PlayerAid.net：Civilization: A New Dawn 線上互動規則速查表</a></li>
-          <li>⚔️ <a href="https://boardgamegeek.com/thread/2718580/dynamic-and-interactive-epic-variant" target="_blank" rel="noopener">BoardGameGeek：Dynamic &amp; Interactive Epic Variant（VVVV2F 史詩變體原串）</a></li>
-          <li>🤖 <a href="https://boardgamegeek.com/filepage/210836/solo-version-based-official-solo-version-base-game" target="_blank" rel="noopener">BoardGameGeek：官方單人自動機改編版（支援 Terra Incognita 單人遊玩）</a></li>
-          <li>💬 <a href="https://www.reddit.com/r/boardgames/comments/135djba/civilization_a_new_dawn_terra_icognita_strategies/" target="_blank" rel="noopener">Reddit r/boardgames：Civilization A New Dawn + Terra Incognita 深度策略討論</a></li>
-          <li>❓ <a href="https://www.reddit.com/r/boardgames/comments/ruhb62/civilization_a_new_dawn_rule_clarifications_terra/" target="_blank" rel="noopener">Reddit：Terra Incognita 常見規則釋疑與 FAQ 整理</a></li>
-          <li>📰 <a href="https://theboardgameschronicle.com/2021/06/08/civilization-a-new-dawn-terra-incognita-first-impressions/" target="_blank" rel="noopener">The Boardgames Chronicle：Terra Incognita 實戰戰報與深度評測</a></li>
-          <li>🇹🇼 <a href="https://forum.gamer.com.tw/C.php?bsn=60537&snA=3692" target="_blank" rel="noopener">巴哈姆特桌遊版：席德梅爾的文明：新黎明 中文實戰心得</a></li>
-        </ul>
+        <div class="cp-mode-note" id="rulesetBanner"></div>
+        <div id="rulePillarsContainer"></div>
       </section>
 
-      <!-- SECTION 8: INTERACTIVE CHECKLIST -->
-      <section class="section" id="sec-checklist">
-        <div class="section-header">
-          <span class="sec-num">08</span>
-          <h2>開局與實戰檢核清單（自動存檔）</h2>
+      <!-- 3. SIX MAJOR ACTIONS (10-PART ILLUSTRATED GUIDE) -->
+      <section class="cp-section" id="six-actions">
+        <div class="cp-section-header">
+          <h2>🃏 六大行動完整圖文教學</h2>
+          <span class="cp-source-tag">每項含 10 大完整單元與六角地圖／轉盤圖解</span>
         </div>
-        <div class="check-progress">
-          <div class="check-bar-bg"><div class="check-bar-fill" id="checkFill"></div></div>
-          <strong id="checkPct" style="color:var(--gold-bright);min-width:52px;text-align:right;">0%</strong>
+        <div class="cp-action-tabs" id="actionTabs" role="tablist" aria-label="六大行動切換"></div>
+        <div id="actionChapterBody"></div>
+      </section>
+
+      <!-- 4. COMPLETE CARD CODEX (GWENT-STYLE) -->
+      <section class="cp-section" id="codex">
+        <div class="cp-section-header">
+          <h2>🏛️ 完整文明百科（Card Codex）</h2>
+          <span class="cp-source-tag" id="codexCount">載入中…</span>
         </div>
-        <ul class="checklist" id="checklist">
-          <li><label><input type="checkbox" data-key="c1"> 已移除舊版軍事卡、貨幣、畜牧、五角大廈、馬丘比丘、開放邊界與舊博學勝利卡</label></li>
-          <li><label><input type="checkbox" data-key="c2"> 全面換上擴充版 6 格行動列（1-1-2-3-4-5）與擴充版事件轉盤</label></li>
-          <li><label><input type="checkbox" data-key="c3"> 確認每位領袖的專屬行動卡（Lv I 直接替換起始卡；Lv II+ 留待升級取得）</label></li>
-          <li><label><input type="checkbox" data-key="c4"> 決定本局採用標準模式 [V][V][V][1F][2F] 或老手激推的 [V][V][V][V][2F] 變體</label></li>
-          <li><label><input type="checkbox" data-key="c5"> 提醒全桌：探索板塊只能從「有首都的板塊」邊緣花 1 移動力觸發</label></li>
-          <li><label><input type="checkbox" data-key="c6"> 提醒全桌：每張行動卡上限 3 顆貿易標記；區域事件無視地形與敵方格；戰鬥平手防禦方勝</label></li>
-          <li><label><input type="checkbox" data-key="c7"> 提醒全桌：彩色勝利卡達標永久保留，但要塞勝利卡被攻陷會立即失去！</label></li>
+        <p style="margin-top:0;font-size:.94rem;color:var(--text-muted);">點選任一卡牌立即於右側（手機於上方）顯示完整繁體中文能力，點擊卡圖可放大並左右滑動切換同類卡牌；所有資料直接與遊戲引擎同步。</p>
+
+        <div class="cp-codex-controls">
+          <div class="cp-filter-row" id="codexCatBar">
+            <button type="button" class="cp-filter-pill active" data-cat="all">全部</button>
+            <button type="button" class="cp-filter-pill" data-cat="standard_focus">普通行動卡</button>
+            <button type="button" class="cp-filter-pill" data-cat="leaders">18 位領袖</button>
+            <button type="button" class="cp-filter-pill" data-cat="unique_focus">領袖專屬卡</button>
+            <button type="button" class="cp-filter-pill" data-cat="wonders">世界奇觀 (36)</button>
+            <button type="button" class="cp-filter-pill" data-cat="diplomacy">城邦與外交</button>
+            <button type="button" class="cp-filter-pill" data-cat="districts">五大行政區</button>
+            <button type="button" class="cp-filter-pill" data-cat="governments">六大政體</button>
+            <button type="button" class="cp-filter-pill" data-cat="victory">勝利卡</button>
+            <button type="button" class="cp-filter-pill" data-cat="terrain_tokens">地形資源與標記</button>
+          </div>
+          <div class="cp-filter-row">
+            <input type="search" id="codexSearch" class="cp-search-input" style="max-width:260px;padding-left:12px;" placeholder="篩選中文／英文名稱或能力…" />
+            <select id="codexLevelFilter" class="cp-btn">
+              <option value="all">科技等級：全部</option>
+              <option value="1">Lv.I（起始）</option>
+              <option value="2">Lv.II（3 / 6 格）</option>
+              <option value="3">Lv.III（10 / 14 格）</option>
+              <option value="4">Lv.IV（19 / 24 格）</option>
+            </select>
+            <select id="codexSetFilter" class="cp-btn">
+              <option value="all">版本：全部</option>
+              <option value="base">Base 本體</option>
+              <option value="terra-incognita">Terra Incognita 擴充</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Mobile / Tablet Inline Detail Drawer -->
+        <div class="cp-mobile-detail" id="mobileCodexDetail"></div>
+
+        <div class="cp-codex-grid" id="codexGrid"></div>
+        <div style="text-align:center;margin-top:16px;">
+          <button type="button" class="cp-btn" id="codexLoadMore" style="display:none;">載入更多條目</button>
+        </div>
+      </section>
+
+      <!-- 5. MAP, CITIES, DISTRICTS & EVENT DIAL -->
+      <section class="cp-section" id="map-and-cities">
+        <div class="cp-section-header">
+          <h2>🗺️ 地圖地形、五大行政區與事件轉盤</h2>
+          <span class="cp-source-tag">TI Rulebook p. 9, 14｜Unified Rules p. 9, 13</span>
+        </div>
+
+        <h3>⛰️ 地形難度與防禦速查表</h3>
+        <div class="cp-table-wrap">
+          <table class="cp-table">
+            <thead>
+              <tr><th>地形 / 特殊格</th><th>難度值</th><th>移動、建城與防禦規則</th></tr>
+            </thead>
+            <tbody id="terrainTableBody"></tbody>
+          </table>
+        </div>
+
+        <h3>🏗️ 五大特色行政區（Districts，每種限建 1 座）</h3>
+        <div class="cp-grid-2" id="districtsVisualGrid"></div>
+
+        <h3>⚙️ 互動事件轉盤（點選各格查看完整結算順序）</h3>
+        <div class="cp-dial-grid" id="eventDialGrid"></div>
+        <div class="cp-box" id="eventDialDetail"></div>
+      </section>
+
+      <!-- 6. MILITARY & EXPLORATION -->
+      <section class="cp-section" id="military-and-exploration">
+        <div class="cp-section-header">
+          <h2>⚔️ 軍事作戰、中立堡壘與未知地圖探索</h2>
+          <span class="cp-source-tag">TI Rulebook p. 10–12, 16</span>
+        </div>
+        <div class="cp-grid-2">
+          <div class="cp-box">
+            <h4>⚔️ 官方戰鬥 5 步驟（TI p. 16）</h4>
+            <ol>
+              <li><strong>選擇目標：</strong>同格多棋子時攻方任選 1 個（有蠻族時必先打蠻族）。</li>
+              <li><strong>攻方擲骰：</strong>1d6 ＋ 軍事有效槽位 ＋ 卡牌／領袖／奇觀加成。</li>
+              <li><strong>守方擲骰：</strong>1d6 ＋ 目標防禦（堡壘 +6、城邦 +8、城市＝地形×2＋周圍強化＋駐軍 +2、軍隊／商隊＝地形）。</li>
+              <li><strong>花費貿易標記：</strong>攻方先花完（每 1 個可 +1 或重擲骰，看完結果再決定續花），再輪守方。</li>
+              <li><strong>比大小：</strong>總戰力高者勝，<strong>平手守方勝</strong>。</li>
+            </ol>
+          </div>
+          <div class="cp-box">
+            <h4>🧭 未知板塊探索 4 大鐵則（TI p. 12）</h4>
+            <ul>
+              <li><strong>觸發位置：</strong>商隊或軍隊必須位於「地圖邊緣」且所在格屬於「含首都的板塊」。</li>
+              <li><strong>消耗移動：</strong>消耗 1 步移動力自板塊堆底抽 1 塊，探索後可用剩餘步數繼續移動（同次移動限探索 1 次）。</li>
+              <li><strong>拼接條件：</strong>正反面任選，須<strong>至少接觸 4 個既有地圖格</strong>，且必含探索單位所在格。</li>
+              <li><strong>內海填補：</strong>拼出完全封閉的空洞時，自動以水域標記填滿。</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. INTERACTIVE RULES LAB -->
+      <section class="cp-section" id="rules-lab">
+        <div class="cp-section-header">
+          <h2>🧪 互動規則實驗室（離線隔離・不寫入 Firebase 存檔）</h2>
+          <span class="cp-source-tag">即時驗證行動列、科技轉盤與軍隊戰力</span>
+        </div>
+
+        <div class="cp-lab-card" style="margin-bottom:16px;">
+          <h3 style="margin-top:0;">1. 行動列排序與政體增幅模擬器（TI p. 13）</h3>
+          <div class="cp-filter-row" style="margin-bottom:10px;">
+            <label>政體 (+2 槽)：
+              <select id="simGovSelect" class="cp-btn">
+                <option value="">無政體</option>
+                <option value="democracy" selected>📜 民主制（科技 +2）</option>
+                <option value="republic">🏛️ 共和制（文化 +2）</option>
+                <option value="merchant_republic">⚖️ 商業共和（經濟 +2）</option>
+                <option value="autocracy">⚒️ 獨裁制（工業 +2）</option>
+                <option value="oligarchy">⚔️ 寡頭制（軍事 +2）</option>
+                <option value="monarchy">👑 君主制（成長 +2）</option>
+              </select>
+            </label>
+            <label class="cp-btn"><input type="checkbox" id="simGeorgiaChk" /> 喬治亞 (+1 槽)</label>
+            <label>泰姬瑪哈陵：
+              <select id="simTajSelect" class="cp-btn">
+                <option value="0">+0 槽</option>
+                <option value="1">+1 槽</option>
+                <option value="2">+2 槽</option>
+              </select>
+            </label>
+            <button type="button" class="cp-btn" id="simFocusReset">↺ 重置</button>
+          </div>
+          <div class="cp-focus-sim-bar" id="focusSimBar"></div>
+          <div class="cp-result-banner" id="focusSimResult"></div>
+        </div>
+
+        <div class="cp-lab-grid">
+          <div class="cp-lab-card">
+            <h3 style="margin-top:0;">2. 科技轉盤與 24→15 循環模擬器</h3>
+            <div class="cp-lab-row">
+              <span>目前位置：<strong id="simTechPos" style="color:var(--gold-bright);font-size:1.15rem;">0 / 24</strong></span>
+              <button type="button" class="cp-btn" id="simTechReset">↺ 歸零</button>
+            </div>
+            <div class="cp-filter-row" style="margin-bottom:10px;">
+              <button type="button" class="cp-btn" data-tech-step="1">+1 格</button>
+              <button type="button" class="cp-btn" data-tech-step="2">+2 格</button>
+              <button type="button" class="cp-btn" data-tech-step="3">+3 格</button>
+              <button type="button" class="cp-btn" data-tech-step="4">+4 格</button>
+              <button type="button" class="cp-btn" data-tech-step="5">+5 格</button>
+              <button type="button" class="cp-btn" data-tech-step="6">+6 格</button>
+            </div>
+            <ul id="simTechLog" style="margin:0;padding-left:18px;font-size:.86rem;"></ul>
+          </div>
+
+          <div class="cp-lab-card">
+            <h3 style="margin-top:0;">3. 官方戰力與精準勝率試算器（TI p. 16）</h3>
+            <div class="cp-lab-row">
+              <label for="calcAtkSlot">攻方軍事有效槽位</label>
+              <select id="calcAtkSlot"><option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option></select>
+            </div>
+            <div class="cp-lab-row">
+              <label for="calcAtkTrade">攻方貿易標記 (+1) / 額外加成</label>
+              <span><input type="number" id="calcAtkTrade" min="0" max="12" value="1" style="width:62px;" /> + <input type="number" id="calcAtkBonus" min="0" max="12" value="0" style="width:62px;" /></span>
+            </div>
+            <div class="cp-lab-row">
+              <label for="calcDefType">防禦目標類型</label>
+              <select id="calcDefType">
+                <option value="city" selected>敵方城市 (地形×2)</option>
+                <option value="control">控制標記 / 行政區 (地形)</option>
+                <option value="army">敵方軍隊 / 商隊 (地形)</option>
+                <option value="fort">未佔領堡壘 (+6)</option>
+                <option value="city_state">城邦 (+8)</option>
+                <option value="barbarian">蠻族 (地形)</option>
+              </select>
+            </div>
+            <div class="cp-lab-row">
+              <label for="calcDefTerrain">防禦格地形難度</label>
+              <select id="calcDefTerrain"><option value="1">草原 1</option><option value="2" selected>丘陵 2</option><option value="3">森林/堡壘 3</option><option value="4">沙漠 4</option><option value="5">山脈/奇觀 5</option></select>
+            </div>
+            <div class="cp-lab-row">
+              <label for="calcDefReinf">強化標記總加成 / 同格友軍 (+2) / 守方貿易</label>
+              <span>
+                <input type="number" id="calcDefReinf" min="0" max="12" value="1" style="width:52px;" title="強化加成" />
+                <select id="calcDefArmy" title="同格友軍"><option value="0">無友軍</option><option value="2">友軍+2</option></select>
+                <input type="number" id="calcDefTrade" min="0" max="12" value="0" style="width:52px;" title="守方貿易標記" />
+              </span>
+            </div>
+            <div class="cp-result-banner">
+              <div id="calcSummary">攻方基礎 4 vs 守方基礎 5</div>
+              <div id="calcWinRate" style="color:var(--teal);font-size:1.1rem;margin-top:4px;">攻方勝率 27.8%</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 8. STRATEGY, VARIANTS, FAQ & CHECKLIST -->
+      <section class="cp-section" id="strategy-faq">
+        <div class="cp-section-header">
+          <h2>⚖️ 策略研究、官方 FAQ、變體與開局檢核清單</h2>
+          <span class="cp-source-tag">嚴格區分「官方條文」與「社群變體／策略心得」</span>
+        </div>
+
+        <h3>❓ 官方 FAQ v1.0 與規則澄清</h3>
+        <div id="faqList"></div>
+
+        <h3>⚖️ 官方模式 vs 官方和平變體 vs 社群「VVVV2F 史詩變體」</h3>
+        <div class="cp-table-wrap">
+          <table class="cp-table">
+            <thead>
+              <tr><th>模式名稱</th><th>性質</th><th>勝利卡配置</th><th>獲勝門檻</th><th>適合情境</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>TI 標準模式</strong></td>
+                <td><span class="cp-chip cp-chip-ti">官方標準</span></td>
+                <td>3 標準卡 ＋ 2 堡壘持續卡</td>
+                <td>4 / 5 張</td>
+                <td>平衡軍事奪堡與發展節奏（TI p. 8）</td>
+              </tr>
+              <tr>
+                <td><strong>和平模式（Peaceful Game）</strong></td>
+                <td><span class="cp-chip cp-chip-ti">官方變體</span></td>
+                <td>3 標準卡（移除堡壘卡）</td>
+                <td>3 / 3 張</td>
+                <td>偏好和平種田與奇觀競速（TI p. 15）</td>
+              </tr>
+              <tr>
+                <td><strong>VVVV2F 史詩變體</strong></td>
+                <td><span class="cp-chip cp-chip-strategy">社群變體</span></td>
+                <td>4 標準卡 ＋ 2 堡壘卡（共 6 張）</td>
+                <td>4 / 6 或 5 / 6</td>
+                <td>降低軍事強制性、提升路線自由度</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>🔒 老手高階策略與防呆提醒 <span class="cp-chip cp-chip-strategy">策略心得・非官方規則</span></h3>
+        <div class="cp-spoiler blurred" id="spoilerBox">
+          <button type="button" class="cp-btn" id="spoilerBtn" style="margin-bottom:10px;">👁️ 點擊揭開老手進階心法與防呆陷阱</button>
+          <div class="cp-spoiler-content">
+            <ul>
+              <li><strong>政體卡位心機：</strong>在事件轉盤抵達第 4 格「政體更迭」前 1–2 回合，刻意結算你最想套用 +2 槽的核心行動卡（如工業或軍事），讓它準時落在最左側兩個「1」號槽位，就能穩定搶到夢幻政體！</li>
+              <li><strong>堡壘持續卡反殺：</strong>若對手已達 4 張勝利卡（其中含 2 張堡壘卡），只要在該輪結束前出動軍隊攻下對手 1 座堡壘，對方會立刻失去堡壘標記，直接逆轉攔胡！</li>
+              <li><strong>重擲骰期望值黃金線：</strong>在 TI 戰鬥中，只要你擲出 1 點（重擲平均賺 +2.5）或 2 點（平均賺 +1.5），優先花貿易標記重擲永遠比單純 +1 划算；擲出 4–6 點才改用來 +1。</li>
+            </ul>
+          </div>
+        </div>
+
+        <h3>✅ 開局與對戰檢核清單（本機自動存檔）</h3>
+        <div class="cp-check-progress">
+          <div class="cp-check-bar"><div class="cp-check-fill" id="chkFill"></div></div>
+          <strong id="chkPct" style="min-width:48px;text-align:right;color:var(--gold-bright);">0%</strong>
+        </div>
+        <ul class="cp-checklist" id="setupChecklist"></ul>
+
+        <h3>🔗 官方說明書與權威參考資料</h3>
+        <ul style="font-size:.92rem;">
+          <li><a href="https://boardgamegeek.com/boardgame/233247/sid-meiers-civilization-a-new-dawn" target="_blank" rel="noopener">BoardGameGeek — Sid Meier's Civilization: A New Dawn（本體頁面與官方 FAQ）</a></li>
+          <li><a href="https://boardgamegeek.com/boardgame/314014/civilization-a-new-dawn-terra-incognita" target="_blank" rel="noopener">BoardGameGeek — Terra Incognita 擴充頁面與玩家社群變體討論</a></li>
+          <li>專案內部查核文件：<code>docs/RULES_AUDIT.md</code>、<code>docs/CARD-VERIFICATION.md</code>（完整記錄 12 項規則校對與引擎差異）。</li>
         </ul>
       </section>
     </main>
+
+    <!-- Right Contextual Inspector / Card Detail Rail (Desktop) -->
+    <aside class="cp-right-rail" aria-label="卡牌百科即時詳情與快速連結">
+      <div class="cp-rail-title">🃏 百科即時詳情 / 快速參照</div>
+      <div id="rightInspectorBody"></div>
+    </aside>
   </div>
 
-  <!-- Mobile Floating TOC -->
-  <button class="mobile-toc-btn" id="mobileTocBtn">☰ 目錄導覽</button>
-  <div class="mobile-toc-drawer" id="mobileTocDrawer">
-    <div class="sidebar-brand" style="margin-bottom:8px;">🏛️ 章節導覽</div>
-    <ul class="toc-list" id="mobileTocList"></ul>
-    <button class="theme-toggle" id="themeToggleMobile" style="margin-top:12px;">☀️ 切換淺色羊皮模式</button>
+  <!-- Mobile Collapsible TOC Drawer -->
+  <div class="cp-mobile-drawer" id="mobileDrawer" aria-label="手機版章節目錄">
+    <div class="cp-mobile-drawer-panel">
+      <div class="cp-rail-title">Civilopedia 2.0 目錄</div>
+      <ul class="cp-toc">
+        <li><a href="#getting-started">🧭 新手入門</a></li>
+        <li><a href="#full-rules">📜 完整遊戲規則</a></li>
+        <li><a href="#six-actions">🃏 六大行動教學</a></li>
+        <li><a href="#codex">🏛️ 文明百科 Codex</a></li>
+        <li><a href="#map-and-cities">🗺️ 地圖與城市</a></li>
+        <li><a href="#military-and-exploration">⚔️ 軍事與探索</a></li>
+        <li><a href="#rules-lab">🧪 互動規則實驗室</a></li>
+        <li><a href="#strategy-faq">⚖️ 策略研究與 FAQ</a></li>
+      </ul>
+      <div style="margin-top:16px;">
+        <a class="cp-btn cp-btn-primary" style="width:100%;justify-content:center;" href="./index.html">🎮 返回遊戲</a>
+      </div>
+    </div>
   </div>
 
-  <script>
-    function makeFallbackSvg(title, sub) {
-      return `<svg viewBox="0 0 400 260" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;display:block;background:linear-gradient(135deg,#132032,#2b2214);">
-        <rect x="14" y="14" width="372" height="232" rx="10" fill="none" stroke="#d9ae56" stroke-opacity="0.55" stroke-width="1.5"/>
-        <text x="200" y="112" text-anchor="middle" fill="#f3ce7a" font-size="20" font-weight="700" font-family="Noto Serif TC, serif">${title}</text>
-        <text x="200" y="144" text-anchor="middle" fill="#cfd9e6" font-size="13" font-family="Noto Sans TC, sans-serif">${sub}</text>
-        <text x="200" y="182" text-anchor="middle" fill="#38b2ac" font-size="12">🏛️ 文明帝國：新黎明 ＋ 未知領域</text>
-      </svg>`;
-    }
+  <!-- Zoomable Card Lightbox Modal (with Prev/Next & Swipe) -->
+  <div class="cp-lightbox" id="cpLightbox" role="dialog" aria-modal="true" aria-label="卡牌大圖檢視">
+    <div class="cp-lightbox-dialog">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <strong id="lbTitle" style="color:var(--gold-bright);font-size:1.08rem;"></strong>
+        <button type="button" class="cp-btn" id="lbClose">✕ 關閉</button>
+      </div>
+      <div class="cp-lightbox-media" id="lbMedia"></div>
+      <p id="lbDesc" style="margin:0;font-size:.92rem;white-space:pre-line;"></p>
+      <div class="cp-lightbox-nav">
+        <button type="button" class="cp-btn" id="lbPrev">← 上一張</button>
+        <span id="lbCounter" style="font-size:.84rem;color:var(--text-muted);">1 / 1</span>
+        <button type="button" class="cp-btn" id="lbNext">下一張 →</button>
+      </div>
+    </div>
+  </div>
 
-    // Theme Toggle
-    const htmlEl = document.documentElement;
-    const savedTheme = localStorage.getItem('civ_ti_theme') || 'dark';
-    htmlEl.setAttribute('data-theme', savedTheme);
-    function updateThemeLabels() {
-      const isDark = htmlEl.getAttribute('data-theme') === 'dark';
-      const label = isDark ? '☀️ 切換淺色羊皮模式' : '🌙 切換深色星圖模式';
-      document.getElementById('themeToggleDesktop').textContent = label;
-      document.getElementById('themeToggleMobile').textContent = label;
-    }
-    function toggleTheme() {
-      const next = htmlEl.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-      htmlEl.setAttribute('data-theme', next);
-      localStorage.setItem('civ_ti_theme', next);
-      updateThemeLabels();
-    }
-    document.getElementById('themeToggleDesktop').addEventListener('click', toggleTheme);
-    document.getElementById('themeToggleMobile').addEventListener('click', toggleTheme);
-    updateThemeLabels();
-
-    // Mobile TOC Drawer
-    const mobileTocList = document.getElementById('mobileTocList');
-    mobileTocList.innerHTML = document.getElementById('desktopToc').innerHTML;
-    const mobileBtn = document.getElementById('mobileTocBtn');
-    const mobileDrawer = document.getElementById('mobileTocDrawer');
-    mobileBtn.addEventListener('click', () => mobileDrawer.classList.toggle('open'));
-    mobileTocList.querySelectorAll('a').forEach(a => a.addEventListener('click', () => mobileDrawer.classList.remove('open')));
-
-    // Reading Progress & Active TOC
-    const progressBar = document.getElementById('progressBar');
-    const sections = document.querySelectorAll('.section');
-    const tocLinks = document.querySelectorAll('#desktopToc a');
-    window.addEventListener('scroll', () => {
-      const docH = document.documentElement.scrollHeight - window.innerHeight;
-      const pct = docH > 0 ? Math.min(100, Math.max(0, (window.scrollY / docH) * 100)) : 0;
-      progressBar.style.width = pct + '%';
-
-      let current = '';
-      sections.forEach(sec => {
-        if (window.scrollY >= sec.offsetTop - 140) current = sec.id;
-      });
-      tocLinks.forEach(link => {
-        link.classList.toggle('active', link.getAttribute('href') === '#' + current);
-      });
-    });
-
-    // Action Card Rule Tabs
-    const tabBtns = document.querySelectorAll('#ruleTabs .tab-btn');
-    const tabPanels = document.querySelectorAll('.tab-panel');
-    tabBtns.forEach(btn => {
-      btn.addEventListener('click', () => {
-        tabBtns.forEach(b => b.classList.remove('active'));
-        tabPanels.forEach(p => p.classList.remove('active'));
-        btn.classList.add('active');
-        document.getElementById(btn.dataset.tab).classList.add('active');
-      });
-    });
-
-    // Combat Calculator
-    const els = {
-      atkSlot: document.getElementById('atkSlot'),
-      atkTrade: document.getElementById('atkTrade'),
-      atkBonus: document.getElementById('atkBonus'),
-      defType: document.getElementById('defType'),
-      defTerrain: document.getElementById('defTerrain'),
-      defReinf: document.getElementById('defReinf'),
-      defArmy: document.getElementById('defArmy'),
-      defTrade: document.getElementById('defTrade'),
-      terrainRow: document.getElementById('terrainRow'),
-      reinfRow: document.getElementById('reinfRow'),
-      armyRow: document.getElementById('armyRow'),
-      defTradeRow: document.getElementById('defTradeRow'),
-      summary: document.getElementById('calcSummary'),
-      winRate: document.getElementById('calcWinRate')
-    };
-
-    function recalcCombat() {
-      const atk = (+els.atkSlot.value) + (+els.atkTrade.value || 0) + (+els.atkBonus.value || 0);
-      const t = els.defType.value;
-      const isPlayer = (t === 'token' || t === 'city');
-      els.terrainRow.style.display = (t === 'barb' || isPlayer) ? 'flex' : 'none';
-      els.reinfRow.style.display = isPlayer ? 'flex' : 'none';
-      els.armyRow.style.display = isPlayer ? 'flex' : 'none';
-      els.defTradeRow.style.display = isPlayer ? 'flex' : 'none';
-
-      let def = 0;
-      if (t === 'fort') def = 6;
-      else if (t === 'citystate') def = 8;
-      else if (t === 'barb') def = +els.defTerrain.value;
-      else if (t === 'token') def = (+els.defTerrain.value) + (+els.defReinf.value || 0) + (+els.defArmy.value) + (+els.defTrade.value || 0);
-      else if (t === 'city') def = (+els.defTerrain.value * 2) + (+els.defReinf.value || 0) + (+els.defArmy.value) + (+els.defTrade.value || 0);
-
-      let wins = 0;
-      for (let d1 = 1; d1 <= 6; d1++) {
-        for (let d2 = 1; d2 <= 6; d2++) {
-          if (atk + d1 > def + d2) wins++;
-        }
-      }
-      const pct = ((wins / 36) * 100).toFixed(1);
-      els.summary.textContent = `攻擊方 ${atk} vs 防禦方 ${def}`;
-      els.winRate.textContent = `${pct}%（${wins}/36）`;
-      els.winRate.style.color = wins >= 24 ? 'var(--growth)' : (wins >= 15 ? 'var(--gold-bright)' : 'var(--crimson)');
-    }
-    Object.values(els).forEach(el => {
-      if (el && (el.tagName === 'SELECT' || el.tagName === 'INPUT')) {
-        el.addEventListener('change', recalcCombat);
-        el.addEventListener('input', recalcCombat);
-      }
-    });
-    recalcCombat();
-
-    // Leader Filter
-    const filterBtns = document.querySelectorAll('#leaderFilters .filter-btn');
-    const leaderCards = document.querySelectorAll('#leaderGrid .leader-card');
-    filterBtns.forEach(btn => {
-      btn.addEventListener('click', () => {
-        filterBtns.forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        const f = btn.dataset.filter;
-        leaderCards.forEach(card => {
-          const tags = card.dataset.tags.split(' ');
-          card.classList.toggle('hidden', f !== 'all' && !tags.includes(f));
-        });
-      });
-    });
-
-    // Spoiler Toggle
-    const spoilerBox = document.getElementById('spoilerBox');
-    const spoilerBtn = document.getElementById('spoilerBtn');
-    spoilerBtn.addEventListener('click', () => {
-      const isBlurred = spoilerBox.classList.toggle('blurred');
-      spoilerBtn.textContent = isBlurred ? '👁️ 點擊揭開進階反殺套路與老手防呆提醒' : '🙈 隱藏進階反殺套路';
-    });
-
-    // Persistent Checklist
-    const checkboxes = document.querySelectorAll('#checklist input[type="checkbox"]');
-    const checkFill = document.getElementById('checkFill');
-    const checkPct = document.getElementById('checkPct');
-    const STORAGE_KEY = 'civ_ti_checklist_v1';
-    const savedChecks = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-
-    function updateChecklistUI() {
-      let done = 0;
-      const state = {};
-      checkboxes.forEach(cb => {
-        state[cb.dataset.key] = cb.checked;
-        cb.closest('label').classList.toggle('done', cb.checked);
-        if (cb.checked) done++;
-      });
-      const pct = Math.round((done / checkboxes.length) * 100);
-      checkFill.style.width = pct + '%';
-      checkPct.textContent = pct + '%';
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    }
-    checkboxes.forEach(cb => {
-      cb.checked = !!savedChecks[cb.dataset.key];
-      cb.addEventListener('change', updateChecklistUI);
-    });
-    updateChecklistUI();
-  </script>
+  <script type="module" src="./js/ui/civilopedia.js?v=cp2-0-0"></script>
 </body>
 </html>
