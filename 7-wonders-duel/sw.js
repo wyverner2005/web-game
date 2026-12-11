@@ -1,5 +1,5 @@
 // Versioned, scope-isolated cache; never force an update during a match.
-const VERSION = '7wd-20261211-r3-fullscreen';
+const VERSION = '7wd-20261211-r4-pantheon-agora-ui';
 const SHELL = VERSION + '-shell';
 const ART = '7wd-card-art-v1';
 const scope = new URL(self.registration.scope);
@@ -16,7 +16,14 @@ const shell = [
   './duel-cloud.mjs?v=sync-fix-2',
   './duel-cloud-config.mjs',
   './leader-thumbnails.webp',
-  './art/sprites.png'
+  './art/sprites.png',
+  './assets/ui/pantheon-back-greek.svg',
+  './assets/ui/pantheon-back-egyptian.svg',
+  './assets/ui/pantheon-back-roman.svg',
+  './assets/ui/pantheon-back-phoenician.svg',
+  './assets/ui/pantheon-back-mesopotamian.svg',
+  './assets/ui/pantheon-empty-column.svg',
+  './assets/ui/ui-icons-sprite.svg'
 ];
 
 self.addEventListener('install', event => {

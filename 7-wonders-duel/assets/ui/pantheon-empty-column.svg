@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 240" width="160" height="240" role="img" aria-label="萬神殿空置神祇格紋理">
+  <rect width="160" height="240" rx="10" fill="#132B31"/>
+  <rect x="7" y="7" width="146" height="226" rx="7" fill="none" stroke="#A68A51" stroke-opacity="0.4" stroke-width="1.2"/>
+  <g stroke="#A68A51" stroke-opacity="0.22" fill="none" stroke-width="1.4">
+    <path d="M36 52 H124 L80 28 Z"/>
+    <line x1="42" y1="58" x2="118" y2="58"/>
+    <rect x="48" y="64" width="12" height="114"/>
+    <rect x="74" y="64" width="12" height="114"/>
+    <rect x="100" y="64" width="12" height="114"/>
+    <line x1="38" y1="184" x2="122" y2="184"/>
+    <line x1="32" y1="192" x2="128" y2="192"/>
+  </g>
+</svg>

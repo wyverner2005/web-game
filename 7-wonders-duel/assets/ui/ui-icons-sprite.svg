@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" style="display:none">
+  <symbol id="totem-greek" viewBox="0 0 80 88">
+    <g transform="translate(40,44)" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="-24" y="-36" width="48" height="4.5" rx="1.2" fill="currentColor" fill-opacity="0.22" stroke-width="2"/>
+      <path d="M-22 -31 C-31 -31 -33 -20 -25 -17 C-19 -15 -16 -20 -18 -24 C-20 -27 -24 -26 -24 -23" stroke-width="2.2"/>
+      <path d="M22 -31 C31 -31 33 -20 25 -17 C19 -15 16 -20 18 -24 C20 -27 24 -26 24 -23" stroke-width="2.2"/>
+      <path d="M-17 -24 Q0 -29 17 -24" stroke-width="1.7"/>
+      <rect x="-16" y="-19" width="32" height="4" rx="1" fill="currentColor" fill-opacity="0.18" stroke-width="1.6"/>
+      <path d="M-13 -15 L-15 28 H15 L13 -15 Z" fill="currentColor" fill-opacity="0.14" stroke-width="2"/>
+      <line x1="-7" y1="-13" x2="-8.5" y2="26" stroke-width="1.4" stroke-opacity="0.8"/>
+      <line x1="0" y1="-13" x2="0" y2="26" stroke-width="1.4" stroke-opacity="0.8"/>
+      <line x1="7" y1="-13" x2="8.5" y2="26" stroke-width="1.4" stroke-opacity="0.8"/>
+      <rect x="-19" y="28" width="38" height="4.5" rx="1" fill="currentColor" fill-opacity="0.22" stroke-width="1.7"/>
+      <rect x="-24" y="32.5" width="48" height="5.5" rx="1.2" fill="currentColor" fill-opacity="0.28" stroke-width="2"/>
+    </g>
+  </symbol>
+  <symbol id="totem-egyptian" viewBox="0 0 88 80">
+    <g transform="translate(44,40)" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-32 -16 Q-4 -33 30 -18" stroke-width="2.8"/>
+      <path d="M-30 -2 Q-4 -20 26 -3 Q-2 14 -30 -2 Z" fill="currentColor" fill-opacity="0.16" stroke-width="2.2"/>
+      <circle cx="-2" cy="-2.5" r="8" fill="currentColor" fill-opacity="0.3" stroke-width="2.1"/>
+      <circle cx="-2" cy="-2.5" r="3.2" fill="currentColor" stroke="none"/>
+      <path d="M26 -3 L37 -6" stroke-width="2.3"/>
+      <path d="M-6 9 L-10 32" stroke-width="2.5"/>
+      <path d="M4 8 C12 22 23 28 29 22 C34 18 29 11 24 15" stroke-width="2.2"/>
+      <path d="M-30 -2 L-36 2" stroke-width="2"/>
+    </g>
+  </symbol>
+  <symbol id="totem-roman" viewBox="0 0 88 84">
+    <g transform="translate(44,42)" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-23 20 C-33 7 -33 -11 -21 -22" stroke-width="1.8" stroke-opacity="0.78"/>
+      <path d="M23 20 C33 7 33 -11 21 -22" stroke-width="1.8" stroke-opacity="0.78"/>
+      <path d="M0 -28 C-5 -28 -7 -23 -5 -18 L-3 -13 L-32 -20 C-29 -9 -23 -1 -11 2 L-7 13 L-15 24 L0 19 L15 24 L7 13 L11 2 C23 -1 29 -9 32 -20 L3 -13 L5 -18 C7 -23 5 -28 0 -28 Z" fill="currentColor" fill-opacity="0.22" stroke-width="2"/>
+      <path d="M-5 -23 L-10 -21" stroke-width="1.9"/>
+      <line x1="-17" y1="30" x2="17" y2="30" stroke-width="2.2"/>
+      <line x1="0" y1="20" x2="0" y2="36" stroke-width="2.2"/>
+    </g>
+  </symbol>
+  <symbol id="totem-phoenician" viewBox="0 0 88 84">
+    <g transform="translate(44,42)" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="0" y1="-34" x2="0" y2="15" stroke-width="2.2"/>
+      <path d="M-22 -24 Q0 -31 22 -24 C24 -7 22 5 18 11 Q0 4 -18 11 C-22 5 -24 -7 -22 -24 Z" fill="currentColor" fill-opacity="0.2" stroke-width="2"/>
+      <path d="M-32 11 C-28 22 -17 26 0 26 C17 26 28 22 32 11 L26 15 H-26 Z" fill="currentColor" fill-opacity="0.26" stroke-width="2.1"/>
+      <path d="M-32 11 C-36 5 -30 0 -27 4 M32 11 C36 6 31 1 28 5" stroke-width="1.9"/>
+      <path d="M-30 34 Q-20 29 -10 34 T10 34 T30 34" stroke-width="1.7" stroke-opacity="0.78"/>
+    </g>
+  </symbol>
+  <symbol id="totem-mesopotamian" viewBox="0 0 88 88">
+    <g transform="translate(44,44)" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="0,-35 7,-11 35,0 11,7 0,35 -7,11 -35,0 -11,-7" fill="currentColor" fill-opacity="0.24" stroke-width="2"/>
+      <polygon points="0,-35 7,-11 35,0 11,7 0,35 -7,11 -35,0 -11,-7" transform="rotate(45)" fill="currentColor" fill-opacity="0.15" stroke-width="1.7"/>
+      <circle cx="0" cy="0" r="9" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="2"/>
+      <circle cx="0" cy="0" r="3.8" fill="currentColor" stroke="none"/>
+    </g>
+  </symbol>
+  <symbol id="ui-coin" viewBox="0 0 20 20">
+    <circle cx="10" cy="10" r="8.2" fill="#D9A84E" fill-opacity="0.24" stroke="currentColor" stroke-width="1.6"/>
+    <circle cx="10" cy="10" r="5.4" fill="none" stroke="currentColor" stroke-opacity="0.55" stroke-width="1"/>
+    <circle cx="10" cy="10" r="1.8" fill="currentColor"/>
+  </symbol>
+  <symbol id="ui-lock" viewBox="0 0 20 20">
+    <path d="M6.5 9V6.8a3.5 3.5 0 0 1 7 0V9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    <rect x="4.5" y="9" width="11" height="8" rx="2" fill="currentColor" fill-opacity="0.24" stroke="currentColor" stroke-width="1.6"/>
+    <circle cx="10" cy="13" r="1.2" fill="currentColor"/>
+  </symbol>
+  <symbol id="ui-scroll" viewBox="0 0 20 20">
+    <path d="M5 4.5h9a2 2 0 0 1 2 2v8a1.5 1.5 0 0 1-1.5 1.5H6.5A2 2 0 0 1 4.5 14V6a1.5 1.5 0 0 1 1.5-1.5Z" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.5"/>
+    <path d="M7.5 8h5M7.5 11h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="ui-cube" viewBox="0 0 18 18">
+    <polygon points="9,2 15.5,5.5 9,9 2.5,5.5" fill="currentColor" fill-opacity="0.95"/>
+    <polygon points="2.5,5.5 9,9 9,16 2.5,12.5" fill="currentColor" fill-opacity="0.68"/>
+    <polygon points="15.5,5.5 9,9 9,16 15.5,12.5" fill="currentColor" fill-opacity="0.45"/>
+    <path d="M9 2 L15.5 5.5 V12.5 L9 16 L2.5 12.5 V5.5 Z" fill="none" stroke="currentColor" stroke-width="0.9"/>
+  </symbol>
+  <symbol id="ui-control-badge" viewBox="0 0 18 18">
+    <path d="M3 13.5 L4.5 6 L9 9.5 L13.5 6 L15 13.5 Z" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+    <circle cx="9" cy="4.2" r="1.3" fill="currentColor"/>
+  </symbol>
+  <symbol id="ui-alert" viewBox="0 0 20 20">
+    <path d="M10 3 L18 16.5 H2 Z" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+    <line x1="10" y1="8" x2="10" y2="12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    <circle cx="10" cy="14.5" r="1" fill="currentColor"/>
+  </symbol>
+  <symbol id="ui-temple-col" viewBox="0 0 80 104">
+    <g stroke="currentColor" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 24 L40 8 L68 24 Z" fill="currentColor" fill-opacity="0.1"/>
+      <line x1="16" y1="30" x2="64" y2="30"/>
+      <rect x="20" y="34" width="8" height="50"/>
+      <rect x="36" y="34" width="8" height="50"/>
+      <rect x="52" y="34" width="8" height="50"/>
+      <line x1="14" y1="88" x2="66" y2="88"/>
+      <line x1="10" y1="94" x2="70" y2="94"/>
+    </g>
+  </symbol>
+</svg>
