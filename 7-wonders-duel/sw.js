@@ -1,5 +1,5 @@
 // Versioned, scope-isolated cache; never force an update during a match.
-const VERSION = '7wd-20261211-r4-pantheon-agora-ui';
+const VERSION = '7wd-20261212-r6-agora-v2';
 const SHELL = VERSION + '-shell';
 const ART = '7wd-card-art-v1';
 const scope = new URL(self.registration.scope);
@@ -23,7 +23,10 @@ const shell = [
   './assets/ui/pantheon-back-phoenician.svg',
   './assets/ui/pantheon-back-mesopotamian.svg',
   './assets/ui/pantheon-empty-column.svg',
-  './assets/ui/ui-icons-sprite.svg'
+  './assets/ui/ui-icons-sprite.svg',
+  './assets/ui/senate-column-divider.svg',
+  './assets/ui/senate-laurel-badge.svg',
+  './assets/ui/senate-cube-3d.svg'
 ];
 
 self.addEventListener('install', event => {

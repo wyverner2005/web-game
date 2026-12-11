@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22" width="22" height="22" role="img" aria-label="立體影響力方塊">
+  <polygon points="11,2 19,6.2 11,10.4 3,6.2" fill="currentColor" fill-opacity="0.98"/>
+  <polygon points="3,6.2 11,10.4 11,19.6 3,15.4" fill="currentColor" fill-opacity="0.68"/>
+  <polygon points="19,6.2 11,10.4 11,19.6 19,15.4" fill="currentColor" fill-opacity="0.42"/>
+  <path d="M11 2 L19 6.2 V15.4 L11 19.6 L3 15.4 V6.2 Z M11 10.4 V19.6" fill="none" stroke="#000" stroke-opacity="0.28" stroke-width="1"/>
+  <path d="M3 6.2 L11 10.4 L19 6.2" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="0.9"/>
+</svg>

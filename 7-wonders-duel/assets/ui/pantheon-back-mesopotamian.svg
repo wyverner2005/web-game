@@ -1,38 +1,45 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 240" width="160" height="240" role="img" aria-label="美索不達米亞神系蓋牌卡背">
   <defs>
-    <radialGradient id="bg-mesopotamian" cx="50%" cy="38%" r="70%">
+    <radialGradient id="bg-mesopotamian" cx="50%" cy="38%" r="72%">
       <stop offset="0%" stop-color="#204841"/>
-      <stop offset="100%" stop-color="#15322D"/>
+      <stop offset="100%" stop-color="#122C27"/>
     </radialGradient>
+    
+          <pattern id="pat-mesopotamian" width="24" height="24" patternUnits="userSpaceOnUse">
+            <polygon points="4,10 12,12 4,14" fill="#B1D6AF" fill-opacity="0.09"/>
+            <polygon points="16,4 18,12 14,12" fill="#B1D6AF" fill-opacity="0.09"/>
+            <path d="M0 24 H8 V18 H16 V12 H24" fill="none" stroke="#B1D6AF" stroke-opacity="0.07" stroke-width="1"/>
+          </pattern>
+        
   </defs>
   <rect width="160" height="240" rx="12" fill="url(#bg-mesopotamian)"/>
+  <rect x="8" y="8" width="144" height="224" rx="8" fill="url(#pat-mesopotamian)"/>
   
-          <!-- Cuneiform Wedge & Ziggurat Border -->
-          <rect x="8" y="8" width="144" height="224" rx="8" fill="none" stroke="#B1D6AF" stroke-opacity="0.52" stroke-width="1.4"/>
-          <rect x="13" y="13" width="134" height="214" rx="5" fill="none" stroke="#B1D6AF" stroke-opacity="0.24" stroke-width="1"/>
-          <g fill="#B1D6AF" fill-opacity="0.55">
-            <polygon points="34,19 42,22 34,25"/>
-            <polygon points="50,19 58,22 50,25"/>
-            <polygon points="102,19 110,22 102,25"/>
-            <polygon points="118,19 126,22 118,25"/>
+          <rect x="7" y="7" width="146" height="226" rx="9" fill="none" stroke="#B1D6AF" stroke-opacity="0.6" stroke-width="1.5"/>
+          <rect x="12" y="12" width="136" height="216" rx="6" fill="none" stroke="#B1D6AF" stroke-opacity="0.28" stroke-width="1"/>
+          <g fill="#B1D6AF" fill-opacity="0.62">
+            <polygon points="30,19 39,22 30,25"/>
+            <polygon points="48,19 57,22 48,25"/>
+            <polygon points="103,19 112,22 103,25"/>
+            <polygon points="121,19 130,22 121,25"/>
             <polygon points="77,17 83,17 80,26"/>
-            <polygon points="34,215 42,218 34,221"/>
-            <polygon points="50,215 58,218 50,221"/>
-            <polygon points="102,215 110,218 102,221"/>
-            <polygon points="118,215 126,218 118,221"/>
+            <polygon points="30,215 39,218 30,221"/>
+            <polygon points="48,215 57,218 48,221"/>
+            <polygon points="103,215 112,218 103,221"/>
+            <polygon points="121,215 130,218 121,221"/>
           </g>
+          <circle cx="80" cy="96" r="46" fill="#14312C" fill-opacity="0.66" stroke="#B1D6AF" stroke-opacity="0.44" stroke-width="1.2"/>
+          <circle cx="80" cy="96" r="41" fill="none" stroke="#B1D6AF" stroke-opacity="0.22" stroke-width="1" stroke-dasharray="3 3"/>
         
   
-          <!-- 8-Pointed Star of Ishtar -->
-          <g transform="translate(80, 96)" stroke="#B1D6AF" fill="none" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="0" cy="0" r="34" stroke-width="1.2" stroke-opacity="0.35" stroke-dasharray="3 4"/>
-            <polygon points="0,-38 7,-12 38,0 12,7 0,38 -7,12 -38,0 -12,-7" fill="#B1D6AF" fill-opacity="0.22" stroke-width="1.9"/>
-            <polygon points="0,-38 7,-12 38,0 12,7 0,38 -7,12 -38,0 -12,-7" transform="rotate(45)" fill="#B1D6AF" fill-opacity="0.14" stroke-width="1.6"/>
-            <circle cx="0" cy="0" r="9.5" fill="#204841" stroke="#B1D6AF" stroke-width="1.9"/>
+          <g transform="translate(80, 96) scale(0.84)" stroke="#B1D6AF" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="0,-38 7,-12 38,0 12,7 0,38 -7,12 -38,0 -12,-7" fill="#B1D6AF" fill-opacity="0.24" stroke-width="2"/>
+            <polygon points="0,-38 7,-12 38,0 12,7 0,38 -7,12 -38,0 -12,-7" transform="rotate(45)" fill="#B1D6AF" fill-opacity="0.16" stroke-width="1.7"/>
+            <circle cx="0" cy="0" r="9.5" fill="#204841" stroke="#B1D6AF" stroke-width="2"/>
             <circle cx="0" cy="0" r="4" fill="#B1D6AF" stroke="none"/>
           </g>
         
-  <line x1="34" y1="158" x2="126" y2="158" stroke="#B1D6AF" stroke-opacity="0.35" stroke-width="1"/>
-  <text x="80" y="182" text-anchor="middle" fill="#B1D6AF" font-family="'Noto Serif TC','Cinzel',serif" font-size="15" font-weight="700" letter-spacing="0.5">美索不達米亞</text>
-  <text x="80" y="202" text-anchor="middle" fill="#B1D6AF" fill-opacity="0.72" font-family="'Noto Sans TC',sans-serif" font-size="11" font-weight="600" letter-spacing="2">蓋牌</text>
+  <rect x="22" y="158" width="116" height="28" rx="5" fill="#122C27" fill-opacity="0.72" stroke="#B1D6AF" stroke-opacity="0.45" stroke-width="1"/>
+  <text x="80" y="177" text-anchor="middle" fill="#B1D6AF" font-family="'Noto Serif TC','Cinzel',serif" font-size="14.5" font-weight="700" letter-spacing="0.4">美索不達米亞</text>
+  <text x="80" y="203" text-anchor="middle" fill="#B1D6AF" fill-opacity="0.74" font-family="'Noto Sans TC',sans-serif" font-size="10.5" font-weight="600" letter-spacing="2.2">蓋牌</text>
 </svg>

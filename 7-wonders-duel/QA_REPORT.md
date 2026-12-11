@@ -1,25 +1,20 @@
-# 《七大奇蹟：對決》v3.2.0 QA 驗收報告 (QA_REPORT)
+# 七大奇蹟：對決 v3.2.2 自動化與實機驗收報告
 
-- **測試版本**：v3.2.0-pantheon-agora-ui（基準：`origin/main` `b88f88b`）
-- **測試日期**：2026-12-11
-- **環境備註**：本沙盒已完成完整 Node.js 語法、DOM 渲染、邏輯相容與資產一致性自動化測試（6/6 PASS）；因沙盒無頭瀏覽器受限於本地回環網路隔離，所有真實瀏覽器／實機項目均誠實標記為 `PENDING`，請於部署後在 Chrome 桌機與手機實機確認。
+- **測試版本**：`v3.2.2-agora-v2`（含 `v3.2.1-pantheon-altar`）
+- **PWA 快取版本**：`7wd-20261212-r6-agora-v2`
 
-## 一、自動化實測結果（6/6 PASS）
+## 一、沙盒自動化 QA（Node.js `qa_verify_ui_v32.js`：6 / 6 PASS）
+| 項目 | 結果 | 驗證摘要 |
+|---|---|---|
+| Q1 語法與 Manifest | **PASS** | 6 支 JS/MJS 與 `index.html` 內嵌腳本（870,711 字元）零語法錯誤，`manifest.webmanifest` JSON 合法。 |
+| Q2 PWA 快取與資源完整性 | **PASS** | `VERSION=7wd-20261212-r6-agora-v2`，22/22 支本地預快取檔案（含 10 支 SVG 與 2 支 App Icon）全數存在，保留 `cache:'reload'` 且零 `skipWaiting()`。 |
+| Q3 視覺 Tokens 與零持續動畫 | **PASS** | 全數 30 項設計色碼與 SVG Symbol（含 `#ui-laurel-badge`、`#ui-roman-col`、立體 `#ui-cube`）齊全，零持續閃爍／發光動畫。 |
+| Q4 萬神殿（v3.2.1）邏輯與防洩漏 | **PASS** | 時代 I 蓋牌零神祇身分外洩，五大神系＋空位正常；時代 II 可召喚／不可召喚與折扣價 100% 透過 `getPantheonSlotCost()` 計算。 |
+| Q5 元老院 V2（v3.2.2）渲染與動態規則 | **PASS** | 提比略 `4/5` 動態政治勝利警示、方塊 `≥4` 顯示 `×4`、兩層議院版塊、月桂／敵方控制徽章與鎖頭／卷軸標記全數正確。 |
+| Q6 `main` 整合相容性 | **PASS** | `75ba223` 全螢幕按鈕位置與邏輯、`b88f88b` SW 快取更新機制與大師 AI v3.1.0 100% 完整保留。 |
 
-| 編號 | 驗收項目 | 結果 | 實測證據 |
-| :--- | :--- | :--- | :--- |
-| Q1 | 全專案 JS/MJS/SW 語法與 Manifest JSON | PASS | 6 支 JS/MJS 檔案 + `index.html` 內嵌腳本（868,826 字元）0 語法錯誤，`manifest.webmanifest` 合法。 |
-| Q2 | PWA Service Worker 資產完整性與防中斷更新 | PASS | `VERSION = '7wd-20261211-r4-pantheon-agora-ui'`，19/19 項預快取本機檔案（含補齊之 `duel-app-icon-180.png`、`duel-app-icon-512.png` 與 7 支 `assets/ui/*.svg`）全數存在；保留 `cache:'reload'` 且無 `skipWaiting()`。 |
-| Q3 | Design Tokens、五大神系配色與零閃爍動畫 | PASS | 30 項規格色票與 `<symbol>` 圖騰全數到位，萬神殿與元老院 CSS 含 0 個持續閃爍或 `@keyframes` 動畫。 |
-| Q4 | 萬神殿渲染狀態、蓋牌防洩露與費用函式一致性 | PASS | 時代 I 0 筆神祇身分／能力洩露、五大神系含「美索不達米亞」與空位完整渲染；價格直接呼叫 `getPantheonSlotCost()`，折扣正確標記 `.is-discounted`；時代 II 正確區分 `is-available` 與 `is-unavailable`＋「不足」非色彩標記。 |
-| Q5 | 元老院渲染、方塊折疊與提比略動態勝利警示 | PASS | 四角結構獨立呈現控制徽章與金色政令鎖；4 枚影響力自動折疊為 `×4`；提比略持有時動態顯示 `4/5 院` 並觸發「差 1 院政治勝利」靜態警示。 |
-| Q6 | 最新 `main` 同步保留（`75ba223`、`b88f88b`、Master AI v3.1.0） | PASS | 確認無 `pointer: fine` 限制、「⛶ 全螢幕」位於 `🔊` 與 `🌓` 之間、含「⤢ 退出全螢幕」與 F11 提示、保留 `master-ai-engine.js` / `master-ai-worker.js`。 |
-
-## 二、待部署後實機瀏覽器驗收項目（PENDING）
-
-| 編號 | 待驗收項目 | 狀態 | 驗收重點 |
-| :--- | :--- | :--- | :--- |
-| R1 | 電腦版 Chrome 全螢幕按鈕顯示與切換 | PENDING | 驗證「⛶ 全螢幕」按鈕明確顯示於頂部工具列、點擊可正常進出全螢幕並切換為「⤢ 退出全螢幕」。 |
-| R2 | 深色／羊皮紙模式實機視覺對比 | PENDING | 切換 `🌓` 確認萬神殿與元老院於雙模式下皆清晰無字色衝突。 |
-| R3 | 手機版（390px）零橫向捲動與觸控熱區 | PENDING | 實機檢查萬神殿／元老院彈窗無水平捲動、「美索不達米亞」無截斷、點擊檢視神祇與政令順暢。 |
-| R4 | 正式站點 PWA 快取升級與冷快取無閃爍 | PENDING | 確認舊版 SW 不中斷對局、重開分頁升級至 `7wd-20261211-r4-pantheon-agora-ui` 且無 404。 |
+## 二、正式網站實機驗收項目（PENDING — 需於部署後於真實瀏覽器確認）
+- [ ] **PENDING**：桌面 Chrome 實測 `⛶ 全螢幕`／`⤢ 退出全螢幕` 切換與寬版三欄佈局。
+- [ ] **PENDING**：手機實機（390px 寬度）確認元老院 V2 字體可讀性、零橫向捲動與觸控點擊區域。
+- [ ] **PENDING**：深色模式、羊皮紙模式與全域字體設定（`中／大／特大`）切換視覺對照。
+- [ ] **PENDING**：GitHub Pages 線上 PWA Service Worker 升級至 `7wd-20261212-r6-agora-v2`。
