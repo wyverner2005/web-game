@@ -15,7 +15,7 @@
   <meta name="theme-color" content="#1b130d">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="apple-touch-icon" href="duel-app-icon.png">
+  <link rel="apple-touch-icon" href="duel-app-icon.svg">
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1782,7 +1782,7 @@
       if (!duel) { renderCenterStage(); return; }
       state = duel;
       Object.assign(selectedExp, state.exp);
-      if (state.phase === "playing") warmPublicAgeArt(state.age);
+      if (state.phase !== 'setup' && state.phase !== 'gameover') warmPublicAgeArt(state.age || 1);
       if (Sound.enabled) Sound.init();
       setTab('board');
       renderAll();
@@ -2053,6 +2053,7 @@
         winReason: ''
       };
 
+      warmPublicAgeArt(1);
       if (quickDraft) {
         if (exp.leaders) {
           state.players[0].leaderPool = draftLeaders.slice(0, 4);
@@ -4446,12 +4447,8 @@
       if (item.triggerUnpreparedConspiracy && p.conspiracies.some(c => !c.prepared && !c.triggered)) value += 9;
       if (item.senateInfluence) value += 2.8 * item.senateInfluence;
       if (item.id === 'gate') {
-        const topGods = []; // Unrevealed divinity decks are not public information.
-        if (topGods.length) {
-          const bestTop = Math.max(...topGods.map(g => aiItemValue(pIdx, g, 'god', 0, military.position, military.minerva, science)));
-          if (bestTop >= aiSupremacyScore) return aiSupremacyScore;
-          value += bestTop * 0.9;
-        }
+        // Gate is a choice from unrevealed decks; estimate its value without peeking.
+        value += Object.values(state.divinityDecks).some(deck => deck.length) ? 8 : 0;
       }
       if (item.freeGod) value += 8;
       if (item.guild) {
@@ -5185,7 +5182,10 @@
     function warmPublicAgeArt(age) {
       const publicDeck = [...([AGE_I_CARDS, AGE_II_CARDS, AGE_III_CARDS][age - 1] || [])];
       if (age === 3) publicDeck.push(...(state.exp.pantheon ? GRAND_TEMPLES : GUILD_CARDS));
-      if (state.exp.agora) publicDeck.push(...createSenatorDeck());
+      if (state.exp.agora) {
+        for (const section of [0,1,2]) publicDeck.push({color:'senator', senatorType:'politician', section});
+        publicDeck.push({color:'senator', senatorType:'conspirator'});
+      }
       for (const card of publicDeck) warmArt(cardArtUrl(card));
     }
     function warmVisibleArt() {
