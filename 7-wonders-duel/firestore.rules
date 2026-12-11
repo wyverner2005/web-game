@@ -27,7 +27,7 @@ service cloud.firestore {
           && result.names is list && result.names.size() == 2
           && result.names[0] is string && result.names[0].size() <= 80
           && result.names[1] is string && result.names[1].size() <= 80
-          && result.mode in ['ai', 'pvp'] && result.difficulty in ['easy', 'normal', 'hard']
+          && result.mode in ['ai', 'pvp'] && result.difficulty in ['easy', 'normal', 'hard', 'master']
           && result.winner in [null, 0, 1] && result.reason is string && result.reason.size() <= 300
           && result.scores is list && result.scores.size() == 2
           && result.scores[0] is int && result.scores[1] is int

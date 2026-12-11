@@ -1,0 +1,68 @@
+// Versioned, scope-isolated cache; never force an update during a match.
+const VERSION = '7wd-20261211-r2-master';
+const SHELL = VERSION + '-shell';
+const ART = '7wd-card-art-v1';
+const scope = new URL(self.registration.scope);
+const shell = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './duel-app-icon.svg',
+  './duel-app-icon-180.png',
+  './duel-app-icon-512.png',
+  './card-art.js?v=static-cards-4',
+  './master-ai-engine.js?v=master-ai-1',
+  './master-ai-worker.js?v=master-ai-1',
+  './duel-cloud.mjs?v=sync-fix-2',
+  './duel-cloud-config.mjs',
+  './leader-thumbnails.webp',
+  './art/sprites.png'
+];
+
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(SHELL).then(cache => cache.addAll(shell)));
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil(
+    caches.keys().then(keys =>
+      Promise.all(
+        keys
+          .filter(k => k.startsWith('7wd-') && k.endsWith('-shell') && k !== SHELL)
+          .map(k => caches.delete(k))
+      )
+    )
+  );
+});
+
+self.addEventListener('fetch', event => {
+  const req = event.request;
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
+  if (req.mode === 'navigate') {
+    event.respondWith((async () => {
+      const cache = await caches.open(SHELL);
+      // Keep the shell from the installed version while an existing session is active.
+      return (await cache.match('./index.html')) || fetch(req);
+    })());
+    return;
+  }
+  const isArt = req.destination === 'image' || /\.(png|jpe?g|webp|svg)$/i.test(url.pathname);
+  if (!isArt && !/\.(js|mjs|css|webmanifest)$/i.test(url.pathname)) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(isArt ? ART : SHELL);
+    const cached = await cache.match(req);
+    if (cached) return cached;
+    const response = await fetch(req);
+    if (response.ok) {
+      try {
+        await cache.put(req, response.clone());
+        if (isArt) {
+          const keys = await cache.keys();
+          for (const key of keys.slice(0, Math.max(0, keys.length - 250))) await cache.delete(key);
+        }
+      } catch (_) {}
+    }
+    return response;
+  })());
+});

@@ -1,15 +1,15 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
 import {
-  getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut
+  getAuth, GoogleAuthProvider, getRedirectResult, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut
 } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import {
   collection, doc, getFirestore, onSnapshot, orderBy, query, runTransaction, serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
 
-const VALID_DIFFICULTIES = new Set(['easy', 'normal', 'hard']);
+const VALID_DIFFICULTIES = new Set(['easy', 'normal', 'master']);
 
 function normalizeDifficulty(value) {
-  if (value === 'master') return 'hard';
+  if (value === 'hard') return 'normal';
   return VALID_DIFFICULTIES.has(value) ? value : 'normal';
 }
 
@@ -37,7 +37,22 @@ export function connectDuelCloud(config, onAccount) {
     session = user ? createSession(database, user, () => signOut(auth)) : null;
     onAccount(session);
   });
-  return { signIn: () => signInWithPopup(auth, new GoogleAuthProvider()) };
+  void getRedirectResult(auth).catch(() => {});
+  return {
+    signIn: async () => {
+      const provider = new GoogleAuthProvider();
+      try {
+        return await signInWithPopup(auth, provider);
+      } catch (err) {
+        const code = err?.code || '';
+        const standalone = Boolean(window.navigator?.standalone || window.matchMedia?.('(display-mode: standalone)').matches);
+        if (standalone || code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+          return signInWithRedirect(auth, provider);
+        }
+        throw err;
+      }
+    }
+  };
 }
 
 function createSession(database, user, logOut) {
