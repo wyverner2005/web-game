@@ -602,7 +602,7 @@ a { color: var(--gold-bright); }
 .sidebar-tabs button.is-active { color: var(--gold-bright); border-bottom-color: var(--gold); background: rgba(216,174,88,0.08); }
 .sidebar-body { flex: 1 1 auto; overflow-y: auto; padding: 12px; }
 
-.inspector-art { max-width: 240px; margin: 0 auto 10px; }
+.inspector-art { width: 100%; max-width: 336px; margin: 0 auto 10px; }
 .inspector-art .art-svg { width: 100%; height: auto; border-radius: 10px; }
 .log-list { display: flex; flex-direction: column; gap: 6px; font-size: 0.81rem; }
 .log-item { padding: 6px 8px; border-radius: 8px; background: var(--bg-card); border-left: 3px solid var(--border-gold); }
@@ -769,7 +769,7 @@ a { color: var(--gold-bright); }
   gap: 10px;
 }
 .lb-close { align-self: flex-end; }
-.lb-art-wrap { max-width: 240px; margin: 0 auto; }
+.lb-art-wrap { width: 100%; max-width: 450px; margin: 0 auto; }
 .lb-art-wrap .art-svg { width: 100%; height: auto; border-radius: 10px; }
 .lb-dl { margin: 8px 0 0; font-size: 0.86rem; }
 .lb-dl dt { font-weight: 800; color: var(--gold-bright); margin-top: 8px; }
@@ -831,6 +831,14 @@ a { color: var(--gold-bright); }
   border-radius: 3px;
 }
 .draft-card [data-draft-confirm] { min-height: 36px; }
+.art-svg.card-illustration {
+  border-radius: 4px;
+  box-shadow: 0 3px 8px #0005;
+}
+.codex-mode-list .codex-art {
+  flex-basis: clamp(96px, 19vw, 146px);
+  width: clamp(96px, 19vw, 146px);
+}
 .sheet-body { overscroll-behavior-y: contain; }
 
 @media (max-width: 960px) {

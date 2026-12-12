@@ -1264,7 +1264,7 @@ function bindZoomButton(kind, id) {
   document.getElementById('btn-zoom-inspected')?.addEventListener('click', () => {
     const svg = kind === 'character' ? renderCharacterSVG(id) : renderDistrictSVG(id);
     const title = kind === 'character' ? `${CHAR_BY_ID[id].rank}. ${CHAR_BY_ID[id].name}` : DIST_BY_ID[id].name;
-    openModal(`🔎 ${title}`, `<div style="max-width:440px;margin:0 auto;">${svg}</div>`);
+    openModal(`🔎 ${title}`, `<div style="max-width:540px;margin:0 auto;">${svg}</div>`);
   });
 }
 

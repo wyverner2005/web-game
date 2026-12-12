@@ -11,7 +11,7 @@
 ## 二、美術素材、圖示與音效授權
 
 - **原版實體卡圖**：Citadels Classic 2000 與 The Dark City 原版插畫（Julien Delval、Florence Magnin、Jean-Louis Mourier 等）受原作者與發行商（Fantasy Flight Games / Asmodee / MultiSim）版權保護，未開放免費公開網頁再散佈。
-- **100% 原創向量美術（`js/art-svg.js`）**：本專案所有 18 位角色紋章卡圖與 42 種建築卡插畫皆以程式化原創 SVG 繪製，無任何版權爭議，且可零延遲離線載入。
+- **新繪卡牌插畫**（`art/*.webp`）：18 幅角色肖像與 42 幅建築場景為此網站生成的原創畫面。卡框與徽記由 `js/art-svg.js` 繪製。
 - **首頁插畫**（`art/citadel-at-dusk.webp`）為此網站新製作的中古城市場景。
 - **原創 PWA 圖示（`icons/`）**：`icon.svg`、`icon-192.png`、`icon-512.png`、`icon-maskable-512.png` 皆為本專案原創生成。
 - **原創合成音效（`js/fx.js`）**：採用瀏覽器原生 Web Audio API 即時合成，不含第三方受版權保護之音檔。

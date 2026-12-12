@@ -1,7 +1,7 @@
 // Service Worker for Citadels Classic 2000 + The Dark City
 // Path-scoped cache management with non-disruptive updates (never force-reloads mid-game).
 
-const CACHE_VERSION = 'citadels-classic-v1.0.1';
+const CACHE_VERSION = 'citadels-classic-v1.1.0';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -12,6 +12,12 @@ const PRECACHE_URLS = [
   './firebase-config.mjs',
   './cloud-sync.mjs',
   './art/citadel-at-dusk.webp',
+  './art/roles-court.webp',
+  './art/roles-city.webp',
+  './art/districts-civic.webp',
+  './art/districts-fortified.webp',
+  './art/districts-marvels.webp',
+  './art/districts-landmarks.webp',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',
