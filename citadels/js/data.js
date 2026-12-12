@@ -2,7 +2,7 @@
 // Clean-room implementation strictly adhering to Classic 2000 & The Dark City rules.
 // Zero 2016 New Edition characters or districts are mixed in.
 
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.0.1';
 export const SCHEMA_VERSION = 1;
 export const CLOUD_GAME_ID = 'citadels-classic';
 

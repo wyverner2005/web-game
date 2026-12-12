@@ -28,84 +28,52 @@
        SCREEN 1: HOME
        ====================================================================== -->
   <main id="screen-home" class="home-screen">
-    <section class="hero-card">
-      <div id="hero-art-slot"></div>
+    <section class="hero-card" aria-labelledby="home-title">
+      <img class="hero-illustration" src="./art/citadel-at-dusk.webp" alt="" fetchpriority="high"/>
       <div class="hero-overlay">
-        <h1 class="hero-title">富饒之城 · Citadels Classic</h1>
-        <p class="hero-sub">2000 經典原版 ＋ The Dark City 黑暗城市擴充完整繁體中文版（18 角色・80 張建築卡・2–8 人規則）</p>
-        <div class="hero-meta-row">
-          <span class="tag" id="home-version-tag">v1.0.0</span>
-          <span class="tag">四級公平 AI（含 IS-MCTS）</span>
-          <span class="tag">純 2000＋黑暗城市官方規則</span>
-        </div>
+        <p class="hero-wordmark" lang="en">Citadels Classic</p>
+        <h1 id="home-title" class="hero-title">富饒之城</h1>
+        <p class="hero-sub">2000 經典版與《黑暗城市》擴充</p>
       </div>
     </section>
 
-    <!-- Google Auth & Cloud Sync Strip -->
-    <section class="panel auth-strip">
+    <section class="home-grid" aria-label="對局模式">
+      <article id="card-continue" class="panel menu-card primary-card hidden">
+        <h2>繼續對局</h2>
+        <p id="continue-summary"></p>
+        <button id="btn-continue-game" type="button" class="btn-gold">繼續遊戲</button>
+      </article>
+      <article class="panel menu-card primary-card">
+        <h2>單人對戰</h2>
+        <p>選擇 AI 難度與對局人數。</p>
+        <button id="btn-setup-single" type="button" class="btn-gold">建立單人局</button>
+      </article>
+      <article class="panel menu-card">
+        <h2>本機多人</h2>
+        <p>在同一裝置輪流選角，可由 AI 補位。</p>
+        <button id="btn-setup-local" type="button" class="btn-ghost">建立多人局</button>
+      </article>
+    </section>
+
+    <nav class="home-reference" aria-label="遊戲資料">
+      <button id="btn-open-tutorial" type="button" class="btn-ghost">新手引導</button>
+      <button id="btn-open-codex-home" type="button" class="btn-ghost">卡牌圖鑑</button>
+      <a href="./rules.html" class="btn-ghost">遊戲規則</a>
+      <button id="btn-open-history" type="button" class="btn-ghost">對戰紀錄</button>
+    </nav>
+
+    <section class="panel auth-strip" aria-label="帳號與顯示設定">
       <div>
         <strong id="auth-user-label">尚未登入 Google 帳號</strong>
-        <div id="sync-status-label" class="auth-status">使用本機離線存檔（可登入 Google 同步跨裝置進度）</div>
+        <div id="sync-status-label" class="auth-status">進度儲存在此裝置</div>
       </div>
       <div class="topbar-right">
-        <button id="btn-google-signin" type="button" class="btn-gold btn-sm">🔐 Google 登入同步</button>
+        <button id="btn-google-signin" type="button" class="btn-ghost btn-sm">Google 登入</button>
         <button id="btn-google-signout" type="button" class="btn-ghost btn-sm hidden">登出</button>
-        <button id="btn-open-settings-home" type="button" class="btn-ghost btn-sm">⚙️ 顯示設定</button>
+        <button id="btn-open-settings-home" type="button" class="btn-ghost btn-sm">顯示設定</button>
       </div>
     </section>
-
-    <section class="home-grid">
-      <article id="card-continue" class="panel menu-card primary-card hidden">
-        <h3>▶️ 繼續上次遊戲</h3>
-        <p id="continue-summary">尚無進行中的對局存檔。</p>
-        <button id="btn-continue-game" type="button" class="btn-gold btn-block">繼續對局</button>
-      </article>
-
-      <article class="panel menu-card primary-card">
-        <h3>⚔️ 單人 AI 對戰</h3>
-        <p>預設 5 人局、黑暗城市擴充、一般 AI 與官方完城規則，支援簡單／一般／困難／大師四級公平 AI。</p>
-        <button id="btn-setup-single" type="button" class="btn-gold btn-block">開始設定對局</button>
-      </article>
-
-      <article class="panel menu-card">
-        <h3>👥 本機多人（同機傳遞）</h3>
-        <p>支援 2–8 位玩家於同一裝置輪流選角與行動，內建暗牌交接防窺遮罩，可混搭 AI 補位。</p>
-        <button id="btn-setup-local" type="button" class="btn-ghost btn-block">建立本機多人局</button>
-      </article>
-
-      <article class="panel menu-card">
-        <h3>🌐 線上多人（V2 預留架構）</h3>
-        <p>已備妥 Firestore 隱藏資訊隔離規則（secrets 子集合），將於 V2 開放線上房間與可信任伺服器結算。</p>
-        <button id="btn-online-info" type="button" class="btn-ghost btn-block">查看 V2 架構說明</button>
-      </article>
-
-      <article class="panel menu-card">
-        <h3>🎓 新手教學</h3>
-        <p>三分鐘快速掌握秘密選角、角色順位、資源與建造節奏、女巫／稅務官／外交官等黑暗城市關鍵機制。</p>
-        <button id="btn-open-tutorial" type="button" class="btn-ghost btn-block">開啟新手引導</button>
-      </article>
-
-      <article class="panel menu-card">
-        <h3>📚 完整卡牌圖鑑（Codex）</h3>
-        <p>收錄全 18 位角色與 80 張建築卡，支援手機圖文目錄、電腦卡圖牆、搜尋篩選與滑動放大。</p>
-        <div class="action-btn-row">
-          <button id="btn-open-codex-home" type="button" class="btn-ghost btn-sm">即時開啟</button>
-          <a href="./codex.html" class="btn-ghost btn-sm">獨立圖鑑頁 ↗</a>
-        </div>
-      </article>
-
-      <article class="panel menu-card">
-        <h3>📖 互動遊戲規則書</h3>
-        <p>完整繁體中文官方規則書（Classic 2000 ＋ Dark City）、2–8 人選角對照表、SVG 流程圖與 FAQ。</p>
-        <a href="./rules.html" class="btn-ghost btn-block">開啟 rules.html ↗</a>
-      </article>
-
-      <article class="panel menu-card">
-        <h3>🏆 遊戲歷史及統計</h3>
-        <p>檢視本機與雲端對戰紀錄、勝率、平均分數與常用配置。</p>
-        <button id="btn-open-history" type="button" class="btn-ghost btn-block">檢視歷史與統計</button>
-      </article>
-    </section>
+    <small id="home-version-tag" class="home-version"></small>
   </main>
 
   <!-- ======================================================================
@@ -119,7 +87,7 @@
 
     <div class="setup-grid">
       <div class="panel setup-section">
-        <h3>1. 對局模式與規則</h3>
+        <h3>對局模式與規則</h3>
         <div class="field-row">
           <label for="opt-preset">版本與擴充預設</label>
           <select id="opt-preset" class="input-field">
@@ -173,11 +141,11 @@
       </div>
 
       <div class="panel setup-section">
-        <h3>2. 角色池配置（同順位擇一）</h3>
+        <h3>角色池配置</h3>
         <div id="custom-char-picks" class="rank-pick-grid"></div>
         <p id="setup-rule-note" style="margin:0;font-size:0.8rem;color:var(--text-muted);"></p>
         <div class="action-btn-row" style="margin-top:auto;padding-top:8px;">
-          <button id="btn-start-game" type="button" class="btn-gold btn-block">🏰 開始富饒之城對局</button>
+          <button id="btn-start-game" type="button" class="btn-gold btn-block">開始對局</button>
         </div>
       </div>
     </div>

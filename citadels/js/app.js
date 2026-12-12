@@ -19,7 +19,7 @@ import {
   warlordDestroyCost
 } from './engine.js';
 import { selectAIAction } from './ai.js';
-import { renderCharacterSVG, renderDistrictSVG, renderHeroCitySVG } from './art-svg.js';
+import { renderCharacterSVG, renderDistrictSVG } from './art-svg.js';
 import { COMPASS_STEPS, computeCompass } from './compass.js';
 import { CardCodexController } from './codex.js';
 import { fx } from './fx.js';
@@ -152,12 +152,14 @@ function switchScreen(name) {
   document.getElementById('screen-setup').classList.toggle('hidden', name !== 'setup');
   document.getElementById('screen-game').classList.toggle('hidden', name !== 'game');
   closeSheet();
+  if (name !== 'game') clearTimeout(aiTimer);
 }
 
 // ============================================================================
 // PWA Service Worker & Safe Update Management
 // ============================================================================
 let waitingSW = null;
+let updateRequested = false;
 function initServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
   navigator.serviceWorker.register('./sw.js').then(reg => {
@@ -184,12 +186,8 @@ function initServiceWorker() {
     });
   }).catch(() => {});
 
-  let refreshing = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!refreshing) {
-      refreshing = true;
-      window.location.reload();
-    }
+    if (updateRequested) window.location.reload();
   });
 }
 
@@ -334,18 +332,40 @@ function startNewGameFromSetup() {
     difficulty,
     humanSeats
   });
-  currentViewerPid = humanSeats[0] ?? 0;
-  inspectedOppPid = (currentViewerPid + 1) % playerCount;
-  activeSubUI = null;
-  compassUserOverride = null;
   matchRecordedForId = null;
-  pendingHandoffPid = null;
-
   cloud.pushCloudSave(gameState);
-  switchScreen('game');
   fx.play('reveal');
+  openGame(false);
+}
+
+function openGame(resuming) {
+  currentViewerPid = gameState.players.find(p => p.isHuman)?.id ?? 0;
+  inspectedOppPid = (currentViewerPid + 1) % gameState.players.length;
+  resetCardInspector();
+  activeSubUI = null;
+  magicianDiscardSelected.clear();
+  diplomatMyUid = null;
+  compassUserOverride = null;
+  pendingHandoffPid = null;
+  const activePid = getActivePid(gameState);
+  if (
+    gameState.mode === 'local_multi' && gameState.players[activePid]?.isHuman &&
+    (resuming || activePid !== currentViewerPid)
+  ) {
+    pendingHandoffPid = activePid;
+  }
+  switchScreen('game');
   renderGame();
   scheduleAIIfNeeded();
+}
+
+function resetCardInspector() {
+  inspectedItem = null;
+  inspectedList = [];
+  inspectedIdx = -1;
+  document.getElementById('sheet-body').replaceChildren();
+  document.getElementById('sidebar-body').replaceChildren();
+  closeSheet();
 }
 
 // ============================================================================
@@ -426,7 +446,7 @@ function handleGameOver() {
 
 function scheduleAIIfNeeded() {
   clearTimeout(aiTimer);
-  if (!gameState || gameState.phase === 'gameover' || pendingHandoffPid !== null) return;
+  if (activeScreen !== 'game' || !gameState || gameState.phase === 'gameover' || pendingHandoffPid !== null) return;
   const activePid = getActivePid(gameState);
   if (activePid === null) return;
   if (gameState.players[activePid]?.isHuman) return;
@@ -436,23 +456,21 @@ function scheduleAIIfNeeded() {
   const delay = delayMap[displaySettings.aiSpeed] ?? 420;
 
   aiTimer = setTimeout(async () => {
-    if (!gameState || gameState.phase === 'gameover') return;
+    if (activeScreen !== 'game' || !gameState || gameState.phase === 'gameover') return;
+    const scheduledState = gameState;
     const pid = getActivePid(gameState);
     if (pid === null || gameState.players[pid]?.isHuman) return;
+    const legal = getLegalActions(scheduledState, pid);
+    if (!legal.length) return;
+    const sanitizedView = viewFor(scheduledState, pid);
     aiBusy = true;
-    try {
-      // STRICT FAIRNESS: Pass ONLY viewFor(gameState, pid) to AI Worker!
-      const sanitizedView = viewFor(gameState, pid);
-      const legal = getLegalActions(gameState, pid);
-      if (legal.length > 0) {
-        const chosen = await askAIAsync(sanitizedView, pid, legal, gameState.difficulty);
-        aiBusy = false;
-        dispatchAction(pid, chosen || legal[0]);
-      } else {
-        aiBusy = false;
-      }
-    } catch (_) {
-      aiBusy = false;
+    const action = await askAIAsync(sanitizedView, pid, legal, scheduledState.difficulty)
+      .catch(() => legal[0]);
+    aiBusy = false;
+    if (activeScreen === 'game' && gameState === scheduledState) {
+      dispatchAction(pid, action || legal[0]);
+    } else {
+      scheduleAIIfNeeded();
     }
   }, delay);
 }
@@ -479,7 +497,12 @@ function renderGame() {
   }
 
   // Local Pass-and-Play privacy screen
-  if (pendingHandoffPid !== null) {
+  const handoff = pendingHandoffPid !== null;
+  document.querySelector('.right-sidebar').classList.toggle('hidden', handoff);
+  document.getElementById('mobile-bottom-bar').classList.toggle('hidden', handoff);
+  if (handoff) {
+    resetCardInspector();
+    closeModal();
     const nextP = gameState.players[pendingHandoffPid];
     document.getElementById('opponents-strip').innerHTML = '';
     document.getElementById('timeline-bar').innerHTML = '';
@@ -673,7 +696,7 @@ function renderCenterStage(view, activePid, legal) {
       const isFU = faceUpSet.has(cid);
       let statusTag = '尚未揭露／已被選或棄置';
       let cls = 'draft-card';
-      if (selectable) { statusTag = isDiscard ? '點擊秘密移除' : '點擊秘密選擇'; cls += ' is-selectable'; }
+      if (selectable) { statusTag = isDiscard ? '可秘密移除' : '可秘密選擇'; cls += ' is-selectable'; }
       else if (isMine) { statusTag = '✓ 你已選擇'; cls += ' is-picked'; }
       else if (isFU) { statusTag = '公開移除'; cls += ' is-faceup'; }
       else { cls += ' is-hidden-taken'; }
@@ -687,6 +710,7 @@ function renderCenterStage(view, activePid, legal) {
               <span class="tag">${statusTag}</span>
             </div>
             <p class="draft-desc">${ch.summary}</p>
+            ${selectable ? `<button type="button" class="btn-gold btn-sm" data-draft-confirm>${isDiscard ? '移除角色' : '選擇角色'}</button>` : ''}
           </div>
         </div>
       `;
@@ -718,14 +742,16 @@ function renderCenterStage(view, activePid, legal) {
     document.getElementById('btn-draft-list')?.addEventListener('click', () => { draftViewMode = 'list'; renderGame(); });
     document.getElementById('btn-draft-codex')?.addEventListener('click', () => openCodexModal('character'));
     host.querySelectorAll('[data-draft-char]').forEach(el => {
-      el.addEventListener('click', () => {
+      el.addEventListener('click', event => {
         const cid = el.dataset.draftChar;
-        inspectCard('character', cid);
-        if (el.dataset.selectable === '1') {
+        if (event.target.closest('[data-draft-confirm]')) {
           dispatchAction(view.viewerPid, {
             type: isDiscard ? 'draft_discard' : 'draft_pick',
             charId: cid
           });
+        } else {
+          inspectedList = view.characterSet.map(id => ({ kind: 'character', id }));
+          inspectCard('character', cid);
         }
       });
     });
@@ -1291,7 +1317,7 @@ function renderRightSidebar(view) {
 }
 
 // Mobile Bottom Sheet
-let sheetTouchStartX = 0;
+let sheetTouchStart = null;
 function openCardSheet(kind, id) {
   const sheet = document.getElementById('mobile-sheet');
   document.getElementById('sheet-title').textContent = kind === 'character' ? '角色詳細資訊' : '建築詳細資訊';
@@ -1320,7 +1346,12 @@ function openOpponentSheet(view, pid) {
       </div>
     `).join('') || '<span style="color:var(--text-muted);">尚未建造建築</span>'}</div>
   `;
-  body.querySelectorAll('[data-sh-dist]').forEach(el => el.addEventListener('click', () => openCardSheet('district', el.dataset.shDist)));
+  body.querySelectorAll('[data-sh-dist]').forEach(el => {
+    el.addEventListener('click', () => {
+      inspectedList = p.city.map(d => ({ kind: 'district', id: d.id }));
+      inspectCard('district', el.dataset.shDist);
+    });
+  });
   document.getElementById('mobile-sheet').classList.remove('hidden');
 }
 
@@ -1465,7 +1496,6 @@ function bootstrap() {
   initServiceWorker();
   cloud.init();
 
-  document.getElementById('hero-art-slot').innerHTML = renderHeroCitySVG();
   document.getElementById('home-version-tag').textContent = `v${APP_VERSION}`;
   refreshContinueCard();
 
@@ -1474,11 +1504,7 @@ function bootstrap() {
     const saved = cloud.loadLocalSave();
     if (!saved?.state) return showToast('找不到可繼續的對局存檔。');
     gameState = saved.state;
-    currentViewerPid = gameState.players.find(p => p.isHuman)?.id ?? 0;
-    inspectedOppPid = (currentViewerPid + 1) % gameState.players.length;
-    switchScreen('game');
-    renderGame();
-    scheduleAIIfNeeded();
+    openGame(true);
   });
 
   document.getElementById('btn-setup-single').addEventListener('click', () => {
@@ -1491,13 +1517,6 @@ function bootstrap() {
     syncSetupFromPreset();
     document.getElementById('opt-humans').value = '2';
     switchScreen('setup');
-  });
-
-  document.getElementById('btn-online-info').addEventListener('click', () => {
-    openModal('🌐 線上多人（V2 預留架構）', `
-      <p>本版本（V1）已完整交付單人四級 AI 對戰、本機多人（同機傳遞防窺）與 Firebase 跨裝置單人雲端存檔。</p>
-      <p>針對 V2 線上多人，專案已於 <code>firestore.rules</code> 預先設計 <code>citadelsClassicRooms/{roomId}/secrets/{playerUid}</code> 隱藏資訊隔離層，搭配可信任伺服器／房主驗證架構，確保對手手牌與未揭露角色絕不透過前端外洩。</p>
-    `);
   });
 
   document.getElementById('btn-open-tutorial').addEventListener('click', openTutorialModal);
@@ -1566,10 +1585,17 @@ function bootstrap() {
   document.getElementById('sheet-next').addEventListener('click', () => stepSheet(1));
 
   const sheetEl = document.getElementById('mobile-sheet');
-  sheetEl.addEventListener('touchstart', e => { sheetTouchStartX = e.changedTouches[0].clientX; }, { passive: true });
+  sheetEl.addEventListener('touchstart', e => {
+    sheetTouchStart = e.touches.length === 1 ? e.touches[0] : null;
+  }, { passive: true });
   sheetEl.addEventListener('touchend', e => {
-    const dx = e.changedTouches[0].clientX - sheetTouchStartX;
-    if (Math.abs(dx) > 45 && inspectedList.length > 1) stepSheet(dx > 0 ? -1 : 1);
+    const start = sheetTouchStart;
+    sheetTouchStart = null;
+    if (!start || document.getElementById('sheet-next').classList.contains('hidden')) return;
+    const end = e.changedTouches[0];
+    const dx = end.clientX - start.clientX;
+    const dy = end.clientY - start.clientY;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) stepSheet(dx > 0 ? -1 : 1);
   }, { passive: true });
 
   // Modal close
@@ -1583,7 +1609,9 @@ function bootstrap() {
     if (activeScreen === 'game' && gameState && gameState.phase !== 'gameover') {
       cloud.pushCloudSave(gameState);
     }
-    waitingSW?.postMessage({ type: 'SKIP_WAITING' });
+    if (!waitingSW) return;
+    updateRequested = true;
+    waitingSW.postMessage({ type: 'SKIP_WAITING' });
     document.getElementById('update-banner').classList.add('hidden');
   });
   document.getElementById('btn-dismiss-update').addEventListener('click', () => {

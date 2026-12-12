@@ -73,16 +73,15 @@ export function renderCharacterSVG(charId) {
   const th = CHAR_THEMES[charId] || { bg1: '#1d221a', bg2: '#333b2d', accent: '#d8ae58', motif: 'crown' };
   const colBadge = ch.color ? DISTRICT_COLORS[ch.color] : null;
   return `<svg viewBox="0 0 120 96" class="art-svg" aria-hidden="true">
-    <defs>
-      <linearGradient id="cg_${charId}" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="${th.bg1}"/>
-        <stop offset="100%" stop-color="${th.bg2}"/>
-      </linearGradient>
-    </defs>
-    <rect width="120" height="96" rx="8" fill="url(#cg_${charId})"/>
-    <rect x="4" y="4" width="112" height="88" rx="6" fill="none" stroke="${th.accent}" stroke-opacity="0.45" stroke-width="1.2"/>
-    <circle cx="60" cy="48" r="34" fill="${th.accent}" opacity="0.08"/>
-    ${drawMotif(th.motif, th.accent)}
+    <rect width="120" height="96" fill="#d6bc86"/>
+    <rect x="3" y="3" width="114" height="90" fill="${th.bg1}" stroke="#785732" stroke-width="1.6"/>
+    <path d="M28 86V47a32 32 0 0 1 64 0v39Z" fill="${th.bg2}" stroke="#c7a76e" stroke-width="1.1"/>
+    <path d="M14 8H8v9m98-9h6v9M8 78v10h8m96-10v10h-8M12 90h96" fill="none" stroke="#c7a76e" stroke-width="1.1"/>
+    <g stroke="#efd4a0" stroke-opacity=".19" stroke-width=".7">
+      <path d="M34 80h52m-48 4h44M42 76h36M24 62v18m72-18v18M33 55v16m54-16v16"/>
+      <circle cx="60" cy="49" r="28" fill="none"/>
+    </g>
+    ${drawMotif(th.motif, '#d4ae76')}
     <circle cx="20" cy="20" r="12" fill="#151812" stroke="${th.accent}" stroke-width="1.8"/>
     <text x="20" y="24.5" text-anchor="middle" fill="#f7e7c0" font-size="13" font-weight="800" font-family="Georgia,serif">${ch.rank}</text>
     ${colBadge ? `<circle cx="100" cy="20" r="10" fill="${colBadge.hex}" stroke="#fff3d1" stroke-width="1.2"/><text x="100" y="23.5" text-anchor="middle" fill="#161410" font-size="10" font-weight="800">${colBadge.badge}</text>` : ''}
@@ -117,73 +116,15 @@ export function renderDistrictSVG(districtId) {
   }
 
   return `<svg viewBox="0 0 120 90" class="art-svg" aria-hidden="true">
-    <defs>
-      <linearGradient id="dg_${districtId}" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="${b1}"/>
-        <stop offset="100%" stop-color="${b2}"/>
-      </linearGradient>
-    </defs>
-    <rect width="120" height="90" rx="8" fill="url(#dg_${districtId})"/>
-    <rect x="3" y="3" width="114" height="84" rx="6" fill="none" stroke="${c.hex}" stroke-opacity="0.5" stroke-width="1.2"/>
+    <rect width="120" height="90" fill="#d6bc86"/>
+    <rect x="3" y="3" width="114" height="84" fill="${b2}" stroke="#785732" stroke-width="1.6"/>
+    <path d="M8 72Q33 51 60 62q27 11 52-11v32H8Z" fill="${b1}" opacity=".7"/>
+    <path d="M34 17h14m43 13h15M17 34h25m40 4h26M9 76h102" stroke="#ead5a8" stroke-opacity=".3" stroke-width=".7"/>
     ${silhouette}
     <rect x="0" y="80" width="120" height="10" fill="#11140f" opacity="0.55"/>
     <circle cx="18" cy="18" r="11" fill="#181510" stroke="#e5be67" stroke-width="1.6"/>
     <text x="18" y="22.5" text-anchor="middle" fill="#fce4a6" font-size="12" font-weight="800">${d.cost}</text>
     <rect x="88" y="8" width="24" height="18" rx="5" fill="${c.hex}"/>
     <text x="100" y="20.5" text-anchor="middle" fill="#141412" font-size="10.5" font-weight="800">${c.badge}</text>
-  </svg>`;
-}
-
-export function renderHeroCitySVG() {
-  return `<svg viewBox="0 0 800 220" class="hero-city-svg" aria-hidden="true">
-    <defs>
-      <linearGradient id="heroSky" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#151b14"/>
-        <stop offset="65%" stop-color="#242e20"/>
-        <stop offset="100%" stop-color="#353d28"/>
-      </linearGradient>
-      <radialGradient id="heroMoon" cx="76%" cy="28%" r="24%">
-        <stop offset="0%" stop-color="#f7df99" stop-opacity="0.88"/>
-        <stop offset="45%" stop-color="#d8ae58" stop-opacity="0.22"/>
-        <stop offset="100%" stop-color="#d8ae58" stop-opacity="0"/>
-      </radialGradient>
-    </defs>
-    <rect width="800" height="220" fill="url(#heroSky)"/>
-    <rect width="800" height="220" fill="url(#heroMoon)"/>
-    <circle cx="608" cy="60" r="22" fill="#f7e3ab" opacity="0.9"/>
-    <!-- Distant hills -->
-    <path d="M0 175 Q180 120 380 165 T800 155 V220 H0 Z" fill="#1b2218" opacity="0.8"/>
-    <!-- Medieval European Citadel Skyline -->
-    <g fill="#121710" stroke="#d8ae58" stroke-opacity="0.28" stroke-width="1">
-      <rect x="45" y="135" width="44" height="85"/>
-      <polygon points="67,102 42,135 92,135"/>
-      <rect x="110" y="120" width="56" height="100"/>
-      <rect x="178" y="96" width="46" height="124"/>
-      <polygon points="201,62 174,96 228,96"/>
-      <rect x="242" y="128" width="70" height="92"/>
-      <!-- Grand Central Keep -->
-      <rect x="338" y="72" width="124" height="148" fill="#181f15" stroke="#d8ae58" stroke-opacity="0.55" stroke-width="1.5"/>
-      <polygon points="400,26 328,72 472,72" fill="#21291c" stroke="#d8ae58" stroke-opacity="0.6"/>
-      <rect x="314" y="100" width="32" height="120"/>
-      <rect x="454" y="100" width="32" height="120"/>
-      <!-- Cathedral & Towers right -->
-      <rect x="515" y="110" width="58" height="110"/>
-      <polygon points="544,74 510,110 578,110"/>
-      <rect x="596" y="132" width="66" height="88"/>
-      <rect x="682" y="114" width="48" height="106"/>
-      <polygon points="706,82 678,114 734,114"/>
-    </g>
-    <!-- Warm candlelit city windows -->
-    <g fill="#f2c96b" opacity="0.82">
-      <rect x="386" y="96" width="8" height="16" rx="4"/>
-      <rect x="406" y="96" width="8" height="16" rx="4"/>
-      <rect x="396" y="128" width="8" height="14" rx="3"/>
-      <rect x="197" y="114" width="7" height="13" rx="3"/>
-      <rect x="540" y="128" width="7" height="13" rx="3"/>
-      <rect x="622" y="152" width="6" height="10" rx="2"/>
-      <rect x="636" y="152" width="6" height="10" rx="2"/>
-      <rect x="132" y="144" width="6" height="10" rx="2"/>
-    </g>
-    <rect x="0" y="202" width="800" height="18" fill="#0e120d"/>
   </svg>`;
 }

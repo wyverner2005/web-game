@@ -1,7 +1,7 @@
 // Service Worker for Citadels Classic 2000 + The Dark City
 // Path-scoped cache management with non-disruptive updates (never force-reloads mid-game).
 
-const CACHE_VERSION = 'citadels-classic-v1.0.0';
+const CACHE_VERSION = 'citadels-classic-v1.0.1';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -11,6 +11,7 @@ const PRECACHE_URLS = [
   './manifest.json',
   './firebase-config.mjs',
   './cloud-sync.mjs',
+  './art/citadel-at-dusk.webp',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -31,7 +32,6 @@ self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_VERSION)
       .then(cache => cache.addAll(PRECACHE_URLS))
-      .catch(() => {})
   );
   // Do NOT call skipWaiting() unconditionally to prevent mixed old/new JS mid-game.
   // The client sends { type: 'SKIP_WAITING' } only when safe (between matches or user confirms).
@@ -64,7 +64,7 @@ self.addEventListener('fetch', event => {
   const url = new URL(req.url);
 
   // Never cache Firebase Auth / Firestore / external API requests
-  if (url.origin !== self.location.origin) return;
+  if (!url.href.startsWith(self.registration.scope)) return;
 
   // Cache-first for versioned app shell assets to guarantee consistent JS bundle version
   event.respondWith(
