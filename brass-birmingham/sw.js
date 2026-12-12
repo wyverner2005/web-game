@@ -1,11 +1,11 @@
-const CACHE_VERSION = 'brass-daiyu-v1.0.0';
+const CACHE_VERSION = 'brass-daiyu-v1.1.0';
 const CORE_ASSETS = ['./', './rules.html', './manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_VERSION).then((cache) => cache.addAll(CORE_ASSETS)).catch(() => {})
   );
-  // Do NOT call self.skipWaiting() automatically so active games are never interrupted.
+  // Never call self.skipWaiting() automatically so active games and asset versions never mix mid-game.
 });
 
 self.addEventListener('activate', (event) => {
@@ -33,13 +33,15 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Network-first for HTML navigations, cache-first for immutable assets & wasm
+  // Network-first for HTML navigations so index.html always references matching hashed JS/CSS/WASM
   if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          const clone = res.clone();
-          caches.open(CACHE_VERSION).then((c) => c.put(req, clone)).catch(() => {});
+          if (res.ok) {
+            const clone = res.clone();
+            caches.open(CACHE_VERSION).then((c) => c.put(req, clone)).catch(() => {});
+          }
           return res;
         })
         .catch(() => caches.match(req).then((r) => r || caches.match('./')))
@@ -47,6 +49,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Cache-first for versioned immutable assets (_app/immutable/*, assets/*, icons/*)
   event.respondWith(
     caches.match(req).then((cached) => {
       if (cached) return cached;
