@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>《工業革命：伯明翰》規則教學手冊 — Brass: Birmingham Daiyu Edition</title>
+  <style>
+    :root {
+      --bg: #202825;
+      --panel: #27322e;
+      --elevated: #30483e;
+      --brass: #b79a62;
+      --parchment: #e8deca;
+      --brick: #85483d;
+      --text: #e8deca;
+      --muted: #b6b1a3;
+      --border: #43574e;
+    }
+    [data-theme="light"] {
+      --bg: #f3ede0;
+      --panel: #faf6ec;
+      --elevated: #e8deca;
+      --brass: #8c6c2f;
+      --parchment: #202825;
+      --brick: #85483d;
+      --text: #202825;
+      --muted: #535c57;
+      --border: #cbbca0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.72;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--panel);
+      border-bottom: 2px solid var(--brass);
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      color: var(--brass);
+      letter-spacing: 0.03em;
+    }
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .header-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      padding: 7px 13px;
+      border-radius: 6px;
+      border: 1px solid var(--brass);
+      background: var(--elevated);
+      color: var(--text);
+      font-size: 0.86rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .btn:hover { background: var(--brass); color: #1b221f; }
+    main {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 24px 16px 64px;
+    }
+    .toc {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 22px;
+    }
+    .toc a {
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      text-decoration: none;
+      font-size: 0.85rem;
+    }
+    .toc a:hover { border-color: var(--brass); color: var(--brass); }
+    section {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px 22px;
+      margin-bottom: 20px;
+    }
+    h2 {
+      margin: 0 0 12px;
+      font-size: 1.25rem;
+      color: var(--brass);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px;
+    }
+    h3 {
+      margin: 16px 0 8px;
+      font-size: 1.02rem;
+      color: var(--brass);
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+      margin-top: 10px;
+    }
+    .card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+    .card strong { color: var(--brass); display: block; margin-bottom: 4px; }
+    .callout {
+      border-left: 4px solid var(--brick);
+      background: rgba(133, 72, 61, 0.14);
+      padding: 12px 14px;
+      border-radius: 6px;
+      margin: 12px 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      font-size: 0.92rem;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      text-align: left;
+    }
+    th {
+      background: var(--elevated);
+      color: var(--brass);
+    }
+    .svg-box {
+      margin: 14px 0;
+      padding: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow-x: auto;
+    }
+    svg { display: block; width: 100%; max-width: 860px; height: auto; margin: 0 auto; }
+    @media (max-width: 640px) {
+      section { padding: 16px 14px; }
+      h2 { font-size: 1.12rem; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>《工業革命：伯明翰》規則教學手冊</h1>
+      <p>Brass: Birmingham — Daiyu Edition（繁體中文完整官方規則精解）</p>
+    </div>
+    <div class="header-actions">
+      <button class="btn" onclick="toggleTheme()">切換深色／淺色</button>
+      <a class="btn" href="./">返回遊戲</a>
+    </div>
+  </header>
+
+  <main>
+    <nav class="toc">
+      <a href="#overview">1. 遊戲目標與雙時代</a>
+      <a href="#turn">2. 回合流程與行動羅盤</a>
+      <a href="#actions">3. 六大正式行動</a>
+      <a href="#resources">4. 煤、鐵、啤酒消耗規則</a>
+      <a href="#scoring">5. 時代轉換與計分</a>
+      <a href="#ai">6. Daiyu AI 與策略教練</a>
+    </nav>
+
+    <section id="overview">
+      <h2>1. 遊戲目標與雙時代架構</h2>
+      <p>玩家扮演 1770–1870 年英國西米德蘭茲（West Midlands）的工業資本家，透過興建產業、鋪設運河與鐵路交通網絡、研發升級與向商人銷售貨物來累積<strong>勝利分數（VP）</strong>。整場遊戲分為兩個時代：<strong>運河時代（Canal Era）</strong>與<strong>鐵路時代（Rail Era）</strong>，鐵路時代計分結束後分數最高者獲勝。</p>
+      <div class="grid-2">
+        <div class="card">
+          <strong>運河時代（Canal Era）</strong>
+          每座城市最多只能建造 1 座自己的產業板塊；交通網絡僅能鋪設運河（£3，不消耗煤）；等級 1 產業會在時代結束時全數移除。
+        </div>
+        <div class="card">
+          <strong>鐵路時代（Rail Era）</strong>
+          同城市可建造多座自己的產業；單條鐵路需 £5 + 1 煤，雙條鐵路需 £15 + 2 煤 + 1 啤酒；不再受等級 1 限制，且可建造高等級高分產業。
+        </div>
+      </div>
+    </section>
+
+    <section id="turn">
+      <h2>2. 回合流程與順序判定</h2>
+      <p>每輪每位玩家執行 <strong>2 個行動</strong>（唯獨運河時代第 1 輪每人僅執行 <strong>1 個行動</strong>）。每個行動都必須從手牌中<strong>棄置 1 張牌</strong>（執行偵察時需額外棄置 2 張共 3 張）。</p>
+      <div class="svg-box">
+        <svg viewBox="0 0 820 175" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="回合與輪次流程圖">
+          <rect x="10" y="25" width="175" height="90" rx="10" fill="#30483e" stroke="#b79a62" stroke-width="2"/>
+          <text x="97" y="58" text-anchor="middle" fill="#e8deca" font-size="15" font-weight="700">1. 執行行動</text>
+          <text x="97" y="80" text-anchor="middle" fill="#b79a62" font-size="12">棄 1 張牌完成 1 行動</text>
+          <text x="97" y="99" text-anchor="middle" fill="#b6b1a3" font-size="11">首輪 1 動，其後 2 動</text>
+
+          <path d="M188 70 L218 70" stroke="#b79a62" stroke-width="3" marker-end="url(#arr)"/>
+          <rect x="220" y="25" width="175" height="90" rx="10" fill="#30483e" stroke="#b79a62" stroke-width="2"/>
+          <text x="307" y="58" text-anchor="middle" fill="#e8deca" font-size="15" font-weight="700">2. 補滿手牌</text>
+          <text x="307" y="80" text-anchor="middle" fill="#b79a62" font-size="12">回合結束補回 8 張</text>
+          <text x="307" y="99" text-anchor="middle" fill="#b6b1a3" font-size="11">牌庫抽空後不再補牌</text>
+
+          <path d="M398 70 L428 70" stroke="#b79a62" stroke-width="3"/>
+          <rect x="430" y="25" width="175" height="90" rx="10" fill="#30483e" stroke="#b79a62" stroke-width="2"/>
+          <text x="517" y="58" text-anchor="middle" fill="#e8deca" font-size="15" font-weight="700">3. 決定下輪順位</text>
+          <text x="517" y="80" text-anchor="middle" fill="#b79a62" font-size="12">花費最少者排最前</text>
+          <text x="517" y="99" text-anchor="middle" fill="#b6b1a3" font-size="11">平手保留原相對順序</text>
+
+          <path d="M608 70 L638 70" stroke="#b79a62" stroke-width="3"/>
+          <rect x="640" y="25" width="170" height="90" rx="10" fill="#85483d" stroke="#b79a62" stroke-width="2"/>
+          <text x="725" y="58" text-anchor="middle" fill="#e8deca" font-size="15" font-weight="700">4. 領取／支付收入</text>
+          <text x="725" y="80" text-anchor="middle" fill="#e8deca" font-size="12">依收入等級加減金錢</text>
+          <text x="725" y="99" text-anchor="middle" fill="#e8deca" font-size="11">不足時須拆廠或扣分</text>
+          <text x="410" y="152" text-anchor="middle" fill="#b79a62" font-size="13">所有玩家打完最後一張手牌 → 觸發時代計分！</text>
+        </svg>
+      </div>
+    </section>
+
+    <section id="actions">
+      <h2>3. 六大正式行動與 Pass</h2>
+      <table>
+        <thead>
+          <tr><th>行動</th><th>棄牌需求</th><th>核心規則與要點</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>建造產業 Build</strong></td><td>地點卡／產業卡／萬用卡</td><td>地點卡可建於對應城市（不需在網絡內）；產業卡僅能建於<strong>自己網絡內</strong>的城市。煤礦、鐵廠若與市場相連，產出資源立即補滿市場並賺錢。</td></tr>
+          <tr><td><strong>建設交通 Network</strong></td><td>任意 1 張手牌</td><td>運河時代：1 條運河 £3。鐵路時代：1 條鐵路 £5 + 1 煤；或雙條鐵路 £15 + 2 煤 + 1 啤酒。必須與既有網絡相連（無板塊時可建任意處）。</td></tr>
+          <tr><td><strong>研發 Develop</strong></td><td>任意 1 張手牌</td><td>從個人產業面板移除 1 或 2 塊最低等級板塊，每塊消耗 1 鐵。注意：部分帶有「燈泡打叉」標記的板塊（如陶器 Lv.1）不可被研發移除。</td></tr>
+          <tr><td><strong>銷售 Sell</strong></td><td>任意 1 張手牌</td><td>可一次銷售多個已連接到對應商人的未翻面棉紡廠、製造業或陶器廠。每次銷售須消耗對應數量的啤酒並翻面領取收入／分數。</td></tr>
+          <tr><td><strong>貸款 Loan</strong></td><td>任意 1 張手牌</td><td>立即獲得 £30，並將收入軌<strong>下降 3 個收入等級</strong>（非 3 格）。</td></tr>
+          <tr><td><strong>偵察 Scout</strong></td><td>3 張手牌（且手牌不可已有萬用卡）</td><td>棄置 1 張行動牌外加 2 張手牌，換取 1 張「萬用地點卡」與 1 張「萬用產業卡」。</td></tr>
+          <tr><td><strong>跳過 Pass</strong></td><td>任意 1 張手牌</td><td>僅棄置 1 張手牌但不執行任何效果，用於控制花費順位或無可行動作時。</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="resources">
+      <h2>4. 煤、鐵、啤酒三大資源消耗規則（最容易搞混！）</h2>
+      <div class="svg-box">
+        <svg viewBox="0 0 820 205" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="煤鐵啤酒資源來源規則對照圖">
+          <rect x="12" y="16" width="250" height="172" rx="10" fill="#27322e" stroke="#b79a62" stroke-width="2"/>
+          <text x="137" y="45" text-anchor="middle" fill="#e8deca" font-size="16" font-weight="700">煤（Coal）</text>
+          <text x="137" y="70" text-anchor="middle" fill="#b79a62" font-size="13">★ 必須透過交通網絡相連</text>
+          <text x="26" y="100" fill="#e8deca" font-size="12">1. 優先取用「相連且最近」的煤礦</text>
+          <text x="26" y="122" fill="#e8deca" font-size="12">2. 免費取用（不論屬於誰）</text>
+          <text x="26" y="144" fill="#e8deca" font-size="12">3. 若無相連煤礦，須連到商人買市場</text>
+          <text x="26" y="166" fill="#b6b1a3" font-size="11">※ 市場買空時可 £8/個無限購買</text>
+
+          <rect x="285" y="16" width="250" height="172" rx="10" fill="#27322e" stroke="#d97706" stroke-width="2"/>
+          <text x="410" y="45" text-anchor="middle" fill="#e8deca" font-size="16" font-weight="700">鐵（Iron）</text>
+          <text x="410" y="70" text-anchor="middle" fill="#f59e0b" font-size="13">★ 完全不需要交通網絡！</text>
+          <text x="299" y="100" fill="#e8deca" font-size="12">1. 優先取用版圖上「任意」鐵廠</text>
+          <text x="299" y="122" fill="#e8deca" font-size="12">2. 免費取用，不限距離與擁有者</text>
+          <text x="299" y="144" fill="#e8deca" font-size="12">3. 版圖上全無鐵時才向鐵市場購買</text>
+          <text x="299" y="166" fill="#b6b1a3" font-size="11">※ 市場買空時可 £6/個無限購買</text>
+
+          <rect x="558" y="16" width="250" height="172" rx="10" fill="#27322e" stroke="#b79a62" stroke-width="2"/>
+          <text x="683" y="45" text-anchor="middle" fill="#e8deca" font-size="16" font-weight="700">啤酒（Beer）</text>
+          <text x="683" y="70" text-anchor="middle" fill="#b79a62" font-size="13">★ 自己的免連，別人的須相連</text>
+          <text x="572" y="100" fill="#e8deca" font-size="12">1. 自己的啤酒廠：無需連線直接用</text>
+          <text x="572" y="122" fill="#e8deca" font-size="12">2. 對手的啤酒廠：必須與目標相連</text>
+          <text x="572" y="144" fill="#e8deca" font-size="12">3. 商人啤酒：僅銷售給該商人可用</text>
+          <text x="572" y="166" fill="#b6b1a3" font-size="11">※ 消耗完所有資源即立刻翻面！</text>
+        </svg>
+      </div>
+      <div class="callout">
+        <strong>覆蓋建造（Overbuilding）：</strong>可隨時用更高等級的同產業覆蓋「自己的」板塊；只有在市場完全沒有對應資源且版圖上也無該資源時，才可覆蓋「對手的」煤礦或鐵廠。
+      </div>
+    </section>
+
+    <section id="scoring">
+      <h2>5. 時代轉換與雙時代計分</h2>
+      <div class="svg-box">
+        <svg viewBox="0 0 820 145" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="雙時代計分與轉換流程">
+          <rect x="14" y="20" width="245" height="105" rx="10" fill="#30483e" stroke="#b79a62" stroke-width="2"/>
+          <text x="136" y="48" text-anchor="middle" fill="#b79a62" font-size="14" font-weight="700">A. 運河時代計分</text>
+          <text x="28" y="72" fill="#e8deca" font-size="12">• 每條運河：計兩端已翻面產業之連結分</text>
+          <text x="28" y="92" fill="#e8deca" font-size="12">• 已翻面產業：依板塊左下角 VP 計分</text>
+          <text x="28" y="112" fill="#b6b1a3" font-size="11">• 未翻面產業不計分</text>
+
+          <path d="M262 72 L286 72" stroke="#b79a62" stroke-width="3"/>
+          <rect x="288" y="20" width="245" height="105" rx="10" fill="#85483d" stroke="#b79a62" stroke-width="2"/>
+          <text x="410" y="48" text-anchor="middle" fill="#e8deca" font-size="14" font-weight="700">B. 時代轉換清理</text>
+          <text x="302" y="72" fill="#e8deca" font-size="12">• 移除所有運河與所有 Lv.1 產業</text>
+          <text x="302" y="92" fill="#e8deca" font-size="12">• 商人啤酒重新補滿</text>
+          <text x="302" y="112" fill="#e8deca" font-size="12">• 棄牌洗回牌庫，每人重抽 8 張</text>
+
+          <path d="M536 72 L560 72" stroke="#b79a62" stroke-width="3"/>
+          <rect x="562" y="20" width="245" height="105" rx="10" fill="#30483e" stroke="#b79a62" stroke-width="2"/>
+          <text x="684" y="48" text-anchor="middle" fill="#b79a62" font-size="14" font-weight="700">C. 鐵路時代終局計分</text>
+          <text x="576" y="72" fill="#e8deca" font-size="12">• 每條鐵路：計兩端已翻面產業之連結分</text>
+          <text x="576" y="92" fill="#e8deca" font-size="12">• 已翻面產業：再計一次 VP（含運河保留廠）</text>
+          <text x="576" y="112" fill="#b6b1a3" font-size="11">• 總分最高勝（平手比收入、再比現金）</text>
+        </svg>
+      </div>
+    </section>
+
+    <section id="ai">
+      <h2>6. Daiyu AI 四級難度與策略教練說明</h2>
+      <p>本版本將原版 <code>Yuiffy/brass-birmingham-daiyu-ai</code> 的 Rust 規則引擎與訓練神經網路模型（<code>teacher-value.json</code>）完整編譯為 WebAssembly，在瀏覽器 Web Worker 內本地運算，<strong>無須雲端伺服器且嚴格遵守隱藏資訊規則（AI 絕不偷看你的手牌）</strong>。</p>
+      <ul>
+        <li><strong>簡單（基礎啟發式 AI）：</strong>使用即時分數與基礎規則決策樹，適合熟悉介面與規則的新手。</li>
+        <li><strong>一般（經濟策略 AI）：</strong>使用經濟轉換評估模型（<code>rule_economic_conversion_v2</code>），重視收入與長期產出。</li>
+        <li><strong>困難（原版 Daiyu 訓練模型，預設）：</strong>完整執行原版 Daiyu 訓練權重與搜尋預算（64 次模擬，Epoch 105 神經評估）。</li>
+        <li><strong>大師（進階搜尋與策略評估）：</strong>提升搜尋深度與多組隱藏資訊推演平均（96 次模擬、雙重抽樣），提供最強對局與復盤建議。</li>
+      </ul>
+    </section>
+  </main>
+
+  <script>
+    const saved = localStorage.getItem('brass_display_settings_v1');
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (parsed.theme === 'light') document.documentElement.setAttribute('data-theme', 'light');
+      } catch {}
+    }
+    function toggleTheme() {
+      const cur = document.documentElement.getAttribute('data-theme');
+      if (cur === 'light') document.documentElement.removeAttribute('data-theme');
+      else document.documentElement.setAttribute('data-theme', 'light');
+    }
+  </script>
+</body>
+</html>
