@@ -1,0 +1,15 @@
+{
+  "id": "./",
+  "name": "Age of Galaxy｜銀河開拓史",
+  "short_name": "銀河開拓史",
+  "lang": "zh-Hant",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#060a18",
+  "theme_color": "#060a18",
+  "icons": [
+    { "src": "./img/icons/app-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./img/icons/app-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

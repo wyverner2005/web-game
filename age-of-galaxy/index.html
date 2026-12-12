@@ -3,6 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#060a18">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="銀河開拓史">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./img/icons/app-192.png">
   <title>Age of Galaxy｜銀河開拓史 — 銀河探索策略網頁版</title>
   <link rel="modulepreload" href="../shared/firebase-game-cloud.mjs?v=v3-2">
   <link rel="modulepreload" href="../shared/cloud-panel.mjs?v=v3-2">
@@ -14,6 +19,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css?v=v3-6" />
+  <style>
+    #btn-fullscreen, #btn-install-app { white-space: nowrap; }
+    #btn-fullscreen[hidden], #btn-install-app[hidden] { display: none; }
+    @media (hover: none), (pointer: coarse) {
+      #btn-fullscreen { display: none; }
+    }
+  </style>
 </head>
 <body>
   <div id="app-shell">
@@ -23,6 +35,8 @@
           <button id="btn-setup-header" type="button" title="返回首頁與對局設定" class="btn-secondary rounded-lg px-2 py-1 text-xs">🏠 首頁</button>
           <a href="../age-of-galaxy-guide/" target="_blank" rel="noopener" class="btn-secondary rounded-lg px-2 py-1 text-xs" title="官方設定圖鑑與規則" aria-label="官方設定圖鑑與規則">📚</a>
           <button id="btn-layout-mode" type="button" title="切換精簡／三欄版面（記住偏好且不重設對局）" class="btn-secondary rounded-lg px-2 py-1 text-xs">🖥️ 三欄</button>
+          <button id="btn-fullscreen" type="button" class="btn-secondary rounded-lg px-2 py-1 text-xs" aria-pressed="false" hidden>全螢幕</button>
+          <button id="btn-install-app" type="button" class="btn-secondary rounded-lg px-2 py-1 text-xs" hidden>安裝遊戲</button>
           <button id="btn-ai-speed" type="button" title="切換 AI 思考速度" class="btn-secondary rounded-lg px-2 py-1 text-xs">🤖AI常</button>
           <button id="btn-font-scale" type="button" title="切換字級大小" class="btn-secondary rounded-lg px-2 py-1 text-xs">A+</button>
           <button id="btn-music" type="button" title="背景音樂開關" class="btn-secondary rounded-lg px-2 py-1 text-xs">🎵</button>
@@ -73,6 +87,7 @@
     <button id="return-actions-pill" type="button" class="hidden">↑ 返回星系圖</button>
 
   <audio id="galaxy-bgm" loop preload="none" playsinline src="audio/legionnaire.mp3"></audio>
+  <script defer src="js/app-display.js"></script>
   <script type="module" src="js/main.js?v=v3-4"></script>
 </body>
 </html>
