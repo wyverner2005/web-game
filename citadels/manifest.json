@@ -1,0 +1,33 @@
+{
+  "id": "./index.html",
+  "name": "富饒之城 Citadels Classic 2000 ＋ 黑暗城市",
+  "short_name": "富饒之城",
+  "description": "經典 2000 版與黑暗城市擴充完整繁體中文網頁桌遊，支援 2–8 人規則、四級公平 AI、卡牌圖鑑與離線遊玩。",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#161a14",
+  "theme_color": "#1e241b",
+  "lang": "zh-Hant",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

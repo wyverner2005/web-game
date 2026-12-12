@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <title>互動遊戲規則書｜富饒之城 Citadels Classic 2000 ＋ 黑暗城市</title>
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg"/>
+  <link rel="stylesheet" href="./styles.css"/>
+  <style>
+    .rules-wrap { max-width: 980px; margin: 0 auto; padding: 16px 16px 48px; }
+    .rules-nav { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; position: sticky; top: 0; background: var(--bg-main); padding: 8px 0; z-index: 20; border-bottom: 1px solid var(--border-gold); }
+    .rule-sec { padding: 18px; margin-bottom: 14px; }
+    .rule-sec h2 { margin: 0 0 10px; color: var(--gold-bright); font-family: var(--font-display); font-size: 1.24rem; border-bottom: 1px solid var(--border-gold); padding-bottom: 6px; }
+    .rule-sec h3 { margin: 14px 0 6px; color: var(--gold); font-size: 1rem; }
+    .rule-sec p, .rule-sec li { font-size: 0.92rem; }
+    .svg-box { background: var(--bg-card); border: 1px solid var(--border-gold); border-radius: 10px; padding: 10px; margin: 12px 0; overflow-x: auto; }
+    .svg-box svg { width: 100%; height: auto; display: block; min-width: 520px; }
+    .faq-item { border: 1px solid var(--border-gold); border-radius: 9px; margin-bottom: 8px; background: var(--bg-card); }
+    .faq-item summary { padding: 10px 12px; font-weight: 800; cursor: pointer; color: var(--gold-bright); }
+    .faq-item div { padding: 0 12px 12px; font-size: 0.88rem; color: var(--text-main); }
+  </style>
+</head>
+<body>
+  <main class="rules-wrap">
+    <header class="setup-header">
+      <div>
+        <h1 style="margin:0;font-family:var(--font-display);color:var(--gold-bright);font-size:1.5rem;">📖 富饒之城 官方互動規則書</h1>
+        <p style="margin:4px 0 0;font-size:0.86rem;color:var(--text-muted);">Citadels Classic (2000) ＋ The Dark City (2004) 繁體中文完整對照（不混入 2016 新版規則）</p>
+      </div>
+      <div class="topbar-right">
+        <a href="./index.html" class="btn-gold btn-sm">🏰 返回遊戲</a>
+        <a href="./codex.html" class="btn-ghost btn-sm">📚 卡牌圖鑑</a>
+        <button id="btn-toggle-theme" type="button" class="btn-ghost btn-sm">🌗 切換主題</button>
+      </div>
+    </header>
+
+    <nav class="rules-nav" aria-label="規則書章節導覽">
+      <a href="#overview" class="chip">遊戲目標</a>
+      <a href="#draft" class="chip">2–8 人秘密選角</a>
+      <a href="#turns" class="chip">角色揭露順位</a>
+      <a href="#resource" class="chip">資源行動</a>
+      <a href="#abilities" class="chip">能力與建造</a>
+      <a href="#dark-city-chars" class="chip">18 位角色全表</a>
+      <a href="#classic-districts" class="chip">66 張原版建築</a>
+      <a href="#dark-city-districts" class="chip">14 張黑暗城市建築</a>
+      <a href="#endgame" class="chip">完城與終局</a>
+      <a href="#scoring" class="chip">計分與平手</a>
+      <a href="#faq" class="chip">進階互動 FAQ</a>
+    </nav>
+
+    <section id="overview" class="panel rule-sec">
+      <h2>一、遊戲目標與回合循環</h2>
+      <p>每位玩家扮演中古世紀領主，透過每輪<strong>秘密挑選角色</strong>、累積金幣與建造五大分類建築，打造出總分最高的城市。起始每位玩家擁有 <strong>2 枚金幣</strong>與 <strong>4 張建築手牌</strong>，由隨機一位玩家持有<strong>皇冠</strong>作為首輪起始選角者。</p>
+      <div class="svg-box">
+        <svg viewBox="0 0 760 150" aria-label="富饒之城回合循環圖">
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#d8ae58"/>
+            </marker>
+          </defs>
+          <rect x="10" y="34" width="128" height="74" rx="10" fill="#212a1f" stroke="#d8ae58" stroke-width="2"/>
+          <text x="74" y="64" text-anchor="middle" fill="#f4d68c" font-size="15" font-weight="800">1. 秘密選角</text>
+          <text x="74" y="88" text-anchor="middle" fill="#b9b29d" font-size="11.5">皇冠起手暗選傳遞</text>
+          <line x1="138" y1="71" x2="164" y2="71" stroke="#d8ae58" stroke-width="2" marker-end="url(#arr)"/>
+
+          <rect x="166" y="34" width="128" height="74" rx="10" fill="#212a1f" stroke="#d8ae58" stroke-width="2"/>
+          <text x="230" y="64" text-anchor="middle" fill="#f4d68c" font-size="15" font-weight="800">2. 依序揭露</text>
+          <text x="230" y="88" text-anchor="middle" fill="#b9b29d" font-size="11.5">依順位 1 → 8(9) 點名</text>
+          <line x1="294" y1="71" x2="320" y2="71" stroke="#d8ae58" stroke-width="2" marker-end="url(#arr)"/>
+
+          <rect x="322" y="34" width="128" height="74" rx="10" fill="#212a1f" stroke="#5cd195" stroke-width="2"/>
+          <text x="386" y="64" text-anchor="middle" fill="#a8ebd0" font-size="15" font-weight="800">3. 資源行動</text>
+          <text x="386" y="88" text-anchor="middle" fill="#b9b29d" font-size="11.5">拿 2 金 或 抽 2 留 1</text>
+          <line x1="450" y1="71" x2="476" y2="71" stroke="#d8ae58" stroke-width="2" marker-end="url(#arr)"/>
+
+          <rect x="478" y="34" width="136" height="74" rx="10" fill="#212a1f" stroke="#d8ae58" stroke-width="2"/>
+          <text x="546" y="64" text-anchor="middle" fill="#f4d68c" font-size="15" font-weight="800">4. 能力與建造</text>
+          <text x="546" y="88" text-anchor="middle" fill="#b9b29d" font-size="11.5">自由順序・建 1 座</text>
+          <line x1="614" y1="71" x2="640" y2="71" stroke="#d8ae58" stroke-width="2" marker-end="url(#arr)"/>
+
+          <rect x="642" y="34" width="108" height="74" rx="10" fill="#212a1f" stroke="#8f5ec7" stroke-width="2"/>
+          <text x="696" y="64" text-anchor="middle" fill="#dfc4ff" font-size="15" font-weight="800">5. 輪末判定</text>
+          <text x="696" y="88" text-anchor="middle" fill="#b9b29d" font-size="11.5">達標計分／新一輪</text>
+        </svg>
+      </div>
+    </section>
+
+    <section id="draft" class="panel rule-sec">
+      <h2>二、2–8 人官方秘密選角流程</h2>
+      <ul>
+        <li><strong>4 號角色（國王／皇帝）鐵則</strong>：不可被置於「公開移除」堆中；若抽到 4 號角色作為公開移除，須放回牌庫重抽。</li>
+        <li><strong>同順位替換限制</strong>：每順位（1–8 號）恰好啟用 1 位角色（經典或黑暗城市擇一）；第 9 號角色（藝術家／皇后）於 8 人局強制啟用，4–7 人局可選。</li>
+        <li><strong>人數特殊限制</strong>：2 人局禁止使用<strong>皇帝</strong>；4 人以下禁止使用<strong>皇后</strong>。</li>
+      </ul>
+      <div style="overflow-x:auto;">
+        <table class="score-table">
+          <thead>
+            <tr><th>人數</th><th>角色數</th><th>每人角色</th><th>開局公開移除</th><th>開局秘密移除</th><th>特殊選角流程</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>2 人</td><td>8 位</td><td>2 位（雙角色）</td><td>0 張</td><td>1 張</td><td>皇冠選 1 → 對手選 1 棄 1 → 皇冠選 1 棄 1 → 對手選 1 棄最後 1 張。</td></tr>
+            <tr><td>3 人</td><td>8 位</td><td>2 位（雙角色）</td><td>0 張</td><td>1 張</td><td>順時針輪選兩圈（每人 2 張），最後剩餘 1 張秘密移除。</td></tr>
+            <tr><td>4 人</td><td>8 / 9 位</td><td>1 位</td><td>2 / 3 張</td><td>1 張</td><td>順時針各選 1 張，最後剩餘 1 張秘密移除。</td></tr>
+            <tr><td>5 人</td><td>8 / 9 位</td><td>1 位</td><td>1 / 2 張</td><td>1 張</td><td>順時針各選 1 張，最後剩餘 1 張秘密移除。</td></tr>
+            <tr><td>6 人</td><td>8 / 9 位</td><td>1 位</td><td>0 / 1 張</td><td>1 張</td><td>順時針各選 1 張，最後剩餘 1 張秘密移除。</td></tr>
+            <tr><td>7 人</td><td>8 / 9 位</td><td>1 位</td><td>0 / 0 張</td><td>1 張</td><td>若用 8 位角色，第 7 位玩家將同時拿到最後 1 張＋開局秘密移除那張，2 選 1。</td></tr>
+            <tr><td>8 人</td><td>強制 9 位</td><td>1 位</td><td>0 張</td><td>1 張</td><td>第 8 位玩家同時拿到最後 1 張＋開局秘密移除那張，2 選 1；官方完城目標為 7 座。</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="turns" class="panel rule-sec">
+      <h2>三、角色揭露、資源行動與自由操作順序</h2>
+      <div id="resource">
+        <h3>1. 資源行動（回合必要第一步）</h3>
+        <p>每次輪到角色行動時，必須先二選一：<strong>向銀行領取 2 枚金幣</strong>，或<strong>抽取 2 張建築卡並保留 1 張</strong>（另一張放回牌庫底）。擁有<strong>天文台</strong>改為抽 3 張；擁有<strong>圖書館</strong>保留全部抽到的牌（兩者同時擁有則抽 3 全留！）。</p>
+      </div>
+      <div id="abilities">
+        <h3>2. 角色能力、同色稅收與建造建築（自由安排順序）</h3>
+        <p>完成資源行動後，玩家可依官方規則<strong>自由決定先建造還是先領同色稅收／發動角色能力</strong>。例如：持有國王時若先建造 1 座貴族（黃）建築，再領取黃色稅收，該新建建築可立即計入 +1 金！</p>
+        <ul>
+          <li>一般角色每回合最多建造 <strong>1 座</strong>建築（建築師最多 3 座；航海家 0 座）。</li>
+          <li>除非擁有<strong>採石場</strong>（允許最多 1 對同名重複）或使用<strong>巫師</strong>能力直接建造，否則城市中不可出現同名建築。</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="dark-city-chars" class="panel rule-sec">
+      <h2>四、全 18 位角色一覽（8 經典 ＋ 10 黑暗城市）</h2>
+      <div id="rules-char-table" style="overflow-x:auto;"></div>
+    </section>
+
+    <section id="classic-districts" class="panel rule-sec">
+      <h2>五、66 張原版建築卡（Classic 2000）</h2>
+      <p>包含 54 張四色基礎建築（👑 貴族 12 張、⛪ 宗教 11 張、⚖️ 商業 20 張、⚔️ 軍事 11 張）與 12 張原版特殊紫色建築（11 種，其中「要塞塔」有 2 張）。</p>
+      <div id="rules-classic-dist" style="overflow-x:auto;"></div>
+    </section>
+
+    <section id="dark-city-districts" class="panel rule-sec">
+      <h2>六、14 張黑暗城市擴充特殊建築（The Dark City）</h2>
+      <p>全部 14 張皆為獨一無二（×1）的紫色特殊建築，與原版 66 張合併共計 <strong>80 張建築卡</strong>。</p>
+      <div id="rules-dc-dist" style="overflow-x:auto;"></div>
+    </section>
+
+    <section id="endgame" class="panel rule-sec">
+      <h2>七、完城條件、終局計分與平手判定</h2>
+      <p>官方模式中，2–7 人局由首位建成 <strong>8 座</strong>建築的玩家觸發最終輪（8 人局為 <strong>7 座</strong>；若建造並啟動<strong>鐘樓</strong>則門檻 −1 座）。<strong>注意：遊戲不會立刻中止，本輪所有尚未行動的後續順位角色仍會正常完成回合！</strong></p>
+      <div id="scoring" class="svg-box">
+        <svg viewBox="0 0 760 130" aria-label="終局計分公式圖">
+          <rect x="8" y="20" width="140" height="86" rx="10" fill="#212a1f" stroke="#d8ae58" stroke-width="1.8"/>
+          <text x="78" y="52" text-anchor="middle" fill="#f4d68c" font-size="14" font-weight="800">建築基礎分</text>
+          <text x="78" y="76" text-anchor="middle" fill="#b9b29d" font-size="11.5">費用總和＋美化</text>
+          <text x="78" y="94" text-anchor="middle" fill="#b9b29d" font-size="11">龍門／大學各 8 分</text>
+          <text x="163" y="68" text-anchor="middle" fill="#f4d68c" font-size="22" font-weight="800">+</text>
+
+          <rect x="178" y="20" width="132" height="86" rx="10" fill="#212a1f" stroke="#5cd195" stroke-width="1.8"/>
+          <text x="244" y="52" text-anchor="middle" fill="#a8ebd0" font-size="14" font-weight="800">五色齊全</text>
+          <text x="244" y="78" text-anchor="middle" fill="#f4d68c" font-size="16" font-weight="800">+3 分</text>
+          <text x="244" y="96" text-anchor="middle" fill="#b9b29d" font-size="10.5">鬼城可補色(非末輪)</text>
+          <text x="325" y="68" text-anchor="middle" fill="#f4d68c" font-size="22" font-weight="800">+</text>
+
+          <rect x="340" y="20" width="142" height="86" rx="10" fill="#212a1f" stroke="#4b86c8" stroke-width="1.8"/>
+          <text x="411" y="52" text-anchor="middle" fill="#9bc7f5" font-size="14" font-weight="800">完城加分</text>
+          <text x="411" y="76" text-anchor="middle" fill="#f4d68c" font-size="14" font-weight="800">首位 +4 / 其餘 +2</text>
+          <text x="411" y="96" text-anchor="middle" fill="#b9b29d" font-size="10.5">同輪完成皆有加分</text>
+          <text x="497" y="68" text-anchor="middle" fill="#f4d68c" font-size="22" font-weight="800">+</text>
+
+          <rect x="512" y="20" width="238" height="86" rx="10" fill="#212a1f" stroke="#8f5ec7" stroke-width="1.8"/>
+          <text x="631" y="52" text-anchor="middle" fill="#dfc4ff" font-size="14" font-weight="800">黑暗城市特殊計分</text>
+          <text x="631" y="75" text-anchor="middle" fill="#b9b29d" font-size="11.5">帝國寶庫(金幣)・地圖室(手牌)</text>
+          <text x="631" y="94" text-anchor="middle" fill="#b9b29d" font-size="11.5">博物館(藏牌)・許願井(其他紫建)</text>
+        </svg>
+      </div>
+      <p><strong>平手判定</strong>：若總分相同，先比較「建築基礎分（含美化，不含加分）」高者勝；若仍相同，再比較「剩餘金幣數」多者勝。</p>
+    </section>
+
+    <section id="faq" class="panel rule-sec">
+      <h2>八、進階規則互動與常見問答（FAQ）</h2>
+      <details class="faq-item" open>
+        <summary>女巫接管回合時，使用誰的金幣、手牌與城市？</summary>
+        <div>使用<strong>女巫自己</strong>的金幣、手牌與城市！受咒玩家僅執行資源行動，接著由女巫以受咒角色的身分（包含該角色能力與同色稅收）完成剩餘回合。</div>
+      </details>
+      <details class="faq-item">
+        <summary>稅務官、煉金術士與救濟院的結算先後順序？</summary>
+        <div>建造建築後先判定是否繳納 1 金給稅務官（若建造後手頭 ≥ 1 金即須繳稅）；回合結束時先結算煉金術士退還建築費，最後才判定救濟院（金庫是否為 0）。</div>
+      </details>
+      <details class="faq-item">
+        <summary>鐘樓啟動後若被軍閥或軍械庫摧毀會怎樣？</summary>
+        <div>完城門檻會立即恢復原狀（例如 7 座恢復為 8 座）。但若摧毀前已有人觸發完城並進入最終輪，該輪依然為最終輪。</div>
+      </details>
+      <details class="faq-item">
+        <summary>國王被刺殺，皇冠與皇后會怎麼結算？</summary>
+        <div>遭刺殺的國王雖跳過行動（有醫院仍可拿資源），輪末依然會接過皇冠成為下輪首選者；緊鄰遭刺殺國王／皇帝的皇后於輪末揭曉後亦會補發 +3 金幣。</div>
+      </details>
+    </section>
+  </main>
+
+  <script type="module">
+    import { CHARACTERS, DISTRICTS, DISTRICT_COLORS } from './js/data.js';
+
+    const KEY = 'citadels_classic_display_v1';
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY) || '{}');
+      document.body.classList.toggle('theme-parchment', s.theme === 'parchment');
+    } catch (_) {}
+
+    document.getElementById('btn-toggle-theme').addEventListener('click', () => {
+      const isParch = document.body.classList.toggle('theme-parchment');
+      try {
+        const s = JSON.parse(localStorage.getItem(KEY) || '{}');
+        s.theme = isParch ? 'parchment' : 'dark';
+        localStorage.setItem(KEY, JSON.stringify(s));
+      } catch (_) {}
+    });
+
+    // Populate 18 Characters Table
+    document.getElementById('rules-char-table').innerHTML = `
+      <table class="score-table">
+        <thead><tr><th>順位</th><th>名稱</th><th>版本</th><th>代表色</th><th>核心能力說明</th></tr></thead>
+        <tbody>
+          ${CHARACTERS.map(c => `
+            <tr>
+              <td><strong>${c.rank}</strong></td>
+              <td><strong>${c.name}</strong><br><small style="color:var(--text-muted);">${c.en}</small></td>
+              <td>${c.edition === 'classic' ? '2000 經典' : '黑暗城市'}</td>
+              <td>${c.color ? `${DISTRICT_COLORS[c.color].icon} ${DISTRICT_COLORS[c.color].name}` : '中立'}</td>
+              <td>${c.ability}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+
+    function renderDistTable(edition) {
+      const list = DISTRICTS.filter(d => d.edition === edition);
+      return `
+        <table class="score-table">
+          <thead><tr><th>建築名稱</th><th>分類</th><th>費用 / 分數</th><th>張數</th><th>效果說明</th></tr></thead>
+          <tbody>
+            ${list.map(d => `
+              <tr>
+                <td><strong>${d.name}</strong> <small style="color:var(--text-muted);">${d.en}</small></td>
+                <td><span class="tag tag-${d.color}">${DISTRICT_COLORS[d.color].icon} ${DISTRICT_COLORS[d.color].name}</span></td>
+                <td>${d.cost} 金 / ${d.vp} 分</td>
+                <td>×${d.copies}</td>
+                <td>${d.ability}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+    document.getElementById('rules-classic-dist').innerHTML = renderDistTable('classic');
+    document.getElementById('rules-dc-dist').innerHTML = renderDistTable('dark_city');
+  </script>
+</body>
+</html>

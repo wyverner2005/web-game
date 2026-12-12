@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <title>完整卡牌圖鑑（Card Codex）｜富饒之城 Citadels Classic</title>
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg"/>
+  <link rel="stylesheet" href="./styles.css"/>
+</head>
+<body>
+  <main class="home-screen">
+    <header class="setup-header">
+      <div>
+        <h1 style="margin:0;font-family:var(--font-display);color:var(--gold-bright);font-size:1.5rem;">📚 富饒之城 完整卡牌圖鑑（Card Codex）</h1>
+        <p style="margin:4px 0 0;font-size:0.86rem;color:var(--text-muted);">收錄 Citadels Classic 2000 ＋ The Dark City 全 18 位角色與 80 張建築卡（42 種）</p>
+      </div>
+      <div class="topbar-right">
+        <a href="./index.html" class="btn-gold btn-sm">🏰 返回遊戲</a>
+        <a href="./rules.html" class="btn-ghost btn-sm">📖 互動規則書</a>
+        <button id="btn-toggle-theme" type="button" class="btn-ghost btn-sm">🌗 切換主題</button>
+      </div>
+    </header>
+
+    <section id="codex-mount" class="panel" style="padding:16px;"></section>
+  </main>
+
+  <script type="module">
+    import { CardCodexController } from './js/codex.js';
+
+    const KEY = 'citadels_classic_display_v1';
+    function syncTheme() {
+      try {
+        const s = JSON.parse(localStorage.getItem(KEY) || '{}');
+        document.body.classList.toggle('theme-parchment', s.theme === 'parchment');
+      } catch (_) {}
+    }
+    syncTheme();
+
+    document.getElementById('btn-toggle-theme').addEventListener('click', () => {
+      const isParch = document.body.classList.toggle('theme-parchment');
+      try {
+        const s = JSON.parse(localStorage.getItem(KEY) || '{}');
+        s.theme = isParch ? 'parchment' : 'dark';
+        localStorage.setItem(KEY, JSON.stringify(s));
+      } catch (_) {}
+    });
+
+    new CardCodexController(document.getElementById('codex-mount'));
+  </script>
+</body>
+</html>

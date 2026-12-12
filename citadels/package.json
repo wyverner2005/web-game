@@ -1,0 +1,12 @@
+{
+  "name": "citadels-classic-web-game",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "description": "富饒之城 Citadels Classic 2000 + The Dark City 繁體中文網頁桌遊",
+  "scripts": {
+    "test": "node tests/engine.test.mjs",
+    "pressure": "node tests/pressure.mjs 120",
+    "verify": "node tests/engine.test.mjs && node tests/pressure.mjs 60"
+  }
+}

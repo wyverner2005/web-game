@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <meta name="theme-color" content="#1e241b"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <title>富饒之城 Citadels Classic 2000 ＋ 黑暗城市</title>
+  <link rel="manifest" href="./manifest.json"/>
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg"/>
+  <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
+  <link rel="stylesheet" href="./styles.css"/>
+</head>
+<body>
+  <!-- Safe PWA Update Banner (never force-reloads during active game) -->
+  <div id="update-banner" class="update-banner hidden" role="status">
+    <span id="update-banner-text">偵測到新版本，可於安全時機更新。</span>
+    <button id="btn-apply-update" type="button" class="btn-gold btn-sm">立即更新</button>
+    <button id="btn-dismiss-update" type="button" class="btn-ghost btn-sm">稍後</button>
+  </div>
+
+  <!-- Visual Effects & Toast Hosts -->
+  <div id="fx-banner-host" aria-live="polite"></div>
+  <div id="toast-bar" class="toast-bar hidden" role="status" aria-live="polite"></div>
+
+  <!-- ======================================================================
+       SCREEN 1: HOME
+       ====================================================================== -->
+  <main id="screen-home" class="home-screen">
+    <section class="hero-card">
+      <div id="hero-art-slot"></div>
+      <div class="hero-overlay">
+        <h1 class="hero-title">富饒之城 · Citadels Classic</h1>
+        <p class="hero-sub">2000 經典原版 ＋ The Dark City 黑暗城市擴充完整繁體中文版（18 角色・80 張建築卡・2–8 人規則）</p>
+        <div class="hero-meta-row">
+          <span class="tag" id="home-version-tag">v1.0.0</span>
+          <span class="tag">四級公平 AI（含 IS-MCTS）</span>
+          <span class="tag">純 2000＋黑暗城市官方規則</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Google Auth & Cloud Sync Strip -->
+    <section class="panel auth-strip">
+      <div>
+        <strong id="auth-user-label">尚未登入 Google 帳號</strong>
+        <div id="sync-status-label" class="auth-status">使用本機離線存檔（可登入 Google 同步跨裝置進度）</div>
+      </div>
+      <div class="topbar-right">
+        <button id="btn-google-signin" type="button" class="btn-gold btn-sm">🔐 Google 登入同步</button>
+        <button id="btn-google-signout" type="button" class="btn-ghost btn-sm hidden">登出</button>
+        <button id="btn-open-settings-home" type="button" class="btn-ghost btn-sm">⚙️ 顯示設定</button>
+      </div>
+    </section>
+
+    <section class="home-grid">
+      <article id="card-continue" class="panel menu-card primary-card hidden">
+        <h3>▶️ 繼續上次遊戲</h3>
+        <p id="continue-summary">尚無進行中的對局存檔。</p>
+        <button id="btn-continue-game" type="button" class="btn-gold btn-block">繼續對局</button>
+      </article>
+
+      <article class="panel menu-card primary-card">
+        <h3>⚔️ 單人 AI 對戰</h3>
+        <p>預設 5 人局、黑暗城市擴充、一般 AI 與官方完城規則，支援簡單／一般／困難／大師四級公平 AI。</p>
+        <button id="btn-setup-single" type="button" class="btn-gold btn-block">開始設定對局</button>
+      </article>
+
+      <article class="panel menu-card">
+        <h3>👥 本機多人（同機傳遞）</h3>
+        <p>支援 2–8 位玩家於同一裝置輪流選角與行動，內建暗牌交接防窺遮罩，可混搭 AI 補位。</p>
+        <button id="btn-setup-local" type="button" class="btn-ghost btn-block">建立本機多人局</button>
+      </article>
+
+      <article class="panel menu-card">
+        <h3>🌐 線上多人（V2 預留架構）</h3>
+        <p>已備妥 Firestore 隱藏資訊隔離規則（secrets 子集合），將於 V2 開放線上房間與可信任伺服器結算。</p>
+        <button id="btn-online-info" type="button" class="btn-ghost btn-block">查看 V2 架構說明</button>
+      </article>
+
+      <article class="panel menu-card">
+        <h3>🎓 新手教學</h3>
+        <p>三分鐘快速掌握秘密選角、角色順位、資源與建造節奏、女巫／稅務官／外交官等黑暗城市關鍵機制。</p>
+        <button id="btn-open-tutorial" type="button" class="btn-ghost btn-block">開啟新手引導</button>
+      </article>
+
+      <article class="panel menu-card">
+        <h3>📚 完整卡牌圖鑑（Codex）</h3>
+        <p>收錄全 18 位角色與 80 張建築卡，支援手機圖文目錄、電腦卡圖牆、搜尋篩選與滑動放大。</p>
+        <div class="action-btn-row">
+          <button id="btn-open-codex-home" type="button" class="btn-ghost btn-sm">即時開啟</button>
+          <a href="./codex.html" class="btn-ghost btn-sm">獨立圖鑑頁 ↗</a>
+        </div>
+      </article>
+
+      <article class="panel menu-card">
+        <h3>📖 互動遊戲規則書</h3>
+        <p>完整繁體中文官方規則書（Classic 2000 ＋ Dark City）、2–8 人選角對照表、SVG 流程圖與 FAQ。</p>
+        <a href="./rules.html" class="btn-ghost btn-block">開啟 rules.html ↗</a>
+      </article>
+
+      <article class="panel menu-card">
+        <h3>🏆 遊戲歷史及統計</h3>
+        <p>檢視本機與雲端對戰紀錄、勝率、平均分數與常用配置。</p>
+        <button id="btn-open-history" type="button" class="btn-ghost btn-block">檢視歷史與統計</button>
+      </article>
+    </section>
+  </main>
+
+  <!-- ======================================================================
+       SCREEN 2: GAME SETUP
+       ====================================================================== -->
+  <section id="screen-setup" class="setup-screen hidden">
+    <div class="setup-header">
+      <h2 style="margin:0;color:var(--gold-bright);">開局設定</h2>
+      <button id="btn-setup-back" type="button" class="btn-ghost btn-sm">← 返回首頁</button>
+    </div>
+
+    <div class="setup-grid">
+      <div class="panel setup-section">
+        <h3>1. 對局模式與規則</h3>
+        <div class="field-row">
+          <label for="opt-preset">版本與擴充預設</label>
+          <select id="opt-preset" class="input-field">
+            <option value="dark_city" selected>經典版＋黑暗城市（推薦預設）</option>
+            <option value="classic">經典原版（Classic 2000，8 角色 / 66 建築）</option>
+            <option value="dark_city_full">黑暗城市全擴充角色（9 角色 / 80 建築）</option>
+            <option value="custom">自訂角色與特殊建築組合</option>
+          </select>
+        </div>
+        <div class="field-row">
+          <label for="opt-players">玩家總數（2–8 人）</label>
+          <select id="opt-players" class="input-field">
+            <option value="2">2 人（官方雙角色規則）</option>
+            <option value="3">3 人（官方雙角色規則）</option>
+            <option value="4">4 人</option>
+            <option value="5" selected>5 人（推薦預設）</option>
+            <option value="6">6 人</option>
+            <option value="7">7 人</option>
+            <option value="8">8 人（強制啟用第 9 角色）</option>
+          </select>
+        </div>
+        <div class="field-row" id="row-human-count">
+          <label for="opt-humans">人類玩家人數（本機多人用）</label>
+          <select id="opt-humans" class="input-field">
+            <option value="1" selected>1 位人類（單人對戰 AI）</option>
+            <option value="2">2 位人類（同機輪流）</option>
+            <option value="3">3 位人類（同機輪流）</option>
+            <option value="4">4 位人類（同機輪流）</option>
+          </select>
+        </div>
+        <div class="field-row">
+          <label for="opt-difficulty">AI 難度</label>
+          <select id="opt-difficulty" class="input-field">
+            <option value="easy">簡單（基礎資源與合法行動）</option>
+            <option value="normal" selected>一般（均衡評估收益與五色加分・推薦）</option>
+            <option value="hard">困難（角色推測、威脅評估與完城競速）</option>
+            <option value="master">大師（IS-MCTS 不完全資訊前瞻搜尋）</option>
+          </select>
+        </div>
+        <div class="field-row">
+          <label for="opt-rule-mode">完城條件（官方 vs 自訂快速）</label>
+          <select id="opt-rule-mode" class="input-field">
+            <option value="official" selected>官方完城規則（2–7 人 8 座／8 人 7 座）</option>
+            <option value="quick">自訂快速模式（6 座建築即觸發終局）</option>
+          </select>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:0.86rem;">
+          <input type="checkbox" id="opt-dc-districts" checked/>
+          啟用 14 張「黑暗城市」擴充特殊建築卡（合計 80 張）
+        </label>
+      </div>
+
+      <div class="panel setup-section">
+        <h3>2. 角色池配置（同順位擇一）</h3>
+        <div id="custom-char-picks" class="rank-pick-grid"></div>
+        <p id="setup-rule-note" style="margin:0;font-size:0.8rem;color:var(--text-muted);"></p>
+        <div class="action-btn-row" style="margin-top:auto;padding-top:8px;">
+          <button id="btn-start-game" type="button" class="btn-gold btn-block">🏰 開始富饒之城對局</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       SCREEN 3: BATTLEFIELD (Desktop Fullscreen + Mobile Portrait/Landscape)
+       ====================================================================== -->
+  <section id="screen-game" class="game-screen hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="btn-game-home" type="button" class="btn-ghost btn-sm">🏠 首頁</button>
+        <span id="hud-round" class="round-pill">第 1 輪</span>
+        <span id="hud-target" class="tag">完城：8 座</span>
+        <span id="hud-deck" class="tag">牌庫：60</span>
+        <span id="hud-tax" class="tag hidden">稅池：0 金</span>
+      </div>
+      <div class="topbar-right">
+        <button id="btn-toggle-compass" type="button" class="btn-ghost btn-sm">🧭 羅盤</button>
+        <button id="btn-open-codex-game" type="button" class="btn-ghost btn-sm">📚 圖鑑</button>
+        <a href="./rules.html" target="_blank" rel="noopener" class="btn-ghost btn-sm">📖 規則</a>
+        <button id="btn-fullscreen" type="button" class="btn-ghost btn-sm" title="切換電腦全螢幕">⛶ 全螢幕</button>
+        <button id="btn-open-settings-game" type="button" class="btn-ghost btn-sm">⚙️</button>
+      </div>
+    </header>
+
+    <div class="battlefield-shell">
+      <div class="battlefield-main">
+        <!-- Top: Opponents -->
+        <div id="opponents-strip" class="opponents-strip" aria-label="對手資訊"></div>
+
+        <!-- Character Order Timeline -->
+        <div id="timeline-bar" class="timeline-bar" aria-label="角色行動順位時間軸"></div>
+
+        <!-- Center Stage: Secret Draft OR Active Turn + Compass + Actions -->
+        <div id="center-stage" class="center-stage"></div>
+
+        <!-- Bottom: Own City & Hand -->
+        <div id="self-zone" class="self-zone" aria-label="己方城市與手牌"></div>
+      </div>
+
+      <!-- Desktop Right Sidebar: Card Inspector / Action Log / Opponents -->
+      <aside class="right-sidebar" aria-label="右側資訊欄">
+        <div class="sidebar-tabs">
+          <button type="button" class="is-active" data-stab="inspector">🔍 卡牌詳情</button>
+          <button type="button" data-stab="log">📜 操作紀錄</button>
+          <button type="button" data-stab="opponent">🏰 對手城市</button>
+        </div>
+        <div id="sidebar-body" class="sidebar-body"></div>
+      </aside>
+    </div>
+
+    <!-- Mobile Fixed Bottom Action Bar -->
+    <nav id="mobile-bottom-bar" class="mobile-bottom-bar" aria-label="手機快捷列">
+      <button type="button" class="btn-ghost btn-sm" id="mbtn-actions" style="flex:1;">⚡ 行動</button>
+      <button type="button" class="btn-ghost btn-sm" id="mbtn-inspector" style="flex:1;">🔍 詳情</button>
+      <button type="button" class="btn-ghost btn-sm" id="mbtn-log" style="flex:1;">📜 紀錄</button>
+      <button type="button" class="btn-ghost btn-sm" id="mbtn-codex" style="flex:1;">📚 圖鑑</button>
+    </nav>
+  </section>
+
+  <!-- Mobile Non-Obstructing Bottom Sheet -->
+  <div id="mobile-sheet" class="bottom-sheet hidden" role="dialog" aria-label="行動檢視抽屜">
+    <div class="sheet-head">
+      <strong id="sheet-title" style="color:var(--gold-bright);">卡牌詳細資訊</strong>
+      <div class="topbar-right">
+        <button id="sheet-prev" type="button" class="btn-ghost btn-sm hidden">◀</button>
+        <button id="sheet-next" type="button" class="btn-ghost btn-sm hidden">▶</button>
+        <button id="sheet-close" type="button" class="btn-ghost btn-sm">✕</button>
+      </div>
+    </div>
+    <div id="sheet-body" class="sheet-body"></div>
+  </div>
+
+  <!-- Generic Modal Backdrop -->
+  <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="panel modal-box">
+      <div class="modal-head">
+        <h2 id="modal-title">視窗</h2>
+        <button id="modal-close" type="button" class="btn-ghost btn-sm">✕ 關閉</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
