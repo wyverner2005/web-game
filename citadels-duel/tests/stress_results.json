@@ -1,0 +1,96 @@
+{
+  "appVersion": "1.0.1",
+  "totalGames": 500,
+  "completedGames": 500,
+  "illegalActions": 0,
+  "infiniteLoops": 0,
+  "resourceErrors": 0,
+  "abnormalEndings": 0,
+  "majorityStartWins": 244,
+  "minorityStartWins": 256,
+  "draws": 0,
+  "totalSteps": 29855,
+  "elapsedMs": 56403,
+  "matchups": {
+    "easy_vs_normal": {
+      "p0Wins": 4,
+      "p1Wins": 76,
+      "draws": 0,
+      "avgRounds": 5.19,
+      "avgSteps": 60.3,
+      "games": 80
+    },
+    "normal_vs_hard": {
+      "p0Wins": 39,
+      "p1Wins": 41,
+      "draws": 0,
+      "avgRounds": 5.06,
+      "avgSteps": 59.4,
+      "games": 80
+    },
+    "hard_vs_master": {
+      "p0Wins": 23,
+      "p1Wins": 37,
+      "draws": 0,
+      "avgRounds": 5.08,
+      "avgSteps": 60,
+      "games": 60
+    },
+    "easy_vs_hard": {
+      "p0Wins": 7,
+      "p1Wins": 53,
+      "draws": 0,
+      "avgRounds": 5.15,
+      "avgSteps": 59.9,
+      "games": 60
+    },
+    "easy_vs_master": {
+      "p0Wins": 2,
+      "p1Wins": 48,
+      "draws": 0,
+      "avgRounds": 5.1,
+      "avgSteps": 59.7,
+      "games": 50
+    },
+    "normal_vs_master": {
+      "p0Wins": 22,
+      "p1Wins": 28,
+      "draws": 0,
+      "avgRounds": 4.94,
+      "avgSteps": 58.2,
+      "games": 50
+    },
+    "easy_vs_easy": {
+      "p0Wins": 16,
+      "p1Wins": 14,
+      "draws": 0,
+      "avgRounds": 5.3,
+      "avgSteps": 62.3,
+      "games": 30
+    },
+    "normal_vs_normal": {
+      "p0Wins": 18,
+      "p1Wins": 12,
+      "draws": 0,
+      "avgRounds": 5.03,
+      "avgSteps": 59,
+      "games": 30
+    },
+    "hard_vs_hard": {
+      "p0Wins": 13,
+      "p1Wins": 17,
+      "draws": 0,
+      "avgRounds": 5.1,
+      "avgSteps": 59.8,
+      "games": 30
+    },
+    "master_vs_master": {
+      "p0Wins": 17,
+      "p1Wins": 13,
+      "draws": 0,
+      "avgRounds": 5,
+      "avgSteps": 58.6,
+      "games": 30
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "name": "citadels-duel",
+  "version": "1.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/qa_verify.mjs",
+    "stress": "node tests/stress_test.mjs"
+  }
+}

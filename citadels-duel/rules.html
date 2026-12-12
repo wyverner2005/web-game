@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1a1410" />
+  <title>完整遊戲規則｜富饒之城：對決 Citadels Duel</title>
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <style>
+    :root {
+      --bg: #17120e;
+      --bg-card: #221a14;
+      --bg-elev: #2c221a;
+      --border: #4a3928;
+      --border-gold: #c89d4c;
+      --text: #f1e6d2;
+      --text-muted: #c2b299;
+      --accent: #e5b962;
+      --accent-soft: rgba(229, 185, 98, 0.14);
+      --noble: #d8a93c;
+      --religious: #4c86c6;
+      --commercial: #4b9e67;
+      --military: #c9524c;
+      --unique: #9b6bc7;
+      --shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+    }
+    html[data-theme="parchment"] {
+      --bg: #efe4cc;
+      --bg-card: #f8f1e2;
+      --bg-elev: #ebe0c7;
+      --border: #cbb996;
+      --border-gold: #9a6d20;
+      --text: #2a2016;
+      --text-muted: #5c4a36;
+      --accent: #8e5e12;
+      --accent-soft: rgba(142, 94, 18, 0.10);
+      --shadow: 0 6px 20px rgba(60, 40, 15, 0.12);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.72;
+      padding-bottom: calc(48px + env(safe-area-inset-bottom, 0px));
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: color-mix(in srgb, var(--bg-card) 92%, transparent);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px;
+    }
+    .topbar-inner {
+      max-width: 1060px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.05rem;
+      color: var(--accent);
+    }
+    .brand small {
+      font-weight: 500;
+      color: var(--text-muted);
+      font-size: 0.82rem;
+    }
+    .topbar-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: 8px;
+      border: 1px solid var(--border-gold);
+      background: var(--accent-soft);
+      color: var(--text);
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .btn:hover { background: color-mix(in srgb, var(--border-gold) 24%, transparent); text-decoration: none; }
+    .btn-primary {
+      background: linear-gradient(135deg, #b8842e, #8f5f18);
+      color: #fffaf0;
+      border-color: #d9ad5b;
+    }
+    .btn-primary:hover { filter: brightness(1.08); }
+
+    .layout {
+      max-width: 1060px;
+      margin: 0 auto;
+      padding: 20px 16px 40px;
+      display: grid;
+      grid-template-columns: 230px minmax(0, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
+    @media (max-width: 860px) {
+      .layout { grid-template-columns: 1fr; gap: 16px; }
+      .toc { position: static !important; }
+    }
+
+    .toc {
+      position: sticky;
+      top: 70px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: var(--shadow);
+    }
+    .toc h2 {
+      margin: 0 0 10px;
+      font-size: 0.92rem;
+      color: var(--accent);
+      letter-spacing: 0.04em;
+    }
+    .toc ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 4px;
+    }
+    .toc a {
+      display: block;
+      padding: 5px 8px;
+      border-radius: 6px;
+      color: var(--text-muted);
+      font-size: 0.86rem;
+    }
+    .toc a:hover {
+      background: var(--accent-soft);
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    main { display: grid; gap: 20px; }
+    .hero {
+      background: linear-gradient(145deg, var(--bg-card), var(--bg-elev));
+      border: 1px solid var(--border-gold);
+      border-radius: 14px;
+      padding: 22px;
+      box-shadow: var(--shadow);
+    }
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: 1.6rem;
+      color: var(--accent);
+    }
+    .hero p { margin: 0 0 12px; color: var(--text-muted); }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pill {
+      font-size: 0.8rem;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    section.card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: var(--shadow);
+      scroll-margin-top: 76px;
+    }
+    section.card h2 {
+      margin: 0 0 12px;
+      font-size: 1.24rem;
+      color: var(--accent);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+    section.card h3 {
+      margin: 16px 0 8px;
+      font-size: 1.02rem;
+      color: var(--text);
+    }
+    p { margin: 0 0 10px; }
+    ul, ol { margin: 0 0 12px; padding-left: 20px; }
+    li { margin-bottom: 5px; }
+
+    .callout {
+      background: var(--accent-soft);
+      border-left: 3px solid var(--border-gold);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin: 12px 0;
+      font-size: 0.94rem;
+    }
+    .callout strong { color: var(--accent); }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 640px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .mini-card {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .mini-card .title {
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0;
+      font-size: 0.9rem;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: var(--bg-elev);
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .table-wrap { overflow-x: auto; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #fff;
+    }
+    .b-noble { background: #a87b16; }
+    .b-religious { background: #2f65a3; }
+    .b-commercial { background: #2f7a49; }
+    .b-military { background: #a33732; }
+    .b-unique { background: #7347a3; }
+    .b-neutral { background: #5a4e42; }
+
+    .diagram-box {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin: 12px 0;
+      text-align: center;
+    }
+    .diagram-box svg { max-width: 100%; height: auto; }
+    .diagram-caption {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      margin-top: 8px;
+    }
+
+    details.faq-item {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 8px;
+    }
+    details.faq-item summary {
+      cursor: pointer;
+      font-weight: 700;
+      color: var(--text);
+    }
+    details.faq-item p {
+      margin-top: 8px;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span>🏰 富饒之城：對決</span>
+        <small>Citadels Duel 非官方桌遊數位版・規則指南</small>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn" id="themeToggle" type="button">☀️ 切換羊皮紙／深木色</button>
+        <a class="btn btn-primary" href="./index.html">⚔️ 返回遊戲戰場</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav class="toc" aria-label="規則目錄">
+      <h2>📜 規則章節</h2>
+      <ul>
+        <li><a href="#setup">1. 遊戲設置與配件</a></li>
+        <li><a href="#victory">2. 勝利條件</a></li>
+        <li><a href="#turn-flow">3. 完整回合流程</a></li>
+        <li><a href="#draft-phase">4. 階段一：角色輪抽</a></li>
+        <li><a href="#characters">5. 階段二：9 位角色能力</a></li>
+        <li><a href="#districts">6. 動態 4×4 城市與建造</a></li>
+        <li><a href="#unique-districts">7. 10 張獨特街區</a></li>
+        <li><a href="#council-guard">8. 議會與國王衛隊</a></li>
+        <li><a href="#expansion-phase">9. 階段三：城市擴張</a></li>
+        <li><a href="#special-rules">10. 特殊規則與例外</a></li>
+        <li><a href="#scoring">11. 終局觸發與計分</a></li>
+        <li><a href="#examples">12. 圖文教學與實戰範例</a></li>
+        <li><a href="#faq">13. 常見問題 FAQ</a></li>
+      </ul>
+    </nav>
+
+    <main>
+      <div class="hero">
+        <h1>《富饒之城：對決》Citadels Duel 完整規則</h1>
+        <p>本規則依據 Z-Man Games 2026 年獨立雙人作品《Citadels Duel》正式規則編寫。本作是專為兩人打造的獨立設計，採用共享 4×4 動態城市、議會席次爭奪與國王衛隊保護機制，<strong>不可與原版《富饒之城》規則混用</strong>。</p>
+        <div class="pill-row">
+          <span class="pill">👥 2 人對決</span>
+          <span class="pill">⏱️ 20–30 分鐘</span>
+          <span class="pill">🏛️ 共享 4×4 動態城市</span>
+          <span class="pill">🪙 25 枚有限金幣供應</span>
+          <span class="pill">👑 9 席議會＋國王衛隊</span>
+        </div>
+      </div>
+
+      <!-- 1. SETUP -->
+      <section class="card" id="setup">
+        <h2>1. 遊戲設置與配件</h2>
+        <p>正式遊戲包含：9 張角色卡（編號 1–9）、4 塊起始街區、16 塊一般街區（貴族／宗教／商業／軍事各 4 塊，費用 1–4）、10 塊獨特街區、1 張議會圖板、9 枚雙面議會席次標記（白太陽獅／黑月鴉）、1 尊國王衛隊模型與 <strong>25 枚金幣</strong>。</p>
+        <ol>
+          <li><strong>建立共享城市起點</strong>：隨機抽出 2 塊起始街區相鄰並排放置，雙方各控制其中 1 塊（起始街區為無色、費用 0、不可被外交官或軍閥奪取，也不觸發鄰接同色獎勵）。</li>
+          <li><strong>秘密挑選獨特街區</strong>：雙方各自隨機抽取 3 塊獨特街區，<strong>秘密保留 2 塊</strong>放在自己的立架上，剩餘 1 塊面朝下棄回盒中。這些獨特街區屬於隱藏資訊，只有建造上場後才會公開。</li>
+          <li><strong>排列一般街區列</strong>：將 16 塊一般街區隨機分成 4 疊、每疊 4 塊，只露出每疊最上方 1 塊供雙方購買建造。</li>
+          <li><strong>設置議會與起始金幣</strong>：議會圖板共 9 席，先放 4 枚白方席次與 4 枚黑方席次，再隨機翻轉第 9 枚席次決定開局議會多數方：
+            <ul>
+              <li>持有 <strong>5 席（議會多數方）</strong>：起始獲得 <strong>2 枚金幣</strong>。</li>
+              <li>持有 <strong>4 席（議會少數方）</strong>：起始獲得 <strong>4 枚金幣</strong>。</li>
+            </ul>
+          </li>
+          <li><strong>國王衛隊</strong>：將國王衛隊模型先放置在議會圖板中央（尚未進入城市，直到國王或軍閥等效果將其移入城市街區）。</li>
+        </ol>
+      </section>
+
+      <!-- 2. VICTORY -->
+      <section class="card" id="victory">
+        <h2>2. 勝利條件</h2>
+        <p>當共享城市中放滿 <strong>第 16 塊街區</strong>（填滿 4×4 範圍）時，遊戲<strong>立即結束</strong>（不補完當前階段剩餘步驟），立刻進入終局計分。總分高者獲勝！</p>
+        <div class="callout">
+          <strong>計分公式</strong>：你控制的街區印刷費用總和 ＋ 你控制的街區上放置的金幣總數 ＋ ⌊議會席次 ÷ 2⌋（每 2 席得 1 分，無條件捨去）。
+        </div>
+      </section>
+
+      <!-- 3. TURN FLOW -->
+      <section class="card" id="turn-flow">
+        <h2>3. 完整回合流程</h2>
+        <p>每一回合依序進行 3 個階段，直到第 16 塊街區建成觸發終局：</p>
+        <div class="diagram-box">
+          <svg viewBox="0 0 680 130" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="三階段回合流程圖">
+            <rect x="8" y="18" width="196" height="94" rx="12" fill="#2c221a" stroke="#c89d4c" stroke-width="2"/>
+            <text x="106" y="46" text-anchor="middle" fill="#e5b962" font-size="15" font-weight="700">階段一：角色輪抽</text>
+            <text x="106" y="70" text-anchor="middle" fill="#f1e6d2" font-size="12">9 張洗勻各發 4 張（1 張暗棄）</text>
+            <text x="106" y="90" text-anchor="middle" fill="#c2b299" font-size="12">留 2 傳 2 → 4 選 3 暗棄 1</text>
+
+            <path d="M210 65 L234 65" stroke="#e5b962" stroke-width="2.5" marker-end="url(#arr)"/>
+
+            <rect x="242" y="18" width="196" height="94" rx="12" fill="#2c221a" stroke="#c89d4c" stroke-width="2"/>
+            <text x="340" y="46" text-anchor="middle" fill="#e5b962" font-size="15" font-weight="700">階段二：角色結算</text>
+            <text x="340" y="70" text-anchor="middle" fill="#f1e6d2" font-size="12">依序唱名 1 號至 9 號角色</text>
+            <text x="340" y="90" text-anchor="middle" fill="#c2b299" font-size="12">持有者亮出並執行角色能力</text>
+
+            <path d="M444 65 L468 65" stroke="#e5b962" stroke-width="2.5" marker-end="url(#arr)"/>
+
+            <rect x="476" y="18" width="196" height="94" rx="12" fill="#2c221a" stroke="#c89d4c" stroke-width="2"/>
+            <text x="574" y="46" text-anchor="middle" fill="#e5b962" font-size="15" font-weight="700">階段三：城市擴張</text>
+            <text x="574" y="70" text-anchor="middle" fill="#f1e6d2" font-size="12">多數方：拿 3 金且可建 1 區</text>
+            <text x="574" y="90" text-anchor="middle" fill="#c2b299" font-size="12">少數方：拿 2 金 或 建 1 區</text>
+
+            <defs>
+              <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#e5b962"/>
+              </marker>
+            </defs>
+          </svg>
+          <div class="diagram-caption">每回合重複以上三階段，直到城市達到 16 塊街區立即計分。</div>
+        </div>
+      </section>
+
+      <!-- 4. DRAFT -->
+      <section class="card" id="draft-phase">
+        <h2>4. 階段一：角色輪抽</h2>
+        <ol>
+          <li>將全部 9 張角色卡洗勻，雙方各發 4 張，剩下 1 張面朝下移除（雙方都不知道是哪一張）。</li>
+          <li><strong>步驟 A（留 2 傳 2）</strong>：雙方秘密選擇 2 張保留、將另 2 張交給對手。</li>
+          <li><strong>步驟 B（棄 1 留 3）</strong>：收到對手傳來的 2 張牌後，從手中 4 張牌裡選擇 1 張面朝下棄置，最終雙方各自秘密持有 <strong>3 張本回合角色卡</strong>。</li>
+        </ol>
+        <div class="callout">
+          <strong>資訊推演關鍵</strong>：你一定知道對手拿走了你剛才傳出的 2 張中的至少 1 張，也知道自己手上與棄掉的角色不可能在對手手中！高階對決與困難／大師 AI 都會善用這項資訊。
+        </div>
+      </section>
+
+      <!-- 5. CHARACTERS -->
+      <section class="card" id="characters">
+        <h2>5. 階段二：9 位角色能力</h2>
+        <p>由 1 號到 9 號依序唱名。持有該角色的玩家必須亮出並執行能力（無人持有則自動跳過）。</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:72px;">編號</th>
+                <th style="width:120px;">角色</th>
+                <th style="width:88px;">聯動色</th>
+                <th>官方能力詳解</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>1</strong></td>
+                <td>刺客<br><small>Assassin</small></td>
+                <td><span class="badge b-neutral">無色</span></td>
+                <td>指定 2–9 號中的 1 個角色。若對手持有該角色，對手立刻棄置該角色卡並跳過其本回合行動。</td>
+              </tr>
+              <tr>
+                <td><strong>2</strong></td>
+                <td>盜賊<br><small>Thief</small></td>
+                <td><span class="badge b-neutral">無色</span></td>
+                <td>指定 3–9 號中的 1 個角色（不可指定被刺殺的角色）。若對手持有該角色，你立刻從對手的<strong>個人金庫</strong>與／或<strong>未受保護的對手街區</strong>總計偷取最多 3 枚金幣（全數進入你的個人金庫）。</td>
+              </tr>
+              <tr>
+                <td><strong>3</strong></td>
+                <td>國王<br><small>King</small></td>
+                <td><span class="badge b-noble">貴族</span></td>
+                <td>① 獲得 <strong>1 ＋ 你控制的貴族街區數</strong> 枚議會席次。<br>② 將國王衛隊移動至城市中任一街區；若衛隊確實移動到不同位置，你可選擇從銀行拿取 1 枚金幣放到該街區上。</td>
+              </tr>
+              <tr>
+                <td><strong>4</strong></td>
+                <td>主教／修道院長<br><small>Abbot</small></td>
+                <td><span class="badge b-religious">宗教</span></td>
+                <td>① 若你個人金庫的金幣數<strong>嚴格少於</strong>對手，對手必須交給你 1 枚金幣。<br>② 你可建造 1 塊街區，每控制 1 塊<strong>宗教街區</strong>減免 1 枚金幣費用（最低 0 元）。</td>
+              </tr>
+              <tr>
+                <td><strong>5</strong></td>
+                <td>商人<br><small>Merchant</small></td>
+                <td><span class="badge b-commercial">商業</span></td>
+                <td>① 從銀行獲得 <strong>3 枚金幣</strong>。<br>② 選擇最多 2 塊你控制的<strong>商業街區</strong>，從銀行各放置 1 枚金幣到該街區上（直接計入終局分數）。</td>
+              </tr>
+              <tr>
+                <td><strong>6</strong></td>
+                <td>建築師<br><small>Architect</small></td>
+                <td><span class="badge b-neutral">無色</span></td>
+                <td>你可建造最多 <strong>2 塊街區</strong>，且其中至多 1 塊享有 <strong>-1 金幣折扣</strong>（最低 0 元）。</td>
+              </tr>
+              <tr>
+                <td><strong>7</strong></td>
+                <td>外交官<br><small>Diplomat</small></td>
+                <td><span class="badge b-neutral">無色</span></td>
+                <td>二選一：<br>A. 交還等同於目標<strong>街區價值</strong>（印刷費用＋街區上金幣數）的議會席次給對手，奪取 1 塊<strong>未受保護的對手街區</strong>（起始街區與象牙塔除外）。<br>B. 直接獲得 <strong>2 席議會席次</strong>。</td>
+              </tr>
+              <tr>
+                <td><strong>8</strong></td>
+                <td>軍閥<br><small>Warlord</small></td>
+                <td><span class="badge b-military">軍事</span></td>
+                <td>二選一：<br>A. 支付（目標<strong>街區價值</strong> − 你控制的<strong>軍事街區數</strong>，最低 0）枚金幣，奪取 1 塊<strong>未受保護的對手街區</strong>（起始街區與象牙塔除外）。<br>B. 移動國王衛隊至城市中任一街區（不放金幣）。</td>
+              </tr>
+              <tr>
+                <td><strong>9</strong></td>
+                <td>皇后<br><small>Queen</small></td>
+                <td><span class="badge b-neutral">無色</span></td>
+                <td>依你目前控制的<strong>不同顏色街區種類數</strong>（貴族、宗教、商業、軍事、獨特，最多 5 種），每種獲得 1 席議會席次。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 6. DISTRICTS -->
+      <section class="card" id="districts">
+        <h2>6. 動態 4×4 城市與建造規則</h2>
+        <ul>
+          <li><strong>可選來源</strong>：每次建造時，你可從「一般街區列最上方的 4 塊明牌」或「自己立架上秘密保留的獨特街區」中擇一支付費用建造。</li>
+          <li><strong>合法放置位置</strong>：
+            <ol>
+              <li>必須與城市中至少 1 塊現有街區<strong>正交相鄰</strong>（上下左右）。</li>
+              <li>放置後，整個城市的寬度與高度<strong>皆不可超過 4 格</strong>（動態 4×4 邊界，系統會自動高亮所有合法格位）。</li>
+            </ol>
+          </li>
+          <li><strong>同色鄰接建造獎勵</strong>：你剛建好的街區若與其他<strong>相同顏色</strong>的街區正交相鄰（不論該相鄰街區目前由誰控制），每有 1 塊同色相鄰街區，立刻從銀行放置 <strong>1 枚金幣到這塊新建街區上</strong>！（直接計入終局分數；若你控制<strong>圖書館</strong>，獎勵加倍為每塊 2 枚金幣。）</li>
+          <li><strong>街區所有權標記</strong>：每個街區上都會以旗幟徽章與邊框標示目前控制者——<strong>白方（太陽金獅 ☀）</strong>或<strong>黑方（銀月渡鴉 ☾）</strong>。街區被奪取時，連同其上所有金幣一起易主。</li>
+        </ul>
+      </section>
+
+      <!-- 7. UNIQUE DISTRICTS -->
+      <section class="card" id="unique-districts">
+        <h2>7. 10 張獨特街區（紫色）</h2>
+        <p>獨特街區皆為紫色，各自擁有強大的即時或持續能力：</p>
+        <div class="grid-2">
+          <div class="mini-card"><div class="title"><span>軍械庫 Armory</span><span>費用 3</span></div><div>【建造時】立刻將國王衛隊移動至軍械庫上。</div></div>
+          <div class="mini-card"><div class="title"><span>國會大廈 Capitol</span><span>費用 4</span></div><div>【建造時】立刻獲得 2 席議會席次。</div></div>
+          <div class="mini-card"><div class="title"><span>帝國寶庫 Imperial Treasury</span><span>費用 4</span></div><div>【建造時】從銀行放置 2 枚金幣到此街區上（直接加分）。</div></div>
+          <div class="mini-card"><div class="title"><span>象牙塔 Ivory Tower</span><span>費用 3</span></div><div>【持續】不受盜賊、外交官與軍閥能力指定或偷取。</div></div>
+          <div class="mini-card"><div class="title"><span>圖書館 Library</span><span>費用 3</span></div><div>【持續】你建造街區獲得的同色鄰接獎勵改為每塊 <strong>2 枚金幣</strong>。</div></div>
+          <div class="mini-card"><div class="title"><span>酒館 Public House</span><span>費用 2</span></div><div>【建造時】每位個人金庫少於 3 枚金幣的玩家（含對手）獲得 2 枚金幣。</div></div>
+          <div class="mini-card"><div class="title"><span>魔法學校 School of Magic</span><span>費用 3</span></div><div>【持續】角色結算階段計數顏色時（國王、主教、商人、軍閥、皇后），視為你最有利的任意顏色。</div></div>
+          <div class="mini-card"><div class="title"><span>雕像 Statue</span><span>費用 3（條件 0）</span></div><div>【建造條件】若建造在你控制的 <strong>4 費街區</strong>正交相鄰位置，費用變為 <strong>0 金幣</strong>。</div></div>
+          <div class="mini-card"><div class="title"><span>盜賊巢穴 Thieves' Den</span><span>費用 3</span></div><div>【建造時】選擇場上任 1 塊未受保護且有金幣的街區，將其上所有金幣收進你的個人金庫。</div></div>
+          <div class="mini-card"><div class="title"><span>許願井 Wishing Well</span><span>費用 3</span></div><div>【建造時】你可選擇歸還 1 枚金幣給銀行，立刻額外建造 1 塊街區（需支付該街區費用）。</div></div>
+        </div>
+      </section>
+
+      <!-- 8. COUNCIL & GUARD -->
+      <section class="card" id="council-guard">
+        <h2>8. 議會與國王衛隊</h2>
+        <h3>議會席次（共 9 席，永恆守恆）</h3>
+        <p>議會總數恆為 9 席，一方獲得席次即等同將對手的席次翻面歸己（上限 9 席、下限 0 席）。擁有 <strong>5 席以上</strong>的玩家為「議會多數方」，在階段三享有強大優勢；終局時每 2 席換取 1 分。</p>
+        <h3>國王衛隊保護範圍</h3>
+        <p>當國王衛隊位於城市中的某格時，<strong>衛隊所在格</strong>以及其<strong>上下左右 4 個正交相鄰格</strong>（形成十字保護區）全部受到保護，對手無法使用<strong>盜賊、外交官、軍閥或盜賊巢穴</strong>指定這些街區。</p>
+        <div class="diagram-box">
+          <svg viewBox="0 0 360 190" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="國王衛隊十字保護範圍示意圖">
+            <g transform="translate(90, 12)">
+              <!-- 3x3 grid -->
+              <rect x="0" y="0" width="56" height="52" rx="6" fill="#221a14" stroke="#4a3928"/>
+              <rect x="62" y="0" width="56" height="52" rx="6" fill="rgba(229,185,98,0.22)" stroke="#e5b962" stroke-width="2"/>
+              <rect x="124" y="0" width="56" height="52" rx="6" fill="#221a14" stroke="#4a3928"/>
+
+              <rect x="0" y="58" width="56" height="52" rx="6" fill="rgba(229,185,98,0.22)" stroke="#e5b962" stroke-width="2"/>
+              <rect x="62" y="58" width="56" height="52" rx="6" fill="rgba(229,185,98,0.42)" stroke="#f5cf7b" stroke-width="2.5"/>
+              <rect x="124" y="58" width="56" height="52" rx="6" fill="rgba(229,185,98,0.22)" stroke="#e5b962" stroke-width="2"/>
+
+              <rect x="0" y="116" width="56" height="52" rx="6" fill="#221a14" stroke="#4a3928"/>
+              <rect x="62" y="116" width="56" height="52" rx="6" fill="rgba(229,185,98,0.22)" stroke="#e5b962" stroke-width="2"/>
+              <rect x="124" y="116" width="56" height="52" rx="6" fill="#221a14" stroke="#4a3928"/>
+
+              <text x="90" y="88" text-anchor="middle" fill="#fffaf0" font-size="13" font-weight="700">🛡️ 衛隊</text>
+              <text x="90" y="30" text-anchor="middle" fill="#e5b962" font-size="12" font-weight="700">受保護</text>
+              <text x="28" y="88" text-anchor="middle" fill="#e5b962" font-size="12" font-weight="700">受保護</text>
+              <text x="152" y="88" text-anchor="middle" fill="#e5b962" font-size="12" font-weight="700">受保護</text>
+              <text x="90" y="146" text-anchor="middle" fill="#e5b962" font-size="12" font-weight="700">受保護</text>
+              <text x="28" y="30" text-anchor="middle" fill="#8b7a67" font-size="11">斜角無</text>
+              <text x="152" y="30" text-anchor="middle" fill="#8b7a67" font-size="11">斜角無</text>
+              <text x="28" y="146" text-anchor="middle" fill="#8b7a67" font-size="11">斜角無</text>
+              <text x="152" y="146" text-anchor="middle" fill="#8b7a67" font-size="11">斜角無</text>
+            </g>
+          </svg>
+          <div class="diagram-caption">國王衛隊僅保護所在格與正交相鄰 4 格，斜角不在保護範圍內。</div>
+        </div>
+      </section>
+
+      <!-- 9. EXPANSION -->
+      <section class="card" id="expansion-phase">
+        <h2>9. 階段三：城市擴張</h2>
+        <p>角色結算完畢後，由<strong>議會多數方（≥ 5 席）</strong>先行動，再輪到<strong>議會少數方（≤ 4 席）</strong>：</p>
+        <div class="grid-2">
+          <div class="mini-card">
+            <div class="title"><span>👑 議會多數方（5–9 席）</span></div>
+            <div>1. 先從銀行獲得 <strong>3 枚金幣</strong>。<br>2. 接著可以選擇<strong>建造 1 塊街區</strong>（支付原價）或略過。</div>
+          </div>
+          <div class="mini-card">
+            <div class="title"><span>⚖️ 議會少數方（0–4 席）</span></div>
+            <div>二選一：<br>A. 從銀行獲得 <strong>2 枚金幣</strong>。<br>B. <strong>建造 1 塊街區</strong>（支付原價）。</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 10. SPECIAL RULES -->
+      <section class="card" id="special-rules">
+        <h2>10. 特殊規則與例外</h2>
+        <ul>
+          <li><strong>25 枚有限金幣供應</strong>：全場金幣總量固定為 25 枚（含銀行、雙方金庫與街區上的金幣）。若銀行餘額不足以支付獎勵，僅能領取銀行剩餘的金幣數量，不會憑空產生新金幣。</li>
+          <li><strong>街區價值（District Value）</strong>：外交官與軍閥奪取街區時，計算基礎為「印刷費用 ＋ 該街區上目前放置的金幣數」。例如：1 塊 2 費商業街區上放了 2 枚金幣，其街區價值即為 4。</li>
+          <li><strong>國王放置金幣前提</strong>：國王必須將衛隊移動到<strong>不同於原本所在格</strong>的位置，才能選擇在該格放置 1 枚銀行金幣；留在原格不得放金幣。</li>
+          <li><strong>象牙塔與起始街區</strong>：兩者皆不可被外交官或軍閥奪取；象牙塔亦不可被盜賊或盜賊巢穴指定偷取。</li>
+          <li><strong>魔法學校計色時機</strong>：魔法學校在「角色結算階段」自動協助計色（國王算貴族、主教算宗教、商人可放金幣、軍閥算軍事、皇后可補缺色），但建造街區時的同色鄰接獎勵仍依其紫色（獨特）計算。</li>
+        </ul>
+      </section>
+
+      <!-- 11. SCORING -->
+      <section class="card" id="scoring">
+        <h2>11. 終局觸發與計分</h2>
+        <p>無論處於階段二（主教、建築師、許願井）或階段三（城市擴張），只要場上放上<strong>第 16 塊街區</strong>，該次建造獎勵與即時效果結算完畢後，遊戲<strong>立刻結束</strong>。</p>
+        <table>
+          <thead>
+            <tr><th>計分項目</th><th>計算方式</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>街區印刷費用</td><td>你目前控制的所有街區印刷費用總和（起始街區為 0）</td></tr>
+            <tr><td>街區上金幣</td><td>你目前控制的所有街區上放置的金幣，每枚 1 分</td></tr>
+            <tr><td>議會席次分數</td><td>⌊你的議會席次 ÷ 2⌋（例如 5 席 = 2 分，6 席 = 3 分）</td></tr>
+            <tr><td><strong>平手判定</strong></td><td>先比<strong>個人金庫剩餘金幣</strong>多者勝；仍平手則比<strong>議會席次</strong>多者勝。</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- 12. EXAMPLES -->
+      <section class="card" id="examples">
+        <h2>12. 圖文教學與實戰範例</h2>
+        <div class="mini-card" style="margin-bottom:10px;">
+          <div class="title"><span>範例一：同色鄰接獎勵與圖書館</span></div>
+          <div>白方支付 3 金幣建造 1 塊<strong>商業（綠）街區</strong>，位置剛好與上方 1 塊黑方商業街區、右側 1 塊白方商業街區正交相鄰。即使其中 1 塊屬於對手，白方仍從銀行放置 2 × 1 = <strong>2 枚金幣到該新建街區上</strong>；若白方已擁有<strong>圖書館</strong>，則直接放置 2 × 2 = <strong>4 枚金幣</strong>（同時提升終局分數與該街區價值）！</div>
+        </div>
+        <div class="mini-card" style="margin-bottom:10px;">
+          <div class="title"><span>範例二：街區價值與軍閥奪取</span></div>
+          <div>黑方擁有一塊 3 費商業街區，上面因商人能力放了 2 枚金幣（街區價值 = 3 + 2 = 5），且不在國王衛隊十字保護區內。白方發動 <strong>8 號軍閥</strong>，場上共有 2 塊軍事（紅）街區，只需支付 5 − 2 = <strong>3 枚金幣</strong>，即可將該街區連同上面的 2 枚金幣一併奪下，瞬間造成高達 10 分的來回分差！</div>
+        </div>
+        <div class="mini-card">
+          <div class="title"><span>範例三：終局計分試算</span></div>
+          <div>第 16 格落成時，白方控制 8 塊街區（印刷費合計 21）、街區上有 3 枚金幣、握有 5 席議會 → 總分 = 21 + 3 + ⌊5/2⌋ = <strong>26 分</strong>。黑方控制 8 塊街區（印刷費合計 22）、街區上有 2 枚金幣、握有 4 席議會 → 總分 = 22 + 2 + ⌊4/2⌋ = <strong>26 分</strong>。雙方同分，比較個人金庫：白方剩 4 金、黑方剩 1 金，由白方獲勝！</div>
+        </div>
+      </section>
+
+      <!-- 13. FAQ -->
+      <section class="card" id="faq">
+        <h2>13. 常見問題 FAQ</h2>
+        <details class="faq-item">
+          <summary>Q1：這款和原版《富饒之城》（Citadels）有什麼不同？</summary>
+          <p>本作是 2026 年獨立雙人新作：取消了各自建城與「收集 7–8 塊結束」規則，改為雙方共用一座動態 4×4 城市；取消了每回合抽牌／拿 2 金的標準行動，改為階段三「城市擴張」依議會多數分配資源；新增議會 9 席拉鋸與國王衛隊十字保護機制。</p>
+        </details>
+        <details class="faq-item">
+          <summary>Q2：個人金庫的金幣會直接算入終局分數嗎？</summary>
+          <p>不會！只有<strong>放在街區上的金幣</strong>才計分；個人金庫的金幣僅作為終局平手時的第一順位決勝條件。</p>
+        </details>
+        <details class="faq-item">
+          <summary>Q3：第 16 塊街區建成時，如果建築師還有第 2 次建造機會怎麼辦？</summary>
+          <p>不執行第 2 次建造。放上第 16 塊街區並結算完該塊街區的建造獎勵與即時效果後，遊戲立即結束進入計分。</p>
+        </details>
+        <details class="faq-item">
+          <summary>Q4：線上雙人或單人 AI 模式會洩漏我的暗牌嗎？</summary>
+          <p>不會。AI 引擎透過嚴格的資訊過濾器（sanitizer）僅能讀取公開場況與自身手牌；線上雙人模式則將雙方私密手牌分別儲存於受 Firestore Security Rules 保護的專屬私密子文件，前端與對手帳號皆無法讀取對方暗牌。</p>
+        </details>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'citadels_duel_device_prefs_v1';
+      const html = document.documentElement;
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+        if (saved.theme === 'parchment') html.setAttribute('data-theme', 'parchment');
+      } catch (_) {}
+      document.getElementById('themeToggle')?.addEventListener('click', () => {
+        const next = html.getAttribute('data-theme') === 'parchment' ? 'dark' : 'parchment';
+        if (next === 'parchment') html.setAttribute('data-theme', 'parchment');
+        else html.removeAttribute('data-theme');
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+          saved.theme = next;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+        } catch (_) {}
+      });
+    })();
+  </script>
+</body>
+</html>

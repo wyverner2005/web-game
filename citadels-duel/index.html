@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="font-lg">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>富饒之城：對決 Citadels Duel — 非官方桌遊數位版</title>
+  <meta name="description" content="《富饒之城：對決》（Citadels Duel）非官方桌遊數位版：4×4 動態共享城市、九大角色輪抽、議會席位、國王衛隊、四級公平 AI 與本機雙人對戰。" />
+  <meta name="theme-color" content="#1e150e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="富饒之城對決" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- PWA Safe Update Banner (never reloads mid-game) -->
+  <div id="sw-update-banner" class="update-banner hidden" role="status">
+    <span>✨ 發現新版本，可安全更新快取</span>
+    <button type="button" id="btn-sw-apply" class="btn-gold btn-sm">立即更新</button>
+    <button type="button" id="btn-sw-dismiss" class="btn-ghost btn-sm">稍後</button>
+  </div>
+
+  <!-- Toast Feedback -->
+  <div id="toast-bar" class="toast-bar hidden" role="status" aria-live="polite"></div>
+
+  <!-- App Root -->
+  <div id="app-root"></div>
+
+  <!-- Card Codex Modal -->
+  <div id="codex-modal" class="overlay-modal hidden" aria-hidden="true"></div>
+
+  <!-- Generic Interactive Modal (Draft / Setup / Handoff / Tile Inspect / Tutorial / Settings / Conflict / GameOver) -->
+  <div id="dialog-modal" class="overlay-modal hidden" aria-hidden="true"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
