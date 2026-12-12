@@ -58,9 +58,8 @@ export function compactAbilityTextHtml(text) {
 }
 export function abilityTimingHtml(timing) {
   if (timing.startsWith('專屬科技')) return `<span class="compact-ability-timing" title="專屬科技，須另花1 AP與研發資源" aria-label="專屬科技">${iconImgHtml('adv_tech',16,'專屬科技')}</span>`;
-  if (timing.includes('入盟時')) return '<span class="compact-ability-timing" role="img" title="入盟時觸發一次" aria-label="入盟時觸發一次"><span style="display:inline-block;width:10px;height:10px;background:#dc2626;border:1px solid #fca5a5;border-radius:1px"></span></span>';
+  if (timing.includes('入盟時')) return '<span class="compact-ability-timing compact-ability-timing--join">入盟時一次</span>';
   const [symbol,label] = timing.includes('生產') ? ['⚙','生產階段結束時']
-    : timing.includes('入盟時') ? ['↳','入盟時觸發一次']
     : timing.includes('自由') ? ['⚡','自己回合的自由行動']
     : timing==='持續'||timing.includes('入盟後') ? ['∞','持續效果'] : ['',timing];
   return symbol ? `<span class="compact-ability-timing" role="img" title="${label}" aria-label="${label}">${symbol}</span>` : '';

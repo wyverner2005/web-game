@@ -1,4 +1,4 @@
-import { renderCompactFactionAbilitiesHtml } from './compact-abilities.js?v=v3-2';
+import { renderCompactFactionAbilitiesHtml } from './compact-abilities.js?v=v3-3';
 import {
   SEAT_COLORS,
   AI_DIFFICULTIES,

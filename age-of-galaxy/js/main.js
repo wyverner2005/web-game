@@ -1,4 +1,4 @@
-import { renderCompactFactionAbilitiesHtml, renderCompactFactionSummaryHtml, compactTechCostNoteHtml } from './compact-abilities.js?v=v3-2';
+import { renderCompactFactionAbilitiesHtml, renderCompactFactionSummaryHtml, compactTechCostNoteHtml } from './compact-abilities.js?v=v3-3';
 import { createArtWarmer } from './art-warmup.js?v=v3-2';
 import {
   AI_DIFFICULTIES,
@@ -83,7 +83,7 @@ import {
   renderLogList,
   renderResourcePills,
   renderLiveStandingsTable,
-} from './ui.js?v=v3-4';
+} from './ui.js?v=v3-5';
 
 const warmArt = createArtWarmer(Image);
 const artByFaction = new Map(FACTIONS.map(faction => [faction.id, faction.art]));
