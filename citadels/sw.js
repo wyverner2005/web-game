@@ -1,7 +1,7 @@
 // Service Worker for Citadels Classic 2000 + The Dark City
 // Path-scoped cache management with non-disruptive updates (never force-reloads mid-game).
 
-const CACHE_VERSION = 'citadels-classic-v1.1.0';
+const CACHE_VERSION = 'citadels-classic-v1.1.0-sky-nav';
 const PRECACHE_URLS = [
   './',
   './index.html',
