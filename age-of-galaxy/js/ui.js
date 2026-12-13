@@ -183,7 +183,7 @@ export function renderSetupScreen(container, setupConfig, savedMatch, handlers) 
             <span class="setup-dot-sep" aria-hidden="true">·</span>
             <a class="setup-link-btn" href="../age-of-galaxy-guide/#factions" target="_blank" rel="noopener">角色圖鑑 ↗</a>
             <span class="setup-dot-sep" aria-hidden="true">·</span>
-            <a class="setup-link-btn" href="https://journeys-on-earth.wyverner.chatgpt.site/#creativeShelf">故事星球 ↗</a>
+            <a class="setup-link-btn" href="https://wyverner2005.github.io/beyond-the-sky/">返回天空之外 ↗</a>
           </nav>
         </section>
 

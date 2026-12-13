@@ -1,5 +1,5 @@
 // Versioned, scope-isolated cache; never force an update during a match.
-const VERSION = '7wd-20261212-r7-agora-mobile-fix';
+const VERSION = '7wd-20261213-sky-navigation';
 const SHELL = VERSION + '-shell';
 const ART = '7wd-card-art-v1';
 const scope = new URL(self.registration.scope);
