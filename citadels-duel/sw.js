@@ -1,5 +1,5 @@
 // Service Worker for Citadels Duel PWA (Scope-Isolated, Safe-Update, Zero Mid-Game Reload)
-const CACHE_VERSION = 'citadels-duel-v1.0.1';
+const CACHE_VERSION = 'citadels-duel-v1.0.1-sky-nav';
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const scope = new URL(self.registration.scope);
 
