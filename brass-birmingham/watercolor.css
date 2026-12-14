@@ -1,0 +1,190 @@
+/* Keep the site navigation above both the setup screen and the game HUD. */
+:root[data-theme] {
+  --sky-nav-height: 44px;
+  --device-top: env(safe-area-inset-top, 0px);
+  --safe-top: calc(var(--device-top) + var(--sky-nav-height));
+  --wash-canal: #527c7052;
+  --wash-brick: #9e5d4738;
+  --wash-brass: #b997542e;
+  --industrial-wash:
+    radial-gradient(ellipse at 6% 12%, var(--wash-canal), transparent 68%),
+    radial-gradient(ellipse at 86% 18%, var(--wash-brick), transparent 61%),
+    radial-gradient(ellipse at 63% 110%, var(--wash-brass), transparent 66%);
+}
+
+:root[data-theme=light] {
+  --wash-canal: #719c8b48;
+  --wash-brick: #b9714e30;
+  --wash-brass: #c5a05b39;
+}
+
+#brass-page .sky-nav {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 36;
+  display: flex;
+  align-items: center;
+  height: var(--safe-top);
+  box-sizing: border-box;
+  padding: var(--device-top) max(12px, env(safe-area-inset-right)) 0
+    max(12px, env(safe-area-inset-left));
+  background: var(--industrial-wash), var(--bg-surface, #202825);
+  border-bottom: 1px solid var(--border-subtle, #6b6150);
+}
+
+.sky-nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 6px 12px;
+  min-height: var(--sky-nav-height);
+  color: var(--text-primary, #e8deca);
+  font: 700 14px/1.4 system-ui, sans-serif;
+  text-decoration: none;
+}
+
+.sky-nav a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.sky-nav a:focus-visible {
+  outline: 2px solid var(--accent-primary, #b79a62);
+  outline-offset: -3px;
+  border-radius: 6px;
+}
+
+#brass-page .setup-shell {
+  padding-top: calc(var(--safe-top) + 16px);
+  padding-bottom: max(24px, var(--safe-bottom));
+  padding-inline: max(16px, var(--safe-left)) max(16px, var(--safe-right));
+}
+
+#brass-page .setup-overlay {
+  background: var(--industrial-wash);
+}
+
+#brass-page :is(.hero-header, .topbar, .mobile-bottom-nav, .sheet-panel, .landscape-rail) {
+  background-image: var(--industrial-wash);
+}
+
+#brass-page .hero-title-group h1 {
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+@media (max-width: 960px), (max-height: 500px) and (orientation: landscape) {
+  #brass-page .topbar-left {
+    flex: 1 1 auto;
+  }
+
+  #brass-page .topbar-right {
+    flex: 0 0 auto;
+  }
+
+  #brass-page .hud-strip {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  #brass-page .hud-strip > * {
+    flex-shrink: 0;
+  }
+
+  #brass-page :is(.sheet-btn, .slot-action-btn, .zoom-close, .zoom-arrow, .zoom-nav) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  #brass-page .sheet-titles span {
+    font-size: 12px;
+  }
+
+  #brass-page .hand-strip {
+    padding-block: 8px 10px;
+    overscroll-behavior-inline: contain;
+  }
+
+  #brass-page .top-btn {
+    min-width: 44px;
+    height: var(--topbar-h);
+  }
+
+  #brass-page .pure-map .exit-pure-btn {
+    top: 60px;
+  }
+
+  #brass-page .map-step-banner {
+    line-height: 1.35;
+  }
+}
+
+@media (max-width: 600px) and (orientation: portrait) {
+  #brass-page .setup-shell {
+    padding-inline: max(10px, var(--safe-left)) max(10px, var(--safe-right));
+  }
+
+  #brass-page .setup-shell:has(.start-footer) {
+    padding-bottom: calc(72px + var(--safe-bottom));
+    scroll-padding-bottom: calc(72px + var(--safe-bottom));
+  }
+
+  #brass-page .start-footer {
+    position: fixed;
+    z-index: 2;
+    inset: auto 0 0;
+    padding: 8px max(12px, var(--safe-right)) calc(8px + var(--safe-bottom))
+      max(12px, var(--safe-left));
+    border-top: 1px solid var(--border-subtle);
+    background: var(--industrial-wash), var(--bg-surface);
+  }
+
+  #brass-page .start-btn {
+    width: 100%;
+    max-width: 440px;
+    justify-content: center;
+    padding-inline: 8px;
+  }
+
+  #brass-page :is(.hero-header, .config-card) {
+    padding: 13px 12px;
+  }
+
+  #brass-page .hero-title-group h1 {
+    font-size: clamp(1.32rem, 5.8vw, 1.85rem);
+  }
+
+  #brass-page :is(.setup-tabs button, .seg-row button, .hero-actions a, .hero-actions button) {
+    min-height: 44px;
+  }
+
+  #brass-page .nav-item {
+    font-size: 12px;
+  }
+
+  #brass-page .map-controls-left {
+    max-width: calc(100% - 194px);
+    gap: 4px;
+  }
+
+  #brass-page .map-controls-left .map-pill {
+    padding-inline: 5px;
+    gap: 4px;
+  }
+
+  #brass-page .map-controls-left .map-pill.icon-only {
+    padding-inline: 0;
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  #brass-page :is(.zoom-panel, .zoom-card) {
+    max-height: calc(100dvh - 28px);
+    overflow-y: auto;
+  }
+
+  #brass-page :is(.zoom-panel, .zoom-card) img {
+    width: auto;
+    max-height: 43dvh;
+  }
+}

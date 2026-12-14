@@ -2,7 +2,7 @@
 <html lang="zh-Hant" data-theme="dark">
 <head>
 	<meta charset="utf-8" />
-	<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 	<meta name="theme-color" content="#202825" />
 	<meta name="apple-mobile-web-app-capable" content="yes" />
 	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -10,6 +10,7 @@
 	<link rel="manifest" href="/web-game/brass-birmingham/manifest.webmanifest" />
 	<link rel="icon" type="image/svg+xml" href="/web-game/brass-birmingham/icons/icon.svg" />
 	<link rel="apple-touch-icon" href="/web-game/brass-birmingham/icons/icon-192.png" />
+	<link rel="stylesheet" href="./watercolor.css?v=1" />
 	<title>工業革命：伯明翰 — Daiyu Edition</title>
 	
 		<link rel="modulepreload" href="/web-game/brass-birmingham/_app/immutable/entry/start.DdUZHsqX.js">
@@ -20,7 +21,12 @@
 		<link rel="modulepreload" href="/web-game/brass-birmingham/_app/immutable/chunks/preload-helper.C1FmrZbK.js">
 		<link rel="modulepreload" href="/web-game/brass-birmingham/_app/immutable/chunks/index.IXvcrm6Q.js">
 </head>
-<body data-sveltekit-preload-data="hover">
+<body id="brass-page" data-sveltekit-preload-data="hover">
+	<nav class="sky-nav" aria-label="網站導覽">
+		<a href="https://wyverner2005.github.io/beyond-the-sky/" data-sveltekit-reload>
+			<span aria-hidden="true">←</span> 返回天空之外
+		</a>
+	</nav>
 	<div style="display: contents">
 			<script>
 				{
@@ -40,6 +46,5 @@
 				}
 			</script>
 		</div>
-<a href="https://wyverner2005.github.io/beyond-the-sky/" aria-label="返回天空之外" style="position:fixed;left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));z-index:80;display:inline-flex;align-items:center;min-height:40px;padding:7px 12px;border:1px solid #8e9b94;border-radius:999px;background:#253331;color:#f7f4e9;text-decoration:none;font:500 14px/1.4 system-ui,sans-serif;box-shadow:0 2px 8px #0003">返回天空之外</a>
 </body>
 </html>

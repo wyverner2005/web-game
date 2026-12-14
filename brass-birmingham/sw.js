@@ -1,5 +1,5 @@
-const CACHE_VERSION = 'brass-daiyu-v1.1.0';
-const CORE_ASSETS = ['./', './rules.html', './manifest.webmanifest'];
+const CACHE_VERSION = 'brass-daiyu-v1.1.1';
+const CORE_ASSETS = ['./', './rules.html', './manifest.webmanifest', './watercolor.css?v=1'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
