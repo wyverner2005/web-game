@@ -496,7 +496,6 @@ body:is([data-viewport-mode="mobile-portrait"], [data-viewport-mode="mobile-land
   --board-row-min: 64px;
   --board-empty-min: 36px;
   --board-weathered-empty-min: 42px;
-  --hand-base-height: clamp(66px, 10dvh, 101px);
 }
 
 body:is([data-viewport-mode="mobile-portrait"], [data-viewport-mode="mobile-landscape"])[data-board-mode="tactical"] {
@@ -609,19 +608,64 @@ body.in-match:is([data-viewport-mode="mobile-portrait"], [data-viewport-mode="mo
   font-size: 11px;
 }
 body.in-match:is([data-viewport-mode="mobile-portrait"], [data-viewport-mode="mobile-landscape"]) .hand-tray {
-  height: calc(var(--hand-base-height) * var(--board-hand-factor));
+  --hand-card-width: max(44px, calc(var(--board-compact-width) * var(--board-hand-factor)));
+  --hand-card-height: max(44px, calc(var(--board-compact-height) * var(--board-hand-factor)));
+  --hand-icon-size: 15px;
+  height: calc(var(--hand-card-height) + 10px);
   min-height: 0;
-  padding-top: 6px;
+  gap: 5px;
+  padding: 7px 4px 3px;
 }
 body.in-match:is([data-viewport-mode="mobile-portrait"], [data-viewport-mode="mobile-landscape"]).hand-mode-compact .hand-tray {
-  min-height: 0 !important;
-  max-height: calc(56px * var(--board-hand-factor)) !important;
+  --hand-card-width: max(44px, calc(var(--board-compact-width) * var(--board-hand-factor) * .72));
+  --hand-card-height: max(44px, calc(var(--board-compact-height) * var(--board-hand-factor) * .72));
+  --hand-icon-size: 12px;
 }
 body.in-match:is([data-viewport-mode="mobile-portrait"], [data-viewport-mode="mobile-landscape"]) .hand-card {
-  height: calc(100% - 4px);
+  width: var(--hand-card-width);
+  height: var(--hand-card-height);
+  aspect-ratio: auto;
+  background: linear-gradient(165deg, #241d13, #13100a);
+  isolation: isolate;
 }
-body.in-match:is([data-viewport-mode="mobile-portrait"], [data-viewport-mode="mobile-landscape"]).hand-mode-compact .hand-card {
-  height: calc(100% - 2px) !important;
+body.in-match:is([data-viewport-mode="mobile-portrait"], [data-viewport-mode="mobile-landscape"]) .hand-tray.is-crowded .hand-card + .hand-card {
+  margin-left: 0;
+}
+body.in-match:is([data-viewport-mode="mobile-portrait"], [data-viewport-mode="mobile-landscape"]) .hand-card.selected {
+  transform: translateY(-5px);
+}
+body.in-match:is([data-viewport-mode="mobile-portrait"], [data-viewport-mode="mobile-landscape"]) .hand-card-img {
+  position: absolute;
+  inset: 0;
+  object-fit: cover;
+  object-position: 50% 20%;
+  opacity: .76;
+}
+body.in-match:is([data-viewport-mode="mobile-portrait"], [data-viewport-mode="mobile-landscape"]) .hand-card .card-str-pill {
+  top: 42%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  height: auto;
+  min-width: 0;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #f7f0dc;
+  font-size: clamp(16px, calc(var(--hand-card-height) * .36), 27px);
+  -webkit-text-stroke: 1.1px #0a0805;
+  paint-order: stroke fill;
+  text-shadow: 0 1px 4px #0a0805;
+}
+body.in-match:is([data-viewport-mode="mobile-portrait"], [data-viewport-mode="mobile-landscape"]) :is(.hand-card-row, .hand-card-ab) {
+  width: var(--hand-icon-size);
+  height: var(--hand-icon-size);
+}
+body.in-match:is([data-viewport-mode="mobile-portrait"], [data-viewport-mode="mobile-landscape"]) .hand-card-ab {
+  top: calc(var(--hand-icon-size) + 3px);
+}
+body.in-match:is([data-viewport-mode="mobile-portrait"], [data-viewport-mode="mobile-landscape"]) .hand-card-name {
+  padding: 6px 2px 2px;
+  font-size: clamp(10px, calc(var(--hand-card-width) * .17), 12px);
 }
 body.in-match:is([data-viewport-mode="mobile-portrait"], [data-viewport-mode="mobile-landscape"]).is-immersion-mode #player-hand { display: none; }
 body.in-match:is([data-viewport-mode="mobile-portrait"], [data-viewport-mode="mobile-landscape"]) .mobile-bottom-bar {
@@ -643,7 +687,6 @@ body.in-match[data-viewport-mode="mobile-landscape"] {
   --board-row-min: 56px;
   --board-empty-min: 28px;
   --board-weathered-empty-min: 34px;
-  --hand-base-height: 54px;
 }
 body.in-match[data-viewport-mode="mobile-landscape"] .game-layout {
   grid-template-columns: minmax(0, 1fr) auto;

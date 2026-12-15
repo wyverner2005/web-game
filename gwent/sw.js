@@ -1,6 +1,6 @@
 /* GWENT v3.0.0 Service Worker — Scoped Versioned Cache, Safe Update Flow & Firebase Bypass */
 const CACHE_PREFIX = "gwent-";
-const CACHE_NAME = "gwent-v3.0.0-complete-edition";
+const CACHE_NAME = "gwent-v3.0.0-complete-edition-hand-1";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -10,9 +10,9 @@ const CORE_ASSETS = [
   "./icons/apple-touch-icon.png",
   "./css/style.css?v=3.0.0",
   "./css/effects.css?v=3.0.0",
-  "./css/mobile.css?v=3.0.0",
+  "./css/mobile.css?v=3.0.0-hand.1",
   "./css/codex.css?v=3.0.0",
-  "./css/battlefield.css?v=3.0.0",
+  "./css/battlefield.css?v=3.0.0-hand.1",
   "./css/workshop.css?v=3.0.0",
   "./data/gwent-data.js?v=3.0.0",
   "./js/assets-data.js?v=3.0.0",

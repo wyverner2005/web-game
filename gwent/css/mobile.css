@@ -2400,19 +2400,6 @@ body[data-viewport-mode="mobile-portrait"] .hand-tray {
    GWENT v2.5 — Mobile 3-Mode Hand Focus (精簡 / 展開 / 全部手牌) & PWA Safe Area
    ========================================================================== */
 @media (max-width: 1023px) {
-  body.hand-mode-compact .hand-tray {
-    min-height: 58px !important;
-    max-height: 62px !important;
-    padding: 3px 6px !important;
-  }
-  body.hand-mode-compact .hand-card {
-    width: 44px !important;
-    height: 54px !important;
-    min-width: 44px !important;
-  }
-  body.hand-mode-compact .hand-card .card-name-bar {
-    display: none !important;
-  }
   #btn-hand-compact.active {
     background: linear-gradient(180deg, #D5B87B, #9A7D43) !important;
     color: #17140E !important;
