@@ -8775,14 +8775,18 @@ window.GWENT_DATA = (function () {
     return "";
   }
 
+  function versionCardArt(path) {
+    return /^assets\/cards\/(?:thumb|full)\/[a-z]+_\d+_/.test(path) ? `${path}?v=art.1` : path;
+  }
+
   function getCardThumb(cardDef) {
     if (!cardDef) return "";
-    return cardDef.imgThumb || cardDef.img || cardDef.imagePath || "";
+    return versionCardArt(cardDef.imgThumb || cardDef.img || cardDef.imagePath || "");
   }
 
   function getCardFull(cardDef) {
     if (!cardDef) return "";
-    return cardDef.imgFull || cardDef.imagePath || cardDef.img || "";
+    return versionCardArt(cardDef.imgFull || cardDef.imagePath || cardDef.img || "");
   }
 
   return {
