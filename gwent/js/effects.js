@@ -534,9 +534,17 @@ window.GwentEffects = (function () {
     syncWeatherCanvasState();
   }
 
+  function getWeatherIntensityScale() {
+    const intensity = document.body && document.body.dataset ? document.body.dataset.boardWeatherIntensity : "low";
+    if (intensity === "off") return 0;
+    if (intensity === "low") return 0.45;
+    return 1;
+  }
+
   function rebuildWeatherParticles() {
     weatherParticles = [];
-    const mult = particleMultiplier();
+    const intensityScale = getWeatherIntensityScale();
+    const mult = particleMultiplier() * intensityScale;
     if (!prefs.weatherAnimations || mult <= 0) return;
 
     const w = window.innerWidth;
@@ -591,7 +599,7 @@ window.GwentEffects = (function () {
   function syncWeatherCanvasState() {
     if (!weatherCanvas || !weatherCtx) return;
     const anyActive = weatherState.frost || weatherState.fog || weatherState.rain;
-    if (!anyActive || !prefs.weatherAnimations || isOff() || document.hidden) {
+    if (!anyActive || !prefs.weatherAnimations || isOff() || getWeatherIntensityScale() <= 0 || document.hidden) {
       stopWeatherLoop();
       weatherCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
       return;
@@ -955,6 +963,7 @@ window.GwentEffects = (function () {
     getSettings,
     updateSettings,
     setActiveWeather,
+    syncWeatherIntensity: syncWeatherCanvasState,
     captureBoardRects,
     playEvents,
     showAiCardShowcase,

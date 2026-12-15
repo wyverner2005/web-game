@@ -1097,6 +1097,7 @@ window.CardCodex = (function () {
           <div class="codex-viewer-section-title">即時戰力解析（引擎計算）</div>
           <div class="codex-breakdown-steps">
             <div class="codex-bd-step"><strong>目前實際戰力</strong><span class="codex-bd-val">${item.currentStrength}</span></div>
+            ${item.extra && item.extra.groupSummary ? `<div class="codex-bd-step tone-neutral"><span><strong>同列群組</strong></span><span class="codex-bd-val">${esc(item.extra.groupSummary)}</span></div>` : ""}
             ${item.activeWeather ? `<div class="codex-bd-step"><span>戰列天氣・${esc(item.activeWeather)}${item.isHero ? "（英雄免疫）" : ""}</span></div>` : ""}
             ${item.breakdown.steps.map(st => `
               <div class="codex-bd-step tone-${esc(st.tone || "neutral")}">

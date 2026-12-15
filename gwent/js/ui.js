@@ -301,26 +301,47 @@
     const controls = [...document.querySelectorAll("[data-board-pref]")];
     const defaults = {
       mode: "device", power: "standard", abilities: "both",
-      cardSize: "standard", adaptive: true, handSize: "standard"
+      cardSize: "standard", adaptive: true, handSize: "standard",
+      artOpacity: 30, weatherIntensity: "low"
     };
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(storageKey)) || {}; } catch (e) {}
     const prefs = { ...defaults };
+
+    const applyPref = (key, val) => {
+      document.body.dataset["board" + key[0].toUpperCase() + key.slice(1)] = String(val);
+      if (key === "artOpacity") {
+        const clamped = Math.max(0, Math.min(60, Number(val) || 0));
+        document.body.style.setProperty("--board-art-opacity", (clamped / 100).toFixed(2));
+        const readout = $("board-art-opacity-val");
+        if (readout) readout.textContent = `${clamped}%`;
+      } else if (key === "weatherIntensity") {
+        if (FX && typeof FX.syncWeatherIntensity === "function") FX.syncWeatherIntensity();
+      }
+    };
+
     for (const control of controls) {
       const key = control.dataset.boardPref;
       const toggle = control.type === "checkbox";
+      const range = control.type === "range";
       if (toggle) {
         control.checked = prefs[key] = typeof saved[key] === "boolean" ? saved[key] : defaults[key];
+      } else if (range) {
+        const num = typeof saved[key] === "number" ? saved[key] : Number(saved[key]);
+        prefs[key] = Number.isFinite(num) ? Math.max(0, Math.min(60, num)) : defaults[key];
+        control.value = String(prefs[key]);
       } else {
         if ([...control.options].some(option => option.value === saved[key])) prefs[key] = saved[key];
         control.value = prefs[key];
       }
-      document.body.dataset["board" + key[0].toUpperCase() + key.slice(1)] = prefs[key];
-      control.addEventListener("change", () => {
-        prefs[key] = toggle ? control.checked : control.value;
-        document.body.dataset["board" + key[0].toUpperCase() + key.slice(1)] = prefs[key];
+      applyPref(key, prefs[key]);
+      const onUpdate = () => {
+        prefs[key] = toggle ? control.checked : (range ? Math.max(0, Math.min(60, Number(control.value) || 0)) : control.value);
+        applyPref(key, prefs[key]);
         try { localStorage.setItem(storageKey, JSON.stringify(prefs)); } catch (e) {}
-      });
+      };
+      control.addEventListener("change", onUpdate);
+      if (range) control.addEventListener("input", onUpdate);
     }
   }
 
@@ -1854,8 +1875,10 @@
   }
 
   const abilityShortLabels = {
-    bond: "連結", morale: "士氣", unit_horn: "號角", horn: "號角",
-    scorch_c: "灼燒", scorch_r: "灼燒", scorch_s: "灼燒",
+    spy: "間諜", medic: "醫護", muster: "集結", bond: "連結",
+    morale: "士氣", hero: "英雄", agile: "敏捷", decoy: "誘餌",
+    unit_horn: "號角", horn: "號角", avenger: "復仇",
+    scorch: "灼燒", scorch_c: "灼燒", scorch_r: "灼燒", scorch_s: "灼燒",
     frost: "天氣", fog: "天氣", rain: "天氣", clear: "天氣"
   };
 
@@ -1892,6 +1915,7 @@
         rowContainer.classList.toggle("has-units", row.cards.length > 0);
         const weatherKey = { close: "frost", ranged: "fog", siege: "rain" }[rk];
         const weathered = E.isRowWeathered(state, rk);
+        rowContainer.classList.toggle("is-weathered", weathered);
         rowContainer.querySelector(".board-weather-status")?.remove();
         if (weathered) {
           rowContainer.querySelector(".row-sidebar").insertAdjacentHTML("beforeend",
@@ -1938,8 +1962,8 @@
           const abs = card.isDecoy ? [DATA.ABILITIES.decoy] : DATA.getAbilityListForCard(def);
           const primary = abs.find(ab => ab.id !== "hero" && ab.id !== "agile") || abs[0];
           const labels = [...new Set([primary, ...abs].filter(Boolean))].filter(ab => ab.id !== "hero" || ab === primary);
-          const heroMark = def.hero && primary !== DATA.ABILITIES.hero
-            ? `<img class="board-hero-mark" src="${resolveAsset(DATA.ABILITIES.hero.icon)}" alt="英雄" width="14" height="14">` : "";
+          const heroMark = def.hero
+            ? `<img class="board-hero-mark" src="${resolveAsset(DATA.ABILITIES.hero.icon)}" alt="英雄" width="13" height="13">` : "";
           const buffs = steps.some(step => step.tone === "buff");
           const debuffs = steps.some(step => step.tone === "debuff");
           const mixed = buffs && debuffs;
@@ -1966,7 +1990,6 @@
               <span class="card-str-pill ${pillClass}"><span>${effective}</span>${direction ? `<small>${direction}${Math.abs(delta)}</small>` : ""}${mixed ? '<small class="board-mixed">↑↓</small>' : ""}</span>
               ${heroMark}
               ${labels.length ? `<span class="board-abilities">${labels.map(ab => renderBoardAbility(ab)).join("")}</span>` : ""}
-              ${group.count > 1 ? `<span class="board-group-label">×${group.count}・合計 ${group.total}</span>` : ""}
             </button>
           `;
         }).join("");
@@ -1988,11 +2011,27 @@
 
           const openBigForRow = () => {
             const rowCards = state.players[bSide].rows[bRow].cards;
-            const groupItems = rowCards.map(c => {
+            const rowGroups = new Map();
+            const rowEntries = rowCards.map(c => {
               const d = DATA.getCardDef(c.cardId);
               const eVal = E.getCardEffectiveStrength(state, bSide, bRow, c);
-              return { def: d, card: c, side: bSide, rowKey: bRow, effectiveStrength: c.isDecoy ? null : eVal, isDecoy: !!c.isDecoy };
+              const isBond = !c.isDecoy && !d.hero && d.abilities.includes("bond") && d.bondGroup;
+              const gKey = isBond ? `bond:${d.bondGroup}` : `card:${d.deck}:${d.nameEn}`;
+              if (!rowGroups.has(gKey)) rowGroups.set(gKey, { count: 0, total: 0, isBond });
+              const g = rowGroups.get(gKey);
+              g.count++;
+              g.total += c.isDecoy ? 0 : eVal;
+              return { c, d, eVal, g };
             });
+            const groupItems = rowEntries.map(({ c, d, eVal, g }) => ({
+              def: d,
+              card: c,
+              side: bSide,
+              rowKey: bRow,
+              effectiveStrength: c.isDecoy ? null : eVal,
+              isDecoy: !!c.isDecoy,
+              groupSummary: g.count > 1 ? `${g.isBond ? "緊密連結" : "同卡群組"} ×${g.count}・合計 ${g.total}` : ""
+            }));
             const sideZh = bSide === "player" ? "我方" : "對手";
             const rowZh = DATA.ROWS[bRow] ? DATA.ROWS[bRow].nameZh : "";
             openInspector(groupItems, bIdx, `${sideZh}${rowZh}`);
@@ -2150,6 +2189,8 @@
         <button type="button"
           class="hand-card ${def.hero ? "is-hero" : ""} ${isSel ? "selected" : ""} ${isPlayerTurn && !playCheck.ok ? "unplayable" : ""}"
           data-hand-uid="${card.uid}"
+          title="${escapeHtml(def.nameZh)}"
+          aria-label="${escapeHtml(`${def.nameZh}${def.type === "unit" ? `，戰力 ${def.strength}` : ""}`)}"
           draggable="${isPlayerTurn && playCheck.ok ? "true" : "false"}">
           <img class="hand-card-img" src="${DATA.getCardThumb(def)}" alt="${escapeHtml(def.nameZh)}" width="180" height="259" loading="lazy" decoding="async">
           ${strHtml}
