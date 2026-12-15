@@ -1,0 +1,472 @@
+"use strict";
+
+/* GWENT v3.0 Complete Edition — Deck Workshop & Custom Deck Storage Manager */
+window.GwentWorkshop = (function () {
+  const DATA = window.GWENT_DATA;
+  const STORAGE_KEY = "gwent_custom_decks_v3";
+
+  let overlayEl = null;
+  let activeFaction = "skellige";
+  let activeContentSet = "complete";
+  let activeDeckId = null;
+  let draftDeck = null;
+  let poolSearch = "";
+  let poolFilterExp = "all";
+  let poolFilterType = "all";
+  let mobileTab = "pool";
+  let onDeckChangedCb = null;
+  let onStartWithDeckCb = null;
+
+  function resolveAsset(path) {
+    if (!path) return "";
+    if (window.GWENT_ASSETS && window.GWENT_ASSETS[path]) return window.GWENT_ASSETS[path];
+    return path;
+  }
+
+  function esc(str) {
+    return String(str == null ? "" : str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function loadCustomDecks() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveCustomDecks(list) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    } catch {}
+    if (typeof onDeckChangedCb === "function") {
+      try { onDeckChangedCb(list); } catch {}
+    }
+  }
+
+  function getDecksForFaction(factionId, contentSetId) {
+    const premade = DATA.getPremadeDeckForContentSet(factionId, contentSetId || "complete");
+    const list = [{
+      id: `premade_${factionId}`,
+      nameZh: `${premade.nameZh}（預設）`,
+      faction: factionId,
+      leaderId: premade.leaderId,
+      entries: premade.entries.map(([cid, cnt]) => [cid, cnt]),
+      isPremade: true
+    }];
+    // Add matching strategy presets
+    for (const preset of Object.values(DATA.STRATEGY_PRESETS || {})) {
+      if (preset.faction !== factionId) continue;
+      if (preset.id === `${factionId}_classic` && contentSetId === "classic") continue;
+      if (!DATA.isExpansionAllowed(preset.expansion, contentSetId || "complete")) continue;
+      list.push({
+        id: `preset_${preset.id}`,
+        nameZh: `${preset.nameZh}（策略預組）`,
+        faction: factionId,
+        leaderId: preset.leaderId,
+        entries: preset.entries.map(([cid, cnt]) => [cid, cnt]),
+        isPremade: true
+      });
+    }
+    // Add user custom decks
+    const custom = loadCustomDecks().filter(d => d.faction === factionId);
+    for (const d of custom) list.push(d);
+    return list;
+  }
+
+  function getDeckById(deckId, factionId, contentSetId) {
+    const all = getDecksForFaction(factionId, contentSetId);
+    return all.find(d => d.id === deckId) || all[0];
+  }
+
+  function exportDecksForCloud() {
+    return {
+      schemaVersion: DATA.SCHEMA_VERSION || 3,
+      updatedAt: Date.now(),
+      decks: loadCustomDecks()
+    };
+  }
+
+  function importDecksFromCloud(cloudPayload) {
+    if (!cloudPayload || !Array.isArray(cloudPayload.decks)) return false;
+    const local = loadCustomDecks();
+    const map = new Map();
+    for (const d of local) map.set(d.id, d);
+    for (const d of cloudPayload.decks) {
+      if (!d || !d.id || !d.faction || !Array.isArray(d.entries)) continue;
+      const existing = map.get(d.id);
+      if (!existing || (d.updatedAt || 0) >= (existing.updatedAt || 0)) {
+        map.set(d.id, d);
+      }
+    }
+    const merged = Array.from(map.values());
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(merged)); } catch {}
+    return true;
+  }
+
+  function ensureOverlay() {
+    if (overlayEl) return overlayEl;
+    overlayEl = document.createElement("div");
+    overlayEl.id = "deck-workshop-overlay";
+    overlayEl.className = "dw-overlay hidden";
+    overlayEl.setAttribute("role", "dialog");
+    overlayEl.setAttribute("aria-modal", "true");
+    document.body.appendChild(overlayEl);
+    return overlayEl;
+  }
+
+  function getCardCountInDraft(cardId) {
+    if (!draftDeck) return 0;
+    const hit = draftDeck.entries.find(([cid]) => Number(cid) === Number(cardId));
+    return hit ? Number(hit[1]) || 0 : 0;
+  }
+
+  function setCardCountInDraft(cardId, delta) {
+    if (!draftDeck) return;
+    const def = DATA.getCardDef(cardId);
+    if (!def || !def.deckEligible) return;
+    const cur = getCardCountInDraft(cardId);
+    let next = Math.max(0, Math.min(def.maxCopies || 1, cur + delta));
+    // Enforce variantGroup cap
+    if (delta > 0 && def.variantGroup) {
+      let groupTotal = 0;
+      for (const [cid, cnt] of draftDeck.entries) {
+        const d = DATA.getCardDef(cid);
+        if (d && d.variantGroup === def.variantGroup) groupTotal += cnt;
+      }
+      if (groupTotal >= (def.variantGroupMax || 3)) return;
+    }
+    const idx = draftDeck.entries.findIndex(([cid]) => Number(cid) === Number(cardId));
+    if (next === 0) {
+      if (idx !== -1) draftDeck.entries.splice(idx, 1);
+    } else if (idx !== -1) {
+      draftDeck.entries[idx][1] = next;
+    } else {
+      draftDeck.entries.push([def.id, next]);
+    }
+    render();
+  }
+
+  function open(opts = {}) {
+    activeContentSet = opts.contentSet || "complete";
+    const cs = DATA.getContentSet(activeContentSet);
+    activeFaction = opts.faction && cs.factions.includes(opts.faction) ? opts.faction : cs.factions[0];
+    onDeckChangedCb = opts.onDeckChanged || onDeckChangedCb;
+    onStartWithDeckCb = opts.onStartWithDeck || onStartWithDeckCb;
+    loadDeckIntoDraft(opts.deckId || null);
+    ensureOverlay().classList.remove("hidden");
+    render();
+  }
+
+  function close() {
+    if (overlayEl) overlayEl.classList.add("hidden");
+  }
+
+  function loadDeckIntoDraft(deckId) {
+    const decks = getDecksForFaction(activeFaction, activeContentSet);
+    const chosen = (deckId && decks.find(d => d.id === deckId)) || decks[0];
+    activeDeckId = chosen.id;
+    draftDeck = {
+      id: chosen.isPremade ? null : chosen.id,
+      nameZh: chosen.isPremade ? `${DATA.FACTIONS[activeFaction].nameZh} 自訂牌組` : chosen.nameZh,
+      faction: activeFaction,
+      leaderId: chosen.leaderId,
+      entries: chosen.entries.map(([cid, cnt]) => [Number(cid), Number(cnt)]),
+      updatedAt: Date.now()
+    };
+  }
+
+  function saveCurrentDraft(asNew = false) {
+    if (!draftDeck) return null;
+    const all = loadCustomDecks();
+    const id = (!asNew && draftDeck.id) ? draftDeck.id : `custom_${activeFaction}_${Date.now()}`;
+    const record = {
+      id,
+      nameZh: (draftDeck.nameZh || `${DATA.FACTIONS[activeFaction].nameZh} 自訂牌組`).trim(),
+      faction: activeFaction,
+      leaderId: draftDeck.leaderId,
+      entries: draftDeck.entries.map(([cid, cnt]) => [Number(cid), Number(cnt)]),
+      updatedAt: Date.now()
+    };
+    const idx = all.findIndex(d => d.id === id);
+    if (idx !== -1) all[idx] = record;
+    else all.push(record);
+    draftDeck.id = id;
+    activeDeckId = id;
+    saveCustomDecks(all);
+    render();
+    return record;
+  }
+
+  function deleteCurrentDeck() {
+    if (!draftDeck || !draftDeck.id) return;
+    const all = loadCustomDecks().filter(d => d.id !== draftDeck.id);
+    saveCustomDecks(all);
+    loadDeckIntoDraft(null);
+    render();
+  }
+
+  function openCardInspect(cardId) {
+    if (!window.GwentCodex) return;
+    const def = DATA.getCardDef(cardId);
+    if (!def) return;
+    window.GwentCodex.openViewer({
+      items: [{
+        uid: `dw_${def.id}`,
+        cardId: def.id,
+        def,
+        strength: def.strength,
+        baseStrength: def.strength,
+        subtitle: `${DATA.getFactionLabelZh(def.faction)}・${DATA.getExpansionLabelZh(def.expansion)}`
+      }],
+      startIndex: 0
+    });
+  }
+
+  function render() {
+    const el = ensureOverlay();
+    const cs = DATA.getContentSet(activeContentSet);
+    const val = DATA.validateDeck(draftDeck, activeContentSet);
+    const s = val.stats;
+    const leaders = DATA.getFactionLeaders(activeFaction, activeContentSet);
+    const allDecks = getDecksForFaction(activeFaction, activeContentSet);
+    const eligiblePool = DATA.getDeckEligibleCards(activeFaction, activeContentSet)
+      .filter(c => {
+        if (poolFilterExp !== "all" && c.expansion !== poolFilterExp) return false;
+        if (poolFilterType === "hero" && !c.hero) return false;
+        if (poolFilterType === "unit" && (c.type !== "unit" || c.hero)) return false;
+        if (poolFilterType === "special" && c.type !== "special" && c.type !== "weather") return false;
+        if (poolSearch) {
+          const q = poolSearch.toLowerCase();
+          const hay = `${c.nameZh} ${c.nameEn} ${c.noteZh || ""} ${(c.abilities || []).join(" ")}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        if (a.type !== b.type) return a.type === "unit" ? -1 : 1;
+        if (a.hero !== b.hero) return a.hero ? -1 : 1;
+        return (b.strength || 0) - (a.strength || 0);
+      });
+
+    const deckCardsSorted = draftDeck.entries
+      .map(([cid, cnt]) => ({ def: DATA.getCardDef(cid), count: cnt }))
+      .filter(x => x.def)
+      .sort((a, b) => {
+        if (a.def.type !== b.def.type) return a.def.type === "unit" ? -1 : 1;
+        if (a.def.hero !== b.def.hero) return a.def.hero ? -1 : 1;
+        return (b.def.strength || 0) - (a.def.strength || 0);
+      });
+
+    el.innerHTML = `
+      <div class="dw-topbar">
+        <div>
+          <div class="dw-topbar-title">⚔ 牌組工坊 Deck Workshop</div>
+          <div style="font-size:0.72rem;color:#bfa97c;">內容集：${esc(cs.nameZh)}（單位 ≥ 22、特殊 ≤ 10、1 位合法領袖）</div>
+        </div>
+        <button type="button" id="dw-btn-close" class="btn-icon-close" aria-label="關閉牌組工坊">✕</button>
+      </div>
+      <div class="dw-toolbar">
+        <div class="dw-faction-tabs">
+          ${cs.factions.map(fid => `
+            <button type="button" class="dw-fac-tab ${fid === activeFaction ? "active" : ""}" data-dw-faction="${fid}">
+              ${esc(DATA.FACTIONS[fid].nameZh)}
+            </button>
+          `).join("")}
+        </div>
+        <select id="dw-deck-picker" class="dw-filter-select" aria-label="載入牌組">
+          ${allDecks.map(d => `<option value="${esc(d.id)}" ${d.id === activeDeckId ? "selected" : ""}>${esc(d.nameZh)}</option>`).join("")}
+        </select>
+        <input type="text" id="dw-deck-name" class="dw-search" style="max-width:200px;" value="${esc(draftDeck.nameZh)}" placeholder="自訂牌組名稱" aria-label="自訂牌組名稱">
+      </div>
+      <div class="dw-mobile-tabs">
+        <button type="button" class="dw-mobile-tab ${mobileTab === "pool" ? "active" : ""}" data-dw-mtab="pool">可用卡牌池 (${eligiblePool.length})</button>
+        <button type="button" class="dw-mobile-tab ${mobileTab === "deck" ? "active" : ""}" data-dw-mtab="deck">目前牌組 (${s.totalCards})</button>
+      </div>
+      <div class="dw-body" data-mobile-tab="${mobileTab}">
+        <div class="dw-pane dw-pane-pool">
+          <div class="dw-pane-head">
+            <input type="search" id="dw-pool-search" class="dw-search" value="${esc(poolSearch)}" placeholder="搜尋卡名、英文名或能力...">
+            <select id="dw-filter-exp" class="dw-filter-select">
+              <option value="all" ${poolFilterExp === "all" ? "selected" : ""}>全部擴充</option>
+              <option value="base" ${poolFilterExp === "base" ? "selected" : ""}>狂獵本體</option>
+              <option value="hos" ${poolFilterExp === "hos" ? "selected" : ""}>石之心</option>
+              <option value="baw" ${poolFilterExp === "baw" ? "selected" : ""}>血與酒</option>
+            </select>
+            <select id="dw-filter-type" class="dw-filter-select">
+              <option value="all" ${poolFilterType === "all" ? "selected" : ""}>全部類型</option>
+              <option value="hero" ${poolFilterType === "hero" ? "selected" : ""}>英雄</option>
+              <option value="unit" ${poolFilterType === "unit" ? "selected" : ""}>一般單位</option>
+              <option value="special" ${poolFilterType === "special" ? "selected" : ""}>特殊與天氣</option>
+            </select>
+          </div>
+          <div class="dw-list">
+            ${eligiblePool.map(c => {
+              const cnt = getCardCountInDraft(c.id);
+              const abLabels = DATA.getAbilityListForCard(c).map(a => `${a.symbol || ""}${a.shortZh || a.nameZh}`).join(" ");
+              return `
+                <div class="dw-card-row ${cnt > 0 ? "in-deck" : ""}">
+                  <img class="dw-card-thumb" src="${esc(resolveAsset(DATA.getCardThumb(c)))}" alt="${esc(c.nameZh)}" loading="lazy" data-dw-inspect="${c.id}">
+                  <div class="dw-card-info" data-dw-inspect="${c.id}">
+                    <div class="dw-card-name">${c.hero ? "★ " : ""}${esc(c.nameZh)} <span style="font-weight:400;color:#a89670;font-size:0.74rem;">${esc(c.nameEn)}</span></div>
+                    <div class="dw-card-meta">
+                      ${c.type === "unit" ? `戰力 ${c.strength}・${esc(DATA.ROWS[c.row]?.shortZh || c.row)}` : esc(DATA.ROWS[c.row]?.shortZh || "特殊")}
+                      ${abLabels ? `・${esc(abLabels)}` : ""}
+                      ・${esc(DATA.getExpansionLabelZh(c.expansion))}
+                    </div>
+                  </div>
+                  <div class="dw-card-controls">
+                    <button type="button" class="dw-qty-btn" data-dw-delta="-1" data-dw-cid="${c.id}" ${cnt <= 0 ? "disabled" : ""}>−</button>
+                    <span class="dw-qty-val">${cnt}/${c.maxCopies || 1}</span>
+                    <button type="button" class="dw-qty-btn" data-dw-delta="1" data-dw-cid="${c.id}" ${cnt >= (c.maxCopies || 1) ? "disabled" : ""}>+</button>
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+
+        <div class="dw-pane dw-pane-deck">
+          <div class="dw-stats-box">
+            <div class="dw-stats-grid">
+              <div class="dw-stat-pill ${s.unitCount >= 22 ? "ok" : "bad"}"><span>單位牌</span><strong>${s.unitCount} / 22+</strong></div>
+              <div class="dw-stat-pill ${s.specialCount <= 10 ? "ok" : "bad"}"><span>特殊與天氣</span><strong>${s.specialCount} / 10</strong></div>
+              <div class="dw-stat-pill"><span>總基礎戰力</span><strong>${s.totalStrength}</strong></div>
+              <div class="dw-stat-pill"><span>英雄數</span><strong>${s.heroCount}</strong></div>
+            </div>
+            <div style="color:#c8b68e;font-size:0.72rem;">
+              戰列分布：近戰 ${s.rowDist.close}｜遠程 ${s.rowDist.ranged}｜攻城 ${s.rowDist.siege}｜敏捷 ${s.rowDist.agile}
+              &nbsp;·&nbsp;
+              能力：間諜 ${s.abilityDist.spy}｜醫護 ${s.abilityDist.medic}｜集結 ${s.abilityDist.muster}｜連結 ${s.abilityDist.bond}｜狂戰 ${s.abilityDist.berserker}
+            </div>
+            <div class="ce-leader-strip" style="margin-top:8px;">
+              ${leaders.map(ld => `
+                <button type="button" class="ce-leader-chip ${Number(draftDeck.leaderId) === Number(ld.id) ? "active" : ""}" data-dw-leader="${ld.id}">
+                  <img src="${esc(resolveAsset(DATA.getCardThumb(ld)))}" alt="${esc(ld.nameZh)}" loading="lazy">
+                  <div>
+                    <span class="lc-name">${esc(ld.nameZh)}</span>
+                    <span class="lc-tag">${ld.isPassive ? "被動領袖" : "主動領袖"}・${esc(DATA.getExpansionLabelZh(ld.expansion))}</span>
+                  </div>
+                </button>
+              `).join("")}
+            </div>
+            ${val.valid
+              ? `<div class="dw-valid-ok">✓ 牌組完全合法！可直接儲存並開始對戰。</div>`
+              : `<div class="dw-errors">${val.errors.map(e => `• ${esc(e)}`).join("<br>")}</div>`
+            }
+          </div>
+          <div class="dw-list">
+            ${deckCardsSorted.map(({ def: c, count }) => `
+              <div class="dw-card-row in-deck">
+                <img class="dw-card-thumb" src="${esc(resolveAsset(DATA.getCardThumb(c)))}" alt="${esc(c.nameZh)}" loading="lazy" data-dw-inspect="${c.id}">
+                <div class="dw-card-info" data-dw-inspect="${c.id}">
+                  <div class="dw-card-name">${c.hero ? "★ " : ""}${esc(c.nameZh)}</div>
+                  <div class="dw-card-meta">${c.type === "unit" ? `戰力 ${c.strength}・${esc(DATA.ROWS[c.row]?.shortZh || "")}` : "特殊／天氣"}</div>
+                </div>
+                <div class="dw-card-controls">
+                  <button type="button" class="dw-qty-btn" data-dw-delta="-1" data-dw-cid="${c.id}">−</button>
+                  <span class="dw-qty-val">×${count}</span>
+                  <button type="button" class="dw-qty-btn" data-dw-delta="1" data-dw-cid="${c.id}" ${count >= (c.maxCopies || 1) ? "disabled" : ""}>+</button>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      </div>
+      <div class="dw-deck-actions">
+        <button type="button" id="dw-btn-save" class="btn-primary-md">${val.valid ? "儲存牌組" : "儲存為草稿"}</button>
+        <button type="button" id="dw-btn-duplicate" class="btn-secondary">另存副本</button>
+        <button type="button" id="dw-btn-restore" class="btn-ghost-sm">還原預設</button>
+        ${draftDeck.id ? `<button type="button" id="dw-btn-delete" class="btn-ghost-sm" style="color:#ff9488;">刪除此牌組</button>` : ""}
+        <button type="button" id="dw-btn-battle" class="btn-primary-md" style="margin-left:auto;" ${val.valid ? "" : "disabled"}>用此牌組開戰</button>
+      </div>
+    `;
+
+    bindEvents();
+  }
+
+  function bindEvents() {
+    const el = overlayEl;
+    if (!el) return;
+    el.querySelector("#dw-btn-close").onclick = close;
+    el.querySelectorAll("[data-dw-faction]").forEach(btn => {
+      btn.onclick = () => {
+        activeFaction = btn.getAttribute("data-dw-faction");
+        loadDeckIntoDraft(null);
+        render();
+      };
+    });
+    el.querySelectorAll("[data-dw-mtab]").forEach(btn => {
+      btn.onclick = () => {
+        mobileTab = btn.getAttribute("data-dw-mtab");
+        render();
+      };
+    });
+    const picker = el.querySelector("#dw-deck-picker");
+    if (picker) picker.onchange = () => { loadDeckIntoDraft(picker.value); render(); };
+    const nameInput = el.querySelector("#dw-deck-name");
+    if (nameInput) nameInput.oninput = () => { draftDeck.nameZh = nameInput.value; };
+    const searchInput = el.querySelector("#dw-pool-search");
+    if (searchInput) searchInput.oninput = () => { poolSearch = searchInput.value; render(); };
+    const expSel = el.querySelector("#dw-filter-exp");
+    if (expSel) expSel.onchange = () => { poolFilterExp = expSel.value; render(); };
+    const typeSel = el.querySelector("#dw-filter-type");
+    if (typeSel) typeSel.onchange = () => { poolFilterType = typeSel.value; render(); };
+
+    el.querySelectorAll("[data-dw-leader]").forEach(btn => {
+      btn.onclick = () => {
+        draftDeck.leaderId = Number(btn.getAttribute("data-dw-leader"));
+        render();
+      };
+    });
+    el.querySelectorAll("[data-dw-delta]").forEach(btn => {
+      btn.onclick = () => {
+        setCardCountInDraft(Number(btn.getAttribute("data-dw-cid")), Number(btn.getAttribute("data-dw-delta")));
+      };
+    });
+    el.querySelectorAll("[data-dw-inspect]").forEach(node => {
+      node.onclick = () => openCardInspect(Number(node.getAttribute("data-dw-inspect")));
+    });
+
+    el.querySelector("#dw-btn-save").onclick = () => saveCurrentDraft(false);
+    el.querySelector("#dw-btn-duplicate").onclick = () => {
+      draftDeck.nameZh = `${draftDeck.nameZh} (副本)`;
+      saveCurrentDraft(true);
+    };
+    el.querySelector("#dw-btn-restore").onclick = () => {
+      const premade = DATA.getPremadeDeckForContentSet(activeFaction, activeContentSet);
+      draftDeck.leaderId = premade.leaderId;
+      draftDeck.entries = premade.entries.map(([cid, cnt]) => [cid, cnt]);
+      render();
+    };
+    const delBtn = el.querySelector("#dw-btn-delete");
+    if (delBtn) delBtn.onclick = deleteCurrentDeck;
+    el.querySelector("#dw-btn-battle").onclick = () => {
+      const val = DATA.validateDeck(draftDeck, activeContentSet);
+      if (!val.valid) return;
+      const saved = saveCurrentDraft(false);
+      close();
+      if (typeof onStartWithDeckCb === "function") {
+        onStartWithDeckCb(saved, activeContentSet);
+      }
+    };
+  }
+
+  return {
+    STORAGE_KEY,
+    open,
+    close,
+    loadCustomDecks,
+    getDecksForFaction,
+    getDeckById,
+    exportDecksForCloud,
+    importDecksFromCloud
+  };
+})();

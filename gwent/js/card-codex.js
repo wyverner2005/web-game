@@ -10,6 +10,7 @@
  *  5. CardViewer        — Card Viewer 2.0 (mobile vertical dual-swipe / desktop side-by-side + keyboard)
  */
 window.CardCodex = (function () {
+  const DATA = window.GWENT_DATA;
   function esc(str) {
     return String(str == null ? "" : str)
       .replace(/&/g, "&amp;")
@@ -284,6 +285,48 @@ window.CardCodex = (function () {
     return `<span class="${extraClass} ${cls}">${shown}</span>`;
   }
 
+  function renderRelatedCardsHtml(def) {
+    if (!def || !DATA || typeof DATA.getRelatedCards !== "function") return "";
+    const rels = DATA.getRelatedCards(def.id);
+    if (!rels || rels.length === 0) return "";
+    return `
+      <div class="codex-related-box">
+        <div class="codex-related-title">關聯卡牌與變身／召喚鏈</div>
+        <div class="codex-related-chips">
+          ${rels.map(r => `
+            <button type="button" class="codex-related-chip" data-codex-related-id="${r.card.id}">
+              <span>${esc(r.card.nameZh)}</span>
+              <em>${esc(r.relationZh)}</em>
+            </button>
+          `).join("")}
+        </div>
+      </div>
+    `;
+  }
+
+  function openCompleteCodex(opts = {}) {
+    const allCards = Object.values(DATA.CARDS || {}).sort((a, b) => {
+      const typeOrder = { leader: 0, unit: 1, special: 2, weather: 3 };
+      if ((typeOrder[a.type] ?? 9) !== (typeOrder[b.type] ?? 9)) return (typeOrder[a.type] ?? 9) - (typeOrder[b.type] ?? 9);
+      if (a.faction !== b.faction) return String(a.faction).localeCompare(String(b.faction));
+      return (b.strength || 0) - (a.strength || 0);
+    });
+    const items = allCards.map(def => CardDataAdapter.fromGwentCard({
+      def,
+      instanceId: `codex_all_${def.id}`,
+      count: def.maxCopies || 1
+    }));
+    openCatalog({
+      contextId: "complete_codex_v3",
+      title: opts.title || "GWENT 3.0 完整卡牌圖鑑",
+      subtitle: `收錄狂獵本體、石之心與血與酒共 ${items.length} 張卡牌定義（含 22 位領袖、變身與召喚生成卡）`,
+      items,
+      allowClose: true,
+      showControls: true,
+      getCounterBadge: (_sel, shown) => `<span class="codex-counter-pill">顯示 ${shown} / ${items.length} 張</span>`
+    });
+  }
+
   function renderTagsHtml(item) {
     const tags = [];
     if (item.isHero) {
@@ -482,6 +525,20 @@ window.CardCodex = (function () {
   }
 
   function bindDesktopPreviewEvents() {
+    if (catalogOverlayEl) {
+      catalogOverlayEl.querySelectorAll("[data-codex-related-id]").forEach(btn => {
+        btn.addEventListener("click", ev => {
+          ev.stopPropagation();
+          const rid = Number(btn.getAttribute("data-codex-related-id"));
+          const rDef = DATA.getCardDef(rid);
+          if (!rDef) return;
+          openViewer({
+            items: [CardDataAdapter.fromGwentCard({ def: rDef, instanceId: `rel_${rDef.id}`, count: rDef.maxCopies || 1 })],
+            startIndex: 0
+          });
+        });
+      });
+    }
     if (!catalogOverlayEl) return;
     const pane = catalogOverlayEl.querySelector("#codex-desktop-preview");
     if (!pane) return;
@@ -1199,6 +1256,18 @@ window.CardCodex = (function () {
   }
 
   function bindViewerEvents(item, actions) {
+    viewerOverlayEl.querySelectorAll("[data-codex-related-id]").forEach(btn => {
+      btn.addEventListener("click", ev => {
+        ev.stopPropagation();
+        const rid = btn.getAttribute("data-codex-related-id");
+        const rDef = DATA.getCardDef(rid);
+        if (!rDef) return;
+        openViewer({
+          items: [CardDataAdapter.fromGwentCard({ def: rDef, instanceId: `rel_${rDef.id}`, count: rDef.maxCopies || 1 })],
+          startIndex: 0
+        });
+      });
+    });
     const sel = viewerState.selection;
 
     const backBtn = viewerOverlayEl.querySelector("#codex-viewer-back");
@@ -1352,6 +1421,7 @@ window.CardCodex = (function () {
     SelectionController,
     CardDataAdapter,
     ContextActions,
+    openCompleteCodex,
     openCatalog,
     updateCatalog,
     closeCatalog,

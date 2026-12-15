@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>GWENT v2.5.4 — 輕量戰場視覺微調｜巫師 3 經典昆特牌</title>
-  <meta name="description" content="GWENT v2.5.4 輕量戰場視覺微調：55% 高辨識度背景卡圖、局部漸層遮罩、描邊戰力數字、20–100% 透明度滑桿、桌機全螢幕、手機 PWA 與 Firebase 跨裝置同步。">
+  <title>GWENT v3.0 Complete Edition｜巫師 3 完全版昆特牌</title>
+  <meta name="description" content="GWENT v3.0 Complete Edition：完整收錄《巫師 3：狂獵》本體、石之心與血與酒五大陣營（含史凱利傑）、22 位領袖、自訂牌組工坊、完整卡牌圖鑑與 PWA 跨裝置同步。">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -17,12 +17,13 @@
   <meta name="mobile-web-app-capable" content="yes">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/style.css?v=2.5.4">
-  <link rel="stylesheet" href="css/effects.css?v=2.5.4">
-  <link rel="stylesheet" href="css/mobile.css?v=2.5.4">
-  <link rel="stylesheet" href="css/codex.css?v=2.5.4">
-  <link rel="stylesheet" href="css/battlefield.css?v=2.5.4">
-  <script src="js/assets-data.js?v=2.5.4"></script>
+  <link rel="stylesheet" href="css/style.css?v=3.0.0">
+  <link rel="stylesheet" href="css/effects.css?v=3.0.0">
+  <link rel="stylesheet" href="css/mobile.css?v=3.0.0">
+  <link rel="stylesheet" href="css/codex.css?v=3.0.0">
+  <link rel="stylesheet" href="css/battlefield.css?v=3.0.0">
+  <link rel="stylesheet" href="css/workshop.css?v=3.0.0">
+  <script src="js/assets-data.js?v=3.0.0"></script>
 </head>
 <body data-font-scale="1" data-fx-quality="high" data-fx-weather="on" data-fx-speed="normal" data-board-weather-intensity="low">
   <script>
@@ -47,7 +48,7 @@
     <!-- ========== TOP UTILITY TOOLBAR ========== -->
     <header id="top-toolbar" class="top-toolbar" role="banner">
       <div class="toolbar-left">
-        <span class="brand-mini">GWENT <small>v2.5.4</small></span>
+        <span class="brand-mini">GWENT <small>v3.0</small></span>
         <div class="fs-group desktop-only-flex" id="font-size-ctrl" role="group" aria-label="字體大小">
           <button type="button" class="tb-btn fs-btn" data-fs="0.9" aria-label="字體 90%">90%</button>
           <button type="button" class="tb-btn fs-btn" data-fs="1" aria-label="字體 100%">100%</button>
@@ -85,10 +86,21 @@
             <img data-src="assets/icons/deck_shield_nilfgaard.webp" alt="尼弗迦德" class="mini-shield" width="34" height="38" decoding="async">
             <img data-src="assets/icons/deck_shield_scoiatael.webp" alt="松鼠黨" class="mini-shield" width="34" height="38" decoding="async">
             <img data-src="assets/icons/deck_shield_monsters.webp" alt="怪物" class="mini-shield" width="34" height="38" decoding="async">
+            <img src="assets/factions/skellige_shield.webp" alt="史凱利傑" class="mini-shield" width="34" height="38" decoding="async">
           </div>
-          <h1 class="setup-title">昆特牌 GWENT</h1>
-          <p class="setup-subtitle">v2.5.4 輕量戰場・巫師 3 經典規則單人對戰</p>
+          <div class="ce-eyebrow">COMPLETE EDITION</div>
+          <h1 class="setup-title">GWENT</h1>
+          <p class="setup-subtitle">THE WITCHER III · v3.0｜五大陣營・22 位領袖・雙擴充完全收錄</p>
         </header>
+
+        <nav class="ce-hub-row" aria-label="完全版主功能入口">
+          <button type="button" id="btn-open-workshop" class="ce-hub-btn ce-hub-accent">⚔ 牌組工坊</button>
+          <button type="button" id="btn-open-full-codex" class="ce-hub-btn">📖 完整卡牌圖鑑</button>
+          <button type="button" id="btn-open-history" class="ce-hub-btn">🏆 對戰紀錄</button>
+          <button type="button" id="btn-open-rules-hub" class="ce-hub-btn">📜 規則教學</button>
+          <button type="button" id="btn-open-settings-hub" class="ce-hub-btn">⚙ 遊戲設定</button>
+          <a href="https://wyverner2005.github.io/beyond-the-sky/" class="ce-hub-btn">🌌 返回天空之外</a>
+        </nav>
 
         <!-- Resume Unfinished Match Banner -->
         <div id="resume-match-card" class="resume-card hidden">
@@ -106,10 +118,25 @@
           <div class="setup-col-main">
             <div class="setup-section">
               <div class="setup-section-head">
-                <h2 class="setup-label">1. 選擇你的陣營</h2>
-                <button type="button" id="btn-preview-deck" class="btn-ghost-sm">展開預組牌表</button>
+                <h2 class="setup-label">0. 選擇內容集（本體／擴充）</h2>
+              </div>
+              <div id="content-set-bar" class="ce-content-set-bar"></div>
+            </div>
+
+            <div class="setup-section">
+              <div class="setup-section-head">
+                <h2 class="setup-label">1. 選擇你的陣營與領袖</h2>
+                <div style="display:flex;gap:6px;">
+                  <button type="button" id="btn-edit-faction-deck" class="btn-ghost-sm">編輯牌組</button>
+                  <button type="button" id="btn-preview-deck" class="btn-ghost-sm">展開牌表</button>
+                </div>
               </div>
               <div id="player-faction-grid" class="faction-grid"></div>
+              <div id="player-leader-strip" class="ce-leader-strip"></div>
+              <div class="ce-deck-select-row">
+                <label for="player-deck-select" style="font-size:0.78rem;color:#cdb98d;">出戰牌組：</label>
+                <select id="player-deck-select" aria-label="選擇出戰牌組"></select>
+              </div>
             </div>
 
             <!-- Live Selected Faction Brief & Premade Deck Strip -->
@@ -917,34 +944,51 @@
           <button type="button" id="btn-close-rules" class="btn-icon-close" aria-label="關閉">✕</button>
         </div>
         <div class="rules-content">
-          <h3>勝敗與回合</h3>
+          <div style="display:flex;justify-content:flex-end;margin-bottom:8px;">
+            <button type="button" id="btn-rules-open-codex" class="btn-primary-md">📖 前往完整卡牌圖鑑（198 張定義・22 位領袖）</button>
+          </div>
+          <h3>勝敗與回合流程</h3>
           <ul>
             <li><strong>三戰兩勝</strong>：雙方各有 2 顆生命紅寶石，輸掉一局失去 1 顆，先耗盡寶石者落敗。</li>
-            <li><strong>資源有限</strong>：開局抽 10 張牌（最多可換 2 張），之後<strong>不會每局自動補牌</strong>，必須妥善分配三局戰力與結束出牌（Pass）時機！</li>
-            <li><strong>結束出牌（Pass）</strong>：雙方都 Pass 後結算總戰力；已 Pass 的一方本局不可再行動。</li>
+            <li><strong>資源有限</strong>：開局抽 10 張牌（法蘭西絲卡・山谷雛菊為 11 張），最多可換 2 張；之後<strong>不會每局自動補牌</strong>，必須精準掌握 Pass 與牌差節奏。</li>
+            <li><strong>內容集切換</strong>：首頁可自由切換「狂獵本體 Classic（4 陣營 16 領袖）」、「石之心（20 領袖）」或「完全版 Complete Edition（5 陣營 22 領袖）」。</li>
           </ul>
-          <h3>戰力計算順序</h3>
-          <p>非英雄單位依序套用：<strong>天氣（降至 1）→ 緊密連結（同名 ×N）→ 士氣提升（+1）→ 指揮號角（×2，每列不疊加）</strong>。<strong>英雄牌</strong>免疫所有加減效果與特殊牌。</p>
-          <h3>四大陣營特性</h3>
+          <h3>五大陣營特性</h3>
           <ul>
-            <li><strong>北方領域</strong>：每贏得一局，額外從牌庫抽 1 張牌。</li>
-            <li><strong>尼弗迦德</strong>：任何平手局判我方獲勝（雙方同陣營除外）。</li>
-            <li><strong>怪物</strong>：每局結束後隨機保留 1 張非英雄單位進入下一局。</li>
-            <li><strong>松鼠黨</strong>：開局由我方決定哪一方先手（雙方同陣營則擲幣）。</li>
+            <li><strong>北方領域（5 位領袖）</strong>：每贏得一局額外從牌庫抽 1 張牌。擅長間諜、攻城與緊密連結。</li>
+            <li><strong>尼弗迦德帝國（5 位領袖）</strong>：任何平手局判我方獲勝（同陣營除外）。擅長間諜、醫護、誘餌與控制。</li>
+            <li><strong>松鼠黨（5 位領袖）</strong>：開局由我方決定哪一方先手（同陣營則擲幣）。擅長敏捷調度與集結游擊。</li>
+            <li><strong>怪物（5 位領袖）</strong>：每局結束後隨機保留 1 張非英雄單位留場進入下一局。擅長大規模集結壓制。</li>
+            <li><strong>史凱利傑（血與酒・2 位領袖）</strong>：<strong>第 3 局開始時</strong>，自動從己方墓地隨機復活最多 2 張非英雄單位直接上陣！</li>
           </ul>
-          <h3>常見卡牌能力</h3>
+          <h3>血與酒全新能力與交互規則</h3>
           <ul>
-            <li><strong>間諜</strong>：放至對手戰列並抽 2 張牌。</li>
-            <li><strong>醫護</strong>：從我方墓地復活 1 張非英雄單位立即上場。</li>
-            <li><strong>集結</strong>：從牌庫與手牌直接召喚所有同系列夥伴。</li>
-            <li><strong>緊密連結</strong>：同列同名單位戰力乘以張數。</li>
-            <li><strong>士氣提升</strong>：同列其他非英雄單位 +1 戰力。</li>
-            <li><strong>灼燒</strong>：摧毀全場（或敵方單列滿 10 時該列）戰力最高的非英雄單位。</li>
-            <li><strong>誘餌</strong>：將我方場上 1 張非英雄單位收回手牌。</li>
-            <li><strong>指揮號角</strong>：該列所有非英雄單位戰力加倍（領袖號角與丹德里恩同理，每列最多 ×2）。</li>
-            <li><strong>敏捷</strong>：可自由選擇近戰列或遠程列上陣。</li>
+            <li><strong>🐻 狂戰士變身（Berserker ＋ 🍄 特殊蘑菇／爾米亞）</strong>：當「特殊蘑菇」部署於我方戰列（或英雄「爾米亞」在遠程列）時，同列的「狂戰士（4）」立即變身為 14 戰力士氣提升的「變身狂熊戰士」，「年輕狂戰士（2）」立即變身為 8 戰力緊密連結的「變身年輕狂熊」；無論先放蘑菇或先出狂戰士皆會立即觸發！變身後的狂熊進入墓地後可被醫護或第 3 局史凱利傑特性復活。</li>
+            <li><strong>⚡ 召喚復仇者（坎比 → 海姆達爾／乳牛 → 牛魔王護衛隊）</strong>：坎比（近戰 0）在回合結束離場或被灼燒摧毀時，召喚 11 戰力英雄「海姆達爾」參戰（每張坎比僅觸發一次；被誘餌收回手牌不觸發）。</li>
+            <li><strong>⛈ 史凱利傑風暴</strong>：同時削弱雙方遠程列與攻城列所有非英雄單位，可被「晴空萬里」或「弗爾泰斯特・北方領袖」清除。</li>
+            <li><strong>👑 史凱利傑領袖</strong>：「布蘭王（被動）」使己方非英雄單位受惡劣天氣影響時僅減半戰力（向上取整，例如 5→3、6→3）；「克拉奇・安・奎特（主動）」將雙方墓地卡牌洗回各自牌庫。</li>
+          </ul>
+          <h3>戰力計算順序與範例</h3>
+          <p>非英雄單位依序套用：<strong>背叛者間諜加倍（若有）→ 惡劣天氣（降至 1；布蘭王為減半向上取整）→ 緊密連結（×N）→ 士氣提升（+1）→ 指揮號角（×2，每列最多一次）</strong>。<strong>★ 英雄牌</strong>免疫所有天氣、號角、士氣、誘餌與灼燒。</p>
+          <p style="font-size:0.84rem;color:#c9b88e;">範例：2 張「變身年輕狂熊（8 戰力緊密連結）」在遠程列遇到史凱利傑風暴，若我方領袖為布蘭王：基礎 8 → 減半 4 → 緊密連結 ×2 得 8 → 若加號角 ×2 得每張 16！</p>
+          <h3>自訂牌組構築規則</h3>
+          <ul>
+            <li>至少 <strong>22 張單位牌</strong>、特殊與天氣牌合計最多 <strong>10 張</strong>、且必須配置 <strong>1 位合法領袖</strong>。</li>
+            <li>須符合陣營限制、單卡重複上限與目前所選內容集；召喚／變身生成卡（海姆達爾、變身狂熊、牛魔王護衛隊）不可直接編入牌組。</li>
           </ul>
         </div>
+      </div>
+    </div>
+
+    
+    <!-- Match History Modal -->
+    <div id="history-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-panel modal-wide">
+        <div class="modal-head">
+          <h2 class="modal-title">🏆 對戰紀錄與統計</h2>
+          <button type="button" id="btn-close-history" class="btn-icon-close" aria-label="關閉">✕</button>
+        </div>
+        <div id="history-modal-body" class="rules-content"></div>
       </div>
     </div>
 
@@ -981,14 +1025,15 @@
     </div>
   </div>
 
-  <script defer src="data/gwent-data.js?v=2.5.4"></script>
-  <script defer src="js/events.js?v=2.5.4"></script>
-  <script defer src="js/engine.js?v=2.5.4"></script>
-  <script defer src="js/ai.js?v=2.5.4"></script>
-  <script defer src="js/audio.js?v=2.5.4"></script>
-  <script defer src="js/effects.js?v=2.5.4"></script>
-  <script defer src="js/quick-info.js?v=2.5.4"></script>
-  <script defer src="js/card-codex.js?v=2.5.4"></script>
+  <script defer src="data/gwent-data.js?v=3.0.0"></script>
+  <script defer src="js/events.js?v=3.0.0"></script>
+  <script defer src="js/engine.js?v=3.0.0"></script>
+  <script defer src="js/ai.js?v=3.0.0"></script>
+  <script defer src="js/audio.js?v=3.0.0"></script>
+  <script defer src="js/effects.js?v=3.0.0"></script>
+  <script defer src="js/quick-info.js?v=3.0.0"></script>
+  <script defer src="js/card-codex.js?v=3.0.0"></script>
+  <script defer src="js/deck-workshop.js?v=3.0.0"></script>
   <!-- Mobile Portrait Collapsible Parchment Bottom Sheet (v2.2) -->
   <div id="mobile-sheet-backdrop" class="mobile-sheet-backdrop hidden" aria-hidden="true"></div>
   <section id="mobile-card-sheet" class="mobile-card-sheet hidden" role="dialog" aria-label="卡牌能力介紹">
@@ -1052,8 +1097,8 @@
     </div>
   </div>
 
-  <script defer src="js/ui.js?v=2.5.4"></script>
-  <script defer src="js/mobile-ui.js?v=2.5.4"></script>
+  <script defer src="js/ui.js?v=3.0.0"></script>
+  <script defer src="js/mobile-ui.js?v=3.0.0"></script>
   <script>
     (function () {
       if (!("serviceWorker" in navigator) || !location.protocol.startsWith("http")) return;

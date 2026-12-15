@@ -4,8 +4,13 @@ window.GwentEngine = (function () {
   const DATA = window.GWENT_DATA;
   const ROW_KEYS = ["close", "ranged", "siege"];
   const ROW_NAMES_ZH = { close: "近戰列", ranged: "遠程列", siege: "攻城列" };
-  const WEATHER_ROW_MAP = { frost: "close", fog: "ranged", rain: "siege" };
-  const WEATHER_NAMES_ZH = { frost: "刺骨冰霜", fog: "蔽日濃霧", rain: "傾盆大雨", clear: "晴空萬里" };
+  const WEATHER_ROW_MAP = { frost: "close", fog: "ranged", rain: "siege", storm: "ranged" };
+  const WEATHER_NAMES_ZH = { frost: "刺骨冰霜", fog: "蔽日濃霧", rain: "傾盆大雨", storm: "史凱利傑風暴", clear: "晴空萬里" };
+  const WEATHER_TYPES = ["frost", "fog", "rain", "storm"];
+  let _rngFn = Math.random;
+  function rng() { return _rngFn(); }
+  function setRng(fn) { _rngFn = typeof fn === "function" ? fn : Math.random; }
+  function resetRng() { _rngFn = Math.random; }
 
   let uidCounter = 1;
   function nextUid(prefix) {
@@ -52,7 +57,7 @@ window.GwentEngine = (function () {
   function shuffle(arr) {
     const a = arr.slice();
     for (let i = a.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
+      const j = Math.floor(rng() * (i + 1));
       [a[i], a[j]] = [a[j], a[i]];
     }
     return a;
@@ -142,8 +147,10 @@ window.GwentEngine = (function () {
     };
   }
 
-  function createDeckInstances(factionId, owner) {
-    const deckDef = DATA.PREMADE_DECKS[factionId];
+  function createDeckInstances(factionId, owner, customDeck, contentSet) {
+    const deckDef = customDeck && Array.isArray(customDeck.entries) && customDeck.entries.length > 0
+      ? customDeck
+      : (DATA.getPremadeDeckForContentSet ? DATA.getPremadeDeckForContentSet(factionId, contentSet || "complete") : DATA.PREMADE_DECKS[factionId]);
     const list = [];
     for (const [cid, count] of deckDef.entries) {
       for (let i = 0; i < count; i++) {
@@ -155,26 +162,32 @@ window.GwentEngine = (function () {
 
   function createEmptyRows() {
     return {
-      close: { cards: [], hornCard: null, leaderHorn: false },
-      ranged: { cards: [], hornCard: null, leaderHorn: false },
-      siege: { cards: [], hornCard: null, leaderHorn: false }
+      close: { cards: [], hornCard: null, leaderHorn: false, mardroemeCard: null },
+      ranged: { cards: [], hornCard: null, leaderHorn: false, mardroemeCard: null },
+      siege: { cards: [], hornCard: null, leaderHorn: false, mardroemeCard: null }
     };
   }
 
-  function createPlayerState(side, factionId) {
+  function createPlayerState(side, factionId, customDeck, contentSet, explicitLeaderId) {
     const faction = DATA.FACTIONS[factionId];
+    const premade = DATA.getPremadeDeckForContentSet
+      ? DATA.getPremadeDeckForContentSet(factionId, contentSet || "complete")
+      : DATA.PREMADE_DECKS[factionId];
+    const leaderId = explicitLeaderId != null
+      ? explicitLeaderId
+      : (customDeck && customDeck.leaderId != null ? customDeck.leaderId : (premade && premade.leaderId != null ? premade.leaderId : faction.leaderId));
     return {
       side,
       factionId,
-      leaderId: faction.leaderId,
+      leaderId,
       leaderUsed: false,
       gems: 2,
       passed: false,
-      deck: createDeckInstances(factionId, side),
+      deck: createDeckInstances(factionId, side, customDeck, contentSet),
       hand: [],
       grave: [],
       rows: createEmptyRows(),
-      pendingAvengers: 0
+      pendingAvengers: []
     };
   }
 
@@ -192,9 +205,32 @@ window.GwentEngine = (function () {
     }
   }
 
-  function createMatch(playerFaction, aiFaction, difficulty) {
+  function getLeaderAbilityKey(state, side) {
+    const p = state && state.players && state.players[side];
+    if (!p) return null;
+    const def = DATA.getCardDef(p.leaderId);
+    return def && def.abilities && def.abilities[0] ? def.abilities[0] : null;
+  }
+
+  function isLeaderCancelled(state, side) {
+    return getLeaderAbilityKey(state, otherSide(side)) === "emhyr_white_flame";
+  }
+
+  function hasActivePassiveLeader(state, side, abilityKey) {
+    return getLeaderAbilityKey(state, side) === abilityKey && !isLeaderCancelled(state, side);
+  }
+
+  function isAnyPassiveLeaderActive(state, abilityKey) {
+    return hasActivePassiveLeader(state, "player", abilityKey) || hasActivePassiveLeader(state, "ai", abilityKey);
+  }
+
+  function createMatch(playerFaction, aiFaction, difficulty, opts = {}) {
     uidCounter = 1;
+    const contentSet = opts.contentSet || "complete";
     const state = {
+      schemaVersion: DATA.SCHEMA_VERSION || 3,
+      rulesetVersion: DATA.RULESET_VERSION || "3.0.0-complete",
+      contentSet,
       phase: "mulligan", // 'mulligan' | 'choose_first' | 'playing' | 'round_end' | 'match_end'
       difficulty: difficulty || "normal",
       round: 1,
@@ -202,16 +238,18 @@ window.GwentEngine = (function () {
       firstStarter: null,
       lastPassedSide: null,
       players: {
-        player: createPlayerState("player", playerFaction),
-        ai: createPlayerState("ai", aiFaction)
+        player: createPlayerState("player", playerFaction, opts.playerDeck, contentSet, opts.playerLeaderId),
+        ai: createPlayerState("ai", aiFaction, opts.aiDeck, contentSet, opts.aiLeaderId)
       },
       weather: {
         frost: null,
         fog: null,
-        rain: null
+        rain: null,
+        storm: null
       },
       mulliganLeft: 2,
-      pendingAction: null, // { type: 'medic' | 'emhyr' | 'agile_revive', side, candidates, card, sourceCard }
+      pendingAction: null,
+      lastPeekedCards: null,
       roundHistory: [],
       winner: null, // 'player' | 'ai' | 'draw'
       lastBanner: null,
@@ -221,10 +259,21 @@ window.GwentEngine = (function () {
       _eventQueue: []
     };
 
-    // Draw 10 starting cards each
-    for (let i = 0; i < 10; i++) {
-      drawOne(state, "player", { silent: true });
-      drawOne(state, "ai", { silent: true });
+    // Draw 10 starting cards each (+1 for Francesca: Daisy of the Valley unless cancelled by White Flame)
+    for (const s of ["player", "ai"]) {
+      const startCards = hasActivePassiveLeader(state, s, "francesca_daisy") ? 11 : 10;
+      for (let i = 0; i < startCards; i++) {
+        drawOne(state, s, { silent: true });
+      }
+      if (startCards === 11) {
+        addLog(state, "leader", `領袖被動【法蘭西絲卡・山谷雛菊】：【${sideNameZh(s)}】開局額外多抽 1 張起手牌（共 11 張）！`, s);
+      }
+    }
+    if (getLeaderAbilityKey(state, "player") === "emhyr_white_flame") {
+      addLog(state, "leader", "領袖被動【恩希爾・白色火焰】：AI 對手的領袖能力整場失效！", "player");
+    }
+    if (getLeaderAbilityKey(state, "ai") === "emhyr_white_flame") {
+      addLog(state, "leader", "領袖被動【恩希爾・白色火焰】：你的領袖能力整場失效！", "ai");
     }
 
     addLog(
@@ -304,7 +353,7 @@ window.GwentEngine = (function () {
       return;
     }
     if (aFac === "scoiatael" && pFac !== "scoiatael") {
-      const aiGoesFirst = state.difficulty === "easy" ? Math.random() < 0.5 : false;
+      const aiGoesFirst = state.difficulty === "easy" ? rng() < 0.5 : false;
       const starter = aiGoesFirst ? "ai" : "player";
       addLog(
         state,
@@ -322,7 +371,7 @@ window.GwentEngine = (function () {
       return;
     }
 
-    const starter = Math.random() < 0.5 ? "player" : "ai";
+    const starter = rng() < 0.5 ? "player" : "ai";
     addLog(state, "round", `擲幣結果：由【${starter === "player" ? "你" : "AI"}】先手開始第 1 局！`);
     startRound1WithStarter(state, starter);
   }
@@ -344,9 +393,22 @@ window.GwentEngine = (function () {
 
   // ---- Power Calculation (Exact Witcher 3 order) ----
   function isRowWeathered(state, rowKey) {
+    if (!state || !state.weather) return false;
     if (rowKey === "close") return !!state.weather.frost;
-    if (rowKey === "ranged") return !!state.weather.fog;
-    if (rowKey === "siege") return !!state.weather.rain;
+    if (rowKey === "ranged") return !!(state.weather.fog || state.weather.storm);
+    if (rowKey === "siege") return !!(state.weather.rain || state.weather.storm);
+    return false;
+  }
+
+  function isRowMardroemeActive(state, side, rowKey) {
+    const row = state && state.players && state.players[side] && state.players[side].rows[rowKey];
+    if (!row) return false;
+    if (row.mardroemeCard) return true;
+    for (const c of row.cards) {
+      if (c.isDecoy) continue;
+      const d = DATA.getCardDef(c.cardId);
+      if (d && d.abilities && d.abilities.includes("mardroeme")) return true;
+    }
     return false;
   }
 
@@ -397,12 +459,26 @@ window.GwentEngine = (function () {
       return { base: def.strength, effective: str, isHero: false, isDecoy: false, steps, tone: "neutral", summary: `基礎戰力 ${str}` };
     }
 
-    // 1. Weather (0-strength units stay 0; >=1 become 1)
+    // 0. Eredin: The Treacherous (passive doubles base strength of non-hero spy units for both players)
+    if (def.abilities.includes("spy") && isAnyPassiveLeaderActive(state, "eredin_treacherous") && str > 0) {
+      str *= 2;
+      steps.push({ key: "spy_double", label: "背叛者加倍 ×2", detail: "領袖被動使間諜戰力加倍", value: str, tone: "buff" });
+      activeLabels.push("間諜加倍 ×2");
+    }
+
+    // 1. Weather (0-strength units stay 0; >=1 become 1, or Math.ceil(str/2) under King Bran)
     if (isRowWeathered(state, rowKey) && str > 1) {
-      const wName = rowKey === "close" ? "刺骨冰霜" : (rowKey === "ranged" ? "蔽日濃霧" : "傾盆大雨");
-      str = 1;
-      steps.push({ key: "weather", label: wName, detail: "非英雄基礎降至 1", value: str, tone: "debuff" });
-      activeLabels.push(`${wName}（降至 1）`);
+      const isStorm = !!state.weather.storm && (rowKey === "ranged" || rowKey === "siege");
+      const wName = rowKey === "close" ? "刺骨冰霜" : (isStorm ? "史凱利傑風暴" : (rowKey === "ranged" ? "蔽日濃霧" : "傾盆大雨"));
+      if (hasActivePassiveLeader(state, side, "skellige_bran")) {
+        str = Math.ceil(str / 2);
+        steps.push({ key: "weather", label: `${wName}（布蘭王抗性）`, detail: "僅損失一半戰力（向上取整）", value: str, tone: "debuff" });
+        activeLabels.push(`${wName}（布蘭王減半 → ${str}）`);
+      } else {
+        str = 1;
+        steps.push({ key: "weather", label: wName, detail: "非英雄基礎降至 1", value: str, tone: "debuff" });
+        activeLabels.push(`${wName}（降至 1）`);
+      }
     }
 
     // 2. Tight Bond (same bondGroup on same row, multiply by count if >= 2)
@@ -528,10 +604,19 @@ window.GwentEngine = (function () {
     return rows;
   }
 
+  function getValidMardroemeRows(state, side) {
+    const rows = [];
+    for (const rk of ROW_KEYS) {
+      if (!state.players[side].rows[rk].mardroemeCard) rows.push(rk);
+    }
+    return rows;
+  }
+
   function getRevivableUnits(state, side) {
     return state.players[side].grave.filter(c => {
       const def = DATA.getCardDef(c.cardId);
-      return def && def.type === "unit" && !def.hero && !def.isToken;
+      // Transformed Vildkaarl / Young Vildkaarl ARE revivable in Witcher 3; pure summoned tokens (Bovine Defense Force) are not
+      return def && def.type === "unit" && !def.hero && (!def.isToken || !!def.isTransformed);
     });
   }
 
@@ -548,6 +633,11 @@ window.GwentEngine = (function () {
     if (def.type === "special" && def.abilities.includes("horn")) {
       if (getValidHornRows(state, side).length === 0) {
         return { ok: false, reason: "我方三列皆已存在指揮號角" };
+      }
+    }
+    if (def.type === "special" && def.abilities.includes("mardroeme")) {
+      if (getValidMardroemeRows(state, side).length === 0) {
+        return { ok: false, reason: "我方三列皆已部署特殊蘑菇" };
       }
     }
     return { ok: true };
@@ -612,25 +702,76 @@ window.GwentEngine = (function () {
 
   function canUseLeader(state, side) {
     const p = state.players[side];
+    if (isLeaderCancelled(state, side)) return { ok: false, reason: "對手「恩希爾・白色火焰」已封鎖你的領袖能力" };
+    const leaderDef = DATA.getCardDef(p.leaderId);
+    if (!leaderDef) return { ok: false, reason: "找不到領袖資料" };
+    if (leaderDef.isPassive) return { ok: false, reason: "此領袖為被動能力，整場對決自動生效" };
     if (p.leaderUsed) return { ok: false, reason: "本場已使用過領袖能力" };
     if (p.passed) return { ok: false, reason: "本局已結束出牌" };
-    const leaderDef = DATA.getCardDef(p.leaderId);
     const ab = leaderDef.abilities[0];
 
+    if (ab === "foltest_king") {
+      const hasFog = p.deck.some(c => { const d = DATA.getCardDef(c.cardId); return d && d.weatherType === "fog"; });
+      return hasFog ? { ok: true } : { ok: false, reason: "牌庫中已沒有蔽日濃霧" };
+    }
+    if (ab === "foltest_lord") {
+      return { ok: true };
+    }
     if (ab === "foltest_siegemaster") {
       const row = p.rows.siege;
       if (row.hornCard || row.leaderHorn) return { ok: false, reason: "攻城列已有指揮號角生效" };
       return { ok: true };
+    }
+    if (ab === "foltest_steelforged") {
+      const cands = findRowScorchCandidates(state, side, "siege");
+      return cands.length > 0 ? { ok: true } : { ok: false, reason: "對手攻城列戰力未達 10 或無可摧毀單位" };
+    }
+    if (ab === "foltest_medell") {
+      const cands = findRowScorchCandidates(state, side, "ranged");
+      return cands.length > 0 ? { ok: true } : { ok: false, reason: "對手遠程列戰力未達 10 或無可摧毀單位" };
+    }
+    if (ab === "emhyr_majesty") {
+      const hasRain = p.deck.some(c => { const d = DATA.getCardDef(c.cardId); return d && d.weatherType === "rain"; });
+      return hasRain ? { ok: true } : { ok: false, reason: "牌庫中已沒有傾盆大雨" };
+    }
+    if (ab === "emhyr_emperor") {
+      return state.players[otherSide(side)].hand.length > 0 ? { ok: true } : { ok: false, reason: "對手手牌為空" };
+    }
+    if (ab === "emhyr_relentless") {
+      const oppUnits = getRevivableUnits(state, otherSide(side));
+      if (oppUnits.length === 0) return { ok: false, reason: "對手墓地目前沒有可掠奪的非英雄單位" };
+      return { ok: true };
+    }
+    if (ab === "eredin_king") {
+      const hasW = p.deck.some(c => { const d = DATA.getCardDef(c.cardId); return d && d.type === "weather"; });
+      return hasW ? { ok: true } : { ok: false, reason: "牌庫中已沒有天氣牌" };
     }
     if (ab === "eredin_commander") {
       const row = p.rows.close;
       if (row.hornCard || row.leaderHorn) return { ok: false, reason: "近戰列已有指揮號角生效" };
       return { ok: true };
     }
-    if (ab === "emhyr_relentless") {
-      const oppUnits = getRevivableUnits(state, otherSide(side));
-      if (oppUnits.length === 0) return { ok: false, reason: "對手墓地目前沒有可掠奪的非英雄單位" };
+    if (ab === "eredin_destroyer") {
+      if (p.hand.length < 2) return { ok: false, reason: "手牌不足 2 張，無法發動棄二抽一" };
+      if (p.deck.length < 1) return { ok: false, reason: "牌庫為空，無法抽牌" };
       return { ok: true };
+    }
+    if (ab === "eredin_bringer") {
+      const ownUnits = getRevivableUnits(state, side);
+      return ownUnits.length > 0 ? { ok: true } : { ok: false, reason: "己方墓地沒有可收回的非英雄單位" };
+    }
+    if (ab === "francesca_pureblood") {
+      const hasFrost = p.deck.some(c => { const d = DATA.getCardDef(c.cardId); return d && d.weatherType === "frost"; });
+      return hasFrost ? { ok: true } : { ok: false, reason: "牌庫中已沒有刺骨冰霜" };
+    }
+    if (ab === "francesca_beautiful") {
+      const row = p.rows.ranged;
+      if (row.hornCard || row.leaderHorn) return { ok: false, reason: "遠程列已有指揮號角生效" };
+      return { ok: true };
+    }
+    if (ab === "francesca_queen") {
+      const cands = findRowScorchCandidates(state, side, "close");
+      return cands.length > 0 ? { ok: true } : { ok: false, reason: "對手近戰列戰力未達 10 或無可摧毀單位" };
     }
     if (ab === "francesca_hope") {
       const { gain, moves } = computeFrancescaMoves(state, side);
@@ -639,10 +780,59 @@ window.GwentEngine = (function () {
       }
       return { ok: true };
     }
+    if (ab === "skellige_crach") {
+      const totalGrave = state.players.player.grave.length + state.players.ai.grave.length;
+      return totalGrave > 0 ? { ok: true } : { ok: false, reason: "雙方墓地皆為空" };
+    }
     return { ok: false, reason: "無法施放" };
   }
 
-  // ---- Card Destruction & Avenger Helper ----
+  // ---- Berserker Transformation & Avenger Helpers ----
+  function transformBerserkersInRow(state, side, rowKey) {
+    const row = state.players[side].rows[rowKey];
+    if (!row || !isRowMardroemeActive(state, side, rowKey)) return 0;
+    let count = 0;
+    for (const c of row.cards) {
+      if (c.isDecoy) continue;
+      const def = DATA.getCardDef(c.cardId);
+      if (def && def.abilities && def.abilities.includes("berserker") && def.transformationTarget) {
+        const targetDef = DATA.getCardDef(def.transformationTarget);
+        if (!targetDef) continue;
+        const oldId = c.cardId;
+        c.cardId = targetDef.id;
+        c.transformedFrom = oldId;
+        count++;
+        addLog(
+          state,
+          "ability",
+          `狂戰士變身！【${sideNameZh(side)}】${ROW_NAMES_ZH[rowKey]}的「${def.nameZh}」在蘑菇催化下變身為「${targetDef.nameZh}」（戰力 ${targetDef.strength}）！`,
+          side
+        );
+        pushEvent(state, "ABILITY_TRIGGERED", {
+          ability: "berserker_transform",
+          side,
+          targetSide: side,
+          rowKey,
+          cardUid: c.uid,
+          fromCardId: oldId,
+          toCardId: targetDef.id
+        });
+      }
+    }
+    return count;
+  }
+
+  function queuePendingAvenger(playerState, targetCardId, sourceNameZh) {
+    if (!Array.isArray(playerState.pendingAvengers)) {
+      const legacyCount = Number(playerState.pendingAvengers) || 0;
+      playerState.pendingAvengers = [];
+      for (let i = 0; i < legacyCount; i++) {
+        playerState.pendingAvengers.push({ targetCardId: 21, sourceNameZh: "乳牛" });
+      }
+    }
+    playerState.pendingAvengers.push({ targetCardId, sourceNameZh });
+  }
+
   function removeUnitFromRow(state, side, rowKey, uid, isMidRound, reason = "destroyed") {
     const row = state.players[side].rows[rowKey];
     const idx = row.cards.findIndex(c => c.uid === uid);
@@ -650,7 +840,7 @@ window.GwentEngine = (function () {
     const [card] = row.cards.splice(idx, 1);
     const def = DATA.getCardDef(card.cardId);
 
-    if (!def.isToken) {
+    if (def && (!def.isToken || def.isTransformed)) {
       state.players[side].grave.push(card);
     }
 
@@ -671,33 +861,42 @@ window.GwentEngine = (function () {
       });
     }
 
-    if (def.abilities.includes("avenger")) {
+    if (def && def.abilities && def.abilities.includes("avenger") && !card._avengerTriggered) {
+      card._avengerTriggered = true;
+      const targetId = def.avengerTarget || 21;
       if (isMidRound) {
-        spawnBovineDefenseForce(state, side);
+        spawnAvengerUnit(state, side, targetId, def.nameZh);
       } else {
-        state.players[side].pendingAvengers += 1;
+        queuePendingAvenger(state.players[side], targetId, def.nameZh);
       }
     }
     return card;
   }
 
-  function spawnBovineDefenseForce(state, side) {
-    const bdf = createCardInstance(21, side);
-    state.players[side].rows.close.cards.push(bdf);
+  function spawnAvengerUnit(state, side, targetCardId = 21, sourceNameZh = "乳牛") {
+    const targetDef = DATA.getCardDef(targetCardId) || DATA.getCardDef(21);
+    const spawned = createCardInstance(targetDef.id, side);
+    const destRow = targetDef.row === "ranged" ? "ranged" : (targetDef.row === "siege" ? "siege" : "close");
+    state.players[side].rows[destRow].cards.push(spawned);
     addLog(
       state,
       "ability",
-      `復仇者觸發！【${sideNameZh(side)}】的「乳牛」召來「牛魔王護衛隊」（近戰 8）上陣！`,
+      `召喚復仇者！【${sideNameZh(side)}】的「${sourceNameZh}」召來「${targetDef.nameZh}」（${ROW_NAMES_ZH[destRow]} ${targetDef.strength}${targetDef.hero ? " 英雄" : ""}）參戰！`,
       side
     );
     pushEvent(state, "ABILITY_TRIGGERED", {
       ability: "avenger",
       side,
       targetSide: side,
-      rowKey: "close",
-      spawnedUid: bdf.uid,
-      cardId: 21
+      rowKey: destRow,
+      spawnedUid: spawned.uid,
+      cardId: targetDef.id
     });
+    return spawned;
+  }
+
+  function spawnBovineDefenseForce(state, side) {
+    return spawnAvengerUnit(state, side, 21, "乳牛");
   }
 
   // ---- Scorch Implementations ----
@@ -858,6 +1057,12 @@ window.GwentEngine = (function () {
         return { ok: false, reason: "請選擇尚未配置號角的我方戰列" };
       }
     }
+    if (def.type === "special" && def.abilities.includes("mardroeme")) {
+      const validRows = getValidMardroemeRows(state, side);
+      if (!validRows.includes(options.targetRow)) {
+        return { ok: false, reason: "請選擇尚未部署特殊蘑菇的我方戰列" };
+      }
+    }
     if (def.type === "unit" && def.row === "agile") {
       if (options.targetRow !== "close" && options.targetRow !== "ranged") {
         return { ok: false, reason: "請選擇敏捷單位要部署於近戰列或遠程列" };
@@ -894,7 +1099,7 @@ window.GwentEngine = (function () {
       if (def.weatherType === "clear") {
         const cleared = [];
         const clearedKeys = [];
-        for (const wt of ["frost", "fog", "rain"]) {
+        for (const wt of WEATHER_TYPES) {
           if (state.weather[wt]) {
             const wc = state.weather[wt];
             state.players[wc.controller].grave.push(wc);
@@ -915,7 +1120,7 @@ window.GwentEngine = (function () {
           action: "clear",
           weatherType: "clear",
           cleared: clearedKeys,
-          activeWeather: { frost: false, fog: false, rain: false }
+          activeWeather: { frost: false, fog: false, rain: false, storm: false }
         });
       } else {
         const wt = def.weatherType;
@@ -924,10 +1129,11 @@ window.GwentEngine = (function () {
           state.players[prev.controller].grave.push(prev);
         }
         state.weather[wt] = card;
+        const rowDesc = wt === "storm" ? "遠程列與攻城列" : ROW_NAMES_ZH[WEATHER_ROW_MAP[wt]];
         addLog(
           state,
           "weather",
-          `【${sideNameZh(side)}】打出天氣牌「${def.nameZh}」，雙方${ROW_NAMES_ZH[WEATHER_ROW_MAP[wt]]}非英雄單位戰力降至 1！`,
+          `【${sideNameZh(side)}】打出天氣牌「${def.nameZh}」，雙方${rowDesc}非英雄單位受到惡劣天氣削弱！`,
           side
         );
         pushEvent(state, "WEATHER_CHANGED", {
@@ -938,7 +1144,8 @@ window.GwentEngine = (function () {
           activeWeather: {
             frost: !!state.weather.frost,
             fog: !!state.weather.fog,
-            rain: !!state.weather.rain
+            rain: !!state.weather.rain,
+            storm: !!state.weather.storm
           }
         });
       }
@@ -1013,6 +1220,32 @@ window.GwentEngine = (function () {
           rowKey: rk,
           cardUid: card.uid
         });
+        emitScoreDiffIfChanged(state, beforeSnap);
+        endTurn(state, side);
+        return { ok: true };
+      }
+
+      if (def.abilities.includes("mardroeme")) {
+        const rk = options.targetRow;
+        p.rows[rk].mardroemeCard = card;
+        addLog(state, "ability", `【${sideNameZh(side)}】在${ROW_NAMES_ZH[rk]}部署「特殊蘑菇」！`, side);
+        pushEvent(state, "CARD_PLAYED", {
+          side,
+          targetSide: side,
+          rowKey: rk,
+          cardUid: card.uid,
+          cardId: card.cardId,
+          cardType: "special",
+          hero: false
+        });
+        pushEvent(state, "ABILITY_TRIGGERED", {
+          ability: "mardroeme",
+          side,
+          targetSide: side,
+          rowKey: rk,
+          cardUid: card.uid
+        });
+        transformBerserkersInRow(state, side, rk);
         emitScoreDiffIfChanged(state, beforeSnap);
         endTurn(state, side);
         return { ok: true };
@@ -1198,16 +1431,28 @@ window.GwentEngine = (function () {
       });
     }
 
+    // Ability: Berserker / Mardroeme (Ermion) transformation check on deploy
+    if (def.abilities.includes("mardroeme") || def.abilities.includes("berserker")) {
+      transformBerserkersInRow(state, targetSide, rowKey);
+    }
+
     // Ability: Muster -> pull matching cards from hand AND (unless preview forbids hidden deck peek) deck
-    if (def.abilities.includes("muster") && def.musterTarget) {
+    const musterKey = def.musterTarget || def.musterGroup;
+    if (def.abilities.includes("muster") && musterKey) {
       const p = state.players[actingSide];
       const pulled = [];
+      const matchesMuster = cDef => {
+        if (!cDef) return false;
+        // Cerys summons Shield Maidens, Shield Maidens don't summon Cerys
+        if (cDef.id === 502 && def.id !== 502) return false;
+        return cDef.musterTag === musterKey || cDef.musterGroup === musterKey;
+      };
 
       // From hand
       for (let i = p.hand.length - 1; i >= 0; i--) {
         const c = p.hand[i];
         const cDef = DATA.getCardDef(c.cardId);
-        if (cDef && cDef.musterTag === def.musterTarget) {
+        if (matchesMuster(cDef)) {
           p.hand.splice(i, 1);
           pulled.push({ card: c, source: "hand" });
         }
@@ -1217,7 +1462,7 @@ window.GwentEngine = (function () {
         for (let i = p.deck.length - 1; i >= 0; i--) {
           const c = p.deck[i];
           const cDef = DATA.getCardDef(c.cardId);
-          if (cDef && cDef.musterTag === def.musterTarget) {
+          if (matchesMuster(cDef)) {
             p.deck.splice(i, 1);
             pulled.push({ card: c, source: "deck" });
           }
@@ -1258,8 +1503,10 @@ window.GwentEngine = (function () {
       }
     }
 
-    // Ability: Row Scorch
-    if (def.abilities.includes("scorch_c")) {
+    // Ability: Unit Global Scorch (Clan Dimun Pirate) or Row Scorch
+    if (def.abilities.includes("scorch")) {
+      executeGlobalScorch(state, actingSide);
+    } else if (def.abilities.includes("scorch_c")) {
       executeRowScorch(state, actingSide, "close", def.nameZh);
     } else if (def.abilities.includes("scorch_r")) {
       executeRowScorch(state, actingSide, "ranged", def.nameZh);
@@ -1267,11 +1514,19 @@ window.GwentEngine = (function () {
       executeRowScorch(state, actingSide, "siege", def.nameZh);
     }
 
-    // Ability: Medic
+    // Ability: Medic (note: Emhyr Invader of the North forces random revive for both players)
     if (def.abilities.includes("medic")) {
       const candidates = getRevivableUnits(state, actingSide);
       if (candidates.length > 0) {
-        if (actingSide === "player") {
+        if (isAnyPassiveLeaderActive(state, "emhyr_invader")) {
+          const pick = candidates[Math.floor(rng() * candidates.length)];
+          const gIdx = state.players[actingSide].grave.findIndex(c => c.uid === pick.uid);
+          if (gIdx !== -1) state.players[actingSide].grave.splice(gIdx, 1);
+          const pickDef = DATA.getCardDef(pick.cardId);
+          const agileRow = pickDef.row === "agile" ? (isRowWeathered(state, "close") && !isRowWeathered(state, "ranged") ? "ranged" : "close") : pickDef.row;
+          addLog(state, "leader", `領袖被動【恩希爾・北方入侵者】：醫護改為隨機復活「${pickDef.nameZh}」！`, actingSide);
+          return deployUnitToBoard(state, actingSide, pick, agileRow, options, true);
+        } else if (actingSide === "player" && !options._autoResolveMedic) {
           state.pendingAction = {
             type: "medic",
             side: "player",
@@ -1368,6 +1623,77 @@ window.GwentEngine = (function () {
         cardId: stolen.cardId,
         reason: "emhyr"
       });
+      state.pendingAction = null;
+      endTurn(state, pa.side);
+      return { ok: true, pending: false };
+    }
+
+    if (pa.type === "eredin_weather") {
+      const p = state.players[pa.side];
+      const idx = p.deck.findIndex(c => c.uid === payload.uid);
+      if (idx === -1) return { ok: false };
+      const [wCard] = p.deck.splice(idx, 1);
+      state.pendingAction = null;
+      applyWeatherCardFromLeader(state, pa.side, wCard, "艾瑞汀・狂獵之王");
+      emitScoreDiffIfChanged(state, beforeSnap);
+      endTurn(state, pa.side);
+      return { ok: true, pending: false };
+    }
+
+    if (pa.type === "eredin_bringer") {
+      const p = state.players[pa.side];
+      const gIdx = p.grave.findIndex(c => c.uid === payload.uid);
+      if (gIdx === -1) return { ok: false };
+      const [restored] = p.grave.splice(gIdx, 1);
+      restored.controller = pa.side;
+      p.hand.push(restored);
+      const rDef = DATA.getCardDef(restored.cardId);
+      addLog(state, "leader", `【${sideNameZh(pa.side)}】發動領袖「艾瑞汀・死亡使者」，從墓地收回「${rDef.nameZh}」至手牌！`, pa.side);
+      pushEvent(state, "CARD_DRAWN", { side: pa.side, cardUid: restored.uid, cardId: restored.cardId, reason: "eredin_bringer" });
+      state.pendingAction = null;
+      endTurn(state, pa.side);
+      return { ok: true, pending: false };
+    }
+
+    if (pa.type === "eredin_destroyer_discard") {
+      const p = state.players[pa.side];
+      const idx = p.hand.findIndex(c => c.uid === payload.uid);
+      if (idx === -1) return { ok: false };
+      const [disc] = p.hand.splice(idx, 1);
+      p.grave.push(disc);
+      const left = (pa.remainingDiscards || 1) - 1;
+      if (left > 0 && p.hand.length > 0) {
+        state.pendingAction = {
+          type: "eredin_destroyer_discard",
+          side: pa.side,
+          remainingDiscards: left,
+          candidates: p.hand.slice()
+        };
+        return { ok: true, pending: true };
+      }
+      if (p.deck.length > 0) {
+        state.pendingAction = {
+          type: "eredin_destroyer_pick",
+          side: pa.side,
+          candidates: p.deck.slice()
+        };
+        return { ok: true, pending: true };
+      }
+      state.pendingAction = null;
+      endTurn(state, pa.side);
+      return { ok: true, pending: false };
+    }
+
+    if (pa.type === "eredin_destroyer_pick") {
+      const p = state.players[pa.side];
+      const idx = p.deck.findIndex(c => c.uid === payload.uid);
+      if (idx === -1) return { ok: false };
+      const [picked] = p.deck.splice(idx, 1);
+      picked.controller = pa.side;
+      p.hand.push(picked);
+      const pDef = DATA.getCardDef(picked.cardId);
+      addLog(state, "leader", `【${sideNameZh(pa.side)}】透過「艾瑞汀・世界毀滅者」從牌庫精選「${pDef.nameZh}」加入手牌！`, pa.side);
+      pushEvent(state, "CARD_DRAWN", { side: pa.side, cardUid: picked.uid, cardId: picked.cardId, reason: "eredin_destroyer" });
       state.pendingAction = null;
       endTurn(state, pa.side);
       return { ok: true, pending: false };
@@ -1513,7 +1839,200 @@ window.GwentEngine = (function () {
       }
     }
 
+    // ---- Additional v3.0 Active Leaders ----
+    if (ab === "foltest_king" || ab === "emhyr_majesty" || ab === "francesca_pureblood") {
+      const wantType = ab === "foltest_king" ? "fog" : (ab === "emhyr_majesty" ? "rain" : "frost");
+      const idx = p.deck.findIndex(c => { const d = DATA.getCardDef(c.cardId); return d && d.weatherType === wantType; });
+      if (idx !== -1) {
+        const [wCard] = p.deck.splice(idx, 1);
+        applyWeatherCardFromLeader(state, side, wCard, leaderDef.nameZh);
+      }
+      emitScoreDiffIfChanged(state, beforeSnap);
+      endTurn(state, side);
+      return { ok: true, pending: false };
+    }
+
+    if (ab === "foltest_lord") {
+      const cleared = [];
+      for (const wt of WEATHER_TYPES) {
+        if (state.weather[wt]) {
+          const wc = state.weather[wt];
+          state.players[wc.controller].grave.push(wc);
+          state.weather[wt] = null;
+          cleared.push(WEATHER_NAMES_ZH[wt]);
+        }
+      }
+      addLog(state, "leader", `【${sideNameZh(side)}】發動領袖「${leaderDef.nameZh}」，清除所有惡劣天氣${cleared.length ? `（${cleared.join("、")}）` : ""}！`, side);
+      pushEvent(state, "WEATHER_CHANGED", { side, action: "clear", weatherType: "clear", activeWeather: { frost: false, fog: false, rain: false, storm: false } });
+      emitScoreDiffIfChanged(state, beforeSnap);
+      endTurn(state, side);
+      return { ok: true, pending: false };
+    }
+
+    if (ab === "foltest_steelforged" || ab === "foltest_medell" || ab === "francesca_queen") {
+      const rk = ab === "foltest_steelforged" ? "siege" : (ab === "foltest_medell" ? "ranged" : "close");
+      addLog(state, "leader", `【${sideNameZh(side)}】發動領袖「${leaderDef.nameZh}」，對對手${ROW_NAMES_ZH[rk]}施放戰列灼燒！`, side);
+      executeRowScorch(state, side, rk, leaderDef.nameZh);
+      emitScoreDiffIfChanged(state, beforeSnap);
+      endTurn(state, side);
+      return { ok: true, pending: false };
+    }
+
+    if (ab === "francesca_beautiful") {
+      p.rows.ranged.leaderHorn = true;
+      addLog(state, "leader", `【${sideNameZh(side)}】發動領袖「${leaderDef.nameZh}」，我方遠程列所有非英雄單位戰力加倍！`, side);
+      pushEvent(state, "ABILITY_TRIGGERED", { ability: "horn", side, targetSide: side, rowKey: "ranged", fromLeader: true });
+      emitScoreDiffIfChanged(state, beforeSnap);
+      endTurn(state, side);
+      return { ok: true, pending: false };
+    }
+
+    if (ab === "emhyr_emperor") {
+      const oppHand = state.players[otherSide(side)].hand.slice();
+      const shuffled = shuffle(oppHand);
+      const peeked = shuffled.slice(0, 3);
+      if (side === "player" && !state._isSimulation) {
+        state.lastPeekedCards = peeked.map(c => c.cardId);
+      }
+      const names = peeked.map(c => `「${DATA.getCardDef(c.cardId).nameZh}」`).join("、");
+      addLog(state, "leader", side === "player"
+        ? `【你】發動領袖「${leaderDef.nameZh}」，窺視了對手 3 張手牌：${names || "無"}。`
+        : `【AI】發動領袖「${leaderDef.nameZh}」，窺視了你的 3 張手牌。`, side);
+      endTurn(state, side);
+      return { ok: true, pending: false };
+    }
+
+    if (ab === "eredin_king") {
+      const weatherCards = p.deck.filter(c => { const d = DATA.getCardDef(c.cardId); return d && d.type === "weather"; });
+      if (side === "player" && weatherCards.length > 0 && !options.weatherCardUid) {
+        state.pendingAction = { type: "eredin_weather", side: "player", candidates: weatherCards };
+        return { ok: true, pending: true };
+      }
+      const chosen = (options.weatherCardUid && weatherCards.find(c => c.uid === options.weatherCardUid)) || weatherCards[0];
+      if (chosen) {
+        const idx = p.deck.findIndex(c => c.uid === chosen.uid);
+        if (idx !== -1) p.deck.splice(idx, 1);
+        applyWeatherCardFromLeader(state, side, chosen, leaderDef.nameZh);
+      }
+      emitScoreDiffIfChanged(state, beforeSnap);
+      endTurn(state, side);
+      return { ok: true, pending: false };
+    }
+
+    if (ab === "eredin_bringer") {
+      const ownUnits = getRevivableUnits(state, side);
+      if (side === "player" && ownUnits.length > 0 && !options.restoreUid) {
+        state.pendingAction = { type: "eredin_bringer", side: "player", candidates: ownUnits };
+        return { ok: true, pending: true };
+      }
+      const pick = (options.restoreUid && ownUnits.find(c => c.uid === options.restoreUid))
+        || ownUnits.slice().sort((a, b) => (DATA.getCardDef(b.cardId).strength || 0) - (DATA.getCardDef(a.cardId).strength || 0))[0];
+      if (pick) {
+        const gIdx = p.grave.findIndex(c => c.uid === pick.uid);
+        if (gIdx !== -1) p.grave.splice(gIdx, 1);
+        pick.controller = side;
+        p.hand.push(pick);
+        addLog(state, "leader", `【${sideNameZh(side)}】發動領袖「${leaderDef.nameZh}」，從墓地收回「${DATA.getCardDef(pick.cardId).nameZh}」至手牌！`, side);
+      }
+      endTurn(state, side);
+      return { ok: true, pending: false };
+    }
+
+    if (ab === "eredin_destroyer") {
+      if (side === "player" && !options._autoResolve) {
+        state.pendingAction = {
+          type: "eredin_destroyer_discard",
+          side: "player",
+          remainingDiscards: 2,
+          candidates: p.hand.slice()
+        };
+        return { ok: true, pending: true };
+      }
+      // AI / auto-resolve: discard 2 lowest-value cards, pick highest-strength card from deck
+      const sortedHand = p.hand.slice().sort((a, b) => (DATA.getCardDef(a.cardId).strength || 0) - (DATA.getCardDef(b.cardId).strength || 0));
+      for (let i = 0; i < 2 && sortedHand.length > 0; i++) {
+        const dCard = sortedHand.shift();
+        const idx = p.hand.findIndex(c => c.uid === dCard.uid);
+        if (idx !== -1) {
+          p.hand.splice(idx, 1);
+          p.grave.push(dCard);
+        }
+      }
+      if (p.deck.length > 0) {
+        const bestDeck = p.deck.slice().sort((a, b) => (DATA.getCardDef(b.cardId).strength || 0) - (DATA.getCardDef(a.cardId).strength || 0))[0];
+        const dIdx = p.deck.findIndex(c => c.uid === bestDeck.uid);
+        if (dIdx !== -1) {
+          const [picked] = p.deck.splice(dIdx, 1);
+          picked.controller = side;
+          p.hand.push(picked);
+        }
+      }
+      addLog(state, "leader", `【${sideNameZh(side)}】發動領袖「${leaderDef.nameZh}」，棄掉 2 張手牌並從牌庫精選 1 張牌！`, side);
+      endTurn(state, side);
+      return { ok: true, pending: false };
+    }
+
+    if (ab === "skellige_crach") {
+      let movedP = 0, movedA = 0;
+      for (const s of ["player", "ai"]) {
+        const ps = state.players[s];
+        const toShuffle = [];
+        for (const c of ps.grave) {
+          const d = DATA.getCardDef(c.cardId);
+          if (d && d.type !== "leader" && (!d.isToken || d.isTransformed)) {
+            c.controller = s;
+            toShuffle.push(c);
+          }
+        }
+        ps.grave = [];
+        if (toShuffle.length > 0) {
+          ps.deck = shuffle(ps.deck.concat(toShuffle));
+          if (s === "player") movedP = toShuffle.length;
+          else movedA = toShuffle.length;
+        }
+      }
+      addLog(state, "leader", `【${sideNameZh(side)}】發動領袖「${leaderDef.nameZh}」，將雙方墓地卡牌洗回各自牌庫（你 +${movedP}、AI +${movedA}）！`, side);
+      pushEvent(state, "ABILITY_TRIGGERED", { ability: "skellige_crach", side, movedPlayer: movedP, movedAi: movedA });
+      endTurn(state, side);
+      return { ok: true, pending: false };
+    }
+
     return { ok: false };
+  }
+
+  function applyWeatherCardFromLeader(state, side, wCard, leaderNameZh) {
+    const def = DATA.getCardDef(wCard.cardId);
+    if (!def) return;
+    if (def.weatherType === "clear") {
+      for (const wt of WEATHER_TYPES) {
+        if (state.weather[wt]) {
+          const wc = state.weather[wt];
+          state.players[wc.controller].grave.push(wc);
+          state.weather[wt] = null;
+        }
+      }
+      state.players[side].grave.push(wCard);
+    } else {
+      const wt = def.weatherType;
+      if (state.weather[wt]) {
+        const prev = state.weather[wt];
+        state.players[prev.controller].grave.push(prev);
+      }
+      wCard.controller = side;
+      state.weather[wt] = wCard;
+    }
+    addLog(state, "leader", `【${sideNameZh(side)}】發動領袖「${leaderNameZh}」，直接從牌庫打出「${def.nameZh}」！`, side);
+    pushEvent(state, "WEATHER_CHANGED", {
+      side,
+      action: def.weatherType === "clear" ? "clear" : "apply",
+      weatherType: def.weatherType,
+      activeWeather: {
+        frost: !!state.weather.frost,
+        fog: !!state.weather.fog,
+        rain: !!state.weather.rain,
+        storm: !!state.weather.storm
+      }
+    });
   }
 
   // ---- Pass & Turn Transitions ----
@@ -1783,7 +2302,7 @@ window.GwentEngine = (function () {
           }
         }
         if (eligible.length > 0) {
-          const picked = eligible[Math.floor(Math.random() * eligible.length)];
+          const picked = eligible[Math.floor(rng() * eligible.length)];
           keptUids[side] = picked.card.uid;
           const kDef = DATA.getCardDef(picked.card.cardId);
           addLog(
@@ -1811,9 +2330,9 @@ window.GwentEngine = (function () {
       }
     }
 
-    // 2. Clear weather
-    const hadWeather = !!(state.weather.frost || state.weather.fog || state.weather.rain);
-    for (const wt of ["frost", "fog", "rain"]) {
+    // 2. Clear weather (including Skellige Storm)
+    const hadWeather = WEATHER_TYPES.some(wt => !!state.weather[wt]);
+    for (const wt of WEATHER_TYPES) {
       if (state.weather[wt]) {
         const wc = state.weather[wt];
         state.players[wc.controller].grave.push(wc);
@@ -1824,7 +2343,7 @@ window.GwentEngine = (function () {
       pushEvent(state, "WEATHER_CHANGED", {
         action: "round_clear",
         weatherType: "clear",
-        activeWeather: { frost: false, fog: false, rain: false }
+        activeWeather: { frost: false, fog: false, rain: false, storm: false }
       });
     }
 
@@ -1837,6 +2356,10 @@ window.GwentEngine = (function () {
           p.grave.push(row.hornCard);
           row.hornCard = null;
         }
+        if (row.mardroemeCard) {
+          p.grave.push(row.mardroemeCard);
+          row.mardroemeCard = null;
+        }
         row.leaderHorn = false;
 
         const remaining = [];
@@ -1845,11 +2368,12 @@ window.GwentEngine = (function () {
             remaining.push(c);
           } else {
             const def = DATA.getCardDef(c.cardId);
-            if (def && !def.isToken) {
+            if (def && (!def.isToken || def.isTransformed)) {
               p.grave.push(c);
             }
-            if (def && !c.isDecoy && def.abilities.includes("avenger")) {
-              p.pendingAvengers += 1;
+            if (def && !c.isDecoy && def.abilities.includes("avenger") && !c._avengerTriggered) {
+              c._avengerTriggered = true;
+              queuePendingAvenger(p, def.avengerTarget || 21, def.nameZh);
             }
           }
         }
@@ -1883,17 +2407,51 @@ window.GwentEngine = (function () {
       }
     }
 
-    // 5. Spawn queued Avengers (Cow -> Bovine Defense Force)
+    // 5. Spawn queued Avengers (Cow -> Bovine Defense Force, Kambi -> Hemdall)
     for (const side of ["player", "ai"]) {
       const p = state.players[side];
-      while (p.pendingAvengers > 0) {
-        p.pendingAvengers -= 1;
-        spawnBovineDefenseForce(state, side);
+      if (Array.isArray(p.pendingAvengers)) {
+        while (p.pendingAvengers.length > 0) {
+          const item = p.pendingAvengers.shift();
+          spawnAvengerUnit(state, side, item.targetCardId || 21, item.sourceNameZh || "復仇者");
+        }
+      } else if (typeof p.pendingAvengers === "number" && p.pendingAvengers > 0) {
+        while (p.pendingAvengers > 0) {
+          p.pendingAvengers -= 1;
+          spawnBovineDefenseForce(state, side);
+        }
+        p.pendingAvengers = [];
       }
     }
 
-    // 6. Advance round & choose starter (winner of previous round; on draw, whoever passed last)
+    // 6. Advance round & trigger Skellige Round 3 Faction Perk
     state.round += 1;
+    if (state.round === 3) {
+      for (const side of ["player", "ai"]) {
+        const p = state.players[side];
+        if (p.factionId !== "skellige") continue;
+        const pool = getRevivableUnits(state, side).slice();
+        const revivedNames = [];
+        for (let k = 0; k < 2 && pool.length > 0; k++) {
+          const pickIdx = Math.floor(rng() * pool.length);
+          const [picked] = pool.splice(pickIdx, 1);
+          const gIdx = p.grave.findIndex(c => c.uid === picked.uid);
+          if (gIdx === -1) continue;
+          p.grave.splice(gIdx, 1);
+          const pDef = DATA.getCardDef(picked.cardId);
+          const destRow = pDef.row === "agile" ? "close" : pDef.row;
+          deployUnitToBoard(state, side, picked, destRow, { _autoResolveMedic: true }, true);
+          revivedNames.push(`「${pDef.nameZh}」`);
+        }
+        if (revivedNames.length > 0) {
+          addLog(state, "faction", `史凱利傑陣營特性（第 3 局）：【${sideNameZh(side)}】從墓地召回了 ${revivedNames.join("、")} 回到戰場！`, side);
+          factionTriggers.push({ factionId: "skellige", side, text: `史凱利傑第 3 局復活 ${revivedNames.join("、")}` });
+          pushEvent(state, "ABILITY_TRIGGERED", { ability: "faction_skellige", side, revivedCount: revivedNames.length });
+        } else {
+          addLog(state, "faction", `史凱利傑陣營特性（第 3 局）：【${sideNameZh(side)}】墓地無可復活的非英雄單位。`, side);
+        }
+      }
+    }
     let starter = state.firstStarter || "player";
     if (roundWinner === "player" || roundWinner === "ai") {
       starter = roundWinner;
@@ -2305,7 +2863,13 @@ window.GwentEngine = (function () {
     getTotalScore,
     getRowHornActive,
     getDecoyTargets,
+    setRng,
+    resetRng,
+    isLeaderCancelled,
+    hasActivePassiveLeader,
+    isRowMardroemeActive,
     getValidHornRows,
+    getValidMardroemeRows,
     getRevivableUnits,
     canPlayCard,
     canUseLeader,

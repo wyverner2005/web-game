@@ -13,7 +13,9 @@
   const FX = window.GwentEffects;
   const QI = window.GwentQuickInfo;
 
-  const FACTION_ORDER = ["realms", "nilfgaard", "scoiatael", "monsters"];
+  const FACTION_ORDER = ["realms", "nilfgaard", "scoiatael", "monsters", "skellige"];
+  const HISTORY_KEY = "gwent_match_history_v3";
+  const SAVED_MATCH_BACKUP_KEY = "gwent_saved_match_v2_backup";
   const DIFF_OPTIONS = [
     { id: "easy", nameZh: "簡單", descZh: "酒館新手・輕鬆體驗" },
     { id: "normal", nameZh: "普通", descZh: "老練牌手・攻守兼備" },
@@ -37,9 +39,12 @@
 
   // Setup state (persisted)
   const savedSetup = loadSetupPrefs();
+  let setupContentSet = savedSetup.contentSet || "complete";
   let setupPlayerFaction = savedSetup.playerFaction;
   let setupAiFaction = savedSetup.aiFaction;
   let setupDifficulty = savedSetup.difficulty;
+  let setupPlayerLeaderId = savedSetup.playerLeaderId || null;
+  let setupPlayerDeckId = savedSetup.playerDeckId || null;
 
   // Live match UI state
   let state = null;
@@ -443,15 +448,19 @@
 
   // ==================== SETUP PREFS & MATCH AUTO-SAVE ====================
   function loadSetupPrefs() {
-    const fallback = { playerFaction: "realms", aiFaction: "random", difficulty: "normal" };
+    const fallback = { contentSet: "complete", playerFaction: "skellige", aiFaction: "random", difficulty: "normal", playerLeaderId: null, playerDeckId: null };
     try {
       const raw = localStorage.getItem(SETUP_PREFS_KEY);
       if (!raw) return fallback;
       const p = JSON.parse(raw);
+      const cs = DATA.CONTENT_SETS && DATA.CONTENT_SETS[p.contentSet] ? p.contentSet : "complete";
       return {
-        playerFaction: DATA.FACTIONS[p.playerFaction] ? p.playerFaction : fallback.playerFaction,
+        contentSet: cs,
+        playerFaction: DATA.FACTIONS[p.playerFaction] ? p.playerFaction : "realms",
         aiFaction: p.aiFaction === "random" || DATA.FACTIONS[p.aiFaction] ? p.aiFaction : fallback.aiFaction,
-        difficulty: ["easy", "normal", "hard"].includes(p.difficulty) ? p.difficulty : fallback.difficulty
+        difficulty: ["easy", "normal", "hard"].includes(p.difficulty) ? p.difficulty : fallback.difficulty,
+        playerLeaderId: p.playerLeaderId || null,
+        playerDeckId: p.playerDeckId || null
       };
     } catch (e) {
       return fallback;
@@ -461,11 +470,55 @@
   function saveSetupPrefs() {
     try {
       localStorage.setItem(SETUP_PREFS_KEY, JSON.stringify({
+        contentSet: setupContentSet,
         playerFaction: setupPlayerFaction,
         aiFaction: setupAiFaction,
-        difficulty: setupDifficulty
+        difficulty: setupDifficulty,
+        playerLeaderId: setupPlayerLeaderId,
+        playerDeckId: setupPlayerDeckId
       }));
     } catch (e) {}
+  }
+
+  function migrateSavedMatchIfNeeded(parsed, rawJson) {
+    if (!parsed || !parsed.state) return null;
+    const s = parsed.state;
+    const isLegacy = !parsed.schemaVersion || parsed.schemaVersion < 3;
+    if (isLegacy) {
+      try {
+        if (!localStorage.getItem(SAVED_MATCH_BACKUP_KEY)) {
+          localStorage.setItem(SAVED_MATCH_BACKUP_KEY, rawJson);
+        }
+      } catch (e) {}
+      try {
+        s.schemaVersion = 3;
+        s.rulesetVersion = DATA.RULESET_VERSION || "3.0.0-complete";
+        s.contentSet = s.contentSet || "complete";
+        if (!s.weather) s.weather = { frost: null, fog: null, rain: null, storm: null };
+        if (!("storm" in s.weather)) s.weather.storm = null;
+        for (const side of ["player", "ai"]) {
+          const p = s.players && s.players[side];
+          if (!p) return null;
+          if (!Array.isArray(p.pendingAvengers)) {
+            const cnt = Number(p.pendingAvengers) || 0;
+            p.pendingAvengers = [];
+            for (let i = 0; i < cnt; i++) p.pendingAvengers.push({ targetCardId: 21, sourceNameZh: "乳牛" });
+          }
+          for (const rk of ["close", "ranged", "siege"]) {
+            if (p.rows && p.rows[rk] && !("mardroemeCard" in p.rows[rk])) {
+              p.rows[rk].mardroemeCard = null;
+            }
+          }
+        }
+        parsed.schemaVersion = 3;
+        parsed.rulesetVersion = s.rulesetVersion;
+        parsed.migratedFrom = parsed.version || 2;
+        try { localStorage.setItem(SAVED_MATCH_KEY, JSON.stringify(parsed)); } catch (e) {}
+      } catch (e) {
+        return null;
+      }
+    }
+    return parsed;
   }
 
   function saveMatchSnapshot() {
@@ -477,7 +530,9 @@
     try {
       const copy = Object.assign({}, state, { _eventQueue: [] });
       localStorage.setItem(SAVED_MATCH_KEY, JSON.stringify({
-        version: 2,
+        version: 3,
+        schemaVersion: DATA.SCHEMA_VERSION || 3,
+        rulesetVersion: DATA.RULESET_VERSION || "3.0.0-complete",
         savedAt: Date.now(),
         state: copy
       }));
@@ -493,7 +548,7 @@
         return null;
       }
       if (parsed.state.phase === "match_end") return null;
-      return parsed;
+      return migrateSavedMatchIfNeeded(parsed, raw);
     } catch (e) {
       return null;
     }
@@ -590,7 +645,8 @@
           {
             audio: AUDIO ? AUDIO.getSettings() : null,
             fx: FX ? syncedEffectSettings(FX.getSettings()) : null,
-            setupPrefs: { playerFaction: setupPlayerFaction, aiFaction: setupAiFaction, difficulty: setupDifficulty },
+            setupPrefs: { contentSet: setupContentSet, playerFaction: setupPlayerFaction, aiFaction: setupAiFaction, difficulty: setupDifficulty },
+            customDecks: window.GwentWorkshop ? window.GwentWorkshop.exportDecksForCloud() : null,
             updatedAt: fsMod.serverTimestamp()
           },
           { merge: true }
@@ -829,8 +885,39 @@
       resumeCard.classList.add("hidden");
     }
 
+    const activeCS = DATA.getContentSet ? DATA.getContentSet(setupContentSet) : { id: "complete", factions: FACTION_ORDER };
+    const allowedFactions = activeCS.factions || FACTION_ORDER;
+    if (!allowedFactions.includes(setupPlayerFaction)) {
+      setupPlayerFaction = allowedFactions[0];
+      setupPlayerLeaderId = null;
+      setupPlayerDeckId = null;
+    }
+    if (setupAiFaction !== "random" && !allowedFactions.includes(setupAiFaction)) {
+      setupAiFaction = "random";
+    }
+
+    const csBar = $("content-set-bar");
+    if (csBar && DATA.CONTENT_SETS) {
+      csBar.innerHTML = Object.values(DATA.CONTENT_SETS).map(cs => `
+        <button type="button" class="ce-set-pill ${setupContentSet === cs.id ? "active" : ""}" data-content-set="${cs.id}">
+          <strong>${escapeHtml(cs.nameZh)}</strong>
+          <span>${escapeHtml(cs.shortZh)}・${cs.factions.length} 陣營</span>
+        </button>
+      `).join("");
+      csBar.querySelectorAll("[data-content-set]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          if (AUDIO) AUDIO.playSfx("select");
+          setupContentSet = btn.dataset.contentSet;
+          setupPlayerLeaderId = null;
+          setupPlayerDeckId = null;
+          saveSetupPrefs();
+          renderSetupScreen();
+        });
+      });
+    }
+
     const grid = $("player-faction-grid");
-    grid.innerHTML = FACTION_ORDER.map(fid => {
+    grid.innerHTML = allowedFactions.map(fid => {
       const f = DATA.FACTIONS[fid];
       const leader = DATA.getCardDef(f.leaderId);
       const leaderAb = DATA.ABILITIES[leader.abilities[0]];
@@ -862,6 +949,8 @@
         if (AUDIO) AUDIO.playSfx("select");
         if (QI) QI.hide(true);
         setupPlayerFaction = btn.dataset.playerFaction;
+        setupPlayerLeaderId = null;
+        setupPlayerDeckId = null;
         saveSetupPrefs();
         renderSetupScreen();
       });
@@ -870,8 +959,54 @@
     renderSelectedFactionBrief(setupPlayerFaction);
 
     const aiPills = $("ai-faction-pills");
+    // Render Leader & Custom Deck Selectors for chosen faction
+    const leaderStrip = $("player-leader-strip");
+    const facLeaders = DATA.getFactionLeaders ? DATA.getFactionLeaders(setupPlayerFaction, setupContentSet) : [];
+    if (!setupPlayerLeaderId || !facLeaders.some(l => Number(l.id) === Number(setupPlayerLeaderId))) {
+      const defDeck = DATA.getPremadeDeckForContentSet ? DATA.getPremadeDeckForContentSet(setupPlayerFaction, setupContentSet) : DATA.PREMADE_DECKS[setupPlayerFaction];
+      setupPlayerLeaderId = defDeck ? defDeck.leaderId : (facLeaders[0] && facLeaders[0].id);
+    }
+    if (leaderStrip) {
+      leaderStrip.innerHTML = facLeaders.map(ld => `
+        <button type="button" class="ce-leader-chip ${Number(setupPlayerLeaderId) === Number(ld.id) ? "active" : ""}" data-setup-leader="${ld.id}" title="${escapeHtml(ld.noteZh || "")}">
+          <img src="${resolveAsset(DATA.getCardThumb(ld))}" alt="${escapeHtml(ld.nameZh)}" loading="lazy">
+          <div>
+            <span class="lc-name">${escapeHtml(ld.nameZh)}</span>
+            <span class="lc-tag">${ld.isPassive ? "被動" : "主動"}・${escapeHtml(DATA.getExpansionLabelZh(ld.expansion))}</span>
+          </div>
+        </button>
+      `).join("");
+      leaderStrip.querySelectorAll("[data-setup-leader]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          if (AUDIO) AUDIO.playSfx("select");
+          setupPlayerLeaderId = Number(btn.dataset.setupLeader);
+          saveSetupPrefs();
+          renderSetupScreen();
+        });
+      });
+    }
+
+    const deckSel = $("player-deck-select");
+    if (deckSel && window.GwentWorkshop) {
+      const availDecks = window.GwentWorkshop.getDecksForFaction(setupPlayerFaction, setupContentSet);
+      if (!setupPlayerDeckId || !availDecks.some(d => d.id === setupPlayerDeckId)) {
+        setupPlayerDeckId = availDecks[0].id;
+      }
+      deckSel.innerHTML = availDecks.map(d => {
+        const v = DATA.validateDeck(d, setupContentSet);
+        return `<option value="${escapeHtml(d.id)}" ${d.id === setupPlayerDeckId ? "selected" : ""}>${escapeHtml(d.nameZh)}${v.valid ? "" : "（草稿・不可開戰）"}</option>`;
+      }).join("");
+      deckSel.onchange = () => {
+        setupPlayerDeckId = deckSel.value;
+        const chosen = window.GwentWorkshop.getDeckById(setupPlayerDeckId, setupPlayerFaction, setupContentSet);
+        if (chosen && chosen.leaderId) setupPlayerLeaderId = chosen.leaderId;
+        saveSetupPrefs();
+        renderSetupScreen();
+      };
+    }
+
     const aiChoices = [{ id: "random", nameZh: "隨機陣營", shield: null }].concat(
-      FACTION_ORDER.map(fid => ({
+      allowedFactions.map(fid => ({
         id: fid,
         nameZh: DATA.FACTIONS[fid].nameZh,
         shield: DATA.FACTIONS[fid].shield
@@ -1054,12 +1189,34 @@
     lastMulliganNewUids = [];
     lastBannerTurnKey = "";
 
+    const cs = DATA.getContentSet ? DATA.getContentSet(setupContentSet) : { id: "complete", factions: FACTION_ORDER };
+    const allowedFacs = cs.factions || FACTION_ORDER;
     let actualAiFac = aFacChoice;
-    if (actualAiFac === "random") {
-      actualAiFac = FACTION_ORDER[Math.floor(Math.random() * FACTION_ORDER.length)];
+    if (actualAiFac === "random" || !allowedFacs.includes(actualAiFac)) {
+      actualAiFac = allowedFacs[Math.floor(Math.random() * allowedFacs.length)];
     }
 
-    state = E.createMatch(pFac, actualAiFac, diff);
+    let chosenDeck = null;
+    if (window.GwentWorkshop && setupPlayerDeckId) {
+      chosenDeck = window.GwentWorkshop.getDeckById(setupPlayerDeckId, pFac, setupContentSet);
+      if (chosenDeck) {
+        const check = DATA.validateDeck(Object.assign({}, chosenDeck, { leaderId: setupPlayerLeaderId || chosenDeck.leaderId }), setupContentSet);
+        if (!check.valid) {
+          showToast(`牌組不合法：${check.errors[0]}`);
+          return;
+        }
+      }
+    }
+
+    const aiLeaders = DATA.getFactionLeaders ? DATA.getFactionLeaders(actualAiFac, setupContentSet) : [];
+    const aiLeaderId = aiLeaders.length > 0 ? aiLeaders[Math.floor(Math.random() * aiLeaders.length)].id : null;
+
+    state = E.createMatch(pFac, actualAiFac, diff, {
+      contentSet: setupContentSet,
+      playerDeck: chosenDeck,
+      playerLeaderId: setupPlayerLeaderId || (chosenDeck && chosenDeck.leaderId),
+      aiLeaderId
+    });
     saveMatchSnapshot();
 
     if (AUDIO) AUDIO.playSfx("shuffle");
@@ -1707,7 +1864,7 @@
           const check = tState.canAct ? E.canPlayCard(state, "player", card) : { ok: false, reason: tState.waitLabel };
           const preview = E.previewPlayCard(state, "player", card.uid);
           const canPlayNow = tState.canAct && check.ok;
-          const needsTarget = def.row === "agile" || def.abilities.includes("decoy") || (def.type === "special" && def.abilities.includes("horn"));
+          const needsTarget = def.row === "agile" || def.abilities.includes("decoy") || (def.type === "special" && (def.abilities.includes("horn") || def.abilities.includes("mardroeme")));
           let actionLabel = "確認出牌";
           if (!tState.canAct) actionLabel = tState.waitLabel;
           else if (!check.ok) actionLabel = "無法打出";
@@ -1873,6 +2030,7 @@
     if (state.weather.frost) active.push({ key: "frost", label: "霜霰", icon: "assets/icons/card_weather_frost.webp", card: state.weather.frost });
     if (state.weather.fog) active.push({ key: "fog", label: "濃霧", icon: "assets/icons/card_weather_fog.webp", card: state.weather.fog });
     if (state.weather.rain) active.push({ key: "rain", label: "暴雨", icon: "assets/icons/card_weather_rain.webp", card: state.weather.rain });
+    if (state.weather.storm) active.push({ key: "storm", label: "史凱利傑風暴", icon: "assets/icons/card_weather_rain.webp", card: state.weather.storm });
 
     const dWeatherBox = $("desktop-weather-box");
     if (active.length === 0) {
@@ -1939,7 +2097,7 @@
   const abilityShortLabels = {
     spy: "間諜", medic: "醫護", muster: "集結", bond: "連結",
     morale: "士氣", hero: "英雄", agile: "敏捷", decoy: "誘餌",
-    unit_horn: "號角", horn: "號角", avenger: "復仇",
+    unit_horn: "號角", horn: "號角", avenger: "復仇", berserker: "狂戰", mardroeme: "蘑菇",
     scorch: "灼燒", scorch_c: "灼燒", scorch_r: "灼燒", scorch_s: "灼燒",
     frost: "天氣", fog: "天氣", rain: "天氣", clear: "天氣"
   };
@@ -2182,7 +2340,7 @@
     const check = isPlayerTurn ? E.canPlayCard(state, "player", card) : { ok: false, reason: "目前非你的回合" };
     const preview = E.previewPlayCard(state, "player", card.uid);
 
-    const needsTarget = def.row === "agile" || def.abilities.includes("decoy") || (def.type === "special" && def.abilities.includes("horn"));
+    const needsTarget = def.row === "agile" || def.abilities.includes("decoy") || (def.type === "special" && (def.abilities.includes("horn") || def.abilities.includes("mardroeme")));
     let actionLabel = null;
     let actionDisabled = false;
 
@@ -2485,7 +2643,7 @@
       primaryBtn.classList.add("is-targeting");
       primaryLabel.textContent = "指定回收目標";
       primarySub.textContent = "點擊發光的我方場上單位";
-    } else if (def.type === "special" && def.abilities.includes("horn")) {
+    } else if (def.type === "special" && (def.abilities.includes("horn") || def.abilities.includes("mardroeme"))) {
       primaryBtn.disabled = false;
       primaryBtn.classList.add("is-targeting");
       primaryLabel.textContent = "選擇號角戰列";
@@ -2593,7 +2751,7 @@
 
     const def = DATA.getCardDef(card.cardId);
     if ((def.type === "unit" && def.row === "agile") ||
-        (def.type === "special" && def.abilities.includes("horn")) ||
+        (def.type === "special" && (def.abilities.includes("horn") || def.abilities.includes("mardroeme"))) ||
         def.abilities.includes("decoy")) {
       selectedHandUid = uid;
       applyPreviewHighlights(getActivePreviewContext());
@@ -2663,7 +2821,7 @@
         if (!card) return [];
         const check = E.canPlayCard(state, "player", card);
         const def = item.def;
-        const needsTarget = def.row === "agile" || def.abilities.includes("decoy") || (def.type === "special" && def.abilities.includes("horn"));
+        const needsTarget = def.row === "agile" || def.abilities.includes("decoy") || (def.type === "special" && (def.abilities.includes("horn") || def.abilities.includes("mardroeme")));
         return [{
           label: !check.ok ? `無法打出（${check.reason}）` : (needsTarget ? "選取並指定目標" : "選擇出牌"),
           variant: check.ok ? "primary" : "",
@@ -2804,7 +2962,7 @@
           if (!cardObj) return [];
           const check = E.canPlayCard(state, "player", cardObj);
           const def = item.def;
-          const needsTarget = def.row === "agile" || def.abilities.includes("decoy") || (def.type === "special" && def.abilities.includes("horn"));
+          const needsTarget = def.row === "agile" || def.abilities.includes("decoy") || (def.type === "special" && (def.abilities.includes("horn") || def.abilities.includes("mardroeme")));
           return [{
             label: !check.ok ? `無法打出（${check.reason}）` : (needsTarget ? "選取此牌並指定目標" : "打出此牌"),
             variant: check.ok ? "primary" : "",
@@ -2983,6 +3141,15 @@
     }
 
     const isMedic = pa.type === "medic";
+    const PA_META = {
+      medic: { title: "醫護能力：選擇復活單位", sub: "選擇 1 張己方墓地非英雄單位立即復活上場。", btn: "復活此單位上場" },
+      emhyr: { title: "恩希爾・無情者：掠奪對手墓地", sub: "選擇 1 張對手墓地單位加入我方手牌。", btn: "掠奪此單位加入手牌" },
+      eredin_weather: { title: "艾瑞汀・狂獵之王：選擇天氣牌", sub: "從牌庫中任選 1 張天氣牌立即打出。", btn: "立即打出此天氣" },
+      eredin_bringer: { title: "艾瑞汀・死亡使者：回收墓地單位", sub: "從己方墓地選擇 1 張非英雄單位收回手牌。", btn: "收回至手牌" },
+      eredin_destroyer_discard: { title: `艾瑞汀・世界毀滅者：棄牌（尚須棄 ${pa.remainingDiscards || 1} 張）`, sub: "從手牌選擇要棄掉的卡牌。", btn: "確認棄掉此牌" },
+      eredin_destroyer_pick: { title: "艾瑞汀・世界毀滅者：從牌庫精選 1 張", sub: "選擇 1 張牌庫中的卡牌加入手牌。", btn: "加入手牌" }
+    };
+    const meta = PA_META[pa.type] || PA_META.emhyr;
     const items = pa.candidates.map(card => Codex.CardDataAdapter.fromGwentCard({
       card,
       instanceId: card.uid,
@@ -2992,15 +3159,13 @@
 
     Codex.openCatalog({
       contextId: `pending_${pa.type}`,
-      title: isMedic ? "醫護能力：選擇復活單位" : "恩希爾・無情者：掠奪對手墓地",
-      subtitle: isMedic
-        ? "瀏覽完整能力與預計戰力變化，選擇 1 張非英雄單位立即復活上場。"
-        : "瀏覽完整能力，選擇 1 張對手墓地單位加入我方手牌。",
+      title: meta.title,
+      subtitle: meta.sub,
       items,
       allowClose: false,
       showControls: true,
       getItemActions: item => [{
-        label: isMedic ? "復活此單位上場" : "掠奪此單位加入手牌",
+        label: meta.btn,
         variant: "primary",
         onClick: (_it, api) => {
           api.closeViewer(true);
@@ -3239,6 +3404,22 @@
     const b = state.lastBanner || { title: "對決結束", subtitle: "" };
     const pFac = DATA.FACTIONS[state.players.player.factionId];
     const aFac = DATA.FACTIONS[state.players.ai.factionId];
+    try {
+      const hList = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+      hList.unshift({
+        at: Date.now(),
+        winner: state.winner,
+        playerFaction: state.players.player.factionId,
+        aiFaction: state.players.ai.factionId,
+        playerFactionZh: pFac ? pFac.nameZh : "",
+        aiFactionZh: aFac ? aFac.nameZh : "",
+        difficulty: state.difficulty || "normal",
+        contentSet: state.contentSet || "complete",
+        rounds: (state.roundHistory || []).length
+      });
+      if (hList.length > 50) hList.length = 50;
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(hList));
+    } catch (e) {}
     const winFac = state.winner === "ai" ? aFac : pFac;
 
     $("match-end-crest").innerHTML = `<img src="${resolveAsset(winFac.shield)}" alt="${winFac.nameZh}">`;
@@ -3413,6 +3594,66 @@
 
     // Setup Screen
     $("btn-preview-deck").addEventListener("click", () => openDeckPreview(setupPlayerFaction));
+    const openWs = () => {
+      if (!window.GwentWorkshop) return;
+      window.GwentWorkshop.open({
+        faction: setupPlayerFaction,
+        contentSet: setupContentSet,
+        deckId: setupPlayerDeckId,
+        onDeckChanged: () => {
+          renderSetupScreen();
+          if (typeof syncDecksToCloud === "function") syncDecksToCloud();
+        },
+        onStartWithDeck: (savedDeck, csId) => {
+          setupContentSet = csId || setupContentSet;
+          setupPlayerFaction = savedDeck.faction;
+          setupPlayerLeaderId = savedDeck.leaderId;
+          setupPlayerDeckId = savedDeck.id;
+          saveSetupPrefs();
+          startNewMatch(setupPlayerFaction, setupAiFaction, setupDifficulty);
+        }
+      });
+    };
+    const openFullCodex = () => {
+      const C = getCodex();
+      if (C && typeof C.openCompleteCodex === "function") C.openCompleteCodex();
+    };
+    const renderHistoryModal = () => {
+      const body = $("history-modal-body");
+      if (!body) return;
+      let hist = [];
+      try { hist = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); } catch (e) {}
+      if (!hist.length) {
+        body.innerHTML = `<p style="color:#c8b68e;">尚未有完整對戰紀錄。完成一場對決後將自動記錄於此！</p>`;
+      } else {
+        const wins = hist.filter(h => h.winner === "player").length;
+        const losses = hist.filter(h => h.winner === "ai").length;
+        const draws = hist.filter(h => h.winner === "draw").length;
+        body.innerHTML = `
+          <p style="margin-bottom:10px;"><strong>總場次：${hist.length}</strong>｜勝 ${wins}｜負 ${losses}｜平 ${draws}</p>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            ${hist.slice(0, 30).map(h => `
+              <div style="padding:8px 10px;border-radius:8px;border:1px solid rgba(180,154,98,0.28);background:rgba(24,20,14,0.85);font-size:0.82rem;">
+                <strong style="color:${h.winner === "player" ? "#8ee09a" : (h.winner === "ai" ? "#ff8f84" : "#e6c670")};">
+                  ${h.winner === "player" ? "勝利" : (h.winner === "ai" ? "落敗" : "平手")}
+                </strong>
+                ・${escapeHtml(h.playerFactionZh)} vs ${escapeHtml(h.aiFactionZh)}（${escapeHtml(h.difficulty)}）
+                <div style="font-size:0.72rem;color:#b4a17a;margin-top:2px;">${new Date(h.at).toLocaleString("zh-TW")}・內容集：${escapeHtml(h.contentSet || "complete")}</div>
+              </div>
+            `).join("")}
+          </div>
+        `;
+      }
+      $("history-modal").classList.remove("hidden");
+    };
+    if ($("btn-open-workshop")) $("btn-open-workshop").addEventListener("click", openWs);
+    if ($("btn-edit-faction-deck")) $("btn-edit-faction-deck").addEventListener("click", openWs);
+    if ($("btn-open-full-codex")) $("btn-open-full-codex").addEventListener("click", openFullCodex);
+    if ($("btn-rules-open-codex")) $("btn-rules-open-codex").addEventListener("click", () => { $("rules-modal").classList.add("hidden"); openFullCodex(); });
+    if ($("btn-open-rules-hub")) $("btn-open-rules-hub").addEventListener("click", () => $("rules-modal").classList.remove("hidden"));
+    if ($("btn-open-settings-hub")) $("btn-open-settings-hub").addEventListener("click", openSettingsModal);
+    if ($("btn-open-history")) $("btn-open-history").addEventListener("click", renderHistoryModal);
+    if ($("btn-close-history")) $("btn-close-history").addEventListener("click", () => $("history-modal").classList.add("hidden"));
     $("btn-open-rules-setup").addEventListener("click", () => $("rules-modal").classList.remove("hidden"));
     $("btn-start-match").addEventListener("click", () => {
       if (AUDIO) AUDIO.unlock();
@@ -3515,7 +3756,7 @@
         if (def.type === "unit") {
           const expectedSide = def.abilities.includes("spy") ? "ai" : "player";
           ok = side === expectedSide && (def.row === rk || (def.row === "agile" && (rk === "close" || rk === "ranged")));
-        } else if (def.type === "special" && def.abilities.includes("horn")) {
+        } else if (def.type === "special" && (def.abilities.includes("horn") || def.abilities.includes("mardroeme"))) {
           ok = side === "player" && E.getValidHornRows(state, "player").includes(rk);
         } else if (def.type === "weather" || (def.type === "special" && def.abilities.includes("scorch"))) {
           ok = true;
@@ -3598,7 +3839,7 @@
       if (selectedHandUid) {
         const card = state.players.player.hand.find(c => c.uid === selectedHandUid);
         const def = card && DATA.getCardDef(card.cardId);
-        const needsTarget = def && (def.row === "agile" || def.abilities.includes("decoy") || (def.type === "special" && def.abilities.includes("horn")));
+        const needsTarget = def && (def.row === "agile" || def.abilities.includes("decoy") || (def.type === "special" && (def.abilities.includes("horn") || def.abilities.includes("mardroeme"))));
         if (!isDesktop() && needsTarget && getMob()) {
           enterMobileTargetingMode(card);
         } else {

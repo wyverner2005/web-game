@@ -1,12 +1,16 @@
 {
   "id": "./",
-  "name": "GWENT v2.5.4 — 輕量戰場",
-  "short_name": "GWENT 昆特牌",
-  "description": "巫師 3 經典昆特牌單人對戰，具備 Card Codex 卡牌圖鑑、桌機真正全螢幕與手機 PWA 獨立遊戲模式。",
+  "name": "GWENT v3.0 Complete Edition — 巫師 3 昆特牌",
+  "short_name": "GWENT v3.0",
+  "description": "巫師 3：狂獵＋石之心＋血與酒完全版昆特牌（五大陣營、22 位領袖、自訂牌組工坊）。",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "display_override": ["standalone", "fullscreen", "minimal-ui"],
+  "display_override": [
+    "standalone",
+    "fullscreen",
+    "minimal-ui"
+  ],
   "orientation": "any",
   "background_color": "#171610",
   "theme_color": "#171610",

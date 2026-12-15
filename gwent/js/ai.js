@@ -4,46 +4,57 @@ window.GwentAI = (function () {
   const DATA = window.GWENT_DATA;
   const E = window.GwentEngine;
 
-  // Smart mulligan for AI before Round 1
-  function performMulligan(state) {
+  function otherSide(side) {
+    return side === "player" ? "ai" : "player";
+  }
+
+  // Smart mulligan for a side (default "ai") before Round 1
+  function performMulligan(state, side = "ai") {
     const diff = state.difficulty || "normal";
     const maxSwaps = diff === "easy" ? 1 : 2;
     let swaps = 0;
 
     for (let step = 0; step < maxSwaps; step++) {
-      const hand = state.players.ai.hand;
-      if (hand.length === 0 || state.players.ai.deck.length === 0) break;
+      const hand = state.players[side].hand;
+      if (hand.length === 0 || state.players[side].deck.length === 0) break;
 
       let worstCard = null;
       let worstScore = 999;
 
-      // Count musterTag duplicates and weather duplicates in hand
       const musterCounts = {};
       const weatherCounts = {};
+      let hasCerys = false;
+      let hasBerserker = false;
       for (const c of hand) {
         const def = DATA.getCardDef(c.cardId);
-        if (def.musterTag) musterCounts[def.musterTag] = (musterCounts[def.musterTag] || 0) + 1;
+        if (!def) continue;
+        const mKey = def.musterTag || def.musterGroup;
+        if (mKey) musterCounts[mKey] = (musterCounts[mKey] || 0) + 1;
         if (def.type === "weather") weatherCounts[def.weatherType] = (weatherCounts[def.weatherType] || 0) + 1;
+        if (def.id === 502) hasCerys = true;
+        if (def.abilities.includes("berserker")) hasBerserker = true;
       }
 
       for (const c of hand) {
         const def = DATA.getCardDef(c.cardId);
+        if (!def) continue;
         let keepScore = 50;
 
         if (diff === "easy") {
           keepScore = Math.random() * 60 + (def.strength || 0);
         } else {
-          // Roach in hand is dead weight if Geralt/Ciri can pull it from deck
+          const mKey = def.musterTag || def.musterGroup;
           if (def.musterTag === "roach") keepScore = 2;
-          // Duplicate muster card in hand: swap extra copy back to deck!
-          else if (def.musterTag && musterCounts[def.musterTag] > 1) keepScore = 5;
-          // Duplicate weather or Clear Weather excess
+          else if (hasCerys && def.id === 523) keepScore = 4; // Keep Shield Maidens in deck for Cerys!
+          else if (mKey && musterCounts[mKey] > 1) keepScore = 5;
           else if (def.type === "weather" && weatherCounts[def.weatherType] > 1) keepScore = 10;
-          else if (def.type === "weather" && def.weatherType === "frost" && state.players.ai.factionId === "monsters") keepScore = 8;
+          else if (def.type === "weather" && def.weatherType === "frost" && state.players[side].factionId === "monsters") keepScore = 8;
+          else if (def.abilities.includes("mardroeme") && !hasBerserker && def.type === "special") keepScore = 28;
           else if (def.abilities.includes("spy")) keepScore = 100;
           else if (def.abilities.includes("decoy")) keepScore = 92;
           else if (def.hero) keepScore = 95;
           else if (def.abilities.includes("medic")) keepScore = 85;
+          else if (def.abilities.includes("avenger")) keepScore = 84;
           else if (def.abilities.includes("scorch") || def.abilities.includes("scorch_c") || def.abilities.includes("scorch_r") || def.abilities.includes("scorch_s")) keepScore = 82;
           else if (def.type === "special") keepScore = 76;
           else if (def.type === "weather") keepScore = 40;
@@ -57,7 +68,7 @@ window.GwentAI = (function () {
       }
 
       if (worstCard && (diff === "easy" ? Math.random() < 0.5 : worstScore < 35)) {
-        E.mulliganSwap(state, "ai", worstCard.uid);
+        E.mulliganSwap(state, side, worstCard.uid);
         swaps++;
       } else {
         break;
@@ -66,13 +77,14 @@ window.GwentAI = (function () {
     return swaps;
   }
 
-  function pickBestMedicTarget(state, candidates) {
+  function pickBestMedicTarget(state, candidates, side = "ai") {
     if (!candidates || candidates.length === 0) return null;
     const diff = state.difficulty || "normal";
     if (diff === "easy") {
       return candidates[Math.floor(Math.random() * candidates.length)];
     }
 
+    const opp = otherSide(side);
     let best = candidates[0];
     let bestVal = -999;
 
@@ -83,9 +95,8 @@ window.GwentAI = (function () {
       if (def.abilities.includes("medic") && candidates.length > 1) val += 14;
       if (def.abilities.includes("muster")) val += 8;
       if (def.abilities.includes("bond")) {
-        // Check if another copy is already on AI's row
         const rk = def.row === "agile" ? "close" : def.row;
-        const allies = state.players.ai.rows[rk].cards.filter(x => {
+        const allies = state.players[side].rows[rk].cards.filter(x => {
           const d = DATA.getCardDef(x.cardId);
           return d && d.bondGroup === def.bondGroup;
         }).length;
@@ -93,14 +104,14 @@ window.GwentAI = (function () {
       }
       if (def.abilities.includes("morale")) val += 5;
       if (def.abilities.includes("unit_horn")) val += 12;
-      if (def.abilities.includes("scorch_c") && E.getRowScore(state, "player", "close") >= 10) val += 12;
-      if (def.abilities.includes("scorch_r") && E.getRowScore(state, "player", "ranged") >= 10) val += 12;
-      if (def.abilities.includes("scorch_s") && E.getRowScore(state, "player", "siege") >= 10) val += 12;
+      if (def.abilities.includes("scorch_c") && E.getRowScore(state, opp, "close") >= 10) val += 12;
+      if (def.abilities.includes("scorch_r") && E.getRowScore(state, opp, "ranged") >= 10) val += 12;
+      if (def.abilities.includes("scorch_s") && E.getRowScore(state, opp, "siege") >= 10) val += 12;
 
-      // Account for active weather on target row
-      const rk = def.row === "agile" ? pickBestAgileRow(state, c) : def.row;
+      const rk = def.row === "agile" ? pickBestAgileRow(state, c, side) : def.row;
       if (!def.abilities.includes("spy") && E.isRowWeathered(state, rk) && val > 1) {
-        val -= Math.max(0, (def.strength || 0) - 1);
+        const hasBran = E.hasActivePassiveLeader && E.hasActivePassiveLeader(state, side, "skellige_bran");
+        val -= hasBran ? Math.floor((def.strength || 0) / 2) : Math.max(0, (def.strength || 0) - 1);
       }
 
       if (val > bestVal) {
@@ -113,7 +124,6 @@ window.GwentAI = (function () {
 
   function pickBestEmhyrTarget(state, candidates) {
     if (!candidates || candidates.length === 0) return null;
-    // Prefer opponent's spies, medics, or highest strength unit
     let best = candidates[0];
     let bestVal = -999;
     for (const c of candidates) {
@@ -131,35 +141,44 @@ window.GwentAI = (function () {
     return best;
   }
 
-  function pickBestAgileRow(state, card) {
+  function pickBestAgileRow(state, card, side = "ai") {
     const closeWeathered = E.isRowWeathered(state, "close");
     const rangedWeathered = E.isRowWeathered(state, "ranged");
-    const closeHorn = E.getRowHornActive(state, "ai", "close");
-    const rangedHorn = E.getRowHornActive(state, "ai", "ranged");
+    const closeHorn = E.getRowHornActive(state, side, "close");
+    const rangedHorn = E.getRowHornActive(state, side, "ranged");
+    const hasBran = E.hasActivePassiveLeader && E.hasActivePassiveLeader(state, side, "skellige_bran");
+    const wFactor = hasBran ? 3 : 1;
 
-    const closeScore = (closeWeathered ? 1 : 6) * (closeHorn ? 2 : 1) + state.players.ai.rows.close.cards.length * 0.2;
-    const rangedScore = (rangedWeathered ? 1 : 6) * (rangedHorn ? 2 : 1) + state.players.ai.rows.ranged.cards.length * 0.2;
+    const closeScore = (closeWeathered ? wFactor : 6) * (closeHorn ? 2 : 1) + state.players[side].rows.close.cards.length * 0.25;
+    const rangedScore = (rangedWeathered ? wFactor : 6) * (rangedHorn ? 2 : 1) + state.players[side].rows.ranged.cards.length * 0.25;
     return closeScore >= rangedScore ? "close" : "ranged";
   }
 
-  // Generate all legal candidate moves for AI
-  function enumerateMoves(state) {
+  // Generate all legal candidate moves for side
+  function enumerateMoves(state, side = "ai") {
     const moves = [];
-    const ai = state.players.ai;
+    const me = state.players[side];
 
-    for (const card of ai.hand) {
-      const check = E.canPlayCard(state, "ai", card);
+    for (const card of me.hand) {
+      const check = E.canPlayCard(state, side, card);
       if (!check.ok) continue;
       const def = DATA.getCardDef(card.cardId);
+      if (!def) continue;
 
       if (def.abilities.includes("decoy")) {
-        const targets = E.getDecoyTargets(state, "ai");
+        const targets = E.getDecoyTargets(state, side);
         for (const t of targets) {
           moves.push({ type: "card", uid: card.uid, def, options: { decoyTargetUid: t.card.uid }, targetDef: DATA.getCardDef(t.card.cardId) });
         }
       } else if (def.type === "special" && def.abilities.includes("horn")) {
-        const rows = E.getValidHornRows(state, "ai");
+        const rows = E.getValidHornRows(state, side);
         for (const rk of rows) {
+          moves.push({ type: "card", uid: card.uid, def, options: { targetRow: rk } });
+        }
+      } else if (def.type === "special" && def.abilities.includes("mardroeme")) {
+        const rows = E.getValidMardroemeRows ? E.getValidMardroemeRows(state, side) : ["close", "ranged"];
+        for (const rk of rows) {
+          if (rk === "siege") continue; // Berserkers only exist on close & ranged
           moves.push({ type: "card", uid: card.uid, def, options: { targetRow: rk } });
         }
       } else if (def.type === "unit" && def.row === "agile") {
@@ -170,99 +189,137 @@ window.GwentAI = (function () {
       }
     }
 
-    if (E.canUseLeader(state, "ai").ok) {
-      moves.push({ type: "leader", def: DATA.getCardDef(ai.leaderId), options: {} });
+    if (E.canUseLeader(state, side).ok) {
+      const lDef = DATA.getCardDef(me.leaderId);
+      if (lDef && lDef.abilities[0] === "eredin_king") {
+        // Pick best distinct weather type from deck
+        const seenW = new Set();
+        for (const wc of me.deck) {
+          const wd = DATA.getCardDef(wc.cardId);
+          if (wd && wd.type === "weather" && !seenW.has(wd.weatherType)) {
+            seenW.add(wd.weatherType);
+            moves.push({ type: "leader", def: lDef, options: { weatherCardUid: wc.uid } });
+          }
+        }
+      } else {
+        moves.push({ type: "leader", def: lDef, options: { _autoResolve: true } });
+      }
     }
 
     return moves;
   }
 
-  function simulateMove(state, move) {
+  function simulateMove(state, move, side = "ai") {
+    const opp = otherSide(side);
     const sim = E.cloneState(state);
-    const beforeAi = E.getTotalScore(sim, "ai");
-    const beforeP = E.getTotalScore(sim, "player");
-    const beforeHand = sim.players.ai.hand.length;
+    const beforeMe = E.getTotalScore(sim, side);
+    const beforeOpp = E.getTotalScore(sim, opp);
+    const beforeHand = sim.players[side].hand.length;
 
     const opts = Object.assign({}, move.options, {
-      aiPickMedic: pickBestMedicTarget,
-      aiPickAgileRow: pickBestAgileRow,
+      _autoResolveMedic: true,
+      _autoResolve: true,
+      aiPickMedic: (st, cands) => pickBestMedicTarget(st, cands, side),
+      aiPickAgileRow: (st, card) => pickBestAgileRow(st, card, side),
       aiPickEmhyr: pickBestEmhyrTarget
     });
 
     if (move.type === "leader") {
-      E.activateLeader(sim, "ai", opts);
+      E.activateLeader(sim, side, opts);
     } else {
-      E.playCard(sim, "ai", move.uid, opts);
+      E.playCard(sim, side, move.uid, opts);
     }
 
-    const afterAi = E.getTotalScore(sim, "ai");
-    const afterP = E.getTotalScore(sim, "player");
-    const afterHand = sim.players.ai.hand.length;
+    const afterMe = E.getTotalScore(sim, side);
+    const afterOpp = E.getTotalScore(sim, opp);
+    const afterHand = sim.players[side].hand.length;
 
     return {
-      myDelta: afterAi - beforeAi,
-      oppDelta: afterP - beforeP,
-      netSwing: (afterAi - beforeAi) - (afterP - beforeP),
+      myDelta: afterMe - beforeMe,
+      oppDelta: afterOpp - beforeOpp,
+      netSwing: (afterMe - beforeMe) - (afterOpp - beforeOpp),
       handDelta: afterHand - beforeHand,
-      afterAi,
-      afterP
+      afterMe,
+      afterOpp
     };
   }
 
-  function scoreMove(state, move, simResult, diff) {
-    const ai = state.players.ai;
-    const pl = state.players.player;
+  function scoreMove(state, move, simResult, diff, side = "ai") {
+    const opp = otherSide(side);
+    const me = state.players[side];
+    const pl = state.players[opp];
     const def = move.def;
-    const isFinalRound = ai.gems === 1 && pl.gems === 1;
-    const playerPassed = pl.passed;
-    const curAi = E.getTotalScore(state, "ai");
-    const curP = E.getTotalScore(state, "player");
-    const needsWin = ai.gems === 1;
-    const deficit = curP - curAi + (ai.factionId === "nilfgaard" && pl.factionId !== "nilfgaard" ? 0 : 1);
+    const isFinalRound = me.gems === 1 && pl.gems === 1;
+    const oppPassed = pl.passed;
+    const needsWin = me.gems === 1;
 
     let score = simResult.netSwing;
 
-    // Value of card advantage (drawing cards / gaining hand cards via spy or Emhyr)
     const cardValue = isFinalRound ? 6 : 11;
     if (simResult.handDelta > 0) {
-      // e.g. Spy (+1 net hand card) or Emhyr (+1 hand card)
       score += simResult.handDelta * cardValue;
     }
 
     if (move.type === "card") {
-      // Spy priority in Round 1 & 2 when opponent hasn't passed
+      // Spy priority
       if (def.abilities.includes("spy")) {
-        if (!playerPassed && !isFinalRound) {
+        if (!oppPassed && !isFinalRound) {
           score += diff === "hard" ? 22 : diff === "normal" ? 16 : 6;
-        } else if (playerPassed) {
-          // Don't feed opponent points when opponent already passed unless desperate for cards
+        } else if (oppPassed) {
           score -= 12;
         }
       }
 
-      // Decoy heuristics: awesome for bouncing opponent's Spy or reusing Medic / Row Scorch!
+      // Decoy heuristics
       if (def.abilities.includes("decoy") && move.targetDef) {
         const td = move.targetDef;
         if (td.abilities.includes("spy")) {
           score += diff === "hard" ? 30 : diff === "normal" ? 22 : 10;
-        } else if (td.abilities.includes("medic") && E.getRevivableUnits(state, "ai").length > 0) {
+        } else if (td.abilities.includes("medic") && E.getRevivableUnits(state, side).length > 0) {
           score += diff === "hard" ? 18 : 12;
         } else if (td.abilities.includes("scorch_c") || td.abilities.includes("scorch_r") || td.abilities.includes("scorch_s")) {
           score += 10;
         } else {
-          // Usually bad to decoy a plain unit unless stalling
           score -= 10;
         }
       }
 
-      // Weather cards: don't play duplicate weather or weather that hurts AI
+      // Skellige: Mardroeme special card & Berserker synergy
+      if (def.type === "special" && def.abilities.includes("mardroeme")) {
+        const rk = move.options.targetRow;
+        const berserkersOnRow = me.rows[rk].cards.filter(c => {
+          const d = DATA.getCardDef(c.cardId);
+          return d && d.abilities.includes("berserker");
+        }).length;
+        const berserkersInHand = me.hand.filter(c => {
+          const d = DATA.getCardDef(c.cardId);
+          return d && d.abilities.includes("berserker") && d.row === rk;
+        }).length;
+        if (berserkersOnRow > 0) {
+          score += berserkersOnRow * 6; // Immediate huge transform!
+        } else if (berserkersInHand > 0 && !oppPassed) {
+          score += 4; // Pre-buff row for Berserker in hand
+        } else {
+          score -= 40; // Don't waste Mardroeme on an empty row with no Berserkers!
+        }
+      }
+
+      // Skellige: Kambi & Cow (Summon Avenger) — strong in R1/R2, avoid wasting in R3!
+      if (def.abilities.includes("avenger")) {
+        const avengerVal = def.id === 525 ? 11 : 8;
+        if (!isFinalRound) {
+          score += avengerVal * (diff === "hard" ? 1.15 : 0.9);
+        } else {
+          score -= 12; // No next round in R3
+        }
+      }
+
+      // Weather cards (including Skellige Storm)
       if (def.type === "weather") {
         if (def.weatherType === "clear") {
-          if (!state.weather.frost && !state.weather.fog && !state.weather.rain) {
-            score -= 50;
-          } else if (simResult.netSwing <= 0) {
-            score -= 25;
-          }
+          const anyW = !!(state.weather.frost || state.weather.fog || state.weather.rain || state.weather.storm);
+          if (!anyW) score -= 50;
+          else if (simResult.netSwing <= 0) score -= 25;
         } else {
           if (state.weather[def.weatherType]) {
             score -= 60;
@@ -272,63 +329,84 @@ window.GwentAI = (function () {
         }
       }
 
-      // Global Scorch: never burn yourself unless netSwing is strongly positive
+      // Global Scorch (Special or Clan Dimun Pirate)
       if (def.abilities.includes("scorch")) {
         if (simResult.netSwing <= 0) score -= 45;
         else if (simResult.myDelta < 0) score -= 12;
-        else if (simResult.netSwing < 8 && !playerPassed && diff === "hard") score -= 8; // save Scorch for big targets
+        else if (simResult.netSwing < 8 && !oppPassed && diff === "hard") score -= 8;
       }
 
-      // Commander's Horn: save for meaningful gain unless needed now
+      // Commander's Horn
       if (def.type === "special" && def.abilities.includes("horn")) {
-        if (simResult.myDelta < (diff === "hard" ? 10 : 6) && !playerPassed) {
+        if (simResult.myDelta < (diff === "hard" ? 10 : 6) && !oppPassed) {
           score -= 18;
         }
       }
 
-      // Medic: save when graveyard is empty
-      if (def.abilities.includes("medic") && E.getRevivableUnits(state, "ai").length === 0) {
+      // Medic
+      if (def.abilities.includes("medic") && E.getRevivableUnits(state, side).length === 0) {
         score -= diff === "hard" ? 10 : 5;
       }
 
-      // Resource conservation on Normal/Hard: if opponent passed and this card overtakes cleanly, prefer spending the CHEAPEST winning card!
-      if (playerPassed && diff !== "easy") {
+      // Resource conservation when opponent passed
+      if (oppPassed && diff !== "easy") {
         const overtakes =
-          simResult.afterAi > simResult.afterP ||
-          (simResult.afterAi === simResult.afterP && ai.factionId === "nilfgaard" && pl.factionId !== "nilfgaard");
+          simResult.afterMe > simResult.afterOpp ||
+          (simResult.afterMe === simResult.afterOpp && me.factionId === "nilfgaard" && pl.factionId !== "nilfgaard");
         if (overtakes) {
-          // Bonus for winning in 1 card, slight penalty for overkilling with huge heroes
-          const overkill = simResult.afterAi - simResult.afterP;
+          const overkill = simResult.afterMe - simResult.afterOpp;
           score += 35 - Math.min(20, overkill * 0.6) - (def.hero ? 6 : 0);
         }
       }
 
-      // Hard AI slight tempo preference: play muster early to thin deck, save big heroes for late unless needed
-      if (diff === "hard" && !playerPassed && !isFinalRound) {
+      // Hard AI tempo & Skellige R3 preservation
+      if (diff === "hard" && !oppPassed && !isFinalRound) {
         if (def.abilities.includes("muster") && simResult.myDelta >= 10) {
           score += 5;
         }
         if (def.hero && def.strength >= 10 && !def.abilities.includes("spy") && state.round === 1) {
-          score -= 4; // save big heroes for Round 2/3 when possible
+          score -= 4;
         }
       }
     } else if (move.type === "leader") {
-      // Leader ability evaluation
-      if (def.abilities.includes("foltest_siegemaster") || def.abilities.includes("eredin_commander")) {
-        if (simResult.myDelta < (diff === "hard" ? 12 : 7) && !playerPassed && !needsWin) {
-          score -= 22; // wait for more units on that row!
-        } else {
-          score += 4; // Leader doesn't cost a hand card!
-        }
-      } else if (def.abilities.includes("emhyr_relentless")) {
-        score += 10; // Free card from opponent's grave!
-      } else if (def.abilities.includes("francesca_hope")) {
-        if (simResult.myDelta < 4 && !playerPassed) score -= 12;
+      const ab = def.abilities[0];
+      if (ab === "foltest_siegemaster" || ab === "eredin_commander" || ab === "francesca_beautiful") {
+        if (simResult.myDelta < (diff === "hard" ? 12 : 7) && !oppPassed && !needsWin) score -= 22;
+        else score += 4;
+      } else if (ab === "foltest_steelforged" || ab === "foltest_medell" || ab === "francesca_queen") {
+        if (simResult.netSwing < (diff === "hard" ? 8 : 5) && !oppPassed) score -= 14;
+        else score += 6;
+      } else if (ab === "foltest_lord") {
+        if (simResult.netSwing <= 2) score -= 35;
+        else score += 4;
+      } else if (ab === "foltest_king" || ab === "emhyr_majesty" || ab === "francesca_pureblood" || ab === "eredin_king") {
+        if (simResult.netSwing < (diff === "hard" ? 7 : 3)) score -= 24;
+        else score += 4;
+      } else if (ab === "emhyr_relentless" || ab === "eredin_bringer") {
+        score += 10;
+      } else if (ab === "emhyr_emperor") {
+        score += oppPassed ? -10 : 2;
+      } else if (ab === "eredin_destroyer") {
+        score += me.hand.length >= 4 && !oppPassed ? 1 : -12;
+      } else if (ab === "francesca_hope") {
+        if (simResult.myDelta < 4 && !oppPassed) score -= 12;
         else score += 5;
+      } else if (ab === "skellige_crach") {
+        // Avoid wiping strong Skellige Round 3 graveyard unless opponent grave is much stronger!
+        const ownRevivable = E.getRevivableUnits(state, side);
+        const ownBestStr = ownRevivable.reduce((acc, c) => acc + (DATA.getCardDef(c.cardId).strength || 0), 0);
+        const oppRevivable = E.getRevivableUnits(state, opp);
+        const oppBestStr = oppRevivable.reduce((acc, c) => acc + (DATA.getCardDef(c.cardId).strength || 0), 0);
+        if (state.round < 3 && ownRevivable.length >= 2 && ownBestStr >= 14) {
+          score -= 32; // Protect Skellige R3 resurrection!
+        } else if (oppBestStr > ownBestStr + 8 && pl.factionId === "nilfgaard") {
+          score += 8; // Disrupt Nilfgaard medics
+        } else {
+          score -= 10;
+        }
       }
     }
 
-    // Add controlled noise for Easy / Normal
     if (diff === "easy") {
       score += (Math.random() - 0.5) * 16;
     } else if (diff === "normal") {
@@ -338,33 +416,32 @@ window.GwentAI = (function () {
     return score;
   }
 
-  function chooseAction(state) {
+  function chooseAction(state, side = "ai") {
+    const opp = otherSide(side);
     const diff = state.difficulty || "normal";
-    const ai = state.players.ai;
-    const pl = state.players.player;
-    const aiScore = E.getTotalScore(state, "ai");
-    const pScore = E.getTotalScore(state, "player");
-    const aiWinsTie = ai.factionId === "nilfgaard" && pl.factionId !== "nilfgaard";
-    const aiCurrentlyWinning = aiScore > pScore || (aiScore === pScore && aiWinsTie);
+    const me = state.players[side];
+    const pl = state.players[opp];
+    const myScore = E.getTotalScore(state, side);
+    const oppScore = E.getTotalScore(state, opp);
+    const iWinTie = me.factionId === "nilfgaard" && pl.factionId !== "nilfgaard";
+    const currentlyWinning = myScore > oppScore || (myScore === oppScore && iWinTie);
 
-    // 1. If player already passed and AI is already winning -> ALWAYS PASS!
-    if (pl.passed && aiCurrentlyWinning) {
+    if (pl.passed && currentlyWinning) {
       return { type: "pass", reason: "已領先且對手已放棄" };
     }
 
-    const moves = enumerateMoves(state);
+    const moves = enumerateMoves(state, side);
     if (moves.length === 0) {
       return { type: "pass", reason: "無可用手牌或領袖" };
     }
 
-    // Evaluate all candidate moves
     let bestMove = null;
     let bestScore = -Infinity;
     let bestSim = null;
 
     for (const m of moves) {
-      const simRes = simulateMove(state, m);
-      const sc = scoreMove(state, m, simRes, diff);
+      const simRes = simulateMove(state, m, side);
+      const sc = scoreMove(state, m, simRes, diff, side);
       if (sc > bestScore) {
         bestScore = sc;
         bestMove = m;
@@ -372,35 +449,26 @@ window.GwentAI = (function () {
       }
     }
 
-    // 2. Strategic Pass Checks
-    const deficit = pScore - aiScore + (aiWinsTie ? 0 : 1);
-    const lead = aiScore - pScore;
-    const aiBoardCount =
-      ai.rows.close.cards.length + ai.rows.ranged.cards.length + ai.rows.siege.cards.length;
-    const hasUnplayedSpy = ai.hand.some(c => DATA.getCardDef(c.cardId).abilities.includes("spy"));
+    const deficit = oppScore - myScore + (iWinTie ? 0 : 1);
+    const lead = myScore - oppScore;
+    const myBoardCount =
+      me.rows.close.cards.length + me.rows.ranged.cards.length + me.rows.siege.cards.length;
+    const hasUnplayedSpy = me.hand.some(c => DATA.getCardDef(c.cardId).abilities.includes("spy"));
 
-    // Case A: Player already passed, AI is behind
-    if (pl.passed && !aiCurrentlyWinning) {
+    if (pl.passed && !currentlyWinning) {
       const singleMoveWins =
-        bestSim.afterAi > bestSim.afterP || (bestSim.afterAi === bestSim.afterP && aiWinsTie);
+        bestSim.afterMe > bestSim.afterOpp || (bestSim.afterMe === bestSim.afterOpp && iWinTie);
 
-      if (ai.gems === 1) {
-        // Must win this round or lose the match!
-        // Only pass if literally no move improves score at all
+      if (me.gems === 1) {
         if (bestSim.netSwing <= 0 && !bestMove.def.abilities.includes("spy") && bestMove.type !== "leader") {
           return { type: "pass", reason: "無法反超" };
         }
         return bestMove;
       }
 
-      // AI has 2 gems (can afford to lose this round and save cards!)
-      if (singleMoveWins) {
-        // Winning with 1 card is great unless we're way down in hand size on Hard & losing nothing
-        return bestMove;
-      }
-      // Need 2+ cards to catch up
+      if (singleMoveWins) return bestMove;
       const passThreshold = diff === "hard" ? 16 : diff === "normal" ? 22 : 34;
-      if (deficit > passThreshold || (diff === "hard" && ai.hand.length <= pl.hand.length - 1 && deficit > 10)) {
+      if (deficit > passThreshold || (diff === "hard" && me.hand.length <= pl.hand.length - 1 && deficit > 10)) {
         return { type: "pass", reason: "差距過大，戰術性省牌" };
       }
       if (bestSim.netSwing <= 0) {
@@ -409,49 +477,44 @@ window.GwentAI = (function () {
       return bestMove;
     }
 
-    // Case B: Player has NOT passed yet
-    // B1: Round 2 when AI won Round 1 (ai.gems === 2 && pl.gems === 1) -> Dry Pass / Bleed!
-    if (ai.gems === 2 && pl.gems === 1) {
-      // Play Spies first for free card advantage!
+    // Round 2 when ahead 2 gems vs 1 gem
+    if (me.gems === 2 && pl.gems === 1) {
       if (hasUnplayedSpy && bestMove.type === "card" && bestMove.def.abilities.includes("spy")) {
         return bestMove;
       }
       if (diff === "hard") {
-        // If player still has >= 4 cards and AI doesn't have a huge card advantage, dry-pass to force player to spend cards!
-        if (pl.hand.length >= 3 && ai.hand.length <= pl.hand.length + 1) {
-          if (aiBoardCount === 0 || lead < 15) {
+        if (pl.hand.length >= 3 && me.hand.length <= pl.hand.length + 1) {
+          if (myBoardCount === 0 || lead < 15) {
             return { type: "pass", reason: "第 2 局戰術空過，逼迫對手交牌" };
           }
         }
       } else if (diff === "normal") {
-        if (pl.hand.length >= 4 && ai.hand.length <= pl.hand.length && aiBoardCount <= 1) {
+        if (pl.hand.length >= 4 && me.hand.length <= pl.hand.length && myBoardCount <= 1) {
           return { type: "pass", reason: "保留手牌迎戰決勝局" };
         }
       }
     }
 
-    // B2: Round 1 (both have 2 gems) -> Tactical Pass on big lead OR big deficit
-    if (ai.gems === 2 && pl.gems === 2) {
+    // Round 1 tactical pass
+    if (me.gems === 2 && pl.gems === 2) {
       if (!hasUnplayedSpy) {
         const bigLead = diff === "hard" ? 20 : diff === "normal" ? 26 : 38;
-        if (lead >= bigLead && aiBoardCount >= 2 && ai.hand.length <= pl.hand.length + 1) {
+        if (lead >= bigLead && myBoardCount >= 2 && me.hand.length <= pl.hand.length + 1) {
           return { type: "pass", reason: "戰力大幅領先，主動放棄逼對手多出牌" };
         }
         const bigDeficit = diff === "hard" ? 24 : diff === "normal" ? 30 : 42;
-        if (deficit >= bigDeficit && ai.hand.length >= 4 && pl.hand.length <= ai.hand.length + 1) {
+        if (deficit >= bigDeficit && me.hand.length >= 4 && pl.hand.length <= me.hand.length + 1) {
           return { type: "pass", reason: "落後過多，戰術讓出第 1 局保留牌差" };
         }
       }
     }
 
-    // B3: Final / must-win round (ai.gems === 1)
-    if (ai.gems === 1) {
-      // Only pass if massively ahead and opponent has almost no cards left
+    // Final round
+    if (me.gems === 1) {
       if (lead >= 45 && pl.hand.length <= 1 && !hasUnplayedSpy) {
         return { type: "pass", reason: "勝券在握" };
       }
-      // If best move actually hurts AI (e.g., only a self-harming scorch/weather left) and AI is ahead, pass
-      if (aiCurrentlyWinning && bestSim.netSwing < 0 && bestMove.type === "card" && (bestMove.def.type === "weather" || bestMove.def.abilities.includes("scorch"))) {
+      if (currentlyWinning && bestSim.netSwing < 0 && bestMove.type === "card" && (bestMove.def.type === "weather" || bestMove.def.abilities.includes("scorch") || bestMove.def.abilities.includes("mardroeme"))) {
         return { type: "pass", reason: "保留現有領先分數" };
       }
     }
@@ -459,26 +522,28 @@ window.GwentAI = (function () {
     return bestMove;
   }
 
-  function executeTurn(state) {
-    const action = chooseAction(state);
+  function executeTurn(state, side = "ai") {
+    const action = chooseAction(state, side);
     if (!action || action.type === "pass") {
-      E.passTurn(state, "ai", false);
+      E.passTurn(state, side, false);
       return { action: "pass" };
     }
 
     const opts = Object.assign({}, action.options, {
-      aiPickMedic: pickBestMedicTarget,
-      aiPickAgileRow: pickBestAgileRow,
+      _autoResolveMedic: true,
+      _autoResolve: true,
+      aiPickMedic: (st, cands) => pickBestMedicTarget(st, cands, side),
+      aiPickAgileRow: (st, card) => pickBestAgileRow(st, card, side),
       aiPickEmhyr: pickBestEmhyrTarget
     });
 
     if (action.type === "leader") {
-      E.activateLeader(state, "ai", opts);
-      return { action: "leader", def: action.def };
+      const res = E.activateLeader(state, side, opts);
+      return { action: "leader", def: action.def, ok: res.ok };
     }
 
-    E.playCard(state, "ai", action.uid, opts);
-    return { action: "card", def: action.def };
+    const res = E.playCard(state, side, action.uid, opts);
+    return { action: "card", def: action.def, ok: res.ok };
   }
 
   return {
