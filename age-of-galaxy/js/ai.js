@@ -155,7 +155,7 @@ function opponentThreatScore(vis, aiIdx, sysIdx, kind, planetType) {
 /**
  * Score a candidate faction card for drafting or recruiting.
  */
-function scoreFactionValue(vis, me, fid, difficulty) {
+export function scoreFactionValue(vis, me, fid, difficulty) {
   const f = getFactionById(fid);
   if (!f) return 0;
   const synW = difficulty === 'expert' ? 1.2 : difficulty === 'standard' ? 0.75 : 0.2;

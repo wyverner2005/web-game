@@ -51,7 +51,7 @@ import {
   LEARNER_TECHS,
   getActiveTechList,
   renderSoloScenarioPanelHtml,
-} from './solo.js?v=v3-2';
+} from './solo.js?v=v3-8';
 
 function esc(str) {
   return String(str ?? '')
@@ -972,6 +972,7 @@ export function renderGameBoard(container, state, uiState, handlers) {
         </div>
         ${isActiveHuman ? `
           <div class="flex flex-wrap gap-2 shrink-0">
+            <button id="btn-open-draft-advisor" type="button" class="btn-advisor-chip rounded-lg px-3 py-2 text-xs font-bold">✧ 戰略顧問</button>
             <button id="btn-preview-draft" type="button" class="btn-secondary rounded-lg px-3.5 py-2 text-xs">${!activeP.mulliganDone ? '🃏 瀏覽全部能力並勾選棄換' : '🃏 瀏覽全部能力並選首席'}</button>
             ${!activeP.mulliganDone ? `<button id="btn-confirm-mulligan" type="button" class="btn-primary rounded-lg px-3.5 py-2 text-xs">
               ${mulliganSet.length > 0 ? `棄置 ${mulliganSet.length} 張並補滿 7 張` : '不棄牌，直接選首席'}
@@ -1310,6 +1311,8 @@ export function renderGameBoard(container, state, uiState, handlers) {
   });
   container.querySelector('#btn-confirm-mulligan')?.addEventListener('click', handlers.onConfirmMulligan);
   container.querySelector('#btn-preview-draft')?.addEventListener('click', handlers.onPreviewDraft);
+  container.querySelector('#btn-open-draft-advisor')?.addEventListener('click', () => handlers.onOpenDraftAdvisor?.());
+  container.querySelector('#btn-open-solo-advisor')?.addEventListener('click', () => handlers.onOpenSoloAdvisor?.());
   container.querySelectorAll('[data-inspect-resource]').forEach(btn => {
     btn.addEventListener('click', () => handlers.onInspectResource(btn.dataset.inspectResource));
   });
@@ -1857,3 +1860,281 @@ export function renderHistoryModal(modalEl, historyList, onClose, onClear) {
     if (e.target === modalEl) onClose();
   }, { once: true });
 }
+
+// --- Galactic Advisor V1.0 Renderers ---
+
+function renderAdvisorBarsHtml(bars) {
+  const rows = [
+    { key: 'tech',     label: '科技', val: bars.tech,     color: '#38bdf8' },
+    { key: 'economy',  label: '經濟', val: bars.economy,  color: '#fbbf24' },
+    { key: 'military', label: '軍事', val: bars.military, color: '#fb7185' },
+    { key: 'synergy',  label: '協同', val: bars.synergy,  color: '#a78bfa' },
+    { key: 'colonize', label: '殖民', val: bars.colonize, color: '#34d399' },
+  ];
+  return `
+    <div class="advisor-bars" aria-label="策略能力評分條">
+      ${rows.map(r => `
+        <div class="advisor-bar-row">
+          <span class="advisor-bar-label">${r.label}</span>
+          <div class="advisor-bar-track" role="progressbar" aria-valuenow="${r.val}" aria-valuemin="0" aria-valuemax="100" aria-label="${r.label} ${r.val}">
+            <div class="advisor-bar-fill" style="width:${r.val}%;background:${r.color};"></div>
+          </div>
+          <span class="advisor-bar-val tabular-nums">${r.val}</span>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+function renderAdvisorComboCardHtml(combo) {
+  const rankLabels = ['推薦 #1', '推薦 #2', '推薦 #3'];
+  const slotLabels = ['① 首席', '② 第二招募', '③ 第三招募'];
+  const arch = combo.archetype;
+  return `
+    <article class="advisor-combo-card" style="--advisor-accent:${arch.color};">
+      <div class="advisor-combo-head">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="advisor-rank-badge">${rankLabels[combo.rank - 1] || `推薦 #${combo.rank}`}</span>
+            <span class="advisor-arch-badge" style="border-color:${arch.color}88;color:${arch.color};">${arch.icon} ${esc(arch.name)}</span>
+          </div>
+        </div>
+        <div class="advisor-score-pill" title="基於陣營協同、終局得分、經濟、地圖與科技成長之啟發式評分，非實戰勝率">
+          <span class="advisor-score-caption">${esc(combo.scoreLabel || '策略適配度')}</span>
+          <strong class="advisor-score-num tabular-nums">${combo.compositeScore}</strong>
+        </div>
+      </div>
+
+      <div class="advisor-trio-row" aria-label="建議三陣營招募順序">
+        ${combo.factions.map((f, idx) => {
+          const ideo = IDEOLOGIES[f.ideology];
+          const pt = PLANET_TYPES[f.planet];
+          return `
+            <button type="button" data-advisor-faction="${f.id}" class="advisor-trio-slot ${idx === 0 ? 'is-chief' : ''}" aria-label="查看${esc(f.name)}完整角色圖鑑">
+              <span class="advisor-order-pill ${idx === 0 ? 'is-chief' : ''}">${slotLabels[idx]}</span>
+              <div class="advisor-thumb-wrap">
+                <img src="${f.art}" alt="${esc(f.name)}" loading="lazy" decoding="async" />
+              </div>
+              <div class="advisor-trio-name">${esc(f.name)}</div>
+              <div class="advisor-trio-meta">${ideologyImgHtml(f.ideology, 12)} ${esc(ideo?.name || '')} · ${esc(pt?.badge || '')}</div>
+            </button>
+          `;
+        }).join('')}
+      </div>
+
+      ${renderAdvisorBarsHtml(combo.bars)}
+
+      <div class="advisor-block">
+        <div class="advisor-block-title text-cyan-200">能力協同與推薦理由</div>
+        <ul class="advisor-list">
+          ${combo.reasons.map(r => `<li>${esc(r)}</li>`).join('')}
+        </ul>
+      </div>
+
+      <div class="advisor-block">
+        <div class="advisor-block-title text-amber-200">主要得分來源</div>
+        <ul class="advisor-list">
+          ${combo.scoringSources.map(s => `<li>${esc(s)}</li>`).join('')}
+        </ul>
+      </div>
+
+      <div class="advisor-block advisor-block-warn">
+        <div class="advisor-block-title text-rose-200">潛在弱點與資源瓶頸</div>
+        <ul class="advisor-list">
+          ${combo.weaknesses.map(w => `<li>${esc(w)}</li>`).join('')}
+        </ul>
+      </div>
+
+      <div class="advisor-block advisor-block-road">
+        <div class="advisor-block-title text-emerald-200">R1–R5 發展方向</div>
+        <p class="advisor-roadmap-text">${esc(combo.roadmap)}</p>
+      </div>
+    </article>
+  `;
+}
+
+export function renderGalacticAdvisorSectionHtml(analysis, options = {}) {
+  const isOpen = Boolean(options.isOpen);
+  const choosingChief = Boolean(options.choosingChief);
+  const currentDiscardSelection = options.mulliganSelection || [];
+
+  const stepCaption = choosingChief
+    ? '步驟 2/2：分析 35 組三陣營聯盟與 210 種招募順序'
+    : '步驟 1/2：分析七張手牌留棄建議與潛在三陣營聯盟';
+
+  const entryBar = `
+    <div class="advisor-entry-bar ${isOpen ? 'is-open' : ''}">
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <strong class="text-xs sm:text-sm text-amber-200">✧ 戰略顧問 · Galactic Advisor</strong>
+          <span class="advisor-beta-tag">策略適配度參考</span>
+        </div>
+        <div class="text-[11px] text-slate-300 mt-0.5">${esc(stepCaption)}</div>
+      </div>
+      <button type="button" id="btn-toggle-draft-advisor" aria-expanded="${isOpen}" class="${isOpen ? 'btn-secondary' : 'btn-advisor-chip'} rounded-lg px-3 py-1.5 text-xs font-bold shrink-0">
+        ${isOpen ? '✕ 收合顧問' : '✧ 戰略顧問'}
+      </button>
+    </div>
+  `;
+
+  if (!isOpen || !analysis) {
+    return `<section class="advisor-shell" aria-label="銀河戰略顧問">${entryBar}</section>`;
+  }
+
+  const mulligan = analysis.mulligan;
+  const mulliganSection = !choosingChief && mulligan ? `
+    <div class="advisor-mulligan-box">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <h4 class="text-xs sm:text-sm font-black text-cyan-200 m-0">重調手牌建議（步驟 1/2 · 最多建議棄換 3 張，不強制棄滿）</h4>
+        <span class="text-[11px] text-slate-300">建議保留 ${mulligan.keepIds.length} ｜ 備案 ${mulligan.optionalIds.length} ｜ 建議棄換 ${mulligan.discardIds.length}</span>
+      </div>
+      <p class="text-xs text-slate-200 m-0 mb-2.5">${esc(mulligan.summary)}</p>
+
+      <div class="advisor-meta-strip">
+        <div class="advisor-meta-col">
+          <div class="advisor-block-title text-amber-200">目前手牌適合流派</div>
+          <div class="flex flex-wrap gap-1.5 mt-1">
+            ${mulligan.suitableArchetypes.map(a => `
+              <span class="advisor-arch-badge" style="border-color:${a.color}88;color:${a.color};">${a.icon} ${esc(a.name)}（適配度 ${a.score}）</span>
+            `).join('')}
+          </div>
+        </div>
+        <div class="advisor-meta-col">
+          <div class="advisor-block-title text-cyan-200">值得保留的潛在協同</div>
+          <ul class="advisor-list mt-1">
+            ${mulligan.potentialSynergies.map(syn => `
+              <li><strong>${esc(syn.factions.join('＋'))}</strong>（${esc(syn.archetypeName)}）：${esc(syn.summary)}</li>
+            `).join('')}
+          </ul>
+        </div>
+      </div>
+
+      <div class="advisor-mulligan-list" aria-label="七張手牌逐張分析">
+        ${mulligan.cards.map(c => {
+          const userMarked = currentDiscardSelection.includes(c.factionId);
+          const statusClass = c.status === 'keep' ? 'is-keep' : c.status === 'discard' ? 'is-discard' : 'is-optional';
+          return `
+            <div class="advisor-mulligan-item ${statusClass}">
+              <button type="button" data-advisor-faction="${c.factionId}" class="advisor-mini-thumb" aria-label="查看${esc(c.name)}完整圖鑑">
+                <img src="${c.art}" alt="${esc(c.name)}" loading="lazy" decoding="async" />
+              </button>
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <strong class="text-xs text-white">${esc(c.name)}</strong>
+                  <span class="advisor-status-pill ${statusClass}">${esc(c.statusLabel)}</span>
+                  <span class="text-[10.5px] text-slate-400">${esc(c.shortRole)}</span>
+                  ${userMarked ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/25 border border-rose-400/60 text-rose-200">你已勾選棄換</span>' : ''}
+                </div>
+                <p class="text-[11px] text-slate-300 m-0 mt-1">${esc(c.reason)}</p>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  ` : '';
+
+  const combosHeading = choosingChief
+    ? `首席陣營與聯盟組合推薦（步驟 2/2 · 已分析 ${analysis.totalCombinationsEvaluated} 組聯盟／${analysis.totalPermutationsEvaluated} 種順序）`
+    : `目前七張手牌最佳聯盟參考（已分析 ${analysis.totalCombinationsEvaluated} 組聯盟／${analysis.totalPermutationsEvaluated} 種順序）`;
+
+  return `
+    <section class="advisor-shell is-expanded" aria-label="銀河戰略顧問分析面板">
+      ${entryBar}
+      <div class="advisor-body">
+        <div class="advisor-disclaimer">
+          本顧問於本機依目前揭露星系與你手牌計算，不讀取對手隱藏手牌或未揭露資訊。評分為「策略適配度」啟發式指標（非勝率），僅供理解協同與流派參考，不改變規則或提前招募。點任意角色縮圖可開啟完整圖鑑。
+        </div>
+
+        ${mulliganSection}
+
+        <div class="advisor-combos-section">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <h4 class="text-xs sm:text-sm font-black text-amber-200 m-0">${esc(combosHeading)}</h4>
+            <span class="text-[11px] text-slate-400">點角色縮圖看完整圖鑑</span>
+          </div>
+          <div class="advisor-combo-grid">
+            ${analysis.recommendations.map(renderAdvisorComboCardHtml).join('')}
+          </div>
+        </div>
+
+        <div class="advisor-close-row">
+          <button type="button" id="btn-close-draft-advisor" class="btn-secondary rounded-xl px-4 py-2 text-xs font-bold w-full sm:w-auto">
+            ✕ 收合戰略顧問，返回原本選牌畫面（保留棄換勾選）
+          </button>
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+export function renderSoloAdvisorModalHtml(analysis) {
+  const solo = analysis?.soloScenario;
+  if (!solo) return '';
+
+  const fixedRosterHtml = !analysis.canScoreCombos ? `
+    <div class="advisor-mulligan-box">
+      <div class="advisor-block-title text-amber-200 mb-1.5">固定陣營配置</div>
+      <div class="advisor-trio-row advisor-trio-fixed">
+        ${(analysis.fixedAlliance || []).map(({ faction, profile }) => `
+          <button type="button" data-advisor-faction="${faction.id}" class="advisor-trio-slot is-chief" aria-label="查看${esc(faction.name)}完整圖鑑">
+            <span class="advisor-order-pill is-chief">劇本固定</span>
+            <div class="advisor-thumb-wrap">
+              <img src="${faction.art}" alt="${esc(faction.name)}" loading="lazy" decoding="async" />
+            </div>
+            <div class="advisor-trio-name">${esc(faction.name)}</div>
+            <div class="advisor-trio-meta">${esc(profile?.shortRole || '')}</div>
+          </button>
+        `).join('')}
+      </div>
+      <div class="advisor-block advisor-block-road mt-2.5">
+        <div class="advisor-block-title text-emerald-200">劇本 R1–R5 戰略重點</div>
+        <ul class="advisor-list">
+          ${(solo.r1ToR5Plan || []).map(step => `<li>${esc(step)}</li>`).join('')}
+        </ul>
+      </div>
+    </div>
+  ` : `
+    <div class="advisor-combos-section">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <h4 class="text-xs sm:text-sm font-black text-amber-200 m-0">劇本專屬三陣營聯盟推薦（固定首席＋6 選 2 共 ${analysis.totalCombinationsEvaluated} 組／${analysis.totalPermutationsEvaluated} 順序）</h4>
+        <span class="text-[11px] text-slate-400">點角色縮圖看完整圖鑑</span>
+      </div>
+      <div class="advisor-combo-grid">
+        ${analysis.recommendations.map(renderAdvisorComboCardHtml).join('')}
+      </div>
+      <div class="advisor-block advisor-block-road mt-3">
+        <div class="advisor-block-title text-emerald-200">本劇本節奏提醒</div>
+        <ul class="advisor-list">
+          ${(solo.r1ToR5Plan || []).map(step => `<li>${esc(step)}</li>`).join('')}
+        </ul>
+      </div>
+    </div>
+  `;
+
+  return `
+    <div class="modal-card aog-large-modal is-advisor-open selectable-text" role="dialog" aria-modal="true" aria-label="單人劇本戰略顧問">
+      <div class="aog-modal-header flex items-center justify-between gap-2 pb-2.5 border-b border-slate-700/70 shrink-0">
+        <div class="min-w-0">
+          <div class="text-[11px] font-bold text-amber-300">✧ 銀河戰略顧問 · 單人劇本模式</div>
+          <h3 class="text-base font-black text-white m-0 mt-0.5">${esc(solo.name)}</h3>
+        </div>
+        <button type="button" id="btn-close-solo-advisor" class="btn-secondary rounded-lg px-3 py-1.5 text-xs font-black shrink-0">✕ 關閉</button>
+      </div>
+      <div class="aog-modal-scroll pt-3 space-y-3">
+        <div class="advisor-disclaimer">
+          <strong>勝利目標：</strong>${esc(solo.goalSummary)}
+        </div>
+        <div class="advisor-block advisor-block-warn">
+          <div class="advisor-block-title text-rose-200">單人劇本評估說明與限制</div>
+          <p class="advisor-roadmap-text">${esc(solo.limitationNotice)}</p>
+        </div>
+        ${fixedRosterHtml}
+      </div>
+      <div class="draft-preview-footer pt-2.5 mt-2 border-t border-slate-700/70 shrink-0">
+        <button type="button" id="btn-back-solo-advisor" class="btn-secondary rounded-xl px-4 py-2.5 text-sm w-full">↩ 返回劇本盤面</button>
+      </div>
+    </div>
+  `;
+}
+

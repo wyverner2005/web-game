@@ -2694,3 +2694,469 @@ body.layout-wide.in-match { overflow-y:visible; }
     justify-content: flex-end;
   }
 }
+
+/* === v3.8 Galactic Advisor V1.0 (Dark Sci-Fi + Mobile / Landscape / PWA Safe Area) === */
+.btn-advisor-chip {
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.24) 0%, rgba(167, 139, 250, 0.28) 100%);
+  color: #fde68a;
+  border: 1px solid rgba(245, 197, 99, 0.65);
+  box-shadow: 0 2px 12px rgba(56, 189, 248, 0.16);
+  transition: filter 0.15s ease, transform 0.12s ease, border-color 0.15s ease;
+}
+.btn-advisor-chip:hover:not(:disabled) {
+  filter: brightness(1.12);
+  border-color: rgba(253, 224, 71, 0.9);
+}
+.btn-advisor-chip:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.modal-card.aog-large-modal.is-advisor-open {
+  max-width: 1180px;
+}
+
+.advisor-shell {
+  border-radius: 0.95rem;
+  border: 1px solid rgba(245, 197, 99, 0.36);
+  background: linear-gradient(180deg, rgba(16, 23, 44, 0.96) 0%, rgba(10, 14, 28, 0.98) 100%);
+  overflow: hidden;
+}
+
+.advisor-entry-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 0.85rem;
+}
+.advisor-entry-bar.is-open {
+  border-bottom: 1px solid rgba(148, 163, 184, 0.24);
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.10), rgba(167, 139, 250, 0.10));
+}
+
+.advisor-beta-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: #bae6fd;
+  background: rgba(14, 165, 233, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+}
+
+.advisor-body {
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.advisor-disclaimer {
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.7rem;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.26);
+  color: #cbd5e1;
+  font-size: 0.72rem;
+  line-height: 1.5;
+}
+
+.advisor-mulligan-box {
+  padding: 0.8rem;
+  border-radius: 0.85rem;
+  background: rgba(11, 16, 32, 0.92);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+}
+
+.advisor-meta-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin-bottom: 0.75rem;
+}
+.advisor-meta-col {
+  padding: 0.55rem 0.65rem;
+  border-radius: 0.65rem;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.advisor-mulligan-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.advisor-mulligan-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.55rem;
+  border-radius: 0.7rem;
+  background: rgba(15, 23, 42, 0.86);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  min-width: 0;
+}
+.advisor-mulligan-item.is-keep {
+  border-color: rgba(52, 211, 153, 0.45);
+  background: rgba(6, 78, 59, 0.16);
+}
+.advisor-mulligan-item.is-discard {
+  border-color: rgba(251, 113, 133, 0.52);
+  background: rgba(136, 19, 55, 0.18);
+}
+
+.advisor-mini-thumb {
+  flex: 0 0 46px;
+  width: 46px;
+  height: 56px;
+  padding: 0;
+  border-radius: 0.48rem;
+  overflow: hidden;
+  border: 1px solid rgba(245, 197, 99, 0.55);
+  background: #080c18;
+  cursor: zoom-in;
+}
+.advisor-mini-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.advisor-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.08rem 0.42rem;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+.advisor-status-pill.is-keep {
+  color: #a7f3d0;
+  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(52, 211, 153, 0.55);
+}
+.advisor-status-pill.is-optional {
+  color: #cbd5e1;
+  background: rgba(100, 116, 139, 0.22);
+  border-color: rgba(148, 163, 184, 0.42);
+}
+.advisor-status-pill.is-discard {
+  color: #fecdd3;
+  background: rgba(244, 63, 94, 0.24);
+  border-color: rgba(251, 113, 133, 0.62);
+}
+
+/* Desktop: 3-column side-by-side recommendation cards */
+.advisor-combo-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  align-items: stretch;
+}
+
+.advisor-combo-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  border-radius: 0.85rem;
+  background: linear-gradient(180deg, rgba(18, 25, 48, 0.96) 0%, rgba(10, 14, 28, 0.98) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-top: 3px solid var(--advisor-accent, #38bdf8);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.advisor-combo-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.advisor-rank-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.45rem;
+  border-radius: 0.4rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #0b1020;
+  background: linear-gradient(135deg, #f5c563, #d9942c);
+}
+
+.advisor-arch-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.4);
+}
+
+.advisor-score-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+  padding: 0.2rem 0.5rem;
+  border-radius: 0.55rem;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(245, 197, 99, 0.48);
+  line-height: 1.1;
+}
+.advisor-score-caption {
+  font-size: 0.6rem;
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+.advisor-score-num {
+  font-size: 1rem;
+  color: #fde047;
+  font-weight: 700;
+}
+
+/* Always 3 thumbnails side-by-side horizontally (both desktop & mobile) */
+.advisor-trio-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+.advisor-trio-row.advisor-trio-fixed {
+  grid-template-columns: repeat(auto-fit, minmax(110px, 150px));
+}
+
+.advisor-trio-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.25rem;
+  padding: 0.38rem 0.28rem;
+  border-radius: 0.65rem;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+.advisor-trio-slot:hover {
+  border-color: rgba(56, 189, 248, 0.78);
+}
+.advisor-trio-slot:active {
+  transform: scale(0.97);
+}
+.advisor-trio-slot.is-chief {
+  border-color: rgba(245, 197, 99, 0.65);
+  background: rgba(245, 197, 99, 0.08);
+}
+
+.advisor-order-pill {
+  font-size: 0.62rem;
+  font-weight: 600;
+  padding: 0.06rem 0.38rem;
+  border-radius: 999px;
+  color: #bae6fd;
+  background: rgba(14, 165, 233, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  white-space: nowrap;
+}
+.advisor-order-pill.is-chief {
+  color: #0b1020;
+  background: #f5c563;
+  border-color: #fde68a;
+}
+
+.advisor-thumb-wrap {
+  width: 100%;
+  max-width: 78px;
+  aspect-ratio: 4 / 5;
+  border-radius: 0.45rem;
+  overflow: hidden;
+  border: 1px solid rgba(245, 197, 99, 0.45);
+  background: #070b18;
+}
+.advisor-thumb-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.advisor-trio-name {
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: #f8fafc;
+  line-height: 1.2;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.advisor-trio-meta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.18rem;
+  font-size: 0.64rem;
+  color: #94a3b8;
+  white-space: nowrap;
+}
+
+/* 5 Horizontal Sub-Score Bars */
+.advisor-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.48rem 0.58rem;
+  border-radius: 0.65rem;
+  background: rgba(8, 12, 24, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+}
+.advisor-bar-row {
+  display: grid;
+  grid-template-columns: 2.2rem minmax(0, 1fr) 1.7rem;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.68rem;
+}
+.advisor-bar-label {
+  color: #cbd5e1;
+  font-weight: 500;
+}
+.advisor-bar-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(51, 65, 85, 0.7);
+  overflow: hidden;
+}
+.advisor-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+.advisor-bar-val {
+  text-align: right;
+  color: #e2e8f0;
+  font-weight: 600;
+}
+
+.advisor-block {
+  padding: 0.5rem 0.6rem;
+  border-radius: 0.65rem;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+}
+.advisor-block-warn {
+  background: rgba(136, 19, 55, 0.14);
+  border-color: rgba(251, 113, 133, 0.32);
+}
+.advisor-block-road {
+  background: rgba(6, 78, 59, 0.14);
+  border-color: rgba(52, 211, 153, 0.3);
+}
+.advisor-block-title {
+  font-size: 0.7rem;
+  font-weight: 600;
+  margin-bottom: 0.28rem;
+}
+
+.advisor-list {
+  margin: 0;
+  padding-left: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  font-size: 0.72rem;
+  line-height: 1.48;
+  color: #dbe6f7;
+}
+
+.advisor-roadmap-text {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.52;
+  color: #dbe6f7;
+}
+
+.advisor-close-row {
+  display: flex;
+  justify-content: center;
+  padding-top: 0.2rem;
+}
+
+/* Tablet & Mobile responsive rules: 1-column vertical combo stack, 3 horizontal thumbs preserved */
+@media (max-width: 960px) {
+  .advisor-combo-grid {
+    grid-template-columns: 1fr;
+  }
+  .advisor-meta-strip,
+  .advisor-mulligan-list {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Safe area support for iPhone notch, home indicator, landscape & PWA standalone */
+.modal-backdrop {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+  padding-right: max(0.65rem, env(safe-area-inset-right));
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  padding-left: max(0.65rem, env(safe-area-inset-left));
+}
+.app-header {
+  padding-top: max(0.45rem, env(safe-area-inset-top));
+  padding-left: max(0.65rem, env(safe-area-inset-left));
+  padding-right: max(0.65rem, env(safe-area-inset-right));
+}
+@media (max-width: 640px) {
+  .advisor-entry-bar {
+    flex-wrap: wrap;
+    padding: 0.65rem 0.7rem;
+  }
+  .advisor-body {
+    padding: 0.65rem;
+    gap: 0.75rem;
+  }
+  .advisor-combo-card {
+    padding: 0.68rem;
+  }
+  .advisor-trio-row {
+    gap: 0.35rem;
+  }
+  .advisor-trio-slot {
+    padding: 0.32rem 0.2rem;
+  }
+  .advisor-trio-name {
+    font-size: 0.72rem;
+  }
+  .advisor-list,
+  .advisor-roadmap-text {
+    font-size: 0.76rem;
+    line-height: 1.55;
+  }
+  .draft-preview-footer {
+    padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .modal-card.aog-large-modal {
+    max-height: calc(100dvh - 0.75rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+  .advisor-thumb-wrap {
+    max-width: 60px;
+  }
+}
+@media (display-mode: standalone) {
+  .modal-card.aog-large-modal {
+    max-height: calc(100dvh - 1.2rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+}
+

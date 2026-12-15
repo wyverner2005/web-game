@@ -60,8 +60,9 @@ import {
 import {
   LEARNER_TECHS,
   createSoloScenarioState,
-} from './solo.js?v=v3-2';
-import { chooseAIAction } from './ai.js?v=v3-2';
+} from './solo.js?v=v3-8';
+import { chooseAIAction } from './ai.js?v=v3-8';
+import { analyzeOpeningHand } from './galactic-advisor.js?v=v3-8';
 import { playTone, setSoundEnabled, toggleMusic, isMusicEnabled, onMusicStateChange } from './audio.js?v=v3-2';
 import {
   renderSetupScreen,
@@ -83,7 +84,9 @@ import {
   renderLogList,
   renderResourcePills,
   renderLiveStandingsTable,
-} from './ui.js?v=sky-nav-20261213';
+  renderGalacticAdvisorSectionHtml,
+  renderSoloAdvisorModalHtml,
+} from './ui.js?v=v3-8';
 
 const warmArt = createArtWarmer(Image);
 const artByFaction = new Map(FACTIONS.map(faction => [faction.id, faction.art]));
@@ -116,6 +119,7 @@ const uiState = {
   mobilePanelOpen: false,
   mobileLogOpen: false,
   soloScenariosOpen: false,
+  advisorOpen: false,
   inspectedSeat: null,
   mulliganSelection: [],
 };
@@ -720,6 +724,8 @@ function openDraftPreviewModal(scrollTop = 0) {
   if (!p || p.isAI || state.phase !== 'draft' || p.draftDone || state.pendingHandoffPlayerIdx !== null) return;
   const choosingChief = p.mulliganDone;
   const selected = uiState.mulliganSelection;
+  const advisorOpen = Boolean(uiState.advisorOpen);
+  const advisorAnalysis = advisorOpen ? analyzeOpeningHand(state, p.seat) : null;
   const modal = document.getElementById('detail-modal');
   const title = choosingChief
     ? `${p.name} · 選定首席陣營全部能力（${p.hand.length} 張）`
@@ -728,7 +734,7 @@ function openDraftPreviewModal(scrollTop = 0) {
     ? '選1張首席，其餘留作手牌。點頭像看完整圖卡。'
     : `最多棄換3張；點頭像看完整圖卡（已選 ${selected.length}/3）`;
   modal.innerHTML = `
-    <div class="modal-card aog-large-modal selectable-text" role="dialog" aria-modal="true" aria-label="${escapeGalleryHtml(title)}">
+    <div class="modal-card aog-large-modal ${advisorOpen ? 'is-advisor-open' : ''} selectable-text" role="dialog" aria-modal="true" aria-label="${escapeGalleryHtml(title)}">
       <div class="aog-modal-header flex items-center justify-between gap-2 pb-2.5 border-b border-slate-700/70 shrink-0">
         <div class="min-w-0">
           <div class="text-[11px] font-bold text-cyan-300">${escapeGalleryHtml(subtitle)}</div>
@@ -737,37 +743,40 @@ function openDraftPreviewModal(scrollTop = 0) {
         </div>
         <button type="button" id="btn-back-draft-preview" class="btn-secondary rounded-lg px-3 py-1.5 text-xs font-black shrink-0">✕ 關閉</button>
       </div>
-      <div class="aog-modal-scroll pt-3 faction-gallery-grid">
-        ${p.hand.map(fid => {
-          const f = getFactionById(fid);
-          const ideo = IDEOLOGIES[f.ideology];
-          const pt = PLANET_TYPES[f.planet];
-          const marked = !choosingChief && selected.includes(fid);
-          return `
-            <div class="faction-gallery-card ${marked ? 'border-rose-400 bg-rose-950/35' : ''}">
-              <div class="flex items-center gap-2.5">
-                <button type="button" data-preview-faction="${fid}" class="gallery-portrait" aria-label="查看${escapeGalleryHtml(f.name)}完整圖卡">
-                  <img src="${f.art}" alt="${escapeGalleryHtml(f.name)}" class="w-14 h-14 rounded-lg object-cover border border-amber-400/50"/>
-                </button>
-                <div class="min-w-0 flex-1">
-                  <div class="flex flex-wrap items-center gap-1.5">
-                    <span class="text-sm font-black text-white truncate">${escapeGalleryHtml(f.name)}</span>
-                    ${marked ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/30 border border-rose-400/70 text-rose-200 text-[10px] font-black">✓ 棄掉換牌</span>' : ''}
-                  </div>
-                  <div class="flex flex-wrap items-center gap-1.5 mt-1">
-                    <span class="text-xs font-bold text-cyan-200">${ideologyImgHtml(f.ideology, 15)} ${ideo.name}</span>
-                    <span class="adapt-planet-pill">${planetSvg(f.planet, 14)} 適應：${pt.name}</span>
+      <div class="aog-modal-scroll pt-3 space-y-3">
+        ${renderGalacticAdvisorSectionHtml(advisorAnalysis, { isOpen: advisorOpen, choosingChief, mulliganSelection: selected })}
+        <div class="faction-gallery-grid">
+          ${p.hand.map(fid => {
+            const f = getFactionById(fid);
+            const ideo = IDEOLOGIES[f.ideology];
+            const pt = PLANET_TYPES[f.planet];
+            const marked = !choosingChief && selected.includes(fid);
+            return `
+              <div class="faction-gallery-card ${marked ? 'border-rose-400 bg-rose-950/35' : ''}">
+                <div class="flex items-center gap-2.5">
+                  <button type="button" data-preview-faction="${fid}" class="gallery-portrait" aria-label="查看${escapeGalleryHtml(f.name)}完整圖卡">
+                    <img src="${f.art}" alt="${escapeGalleryHtml(f.name)}" class="w-14 h-14 rounded-lg object-cover border border-amber-400/50"/>
+                  </button>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="text-sm font-black text-white truncate">${escapeGalleryHtml(f.name)}</span>
+                      ${marked ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/30 border border-rose-400/70 text-rose-200 text-[10px] font-black">✓ 棄掉換牌</span>' : ''}
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                      <span class="text-xs font-bold text-cyan-200">${ideologyImgHtml(f.ideology, 15)} ${ideo.name}</span>
+                      <span class="adapt-planet-pill">${planetSvg(f.planet, 14)} 適應：${pt.name}</span>
+                    </div>
                   </div>
                 </div>
-              </div>
-              <div class="rounded-lg bg-slate-950/75 border border-slate-700/60 p-2 space-y-1 text-xs">
-                ${renderCompactFactionSummaryHtml(f, p)}
-              </div>
-              ${choosingChief
-                ? `<button type="button" data-preview-chief="${fid}" class="btn-primary rounded-xl px-3 py-2.5 text-xs font-black w-full">⭐ 選定「${escapeGalleryHtml(f.name)}」為首席陣營</button>`
-                : `<button type="button" data-preview-toggle="${fid}" aria-pressed="${marked}" class="${marked ? 'btn-primary' : 'btn-secondary'} rounded-xl px-3 py-2.5 text-xs font-black w-full">${marked ? '☑ 已勾選棄掉換牌（點此取消）' : '☐ 勾選棄掉換牌'}</button>`}
-            </div>`;
-        }).join('')}
+                <div class="rounded-lg bg-slate-950/75 border border-slate-700/60 p-2 space-y-1 text-xs">
+                  ${renderCompactFactionSummaryHtml(f, p)}
+                </div>
+                ${choosingChief
+                  ? `<button type="button" data-preview-chief="${fid}" class="btn-primary rounded-xl px-3 py-2.5 text-xs font-black w-full">⭐ 選定「${escapeGalleryHtml(f.name)}」為首席陣營</button>`
+                  : `<button type="button" data-preview-toggle="${fid}" aria-pressed="${marked}" class="${marked ? 'btn-primary' : 'btn-secondary'} rounded-xl px-3 py-2.5 text-xs font-black w-full">${marked ? '☑ 已勾選棄掉換牌（點此取消）' : '☐ 勾選棄掉換牌'}</button>`}
+              </div>`;
+          }).join('')}
+        </div>
       </div>
       <div class="draft-preview-footer pt-2.5 mt-2 border-t border-slate-700/70 shrink-0">
         ${choosingChief
@@ -779,7 +788,15 @@ function openDraftPreviewModal(scrollTop = 0) {
   const back = () => { closeModals(); renderApp(); };
   modal.querySelector('#btn-back-draft-preview')?.addEventListener('click', back);
   modal.querySelector('#btn-back-chief-preview')?.addEventListener('click', back);
+  const toggleAdvisor = (forceState) => {
+    uiState.advisorOpen = typeof forceState === 'boolean' ? forceState : !uiState.advisorOpen;
+    playTone('click');
+    openDraftPreviewModal(0);
+  };
+  modal.querySelector('#btn-toggle-draft-advisor')?.addEventListener('click', () => toggleAdvisor());
+  modal.querySelector('#btn-close-draft-advisor')?.addEventListener('click', () => toggleAdvisor(false));
   modal.querySelectorAll('[data-preview-chief]').forEach(btn => btn.addEventListener('click', () => {
+    uiState.advisorOpen = false;
     executeAndRefresh({ type: 'draft_pick', playerIdx: p.seat, factionId: btn.dataset.previewChief });
   }));
   modal.onclick = e => { if (e.target === modal) back(); };
@@ -798,6 +815,32 @@ function openDraftPreviewModal(scrollTop = 0) {
   modal.querySelectorAll('[data-preview-faction]').forEach(btn => btn.addEventListener('click', () => {
     const backToPreview = captureModalReturn(() => openDraftPreviewModal(modal.querySelector('.aog-modal-scroll')?.scrollTop || 0));
     openFactionModal(choosingChief ? 'draft' : 'hand', p.seat, btn.dataset.previewFaction, { onBack: backToPreview, backLabel: '返回開局全部能力' });
+  }));
+  modal.querySelectorAll('[data-advisor-faction]').forEach(btn => btn.addEventListener('click', () => {
+    const backToPreview = captureModalReturn(() => openDraftPreviewModal(modal.querySelector('.aog-modal-scroll')?.scrollTop || 0));
+    openFactionModal(choosingChief ? 'draft' : 'hand', p.seat, btn.dataset.advisorFaction, { onBack: backToPreview, backLabel: '返回戰略顧問與選牌' });
+  }));
+}
+
+function openSoloAdvisorModal(scrollTop = 0) {
+  if (!state?.soloScenario) return;
+  const p = state.players[0];
+  if (!p) return;
+  const analysis = analyzeOpeningHand(state, 0);
+  const modal = document.getElementById('detail-modal');
+  modal.innerHTML = renderSoloAdvisorModalHtml(analysis);
+  modal.classList.remove('hidden');
+  const close = () => { closeModals(); renderApp(); };
+  modal.querySelector('#btn-close-solo-advisor')?.addEventListener('click', close);
+  modal.querySelector('#btn-back-solo-advisor')?.addEventListener('click', close);
+  modal.onclick = e => { if (e.target === modal) close(); };
+  const scroller = modal.querySelector('.aog-modal-scroll');
+  if (scroller) scroller.scrollTop = scrollTop;
+  modal.querySelectorAll('[data-advisor-faction]').forEach(btn => btn.addEventListener('click', () => {
+    const fid = btn.dataset.advisorFaction;
+    const ctx = p.alliance.includes(fid) ? 'alliance' : 'hand';
+    const backToSoloAdvisor = captureModalReturn(() => openSoloAdvisorModal(modal.querySelector('.aog-modal-scroll')?.scrollTop || 0));
+    openFactionModal(ctx, 0, fid, { onBack: backToSoloAdvisor, backLabel: '返回劇本戰略顧問' });
   }));
 }
 
@@ -1927,6 +1970,7 @@ function renderApp() {
       onStartSoloScenario: (scenarioId) => {
         if (!cloudReady()) return;
         uiState.mulliganSelection = [];
+        uiState.advisorOpen = false;
         playTone('confirm');
         state = createSoloScenarioState(scenarioId, setupConfig.seats[0]?.name || '指揮官一號');
         warmMatchArt(state);
@@ -1940,6 +1984,7 @@ function renderApp() {
       onStart: () => {
         if(!cloudReady())return;
         uiState.mulliganSelection = [];
+        uiState.advisorOpen = false;
         state = createMatchState(setupConfig);
         warmMatchArt(state);
         uiState.inspectedSeat = state.players.length > 1 ? 1 : 0;
@@ -1978,7 +2023,9 @@ function renderApp() {
     onInspectCongress: openCongressPickerModal,
     onInspectSupply: openSupplyModal,
     onNineAction: handleNineAction,
-    onPreviewDraft: () => openDraftPreviewModal(),
+    onPreviewDraft: () => { uiState.advisorOpen = false; openDraftPreviewModal(); },
+    onOpenDraftAdvisor: () => { uiState.advisorOpen = true; playTone('click'); openDraftPreviewModal(0); },
+    onOpenSoloAdvisor: () => { playTone('click'); openSoloAdvisorModal(0); },
     onToggleMulligan: fid => { if (toggleMulliganSelection(fid)) renderApp(); },
     onInspectResource: openResourceDetailModal,
     onWarPreview: openWarPreviewModal,
@@ -1993,6 +2040,7 @@ function renderApp() {
     onNewSetup: () => {
       clearAITimer();
       clearSavedState();
+      uiState.advisorOpen = false;
       state = null;
       renderApp();
     },
@@ -2005,6 +2053,7 @@ function renderApp() {
     onRematch: () => {
       if (state?.soloScenario) {
         const scId = state.soloScenario.id;
+        uiState.advisorOpen = false;
         playTone('confirm');
         state = createSoloScenarioState(scId, setupConfig.seats[0]?.name || '指揮官一號');
         startProductionPhase(state);
@@ -2014,6 +2063,7 @@ function renderApp() {
         return;
       }
       uiState.mulliganSelection = [];
+      uiState.advisorOpen = false;
       clearAITimer();
       state = createMatchState(setupConfig);
       warmMatchArt(state);

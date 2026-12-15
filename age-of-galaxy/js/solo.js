@@ -871,7 +871,10 @@ export function renderSoloScenarioPanelHtml(state, isActiveHuman) {
           <strong class="text-sm text-white">${solo.name}</strong>
           <span class="text-[11px] text-slate-400 hidden sm:inline">(${solo.en})</span>
         </div>
-        <span class="text-[11px] font-bold text-cyan-200">目標：${sc ? sc.goalText : ''}</span>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-[11px] font-bold text-cyan-200">目標：${sc ? sc.goalText : ''}</span>
+          <button type="button" id="btn-open-solo-advisor" class="btn-advisor-chip rounded-lg px-2 py-1 text-[11px] font-bold shrink-0">✧ 劇本顧問</button>
+        </div>
       </div>
       ${statusHtml}
       ${extraButtonsHtml}

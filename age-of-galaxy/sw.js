@@ -1,12 +1,20 @@
 const cachePrefix = 'age-of-galaxy-pwa-';
-const cacheName = cachePrefix + '1';
+const cacheName = cachePrefix + 'v3-8';
 const scope = self.registration.scope;
 
+self.addEventListener('install', () => {
+  self.skipWaiting();
+});
+
 self.addEventListener('activate', (event) => {
-  event.waitUntil(caches.keys().then((names) => Promise.all(
-    names.filter((name) => name.startsWith(cachePrefix) && name !== cacheName)
-      .map((name) => caches.delete(name))
-  )));
+  event.waitUntil(
+    caches.keys()
+      .then((names) => Promise.all(
+        names.filter((name) => name.startsWith(cachePrefix) && name !== cacheName)
+          .map((name) => caches.delete(name))
+      ))
+      .then(() => self.clients.claim())
+  );
 });
 
 self.addEventListener('fetch', (event) => {
