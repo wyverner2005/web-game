@@ -62,7 +62,7 @@ import {
   createSoloScenarioState,
 } from './solo.js?v=v3-8';
 import { chooseAIAction } from './ai.js?v=v3-8';
-import { analyzeOpeningHand } from './galactic-advisor.js?v=v3-8';
+import { analyzeOpeningHand } from './galactic-advisor.js?v=v3-9';
 import { playTone, setSoundEnabled, toggleMusic, isMusicEnabled, onMusicStateChange } from './audio.js?v=v3-2';
 import {
   renderSetupScreen,
@@ -85,8 +85,9 @@ import {
   renderResourcePills,
   renderLiveStandingsTable,
   renderGalacticAdvisorSectionHtml,
+  renderAdvisorCommandCenterModalHtml,
   renderSoloAdvisorModalHtml,
-} from './ui.js?v=v3-8';
+} from './ui.js?v=v3-9';
 
 const warmArt = createArtWarmer(Image);
 const artByFaction = new Map(FACTIONS.map(faction => [faction.id, faction.art]));
@@ -120,6 +121,10 @@ const uiState = {
   mobileLogOpen: false,
   soloScenariosOpen: false,
   advisorOpen: false,
+  advisorTab: 0,
+  advisorView: 'mulligan',
+  advisorDetailsOpen: false,
+  advisorReturnTo: 'board',
   inspectedSeat: null,
   mulliganSelection: [],
 };
@@ -719,13 +724,33 @@ function confirmMulligan() {
   if (executeAndRefresh({ type: 'draft_mulligan', playerIdx: p.seat, discardIds: discards })) uiState.mulliganSelection = [];
 }
 
+function bindAdvisorSwipe(stageEl, totalTabs, onMove) {
+  if (!stageEl || totalTabs <= 1) return;
+  let sx = 0;
+  let sy = 0;
+  stageEl.addEventListener('touchstart', e => {
+    const t = e.touches?.[0];
+    if (!t) return;
+    sx = t.clientX;
+    sy = t.clientY;
+  }, { passive: true });
+  stageEl.addEventListener('touchend', e => {
+    const t = e.changedTouches?.[0];
+    if (!t) return;
+    const dx = t.clientX - sx;
+    const dy = t.clientY - sy;
+    if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+      onMove(dx < 0 ? 1 : -1);
+    }
+  }, { passive: true });
+}
+
 function openDraftPreviewModal(scrollTop = 0) {
   const p = state?.players[state.activePlayerIdx];
   if (!p || p.isAI || state.phase !== 'draft' || p.draftDone || state.pendingHandoffPlayerIdx !== null) return;
   const choosingChief = p.mulliganDone;
   const selected = uiState.mulliganSelection;
-  const advisorOpen = Boolean(uiState.advisorOpen);
-  const advisorAnalysis = advisorOpen ? analyzeOpeningHand(state, p.seat) : null;
+  uiState.advisorOpen = false;
   const modal = document.getElementById('detail-modal');
   const title = choosingChief
     ? `${p.name} · 選定首席陣營全部能力（${p.hand.length} 張）`
@@ -734,7 +759,7 @@ function openDraftPreviewModal(scrollTop = 0) {
     ? '選1張首席，其餘留作手牌。點頭像看完整圖卡。'
     : `最多棄換3張；點頭像看完整圖卡（已選 ${selected.length}/3）`;
   modal.innerHTML = `
-    <div class="modal-card aog-large-modal ${advisorOpen ? 'is-advisor-open' : ''} selectable-text" role="dialog" aria-modal="true" aria-label="${escapeGalleryHtml(title)}">
+    <div class="modal-card aog-large-modal selectable-text" role="dialog" aria-modal="true" aria-label="${escapeGalleryHtml(title)}">
       <div class="aog-modal-header flex items-center justify-between gap-2 pb-2.5 border-b border-slate-700/70 shrink-0">
         <div class="min-w-0">
           <div class="text-[11px] font-bold text-cyan-300">${escapeGalleryHtml(subtitle)}</div>
@@ -744,7 +769,7 @@ function openDraftPreviewModal(scrollTop = 0) {
         <button type="button" id="btn-back-draft-preview" class="btn-secondary rounded-lg px-3 py-1.5 text-xs font-black shrink-0">✕ 關閉</button>
       </div>
       <div class="aog-modal-scroll pt-3 space-y-3">
-        ${renderGalacticAdvisorSectionHtml(advisorAnalysis, { isOpen: advisorOpen, choosingChief, mulliganSelection: selected })}
+        ${renderGalacticAdvisorSectionHtml(null, { choosingChief, mulliganSelection: selected })}
         <div class="faction-gallery-grid">
           ${p.hand.map(fid => {
             const f = getFactionById(fid);
@@ -788,13 +813,11 @@ function openDraftPreviewModal(scrollTop = 0) {
   const back = () => { closeModals(); renderApp(); };
   modal.querySelector('#btn-back-draft-preview')?.addEventListener('click', back);
   modal.querySelector('#btn-back-chief-preview')?.addEventListener('click', back);
-  const toggleAdvisor = (forceState) => {
-    uiState.advisorOpen = typeof forceState === 'boolean' ? forceState : !uiState.advisorOpen;
+  modal.querySelector('#btn-toggle-draft-advisor')?.addEventListener('click', () => {
     playTone('click');
-    openDraftPreviewModal(0);
-  };
-  modal.querySelector('#btn-toggle-draft-advisor')?.addEventListener('click', () => toggleAdvisor());
-  modal.querySelector('#btn-close-draft-advisor')?.addEventListener('click', () => toggleAdvisor(false));
+    uiState.advisorDetailsOpen = false;
+    openDraftAdvisorModal(0, { returnTo: 'preview', resetView: false });
+  });
   modal.querySelectorAll('[data-preview-chief]').forEach(btn => btn.addEventListener('click', () => {
     uiState.advisorOpen = false;
     executeAndRefresh({ type: 'draft_pick', playerIdx: p.seat, factionId: btn.dataset.previewChief });
@@ -816,19 +839,145 @@ function openDraftPreviewModal(scrollTop = 0) {
     const backToPreview = captureModalReturn(() => openDraftPreviewModal(modal.querySelector('.aog-modal-scroll')?.scrollTop || 0));
     openFactionModal(choosingChief ? 'draft' : 'hand', p.seat, btn.dataset.previewFaction, { onBack: backToPreview, backLabel: '返回開局全部能力' });
   }));
+}
+
+function openDraftAdvisorModal(scrollTop = 0, options = {}) {
+  const p = state?.players[state.activePlayerIdx];
+  if (!p || p.isAI || state.phase !== 'draft' || p.draftDone || state.pendingHandoffPlayerIdx !== null) return;
+  const choosingChief = p.mulliganDone;
+  if (options.returnTo) uiState.advisorReturnTo = options.returnTo;
+  if (options.resetView) {
+    uiState.advisorView = choosingChief ? 'combos' : 'mulligan';
+    uiState.advisorTab = 0;
+    uiState.advisorDetailsOpen = false;
+  } else if (choosingChief) {
+    uiState.advisorView = 'combos';
+  }
+  uiState.advisorOpen = true;
+
+  const analysis = analyzeOpeningHand(state, p.seat);
+  const recs = analysis.recommendations || [];
+  if (uiState.advisorTab >= recs.length) uiState.advisorTab = 0;
+
+  const modal = document.getElementById('detail-modal');
+  modal.innerHTML = renderAdvisorCommandCenterModalHtml(analysis, {
+    choosingChief,
+    mulliganSelection: uiState.mulliganSelection,
+    activeTab: uiState.advisorTab,
+    activeView: uiState.advisorView,
+    detailsOpen: uiState.advisorDetailsOpen,
+  });
+  modal.classList.remove('hidden');
+
+  const scroller = modal.querySelector('.aog-modal-scroll');
+  if (scroller) scroller.scrollTop = scrollTop;
+
+  const closeAdvisor = () => {
+    uiState.advisorOpen = false;
+    if (uiState.advisorReturnTo === 'preview') {
+      openDraftPreviewModal(0);
+    } else {
+      closeModals();
+      renderApp();
+    }
+  };
+
+  modal.querySelector('#btn-close-draft-advisor')?.addEventListener('click', closeAdvisor);
+  modal.querySelector('#btn-footer-close-advisor')?.addEventListener('click', closeAdvisor);
+  modal.onclick = e => { if (e.target === modal) closeAdvisor(); };
+
+  modal.querySelectorAll('[data-advisor-view]').forEach(btn => btn.addEventListener('click', () => {
+    const view = btn.dataset.advisorView;
+    if (view && view !== uiState.advisorView) {
+      uiState.advisorView = view;
+      playTone('click');
+      openDraftAdvisorModal(0);
+    }
+  }));
+
+  const switchTab = (nextIdx) => {
+    if (!recs.length) return;
+    const bounded = Math.max(0, Math.min(recs.length - 1, nextIdx));
+    if (bounded === uiState.advisorTab) return;
+    uiState.advisorTab = bounded;
+    uiState.advisorDetailsOpen = false;
+    playTone('click');
+    openDraftAdvisorModal(0);
+  };
+
+  modal.querySelectorAll('[data-advisor-tab]').forEach(btn => btn.addEventListener('click', () => {
+    switchTab(Number(btn.dataset.advisorTab));
+  }));
+
+  bindAdvisorSwipe(modal.querySelector('#advisor-swipe-stage'), recs.length, delta => {
+    switchTab(uiState.advisorTab + delta);
+  });
+
+  modal.querySelector('#btn-toggle-advisor-details')?.addEventListener('click', () => {
+    const top = modal.querySelector('.aog-modal-scroll')?.scrollTop || 0;
+    uiState.advisorDetailsOpen = !uiState.advisorDetailsOpen;
+    playTone('click');
+    openDraftAdvisorModal(top);
+  });
+
+  modal.querySelectorAll('[data-advisor-toggle-discard]').forEach(btn => btn.addEventListener('click', () => {
+    const top = modal.querySelector('.aog-modal-scroll')?.scrollTop || 0;
+    if (toggleMulliganSelection(btn.dataset.advisorToggleDiscard)) {
+      renderApp();
+      openDraftAdvisorModal(top);
+    }
+  }));
+
+  modal.querySelector('#btn-advisor-apply-discards')?.addEventListener('click', () => {
+    const top = modal.querySelector('.aog-modal-scroll')?.scrollTop || 0;
+    const suggested = (analysis.mulligan?.discardIds || []).filter(id => p.hand.includes(id)).slice(0, 3);
+    uiState.mulliganSelection = [...suggested];
+    playTone('click');
+    showToast(suggested.length > 0 ? `已預先勾選建議棄換的 ${suggested.length} 張（尚未執行）` : '目前建議全數保留，已清空棄換勾選');
+    renderApp();
+    openDraftAdvisorModal(top);
+  });
+
+  modal.querySelector('#btn-advisor-confirm-mulligan')?.addEventListener('click', () => {
+    confirmMulligan();
+    const cur = state?.players[state.activePlayerIdx];
+    if (cur && !cur.isAI && state.phase === 'draft' && cur.mulliganDone && !cur.draftDone && state.pendingHandoffPlayerIdx === null) {
+      uiState.advisorView = 'combos';
+      uiState.advisorTab = 0;
+      uiState.advisorDetailsOpen = false;
+      openDraftAdvisorModal(0);
+    }
+  });
+
+  modal.querySelectorAll('[data-advisor-select-chief]').forEach(btn => btn.addEventListener('click', () => {
+    const chiefId = btn.dataset.advisorSelectChief;
+    const backToAdvisor = captureModalReturn(() => openDraftAdvisorModal(modal.querySelector('.aog-modal-scroll')?.scrollTop || 0));
+    openFactionModal('draft', p.seat, chiefId, { onBack: backToAdvisor, backLabel: '返回戰略指揮室' });
+  }));
+
   modal.querySelectorAll('[data-advisor-faction]').forEach(btn => btn.addEventListener('click', () => {
-    const backToPreview = captureModalReturn(() => openDraftPreviewModal(modal.querySelector('.aog-modal-scroll')?.scrollTop || 0));
-    openFactionModal(choosingChief ? 'draft' : 'hand', p.seat, btn.dataset.advisorFaction, { onBack: backToPreview, backLabel: '返回戰略顧問與選牌' });
+    const backToAdvisor = captureModalReturn(() => openDraftAdvisorModal(modal.querySelector('.aog-modal-scroll')?.scrollTop || 0));
+    openFactionModal(choosingChief ? 'draft' : 'hand', p.seat, btn.dataset.advisorFaction, { onBack: backToAdvisor, backLabel: '返回戰略指揮室' });
   }));
 }
 
-function openSoloAdvisorModal(scrollTop = 0) {
+function openSoloAdvisorModal(scrollTop = 0, options = {}) {
   if (!state?.soloScenario) return;
   const p = state.players[0];
   if (!p) return;
+  if (options.reset) {
+    uiState.advisorTab = 0;
+    uiState.advisorDetailsOpen = false;
+  }
   const analysis = analyzeOpeningHand(state, 0);
+  const recs = analysis.recommendations || [];
+  if (uiState.advisorTab >= recs.length) uiState.advisorTab = 0;
+
   const modal = document.getElementById('detail-modal');
-  modal.innerHTML = renderSoloAdvisorModalHtml(analysis);
+  modal.innerHTML = renderSoloAdvisorModalHtml(analysis, {
+    activeTab: uiState.advisorTab,
+    detailsOpen: uiState.advisorDetailsOpen,
+  });
   modal.classList.remove('hidden');
   const close = () => { closeModals(); renderApp(); };
   modal.querySelector('#btn-close-solo-advisor')?.addEventListener('click', close);
@@ -836,6 +985,28 @@ function openSoloAdvisorModal(scrollTop = 0) {
   modal.onclick = e => { if (e.target === modal) close(); };
   const scroller = modal.querySelector('.aog-modal-scroll');
   if (scroller) scroller.scrollTop = scrollTop;
+
+  const switchSoloTab = (nextIdx) => {
+    if (!recs.length) return;
+    const bounded = Math.max(0, Math.min(recs.length - 1, nextIdx));
+    if (bounded === uiState.advisorTab) return;
+    uiState.advisorTab = bounded;
+    uiState.advisorDetailsOpen = false;
+    playTone('click');
+    openSoloAdvisorModal(0);
+  };
+  modal.querySelectorAll('[data-advisor-tab]').forEach(btn => btn.addEventListener('click', () => {
+    switchSoloTab(Number(btn.dataset.advisorTab));
+  }));
+  bindAdvisorSwipe(modal.querySelector('#advisor-swipe-stage'), recs.length, delta => {
+    switchSoloTab(uiState.advisorTab + delta);
+  });
+  modal.querySelector('#btn-toggle-advisor-details')?.addEventListener('click', () => {
+    const top = modal.querySelector('.aog-modal-scroll')?.scrollTop || 0;
+    uiState.advisorDetailsOpen = !uiState.advisorDetailsOpen;
+    playTone('click');
+    openSoloAdvisorModal(top);
+  });
   modal.querySelectorAll('[data-advisor-faction]').forEach(btn => btn.addEventListener('click', () => {
     const fid = btn.dataset.advisorFaction;
     const ctx = p.alliance.includes(fid) ? 'alliance' : 'hand';
@@ -1971,6 +2142,9 @@ function renderApp() {
         if (!cloudReady()) return;
         uiState.mulliganSelection = [];
         uiState.advisorOpen = false;
+        uiState.advisorTab = 0;
+        uiState.advisorView = 'mulligan';
+        uiState.advisorDetailsOpen = false;
         playTone('confirm');
         state = createSoloScenarioState(scenarioId, setupConfig.seats[0]?.name || '指揮官一號');
         warmMatchArt(state);
@@ -1985,6 +2159,9 @@ function renderApp() {
         if(!cloudReady())return;
         uiState.mulliganSelection = [];
         uiState.advisorOpen = false;
+        uiState.advisorTab = 0;
+        uiState.advisorView = 'mulligan';
+        uiState.advisorDetailsOpen = false;
         state = createMatchState(setupConfig);
         warmMatchArt(state);
         uiState.inspectedSeat = state.players.length > 1 ? 1 : 0;
@@ -2024,8 +2201,8 @@ function renderApp() {
     onInspectSupply: openSupplyModal,
     onNineAction: handleNineAction,
     onPreviewDraft: () => { uiState.advisorOpen = false; openDraftPreviewModal(); },
-    onOpenDraftAdvisor: () => { uiState.advisorOpen = true; playTone('click'); openDraftPreviewModal(0); },
-    onOpenSoloAdvisor: () => { playTone('click'); openSoloAdvisorModal(0); },
+    onOpenDraftAdvisor: () => { playTone('click'); openDraftAdvisorModal(0, { returnTo: 'board', resetView: true }); },
+    onOpenSoloAdvisor: () => { playTone('click'); openSoloAdvisorModal(0, { reset: true }); },
     onToggleMulligan: fid => { if (toggleMulliganSelection(fid)) renderApp(); },
     onInspectResource: openResourceDetailModal,
     onWarPreview: openWarPreviewModal,
@@ -2041,6 +2218,9 @@ function renderApp() {
       clearAITimer();
       clearSavedState();
       uiState.advisorOpen = false;
+      uiState.advisorTab = 0;
+      uiState.advisorView = 'mulligan';
+      uiState.advisorDetailsOpen = false;
       state = null;
       renderApp();
     },
@@ -2054,6 +2234,8 @@ function renderApp() {
       if (state?.soloScenario) {
         const scId = state.soloScenario.id;
         uiState.advisorOpen = false;
+        uiState.advisorTab = 0;
+        uiState.advisorDetailsOpen = false;
         playTone('confirm');
         state = createSoloScenarioState(scId, setupConfig.seats[0]?.name || '指揮官一號');
         startProductionPhase(state);
@@ -2064,6 +2246,9 @@ function renderApp() {
       }
       uiState.mulliganSelection = [];
       uiState.advisorOpen = false;
+      uiState.advisorTab = 0;
+      uiState.advisorView = 'mulligan';
+      uiState.advisorDetailsOpen = false;
       clearAITimer();
       state = createMatchState(setupConfig);
       warmMatchArt(state);

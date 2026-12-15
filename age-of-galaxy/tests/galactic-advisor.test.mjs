@@ -206,7 +206,32 @@ test('all 5 official solo scenarios are handled accurately with explicit limitat
   }
 });
 
-test('draft preview UI defaults advisor collapsed, expands/collapses cleanly, preserves mulligan selection, and opens Card Codex', async () => {
+test('V1.1 concise strategic summary fields and P1 archetype colors are accurate and scannable', () => {
+  assert.equal(ADVISOR_VERSION, '1.1.0');
+  assert.equal(STRATEGIC_ARCHETYPES.tech.color, '#38bdf8');
+  assert.equal(STRATEGIC_ARCHETYPES.industry.color, '#fb923c');
+  assert.equal(STRATEGIC_ARCHETYPES.military.color, '#fb7185');
+  assert.equal(STRATEGIC_ARCHETYPES.diplomacy.color, '#fde047');
+  assert.equal(STRATEGIC_ARCHETYPES.culture.color, '#c084fc');
+  assert.equal(STRATEGIC_ARCHETYPES.expansion.color, '#34d399');
+
+  const state = createMatchState(defaultSetupConfig());
+  const res = analyzeOpeningHand(state, 0);
+  for (const rec of res.recommendations) {
+    assert(rec.coreStrategy.length >= 16 && rec.coreStrategy.length <= 45, `coreStrategy length=${rec.coreStrategy.length}`);
+    assert.equal(rec.rolePositions.length, 3);
+    assert(rec.conciseReasons.length >= 1 && rec.conciseReasons.length <= 3);
+    assert(rec.scoringTags.length >= 1 && rec.scoringTags.length <= 3);
+    assert(rec.conciseWeaknesses.length >= 1 && rec.conciseWeaknesses.length <= 2);
+    assert.equal(rec.timeline.length, 5);
+    assert.deepEqual(rec.timeline.map(t => t.round), ['R1', 'R2', 'R3', 'R4', 'R5']);
+  }
+  for (const card of res.mulligan.cards) {
+    assert(card.shortReason && card.shortReason.length <= 35, `shortReason=${card.shortReason}`);
+  }
+});
+
+test('V1.1 Command Center: integrated mulligan pre-select, swipeable tabs, collapsed details, direct chief pick, and Codex return preservation', async () => {
   class Element {
     constructor(attrs = {}) {
       this.attrs = attrs;
@@ -281,67 +306,97 @@ test('draft preview UI defaults advisor collapsed, expands/collapses cleanly, pr
   const run = code => vm.runInContext(code, scope);
   const modal = doc.getElementById('detail-modal');
   scope.match = createMatchState(defaultSetupConfig());
-  run('state = match; uiState.mulliganSelection = []; uiState.advisorOpen = false;');
+  run('state = match; uiState.mulliganSelection = []; uiState.advisorOpen = false; uiState.advisorTab = 0; uiState.advisorView = "mulligan"; uiState.advisorDetailsOpen = false;');
 
-  // 1. Default collapsed
+  // 1. Default collapsed inside 7-card draft preview
   run('openDraftPreviewModal()');
   assert.equal(run('uiState.advisorOpen'), false);
   assert(modal.querySelector('#btn-toggle-draft-advisor'), 'Must render advisor entry button');
-  assert.equal(modal.querySelectorAll('.advisor-combo-card').length, 0, 'Must be collapsed by default');
+  assert.equal(modal.querySelector('.aog-advisor-modal'), null, 'Command Center must not auto-open');
 
-  // 2. Select 2 cards for mulligan, then expand advisor
-  modal.querySelectorAll('[data-preview-toggle]')[0].click();
-  modal.querySelectorAll('[data-preview-toggle]')[1].click();
-  assert.equal(run('uiState.mulliganSelection.length'), 2);
-
+  // 2. Open Command Center in Step 1/2 -> shows integrated 7-card checklist
   modal.querySelector('#btn-toggle-draft-advisor').click();
   assert.equal(run('uiState.advisorOpen'), true);
-  assert.equal(modal.querySelectorAll('.advisor-combo-card').length, 3, 'Must render 3 recommendation cards');
+  assert(modal.querySelector('.aog-advisor-modal'), 'Must open independent Command Center modal');
+  assert.equal(modal.querySelectorAll('[data-advisor-toggle-discard]').length, 7, 'Integrated list must include all 7 discard checkboxes');
+
+  // 3. Apply suggested discards -> ONLY pre-selects, NEVER executes mulligan!
+  modal.querySelector('#btn-advisor-apply-discards').click();
+  assert.equal(scope.match.players[0].mulliganDone, false, 'Apply suggested discards must NOT execute redraw');
+  const expectedDiscards = analyzeOpeningHand(scope.match, 0).mulligan.discardIds;
+  assert.deepEqual(Array.from(run('uiState.mulliganSelection')), expectedDiscards);
+
+  // Manually toggle first card if suggested was 0, ensuring >=1 selected for return test
+  if (run('uiState.mulliganSelection.length') === 0) {
+    modal.querySelectorAll('[data-advisor-toggle-discard]')[0].click();
+  }
+  const selCountBefore = run('uiState.mulliganSelection.length');
+
+  // 4. Switch to 3-scheme combos preview in Step 1 -> verify tabs, swipe, collapsed details, Codex return
+  modal.querySelectorAll('[data-advisor-view]').find(b => b.dataset.advisorView === 'combos').click();
+  assert.equal(run('uiState.advisorTab'), 0, 'Default must show scheme 1');
+  assert.equal(modal.querySelectorAll('.advisor-scheme-tab').length, 3, 'Must render 3 top scheme tabs');
+  assert.equal(modal.querySelector('.advisor-details-body'), null, 'Detailed analysis must be collapsed by default');
   assert(modal.innerHTML.includes('策略適配度'), 'Must label score as 策略適配度');
-  assert.equal(run('uiState.mulliganSelection.length'), 2, 'Expanding advisor must preserve mulligan selection');
 
-  // 3. Click a faction thumbnail inside advisor -> opens Card Codex full preview -> Back returns with selection & advisor open
+  // Touch swipe left -> advances to Tab 1
+  const swipeStage = modal.querySelector('#advisor-swipe-stage');
+  swipeStage.events.touchstart[0]({ touches: [{ clientX: 260, clientY: 200 }] });
+  swipeStage.events.touchend[0]({ changedTouches: [{ clientX: 120, clientY: 210 }] });
+  assert.equal(run('uiState.advisorTab'), 1, 'Swipe left must switch to scheme 2');
+
+  // Expand detailed analysis & scroll -> open Card Codex -> Back must preserve tab, details, scroll, and mulligan selection
+  modal.querySelector('#btn-toggle-advisor-details').click();
+  assert(modal.querySelector('.advisor-details-body'), 'Details should expand when toggled');
+  modal.querySelector('.aog-modal-scroll').scrollTop = 240;
   modal.querySelectorAll('[data-advisor-faction]')[0].click();
-  assert(modal.innerHTML.includes('返回戰略顧問與選牌'), 'Must open Card Codex with return route to advisor');
+  assert(modal.innerHTML.includes('返回戰略指揮室'));
   modal.querySelector('#btn-back-detail-modal').click();
-  assert.equal(modal.querySelectorAll('.advisor-combo-card').length, 3, 'Returning from Codex keeps advisor view');
-  assert.equal(run('uiState.mulliganSelection.length'), 2, 'Returning from Codex preserves mulligan selection');
+  assert.equal(run('uiState.advisorTab'), 1, 'Codex return preserves active tab');
+  assert.equal(modal.querySelector('.aog-modal-scroll').scrollTop, 240, 'Codex return preserves scroll position');
+  assert.equal(run('uiState.mulliganSelection.length'), selCountBefore, 'Codex return preserves mulligan selection');
 
-  // 4. Close advisor -> collapses cleanly and preserves mulligan selection
-  modal.querySelector('#btn-close-draft-advisor').click();
-  assert.equal(run('uiState.advisorOpen'), false);
-  assert.equal(modal.querySelectorAll('.advisor-combo-card').length, 0);
-  assert.equal(run('uiState.mulliganSelection.length'), 2, 'Closing advisor preserves mulligan selection');
-
-  // 5. Confirm mulligan -> Step 2/2 recalculates on new hand
-  modal.querySelector('#btn-confirm-preview-mulligan').click();
+  // 5. Confirm mulligan directly from Command Center footer -> auto switches to Step 2/2 Chief recommendations!
+  modal.querySelector('#btn-advisor-confirm-mulligan').click();
   assert.equal(scope.match.players[0].mulliganDone, true);
-  modal.querySelector('#btn-toggle-draft-advisor').click();
-  assert.equal(modal.querySelectorAll('.advisor-combo-card').length, 3);
-  assert(modal.innerHTML.includes('步驟 2/2'), 'Post-redraw advisor must switch to Step 2/2 Chief recommendations');
+  assert.equal(run('uiState.advisorView'), 'combos');
+  assert.equal(run('uiState.advisorTab'), 0);
+  assert(modal.innerHTML.includes('步驟 2/2'), 'Must transition to Step 2/2 Chief selection');
 
-  // 6. Solo scenario advisor modal works for both draftable (Scenario 3) and fixed (Scenario 1)
+  // 6. Direct Chief selection button opens official Card Codex confirmation -> confirming executes legal draft_pick
+  const chiefBtn = modal.querySelector('[data-advisor-select-chief]');
+  assert(chiefBtn, 'Step 2/2 must provide direct Select Chief button');
+  const expectedChiefId = chiefBtn.dataset.advisorSelectChief;
+  chiefBtn.click();
+  assert(modal.innerHTML.includes('確認選定'), 'Direct Chief button must reuse official Card Codex confirm flow');
+  const confirmActionBtn = modal.querySelectorAll('[data-modal-action]')[0];
+  confirmActionBtn.click();
+  assert.equal(scope.match.players[0].alliance[0], expectedChiefId, 'Confirming must legally pick the recommended Chief');
+  assert.equal(scope.match.players[0].draftDone, true);
+
+  // 7. Solo scenario advisor modal works for both draftable (Scenario 3) and fixed (Scenario 1)
   scope.solo3 = createSoloScenarioState('interstellar_merchant');
-  run('state = solo3; openSoloAdvisorModal(0);');
-  assert.equal(modal.querySelectorAll('.advisor-combo-card').length, 3);
-  assert(modal.innerHTML.includes('單人劇本評估說明與限制'));
+  run('state = solo3; openSoloAdvisorModal(0, { reset: true });');
+  assert.equal(modal.querySelectorAll('.advisor-scheme-tab').length, 3);
+  assert(modal.innerHTML.includes('評估限制'));
 
   scope.solo1 = createSoloScenarioState('jamaireh_great');
-  run('state = solo1; openSoloAdvisorModal(0);');
-  assert.equal(modal.querySelectorAll('.advisor-combo-card').length, 0);
+  run('state = solo1; openSoloAdvisorModal(0, { reset: true });');
+  assert.equal(modal.querySelectorAll('.advisor-scheme-tab').length, 0);
   assert(modal.innerHTML.includes('固定陣營配置'));
 });
 
-test('cache busting and service worker versions are synchronized to v3-8', () => {
+test('cache busting and service worker versions are synchronized to v3-9', () => {
   const indexHtml = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const swJs = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const mainJs = fs.readFileSync(new URL('../js/main.js', import.meta.url), 'utf8');
-  assert(indexHtml.includes('styles.css?v=v3-8'));
-  assert(indexHtml.includes('js/main.js?v=v3-8'));
-  assert(indexHtml.includes('js/galactic-advisor.js?v=v3-8'));
+  assert(indexHtml.includes('styles.css?v=v3-9'));
+  assert(indexHtml.includes('js/main.js?v=v3-9'));
+  assert(indexHtml.includes('js/galactic-advisor.js?v=v3-9'));
   assert(indexHtml.includes('viewport-fit=cover'));
-  assert(swJs.includes("cachePrefix + 'v3-8'"));
+  assert(swJs.includes("cachePrefix + 'v3-9'"));
   assert(swJs.includes('skipWaiting'));
-  assert(mainJs.includes("./galactic-advisor.js?v=v3-8"));
-  assert(mainJs.includes("./ui.js?v=v3-8"));
+  assert(mainJs.includes("./galactic-advisor.js?v=v3-9"));
+  assert(mainJs.includes("./ui.js?v=v3-9"));
 });
+

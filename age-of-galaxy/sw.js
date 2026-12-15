@@ -1,5 +1,5 @@
 const cachePrefix = 'age-of-galaxy-pwa-';
-const cacheName = cachePrefix + 'v3-8';
+const cacheName = cachePrefix + 'v3-9';
 const scope = self.registration.scope;
 
 self.addEventListener('install', () => {

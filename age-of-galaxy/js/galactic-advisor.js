@@ -7,16 +7,16 @@ import { getFactionById, getTechById } from './rules.js?v=v3-2';
 import { buildVisibleState, scoreFactionValue } from './ai.js?v=v3-8';
 import { getSoloScenarioById } from './solo.js?v=v3-8';
 
-export const ADVISOR_VERSION = '1.0.0';
+export const ADVISOR_VERSION = '1.1.0';
 
 export const STRATEGIC_ARCHETYPES = {
   tech:      { id: 'tech',      icon: '🔬', name: '科技研發流', short: '科技', color: '#38bdf8' },
   industry:  { id: 'industry',  icon: '⚙️', name: '工業建設流', short: '工業', color: '#fb923c' },
   military:  { id: 'military',  icon: '⚔️', name: '軍事艦隊流', short: '軍事', color: '#fb7185' },
   diplomacy: { id: 'diplomacy', icon: '🤝', name: '外交聲望流', short: '外交', color: '#fde047' },
-  culture:   { id: 'culture',   icon: '💎', name: '文化探索流', short: '文化', color: '#5eead4' },
+  culture:   { id: 'culture',   icon: '💎', name: '文化探索流', short: '文化', color: '#c084fc' },
   expansion: { id: 'expansion', icon: '🌍', name: '殖民擴張流', short: '殖民', color: '#34d399' },
-  hybrid:    { id: 'hybrid',    icon: '✦',  name: '混合協同流', short: '協同', color: '#a78bfa' },
+  hybrid:    { id: 'hybrid',    icon: '✦',  name: '混合協同流', short: '協同', color: '#818cf8' },
 };
 
 // Initial heuristic weights (sum = 1.00). Normal mode proportionally redistributes scenarioFit (5%).
@@ -1543,6 +1543,205 @@ function buildRoadmap(bestOrder, archInfo, syn, ctx) {
 }
 
 /**
+ * Build ultra-concise V1.1 strategic summary strings (10-20s scan layer) without touching scoring math.
+ */
+function shortenSentence(text, maxLen = 28) {
+  const clean = String(text || '').replace(/（[^）]{12,}）/g, '').replace(/\s+/g, ' ').trim();
+  const firstClause = clean.split(/[；。]/)[0].trim();
+  if (firstClause.length <= maxLen) return firstClause;
+  const sub = firstClause.split('，');
+  if (sub[0].length >= 12 && sub[0].length <= maxLen) return sub[0];
+  return firstClause.slice(0, maxLen - 1) + '…';
+}
+
+function buildConciseComboSummary(bestOrder, archInfo, syn, bestOrderEval, ctx) {
+  const [cId, sId, tId] = bestOrder;
+  const cName = getFactionName(cId);
+  const sName = getFactionName(sId);
+  const tName = getFactionName(tId);
+  const cP = getProfile(cId);
+  const sP = getProfile(sId);
+  const tP = getProfile(tId);
+  const has = id => bestOrder.includes(id);
+  const uniqueNames = bestOrder
+    .flatMap(fid => (UNIQUE_TECHS_BY_FACTION[fid] || []).map(tid => getTechById(tid)?.name))
+    .filter(Boolean);
+
+  // 1) Core Strategy (one sentence, 20-40 chars)
+  let coreStrategy = '';
+  if (ctx.soloId === 'interstellar_merchant') {
+    coreStrategy = `以${cName}串聯${sName}與${tName}衝刺特殊貿易與文物，達標 42 分並保留 12 金幣。`;
+  } else if (ctx.soloId === 'menace_swarm') {
+    coreStrategy = `結合${sName}與${tName}壓制蟲群進化並保艦控骰，穩步奪回全部溫暖星球。`;
+  } else if (has('zephrion') && has('jamaireh')) {
+    coreStrategy = '略過前置直衝銀河網絡，放大星球據點與星港終局雙倍分數。';
+  } else if (archInfo.archetype.id === 'tech') {
+    coreStrategy = `以${cName}起手降低研發門檻，快速取得高階與專屬科技收益。`;
+  } else if (archInfo.archetype.id === 'industry') {
+    coreStrategy = `以${cName}建立經濟並壓低發展成本，靠升級星港滾出終局分差。`;
+  } else if (archInfo.archetype.id === 'military') {
+    coreStrategy = `以${cName}建立早期艦隊與軍力壓制，搶奪戰爭霸主與佔領收益。`;
+  } else if (archInfo.archetype.id === 'diplomacy') {
+    coreStrategy = `串聯影響力、貿易與低費議會提名，穩定堆高聲望與外交加分。`;
+  } else if (archInfo.archetype.id === 'culture') {
+    coreStrategy = `高效率累積文物並啟動探索收益，衝刺文物與文化意識形態高分。`;
+  } else if (archInfo.archetype.id === 'expansion') {
+    coreStrategy = `憑寬廣星球適應與低費殖民快速鋪場，放大星系資源與星球計分。`;
+  } else {
+    coreStrategy = `以${cName}帶動前期節奏，搭配${sName}與${tName}形成跨路線協同得分。`;
+  }
+
+  // 2) Role Positions (6-12 chars each)
+  const slotLabels = ['首席', '第二招募', '第三招募'];
+  const rolePositions = bestOrder.map((fid, idx) => ({
+    factionId: fid,
+    name: getFactionName(fid),
+    slotLabel: slotLabels[idx],
+    role: getProfile(fid)?.shortRole || '',
+  }));
+
+  // 3) Concise Synergy Reasons (max 3 bullets, 15-30 chars each)
+  const conciseReasons = [];
+  const pushReason = (txt) => {
+    const t = shortenSentence(txt, 30);
+    if (t && !conciseReasons.includes(t) && conciseReasons.length < 3) conciseReasons.push(t);
+  };
+  for (const r of syn.reasons) {
+    if (conciseReasons.length >= 3) break;
+    // Compress verbose patterns into punchy 15-30 char tactical bullets
+    if (r.includes('略過前置研發「銀河網絡」')) pushReason('澤弗翁跳前置直研銀河網絡，終局星球分翻倍');
+    else if (r.includes('超群智識') && r.includes('研發少付')) pushReason('靈能星人研發減 2 金，大幅加速專屬科技成型');
+    else if (r.includes('心靈感應')) pushReason('完成高階／專屬科技同步回饋影響力形成循環');
+    else if (r.includes('軍事科學家')) pushReason('伊克諾佩德減免軍力專屬科技 2 金研發費');
+    else if (r.includes('高效管理')) pushReason('每次進帳影響力皆額外回饋 +1 金錢並降提名費');
+    else if (r.includes('靈能連結')) pushReason('佛爾塔終局可將累積影響力 1:1 轉成大量聲望');
+    else if (r.includes('分析師')) pushReason('先廣鋪據點再招募佛爾塔，一次爆發金錢與發現');
+    else if (r.includes('回收程序')) pushReason('消耗戰艦時觸發費穆爾 V5 回收，每輪多補現金');
+    else if (r.includes('快速建設')) pushReason('高產能直轉費穆爾 V5 2 產能星港，省下大量金錢');
+    else if (r.includes('解鎖探索異象所需的軍力')) pushReason('具備軍力 ≥ 1 來源，提早解鎖星系異象探索收益');
+    else if (r.includes('軍工永動循環')) pushReason('比約多夫持艦產產能、裂刃軍產能轉艦形成循環');
+    else if (r.includes('熟練掠奪')) pushReason('主動佔領星球觸發格諾克斯掠奪，每次 +3 金錢');
+    else if (r.includes('收藏家')) pushReason('穩定文物產出加速弗蘭德爾每輪生產結算聲望');
+    else if (r.includes('死亡射線')) pushReason('累積文物同步推高海卡里姆軍力，攻守兼備');
+    else if (r.includes('地核採掘')) pushReason('拉高產能放大古利伊每輪自動發現產出');
+    else if (r.includes('守成')) pushReason('多星適應助沃杜同星系連鋪，免費收割文物');
+    else if (r.includes('遊牧')) pushReason('低費殖民觸發星旅者遊牧，省行動點免費研發／考古');
+    else if (r.includes('自然形成')) {
+      const ideoObj = IDEOLOGIES[syn.ideoInfo.major];
+      pushReason(`自然鎖定「${ideoObj?.name || ''}」多數理念（${ideoObj?.scoringText || ''}）`);
+    } else if (r.includes('覆蓋') && r.includes('星球適應')) {
+      pushReason(`覆蓋 ${syn.coveredPlanets.size} 種星球適應，殖民彈性高少棄牌`);
+    } else if (r.includes('涵蓋') && r.includes('三種不同星球')) {
+      pushReason('三色星球適應完全互補，開局殖民目標充足');
+    } else {
+      pushReason(r);
+    }
+  }
+  if (conciseReasons.length === 0) {
+    pushReason(`${cName}與${sName}分工明確，兼顧前期經濟與終局得分`);
+  }
+
+  // 4) Scoring Tags (max 3 short tags, e.g. 科技｜文物｜科學理念)
+  const scoringTags = [];
+  const addTag = (tag) => { if (tag && !scoringTags.includes(tag) && scoringTags.length < 3) scoringTags.push(tag); };
+  if (has('jamaireh')) addTag('銀河網絡');
+  if (syn.ideoInfo.major === 'science' || syn.totalUniqueTechs >= 2) addTag('高階科技');
+  if (syn.ideoInfo.major === 'industry' || bestOrder.some(id => getProfile(id)?.tags.includes('develop_discount')) || has('zahaleon')) addTag('星港升級');
+  if (syn.ideoInfo.major === 'explore' || bestOrder.some(id => getProfile(id)?.produces.includes('relics'))) addTag('古星文物');
+  if (syn.ideoInfo.major === 'military' || bestOrder.some(id => getProfile(id)?.tags.includes('conquer_enable'))) addTag('戰爭佔領');
+  if (syn.ideoInfo.major === 'diplomacy' || bestOrder.some(id => getProfile(id)?.tags.includes('nominate_boost')) || has('pholtar') || has('vlandeur') || has('cheiki')) addTag('議會聲望');
+  if (syn.ideoInfo.major) addTag(`${IDEOLOGIES[syn.ideoInfo.major].name}理念`);
+  if (scoringTags.length < 2) addTag('星球據點');
+  if (scoringTags.length < 3) addTag('聲望累積');
+
+  // 5) Concise Weaknesses (1-2 short bullets)
+  const conciseWeaknesses = [];
+  const pushWeak = (txt) => {
+    const t = shortenSentence(txt, 28);
+    if (t && !conciseWeaknesses.includes(t) && conciseWeaknesses.length < 2) conciseWeaknesses.push(t);
+  };
+  for (const w of syn.weaknesses) {
+    if (conciseWeaknesses.length >= 2) break;
+    if (w.includes('軍力 ≥ 1')) pushWeak('開局無軍力來源，探索前須先補軍力科技或貿易');
+    else if (w.includes('適應嚴重重疊')) pushWeak('星球適應重複，殖民彈性不足須靠棄牌補色');
+    else if (w.includes('僅覆蓋') && w.includes('兩類星球')) pushWeak('星球適應僅涵蓋兩類，須留異色手牌作備用');
+    else if (w.includes('三種不同意識形態')) pushWeak('三色理念分散，終局前須留 1 張手牌指定理念');
+    else if (w.includes('變種群') && w.includes('衝突')) pushWeak('變種群零產能條件與堆疊產能路線互相衝突');
+    else if (w.includes('德羅達') && w.includes('放棄佔領')) pushWeak('德羅達和平收益與主動佔領路線存在牽制');
+    else if (w.includes('專屬高階科技') && w.includes('難以全數')) pushWeak('專屬科技偏多且缺減費，須取捨研發順序');
+    else if (w.includes('合計登場金錢')) pushWeak('開局現金偏緊，R1 須優先控管資金與產能');
+    else if (w.includes('軍事壓制力偏溫和')) pushWeak('軍事壓制偏溫和，R2 起須保持艦隊防禦星港');
+    else pushWeak(w);
+  }
+
+  // 6) R1-R5 Concise Timeline (one short action line per round)
+  const r1 = cP.tags.includes('colonize_discount') || cP.tags.includes('multi_planet_adapt')
+    ? `${cName}首席起手，搶占高報酬星球`
+    : cP.tags.includes('tech_discount') || cP.tags.includes('tech_skip_prereq')
+      ? `${cName}首席起手，建立經濟並啟動研發`
+      : `${cName}首席起手，穩健建立經濟與據點`;
+
+  const r2 = `招募${sName}，${
+    sP.tags.includes('tech_discount') || sP.tags.includes('tech_skip_prereq') || archInfo.archetype.id === 'tech'
+      ? '啟動研發協同循環'
+      : sP.tags.includes('develop_discount') || archInfo.archetype.id === 'industry'
+        ? '升級首座星港拉高產能'
+        : archInfo.archetype.id === 'military'
+          ? '補強艦隊搶佔戰爭優勢'
+          : archInfo.archetype.id === 'diplomacy'
+            ? '推進貿易與議會影響力'
+            : archInfo.archetype.id === 'culture'
+              ? '啟動探索與文物累積'
+              : '擴大雙核心資源節奏'
+  }`;
+
+  const r3 = tId === 'voicavus'
+    ? `先完成 2–3 項科技再招募${tName}爆產能`
+    : tId === 'pholtar'
+      ? `鋪滿 2–4 顆據點後招募${tName}領爆發資源`
+      : uniqueNames.length > 0
+        ? `招募${tName}，研發專屬「${uniqueNames[0]}」`
+        : `招募${tName}成型三陣營並推進核心分數`;
+
+  const r4 = uniqueNames.length >= 2
+    ? `補齊「${uniqueNames[1]}」並擴大星港／文物優勢`
+    : archInfo.archetype.id === 'military'
+      ? '壓制戰爭霸主並保護主力星球'
+      : archInfo.archetype.id === 'diplomacy'
+        ? '搶佔高分議會席位與黃金時代'
+        : archInfo.archetype.id === 'culture'
+          ? '掃蕩星系異象並透過考古堆高文物'
+          : archInfo.archetype.id === 'industry'
+            ? '密集升級星港並留意行星護盾防禦'
+            : '擴張主力得分引擎並防範對手搶位';
+
+  let r5 = '最大化終局意識形態與聲望分數';
+  if (ctx.soloId === 'interstellar_merchant') r5 = '衝刺文物高分線並精準留滿 12 金幣';
+  else if (ctx.soloId === 'menace_swarm') r5 = '奪回全部溫暖星並確保聲望、戰艦壓過蟲群';
+  else if (has('jamaireh')) r5 = '確保完成銀河網絡，星港雙倍衝刺終局';
+  else if (has('pholtar')) r5 = '完成靈能連結將剩餘影響 1:1 轉聲望';
+  else if (syn.ideoInfo.isSplit) r5 = '打出 1 張手牌指定終局理念並收割餘分';
+  else r5 = `圍繞${IDEOLOGIES[syn.ideoInfo.major].name}理念衝刺，餘款轉文物／聲望`;
+
+  const timeline = [
+    { round: 'R1', text: r1 },
+    { round: 'R2', text: r2 },
+    { round: 'R3', text: r3 },
+    { round: 'R4', text: r4 },
+    { round: 'R5', text: r5 },
+  ];
+
+  return {
+    coreStrategy,
+    rolePositions,
+    conciseReasons,
+    scoringTags,
+    conciseWeaknesses,
+    timeline,
+  };
+}
+
+/**
  * Evaluate a single 3-faction combination across all 6 recruitment orders (or locked chief orders in solo).
  */
 export function evaluateCombination(ids, ctx, handIds = [], options = {}) {
@@ -1655,6 +1854,7 @@ export function evaluateCombination(ids, ctx, handIds = [], options = {}) {
   };
 
   const roadmap = buildRoadmap(bestOrder, archInfo, syn, ctx);
+  const concise = buildConciseComboSummary(bestOrder, archInfo, syn, bestOrderEval, ctx);
 
   // Append recruitment order rationale if it adds clear tactical clarity
   const finalReasons = [...syn.reasons];
@@ -1681,6 +1881,14 @@ export function evaluateCombination(ids, ctx, handIds = [], options = {}) {
       scenarioFit: scenarioFitDim,
     },
     bars,
+    // Concise V1.1 presentation layer (default UI)
+    coreStrategy: concise.coreStrategy,
+    rolePositions: concise.rolePositions,
+    conciseReasons: concise.conciseReasons,
+    scoringTags: concise.scoringTags,
+    conciseWeaknesses: concise.conciseWeaknesses,
+    timeline: concise.timeline,
+    // Full detailed analysis (expandable on demand)
     reasons: finalReasons.slice(0, 4),
     scoringSources: syn.scoringSources,
     weaknesses: syn.weaknesses,
@@ -1824,29 +2032,37 @@ function analyzeMulligan(handIds, evaluatedCombos, top3, ctx) {
   const cards = cardReports
     .map(c => {
       let status = 'optional';
-      let statusLabel = '可留作備案';
+      let statusLabel = '備選';
       let reason = '';
+      let shortReason = '';
 
       if (recommendedDiscardIds.includes(c.factionId)) {
         status = 'discard';
         statusLabel = '建議棄換';
         if (c.isDuplicatePlanet) {
           reason = `與手牌中其他「${PLANET_ZH[c.faction.planet]}」陣營適應重疊，且與主力陣容協同偏弱，換牌有機會補齊關鍵拼圖`;
+          shortReason = `與手牌${PLANET_ZH[c.faction.planet]}適應重疊，建議換牌`;
         } else if (c.topFreq === 0) {
           reason = `未進入目前前 8 組高協同聯盟（${c.profile.weaknessNote}），重抽期望值較高`;
+          shortReason = `與主力陣容協同低，重抽期望更高`;
         } else {
           reason = `與現有手牌主力流派連動偏低（${c.profile.shortRole}），建議棄換尋找更契合的輔助或得分核心`;
+          shortReason = `與主力流派連動弱（${c.profile.shortRole}）`;
         }
       } else if (c.isRank1Core || c.keepScore >= 76) {
         status = 'keep';
-        statusLabel = '優先保留';
+        statusLabel = '建議保留';
         reason = c.isRank1Core
           ? `首選推薦陣容核心之一（${c.profile.shortRole}）：${c.profile.keyAbilitySummary}`
           : `高協同多路線骨幹（${c.profile.shortRole}），可靈活銜接多組推薦聯盟`;
+        shortReason = c.isRank1Core
+          ? `首選核心：${c.profile.shortRole}`
+          : `多路線骨幹：${c.profile.shortRole}`;
       } else {
         status = 'optional';
-        statusLabel = '可留作備案';
+        statusLabel = '備選';
         reason = `${c.profile.shortRole}；即使不入盟也可留作免費戰術支援（${formatSupportPlain(c.faction.support)}）或${PLANET_ZH[c.faction.planet]}適應備牌`;
+        shortReason = `${c.profile.shortRole}，可作支援或${PLANET_ZH[c.faction.planet]}備牌`;
       }
 
       return {
@@ -1860,6 +2076,7 @@ function analyzeMulligan(handIds, evaluatedCombos, top3, ctx) {
         statusLabel,
         keepScore: c.keepScore,
         shortRole: c.profile.shortRole,
+        shortReason,
         reason,
       };
     })
