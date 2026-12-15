@@ -4,20 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>七大奇蹟：對決 7 Wonders Duel — 市政廣場 Agora 完整原版</title>
-  <link rel="modulepreload" href="duel-cloud.mjs?v=sync-fix-1">
-  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js">
-  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js">
-  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23d99b18'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-family='Georgia,serif' font-weight='900' font-size='30' fill='%231b130d'%3E7D%3C/text%3E%3C/svg%3E">
-  <link rel="preload" as="image" href="art/sprites.png">
-  <link rel="preload" as="image" href="leader-thumbnails.webp">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#1b130d">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="apple-touch-icon" sizes="180x180" href="duel-app-icon-180.png">
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Inter:wght@400;500;600;700;800&family=Noto+Serif+TC:wght@600;700;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
@@ -274,6 +267,9 @@
     body.mobile-expansion-open { overflow:hidden; }
     #center-stage { isolation:isolate; }
     .wide-tabletop #board-center { position:relative; }
+    .duel-thumb { display:block; width:100%; height:100%; }
+    .duel-zoom-art { width:min(100%, calc(48dvh * var(--art-ratio))); aspect-ratio:var(--art-ratio); }
+    .duel-zoom-art > .duel-full-art { position:absolute; inset:0; width:100%; height:100%; visibility:hidden; }
     .p-card-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; z-index: 0; }
     .card-nameplate {
       background: linear-gradient(180deg, rgba(246, 234, 208, 0.95) 0%, rgba(226, 206, 168, 0.96) 100%);
@@ -1522,7 +1518,7 @@
     </div>
   </div>
 
-  <script src="card-art.js?v=static-cards-4"></script>
+  <script src="card-art.js?v=thumb-sheets-1"></script>
   <script src="master-ai-engine.js?v=master-ai-1"></script>
   <script>
     // =========================================================================
@@ -2326,11 +2322,7 @@
         return ART_LOOKUP_MAP[normKey(path.at(-1))] || null;
       },
       async importZipFile(file) {
-        if (typeof JSZip === 'undefined') {
-          showToast('ZIP 解析套件尚未載入，請檢查網路連線', 'rose');
-          return { total: 0, wonders: 0 };
-        }
-        const zip = await JSZip.loadAsync(file);
+        const zip = await window.JSZip.loadAsync(file);
         let matched = 0, wondersMatched = 0;
         const imagePath = value => value.trim().replace(/^\.\//, '').replace(/\\/g, '/');
         const csvByPath = new Map();
@@ -2533,7 +2525,6 @@
       duel.difficulty = normalizeDifficulty(duel.difficulty);
       state = duel;
       Object.assign(selectedExp, state.exp);
-      if (state.phase !== 'setup' && state.phase !== 'gameover') warmPublicAgeArt(state.age || 1);
       if (Sound.enabled) Sound.init();
       setTab('board');
       renderAll();
@@ -2729,7 +2720,6 @@
     }
 
     function startNewMatch(mode, quickDraft = false) {
-      if (selectedExp.leaders) preloadLeaderThumbnails();
       if (!cloudDuelCanPlay()) return;
       refreshDuelSave();
       if (readDuelSave() && !window.confirm('開始新局會取代未完成的對局。確定開始新局？')) return;
@@ -2804,7 +2794,6 @@
         winReason: ''
       };
 
-      warmPublicAgeArt(1);
       if (quickDraft) {
         if (exp.leaders) {
           state.players[0].leaderPool = draftLeaders.slice(0, 4);
@@ -2877,7 +2866,6 @@
 
     function startAge(age, starter) {
       setupAge(age, starter);
-      warmPublicAgeArt(age);
       const effects = state.afterAgeSetup.splice(0);
       for (const pIdx of [starter, 1 - starter]) {
         effects.push(done => resolveLeaderAgeBonus(pIdx, 'croesus', done));
@@ -5952,6 +5940,8 @@
       if (!gallery) cardGallery = null;
       box.toggleAttribute('data-gallery-swipe', gallery);
       const explanation = cardExplanation(card);
+      const thumb = artUrl && typeof duelThumbs !== 'undefined' && duelThumbs.get(artUrl);
+      const zoomPreview = thumb && !thumb.sheet.failed;
       const actionButton = action ? `<button type="button" id="zoom-card-action" class="rounded-lg bg-amber-300 text-stone-950 font-bold p-2 text-sm" ${action.run ? '' : 'disabled'}>${action.label}</button>` : '';
       box.innerHTML = `
         <div class="w-full flex items-center justify-between text-amber-200 px-1">
@@ -5968,7 +5958,10 @@
         </nav>` : ''}
         ${artUrl ? `
           <div class="w-full flex items-center justify-center">
-            <img src="${artUrl}" alt="${title}" draggable="false" class="max-h-[48dvh] max-w-full w-auto object-contain rounded-2xl border-2 border-amber-400/75 shadow-2xl bg-stone-950" />
+            ${zoomPreview ? `<div class="duel-zoom-art relative overflow-hidden rounded-2xl border-2 border-amber-400/75 shadow-2xl bg-stone-950" style="--art-ratio:${thumb.sheet.w / thumb.sheet.h}">
+              ${thumbnailArt(artUrl, title, 'absolute inset-0 w-full h-full object-contain', 'high')}
+              <img src="${artUrl}" alt="" draggable="false" fetchpriority="high" class="duel-full-art object-contain bg-stone-950">
+            </div>` : `<img src="${artUrl}" alt="${escapeHtml(title)}" draggable="false" fetchpriority="high" class="max-h-[48dvh] max-w-full w-auto object-contain rounded-2xl border-2 border-amber-400/75 shadow-2xl bg-stone-950" />`}
           </div>
         ` : ''}
         <div class="w-full panel rounded-2xl p-3 text-left flex flex-col gap-1.5">
@@ -5990,6 +5983,12 @@
       ov.classList.remove('hidden');
       ov.classList.add('flex');
       ov.scrollTop = 0;
+      const fullArt = box.querySelector('.duel-full-art');
+      if (fullArt) {
+        const showFullArt = () => { fullArt.style.visibility = 'visible'; };
+        if (fullArt.complete && fullArt.naturalWidth) showFullArt();
+        else fullArt.addEventListener('load', showFullArt, { once:true });
+      }
       document.getElementById('btn-close-zoom').addEventListener('click', closeCardZoom);
       if (gallery) {
         document.getElementById('gallery-prev').addEventListener('click', () => stepCardGallery(-1, 'gallery-prev'));
@@ -6018,68 +6017,33 @@
     const LEADER_THUMB_IDS = 'abu_simbel aganice alexander amytis aquilia archimedes aristotle arsinoe aspasia berenice bilkis brutus caesar caligula cicero cleopatra cornelia croesus da_vinci darius diocletian enheduanna euclid hammurabi hannibal hatshepsut hiram hypatia imhotep justinian leonidas livia maecenas makeda midas nebuchadnezzar nefertiti nero nimrod nitocris pericles phidias phryne plato praxiteles ptolemy pythagoras ramses rome roxana sappho semiramis solomon theano tiberius tomyris varro vitruvius xenophon zenobia'.split(' ');
     const leaderThumbIndex = new Map(LEADER_THUMB_IDS.map((id, index) => [id, index]));
 
-    // Hold a bounded set of decoded images. No hidden-card IDs enter the UI.
-    const warmedArt = new Map(), artWarmQueue = [];
-    let artWarmActive = 0;
-    function pumpArtWarmQueue() {
-      while (artWarmActive < 4 && artWarmQueue.length) {
-        const url = artWarmQueue.shift(), entry = warmedArt.get(url);
-        if (!entry) continue;
-        artWarmActive++;
-        const img = entry.img;
-        let finished = false;
-        const finish = (ok) => {
-          if (finished) return;
-          finished = true; artWarmActive--;
-          entry.done = true;
-          if (!ok) warmedArt.delete(url);
-          if (warmedArt.size > 80) {
-            for (const [key, value] of warmedArt) {
-              if (warmedArt.size <= 80) break;
-              if (value.done && key !== 'leader-thumbnails.webp') warmedArt.delete(key);
-            }
-          }
-          pumpArtWarmQueue();
+    function thumbnailArt(art, label, classes, priority = 'auto') {
+      if (!art) return '';
+      const thumb = typeof duelThumbs !== 'undefined' && duelThumbs.get(art);
+      if (!thumb || thumb.sheet.failed) {
+        return `<img src="${art}" alt="${escapeHtml(label)}" class="${classes}" decoding="async" fetchpriority="${priority}">`;
+      }
+      const { sheet, x, y } = thumb;
+      if (!sheet.request) {
+        const image = new Image();
+        sheet.request = image;
+        image.fetchPriority = priority;
+        image.onerror = () => {
+          sheet.failed = true;
+          document.querySelectorAll(`[data-thumb-sheet="${sheet.url}"]`).forEach(node => {
+            node.outerHTML = thumbnailArt(node.dataset.thumbSrc, node.dataset.thumbLabel, node.className);
+          });
         };
-        img.onload = () => { if (img.decode) img.decode().then(() => finish(true), () => finish(true)); else finish(true); };
-        img.onerror = () => finish(false);
-        img.src = url;
+        image.src = sheet.url;
       }
-    }
-    function warmArt(url, priority = false) {
-      if (!url) return;
-      if (warmedArt.has(url)) {
-        if (priority) {
-          const index = artWarmQueue.indexOf(url);
-          if (index >= 0) { artWarmQueue.splice(index, 1); artWarmQueue.unshift(url); }
-        }
-        return;
-      }
-      const img = new Image();
-      warmedArt.set(url, { img, done:false });
-      if (priority) artWarmQueue.unshift(url); else artWarmQueue.push(url);
-      pumpArtWarmQueue();
-    }
-    function preloadLeaderThumbnails() { warmArt('leader-thumbnails.webp', true); }
-    function warmPublicAgeArt(age) {
-      const publicDeck = [...([AGE_I_CARDS, AGE_II_CARDS, AGE_III_CARDS][age - 1] || [])];
-      if (age === 3) publicDeck.push(...(state.exp.pantheon ? GRAND_TEMPLES : GUILD_CARDS));
-      if (state.exp.agora) {
-        for (const section of [0,1,2]) publicDeck.push({color:'senator', senatorType:'politician', section});
-        publicDeck.push({color:'senator', senatorType:'conspirator'});
-      }
-      for (const card of publicDeck) warmArt(cardArtUrl(card));
-    }
-    function warmVisibleArt() {
-      if (!state) return;
-      if (state.phase === 'leader_draft') {
-        preloadLeaderThumbnails();
-        for (const card of state.leaderDraft.pool) warmArt(cardArtUrl(card, 'leader'), true);
-      } else if (state.phase === 'recruit') {
-        for (const card of state.players[state.turn].leaderPool) warmArt(cardArtUrl(card, 'leader'), true);
-      } else if (state.phase === 'playing') {
-        for (const slot of state.pyramid) if (slot.faceUp && !slot.taken) warmArt(cardArtUrl(slot.card), true);
-      }
+      return `<span class="${classes}" ${label ? `role="img" aria-label="${escapeHtml(label)}"` : 'aria-hidden="true"'}
+        data-thumb-sheet="${sheet.url}" data-thumb-src="${art}" data-thumb-label="${escapeHtml(label)}">
+        <svg class="duel-thumb" aria-hidden="true" viewBox="0 0 ${sheet.w} ${sheet.h}">
+          <svg width="${sheet.w}" height="${sheet.h}" overflow="hidden">
+            <image href="${sheet.url}" x="${-x}" y="${-y}" width="${sheet.width}" height="${sheet.height}"/>
+          </svg>
+        </svg>
+      </span>`;
     }
 
     function leaderPreviewArt(card) {
@@ -6125,7 +6089,9 @@
           ${entries.map(({card, kind, status, options}, n) => {
             const art = options?.artUrl ?? cardArtUrl(card, kind);
             return `<button type="button" data-gallery-card="${n}" class="elevated min-w-0 rounded-xl p-2 text-sm font-bold">
-              ${art ? `<img src="${art}" alt="" class="mx-auto h-28 w-full rounded object-contain sm:h-36">` : ''}
+              ${art && typeof duelThumbs !== 'undefined' && duelThumbs.has(art)
+                ? thumbnailArt(art, '', 'block mx-auto h-28 w-full rounded object-contain sm:h-36')
+                : art ? `<img src="${art}" alt="" class="mx-auto h-28 w-full rounded object-contain sm:h-36" loading="lazy" decoding="async">` : ''}
               <span class="mt-1 block break-words">${options?.title || (kind === 'god' ? godDisplayName(card) : card.name)}</span>
               ${status ? `<small class="block font-normal opacity-80">${status}</small>` : ''}
             </button>`;
@@ -6548,7 +6514,7 @@
       document.getElementById('card-sheet-content').innerHTML = `
         <div class="flex gap-3 items-stretch mb-4">
           <button id="btn-sheet-zoom-card" type="button" title="點擊放大卡圖" class="w-28 h-40 rounded-xl card-${card.color} border-2 relative overflow-hidden shrink-0 shadow-xl flex flex-col justify-between text-white active:scale-95 transition">
-            ${artUrl ? `<img src="${artUrl}" alt="${card.name}" class="absolute inset-0 w-full h-full object-contain" />` : ''}
+            ${thumbnailArt(artUrl, card.name, 'absolute inset-0 w-full h-full object-contain', 'high')}
           </button>
           <div class="flex-1 min-w-0 flex flex-col justify-between">
             <div>
@@ -7254,7 +7220,6 @@
 
     function renderCenterStage() {
       const stage = document.getElementById('center-stage');
-      warmVisibleArt();
       if (state.phase === 'leader_draft') {
         const d = state.leaderDraft;
         const signature = JSON.stringify([d.round, state.turn, state.players[state.turn].name, d.pool.map(l => [l.id, ArtPack.urls[l.id] || ''])]);
@@ -7365,7 +7330,6 @@
           btn.addEventListener('click', () => {
             const k = btn.dataset.expToggle;
             selectedExp[k] = !selectedExp[k];
-            if (k === 'leaders' && selectedExp.leaders) preloadLeaderThumbnails();
             renderCenterStage();
           });
         });
@@ -7481,7 +7445,7 @@
                 return `
                   <button data-draft-id="${w.id}" type="button" aria-label="查看${w.name}能力" class="cursor-zoom-in card-wonder border-2 rounded-xl overflow-hidden text-left text-white active:scale-95 transition flex flex-col justify-between shadow-lg">
                     <div class="w-full aspect-[16/10] relative overflow-hidden bg-stone-950 flex items-center justify-center">
-                      ${art ? `<img src="${art}" alt="${w.name}" class="w-full h-full object-contain" />` : ''}
+                      ${thumbnailArt(art, w.name, 'w-full h-full object-contain', 'high')}
                     </div>
                     <div class="card-nameplate px-2 py-1 text-xs font-bold">${w.name}</div>
                     <div class="px-2 py-1 text-[12px] bg-stone-950/75 border-t border-amber-400/25">${formatCostHtml(w.cost)}</div>
@@ -7554,7 +7518,7 @@
           const flipAction = canFlip ? `type="button" data-flip-slot="${slot.uid}" aria-label="翻牌並選定為本回合用牌"` : '';
           html += `
             <${tag} ${flipAction} data-card-back="${backId}" class="p-card ${card.grandTemple ? 'card-back-temple' : card.guild ? 'card-back-guild' : `card-back-${state.age}`} face-down ${canFlip ? 'available reveal-ready' : 'covered'}" style="left:${left}px;top:${top}px;width:${cardW}px;height:${cardH}px;z-index:${z};">
-              ${backArt ? `<img src="${backArt}" alt="${card.grandTemple ? '大神廟牌背' : card.guild ? '公會牌背' : '牌背'}" class="p-card-art" />` : `
+              ${backArt ? thumbnailArt(backArt, card.grandTemple ? '大神廟牌背' : card.guild ? '公會牌背' : '牌背', 'p-card-art', 'high') : `
                 <div class="w-full h-full flex flex-col items-center justify-center p-1">
                   <div class="w-9 h-9 rounded-full border-2 border-amber-300/60 bg-black/35 flex items-center justify-center">
                     <span class="font-classical text-sm font-black text-amber-200">${card.grandTemple ? '✦' : card.guild ? 'G' : roman}</span>
@@ -7575,7 +7539,7 @@
             <button data-slot-uid="${slot.uid}" type="button" aria-label="${card.name}${committed ? '，本回合用牌' : ''}" ${locked ? 'disabled' : ''}
               class="p-card card-${card.color} ${avail && !locked ? 'available' : 'covered'} ${committed ? 'turn-committed' : ''}${revealClass}"
               style="left:${left}px;top:${top}px;width:${cardW}px;height:${cardH}px;z-index:${z}${revealDelay};">
-              ${art ? `<img src="${art}" alt="${card.name}" class="p-card-art" />` : ''}
+              ${thumbnailArt(art, card.name, 'p-card-art', 'high')}
               ${committed ? '<span class="reveal-card-label">已選定</span>' : ''}
               ${slot.mythToken ? `<span class="absolute bottom-0.5 right-0.5 z-10 text-[12px] bg-sky-950/90 rounded-full px-0.5" role="img" aria-label="${MYTH_META[slot.mythToken].name}神話標記">${MYTH_META[slot.mythToken].icon}</span>` : ''}
               ${slot.offeringToken ? `<span class="absolute bottom-0.5 left-0.5 z-10 text-[10px] font-black bg-emerald-950/95 text-emerald-300 border border-emerald-400/50 rounded-full px-1" role="img" aria-label="祭品標記，折抵 ${slot.offeringToken} 金">−${slot.offeringToken}</span>` : ''}
@@ -7669,7 +7633,7 @@
             ${p.wonders.length === 0 ? `<div class="col-span-full text-xs" style="color:var(--text-muted)">開局選秀後將顯示 4 座奇蹟卡</div>` : p.wonders.map(w => `
               <button data-city-zoom-wonder="${w.id}" type="button" class="rounded-xl border overflow-hidden text-left active:scale-95 transition ${w.built ? 'card-wonder text-white ring-1 ring-emerald-400/70' : 'elevated opacity-95'}">
                 <div class="w-full aspect-[16/10] relative overflow-hidden bg-stone-950 flex items-center justify-center ${isSidebar ? 'wide-wonder-art' : ''}">
-                  <img src="${ArtPack.get(w.id, 'wonder')}" alt="${w.name}" class="w-full h-full object-contain ${w.built ? '' : 'opacity-85'}" />
+                  ${thumbnailArt(ArtPack.get(w.id, 'wonder'), w.name, `w-full h-full object-contain ${w.built ? '' : 'opacity-85'}`)}
                   <span class="absolute top-1 right-1 text-[11px] px-1.5 py-0.5 rounded ${w.built ? 'bg-emerald-500 text-stone-950 font-black' : 'bg-stone-950/85 text-amber-200 border border-amber-400/40'}">${w.built ? '✓ 已建成' : canBuildAnotherWonder(pIdx) ? '未建' : '已達上限'}</span>
                 </div>
                 <div class="p-1.5">
@@ -7922,6 +7886,21 @@
       if (tab === 'board') renderCenterStage();
     }
 
+    let zipLibrary;
+    function loadZipLibrary() {
+      if (window.JSZip) return Promise.resolve();
+      if (!zipLibrary) {
+        zipLibrary = new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';
+          script.onload = resolve;
+          script.onerror = reject;
+          document.head.append(script);
+        }).catch(error => { zipLibrary = null; throw error; });
+      }
+      return zipLibrary;
+    }
+
     function downloadManifest() {
       const lines = ['card_id,中文名稱,英文名稱,類型,建議檔名'];
       ALL_CARDS_FOR_ART.forEach(c => lines.push(`${c.id},"${c.name}","${c.en || ''}",${COLOR_LABEL[c.color]},${c.id}.png`));
@@ -7978,7 +7957,6 @@
       });
       // Built-in URLs are available immediately; imported art restores in the background.
       if (typeof loadDuelCardArt === 'function') loadDuelCardArt(ArtPack.defaults);
-      preloadLeaderThumbnails();
       void ArtPack.initDB().then(() => { if (state && Object.keys(ArtPack.urls).length) renderAll(); });
       const full = document.getElementById('btn-fullscreen');
       const updateFull = () => {
@@ -8097,6 +8075,12 @@
         const files = Array.from(e.target.files || []);
         if (!files.length) return;
         showToast('正在解析原版卡圖 ZIP 並寫入瀏覽器快取...', 'amber');
+        try { await loadZipLibrary(); }
+        catch (_) {
+          showToast('ZIP 解析套件載入失敗，請檢查網路後重試', 'rose');
+          e.target.value = '';
+          return;
+        }
         let total = 0, wonders = 0;
         for (const f of files) {
           try {

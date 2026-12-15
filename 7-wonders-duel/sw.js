@@ -1,16 +1,15 @@
 // Versioned, scope-isolated cache; never force an update during a match.
-const VERSION = '7wd-20261213-sky-navigation';
+const VERSION = '7wd-20261215-card-thumbnails';
 const SHELL = VERSION + '-shell';
 const ART = '7wd-card-art-v1';
 const scope = new URL(self.registration.scope);
 const shell = [
-  './',
   './index.html',
   './manifest.webmanifest',
   './duel-app-icon.svg',
   './duel-app-icon-180.png',
   './duel-app-icon-512.png',
-  './card-art.js?v=static-cards-4',
+  './card-art.js?v=thumb-sheets-1',
   './master-ai-engine.js?v=master-ai-1',
   './master-ai-worker.js?v=master-ai-1',
   './duel-cloud.mjs?v=sync-fix-2',
@@ -63,15 +62,22 @@ self.addEventListener('fetch', event => {
     const cache = await caches.open(isArt ? ART : SHELL);
     const cached = await cache.match(req);
     if (cached) return cached;
+    // Install-time images are in SHELL. Reuse them before making a network request.
+    if (isArt) {
+      const bundled = await caches.match(req, { cacheName:SHELL });
+      if (bundled) return bundled;
+    }
     const response = await fetch(req);
     if (response.ok) {
-      try {
-        await cache.put(req, response.clone());
+      const copy = response.clone();
+      // Deliver the response while its body is still streaming into Cache Storage.
+      event.waitUntil((async () => {
+        await cache.put(req, copy);
         if (isArt) {
           const keys = await cache.keys();
           for (const key of keys.slice(0, Math.max(0, keys.length - 250))) await cache.delete(key);
         }
-      } catch (_) {}
+      })().catch(() => {}));
     }
     return response;
   })());
