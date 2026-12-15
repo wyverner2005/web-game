@@ -641,7 +641,7 @@ window.CardCodex = (function () {
       <div class="codex-shell" data-codex-context="${esc(cfg.contextId || "codex")}">
         <header class="codex-header">
           <div class="codex-header-left">
-            ${cfg.allowClose !== false ? `<button type="button" class="codex-back-btn" id="codex-btn-close" aria-label="返回">← 返回</button>` : ""}
+            ${cfg.allowClose !== false ? `<button type="button" class="codex-back-btn" id="codex-btn-close" data-codex-close>${cfg.contextId === "hand" ? "← 返回戰場" : "← 返回"}</button>` : ""}
             <div class="codex-title-wrap">
               <h2 class="codex-title">${esc(cfg.title || "卡牌圖鑑")}</h2>
               ${cfg.subtitle ? `<p class="codex-subtitle">${esc(cfg.subtitle)}</p>` : ""}
@@ -718,6 +718,11 @@ window.CardCodex = (function () {
           </aside>
         </div>
 
+        ${cfg.contextId === "hand" && cfg.allowClose !== false ? `
+          <div class="codex-hand-return">
+            <button type="button" class="codex-back-btn" data-codex-close>返回戰場</button>
+          </div>
+        ` : ""}
         <footer class="codex-footer ${footerButtons.length ? "" : "hidden"}" id="codex-footer">
           ${footerButtons.map((btn, i) => `
             <button type="button" class="codex-footer-btn ${esc(btn.variant || "")}" data-codex-footer="${i}" ${btn.disabled ? "disabled" : ""}>
@@ -899,8 +904,9 @@ window.CardCodex = (function () {
     const cfg = catalogState.config;
     const sel = catalogState.selection;
 
-    const closeBtn = catalogOverlayEl.querySelector("#codex-btn-close");
-    if (closeBtn) closeBtn.addEventListener("click", () => closeCatalog());
+    catalogOverlayEl.querySelectorAll("[data-codex-close]").forEach(btn => {
+      btn.addEventListener("click", closeCatalog);
+    });
 
     catalogOverlayEl.onclick = ev => {
       if (ev.target === catalogOverlayEl && cfg && cfg.allowClose !== false) {
