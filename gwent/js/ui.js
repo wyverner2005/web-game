@@ -76,6 +76,7 @@
   // Toast & Firebase sync state
   let toastTimer = null;
   let firebaseInitPromise = null;
+  let cloudAction = false;
   let firebaseApi = null;
 
   const $ = id => document.getElementById(id);
@@ -547,13 +548,16 @@
     if (label) label.textContent = status === "synced" ? "已同步" : "同步";
   }
 
-  function updateCloudPanel(user) {
+  function updateCloudPanel(user, message) {
     const st = $("cloud-status");
     if (!st) return;
-    st.textContent = user ? `${user.email || user.displayName || ""}・已同步` : "尚未登入（本機自動保存設定與戰局）";
+    st.textContent = message || (user
+      ? `${user.email || user.displayName || "Google 帳號"}・已登入，正在讀取雲端設定…`
+      : "尚未登入（本機自動保存設定與戰局）");
     $("cloud-login-btn").classList.toggle("hidden", !!user);
     $("cloud-resync-btn").classList.toggle("hidden", !user);
     $("cloud-logout-btn").classList.toggle("hidden", !user);
+    if (user) $("cloud-safari-fallback").classList.add("hidden");
   }
 
   window.gwentSyncPush = function () {
@@ -565,18 +569,22 @@
     if (firebaseInitPromise) return firebaseInitPromise;
 
     firebaseInitPromise = (async () => {
-      const appMod = await import("https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js");
-      const authMod = await import("https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js");
-      const fsMod = await import("https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js");
+      const [appMod, authMod, fsMod] = await Promise.all([
+        import("https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js"),
+        import("https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js"),
+        import("https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js")
+      ]);
 
       const existing = appMod.getApps().find(a => a.name === "gwent");
       const app = existing || appMod.initializeApp(FIREBASE_CONFIG, "gwent");
       const auth = authMod.getAuth(app);
       const db = fsMod.getFirestore(app);
       let ref = null;
+      let stopCloudListener = null;
+      let cloudReady = false;
 
       const push = () => {
-        if (!ref) return Promise.resolve(false);
+        if (!ref || !cloudReady) return Promise.resolve(false);
         return fsMod.setDoc(
           ref,
           {
@@ -590,63 +598,57 @@
       };
 
       authMod.onAuthStateChanged(auth, user => {
-        if (user) {
-          try { localStorage.setItem(AUTH_HINT_KEY, "1"); } catch (e) {}
-          ref = fsMod.doc(db, "duelAccounts", user.uid, "state", "gwent-settings");
-          updateSyncButtonUI("synced", `Firebase 已登入：${user.email || user.displayName || ""}`);
-          updateCloudPanel(user);
-          fsMod.onSnapshot(
-            ref,
-            snap => {
-              const d = snap.data();
-              if (!d) return;
-              // Display font scale & layout zoom stay device-local (never overwrite across phone/desktop)
-              if (d.audio && AUDIO) {
-                AUDIO.updateSettings(d.audio);
-                updateMuteButtonIcon();
-              }
-              if (d.fx && FX) FX.updateSettings(syncedEffectSettings(d.fx));
-            },
-            err => updateSyncButtonUI("error", `Firebase 同步失敗：${err.code || "error"}`)
-          );
-        } else {
+        stopCloudListener?.();
+        stopCloudListener = null;
+        cloudReady = false;
+        ref = null;
+        updateCloudPanel(user);
+        if (!user) {
           try { localStorage.removeItem(AUTH_HINT_KEY); } catch (e) {}
-          ref = null;
           updateSyncButtonUI("idle", "Firebase 登入同步");
-          updateCloudPanel(null);
+          return;
         }
+
+        try { localStorage.setItem(AUTH_HINT_KEY, "1"); } catch (e) {}
+        const account = user.email || user.displayName || "Google 帳號";
+        const accountRef = fsMod.doc(db, "duelAccounts", user.uid, "state", "gwent-settings");
+        ref = accountRef;
+        updateSyncButtonUI("idle", "已登入，正在讀取雲端設定");
+        stopCloudListener = fsMod.onSnapshot(
+          accountRef,
+          { includeMetadataChanges: true },
+          snap => {
+            if (ref !== accountRef) return;
+            const d = snap.data();
+            if (d?.audio && AUDIO) {
+              AUDIO.updateSettings(d.audio);
+              updateMuteButtonIcon();
+            }
+            if (d?.fx && FX) FX.updateSettings(syncedEffectSettings(d.fx));
+            cloudReady = !snap.metadata?.fromCache;
+            if (!cloudReady) {
+              updateSyncButtonUI("idle", "已登入，等待雲端連線");
+              updateCloudPanel(user, `${account}・已登入，等待雲端連線／使用本機設定`);
+              return;
+            }
+            updateSyncButtonUI("synced", `Firebase 已登入：${account}`);
+            updateCloudPanel(user, d ? `${account}・已連上雲端` : `${account}・已登入，可同步本機設定`);
+          },
+          err => {
+            if (ref !== accountRef) return;
+            cloudReady = false;
+            updateSyncButtonUI("error", `Firebase 同步失敗：${err.code || "error"}`);
+            updateCloudPanel(user, `${account}・已登入，雲端讀取失敗（${err.code || "error"}）`);
+          }
+        );
       });
 
-      // Complete any pending redirect sign-in (iOS Safari / PWA standalone)
-      if (typeof authMod.getRedirectResult === "function") {
-        authMod.getRedirectResult(auth).catch(() => {});
-      }
-
-      const signInSmart = async () => {
-        const provider = new authMod.GoogleAuthProvider();
-        saveMatchSnapshot();
-        const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent || "");
-        if (isPwaStandalone() && isIos && typeof authMod.signInWithRedirect === "function") {
-          return authMod.signInWithRedirect(auth, provider);
-        }
-        try {
-          return await authMod.signInWithPopup(auth, provider);
-        } catch (err) {
-          const code = err && err.code ? String(err.code) : "";
-          if (
-            typeof authMod.signInWithRedirect === "function" &&
-            (code.includes("popup-blocked") || code.includes("operation-not-supported") || code.includes("cancelled-popup"))
-          ) {
-            return authMod.signInWithRedirect(auth, provider);
-          }
-          throw err;
-        }
-      };
-
+      // Warm Firebase before enabling the OAuth click on browsers with strict popup activation.
+      if (typeof auth.authStateReady === "function") await auth.authStateReady();
       firebaseApi = {
         auth,
         push,
-        signIn: signInSmart,
+        signIn: () => authMod.signInWithPopup(auth, new authMod.GoogleAuthProvider()),
         signOut: () => authMod.signOut(auth)
       };
       return firebaseApi;
@@ -659,10 +661,10 @@
     return firebaseInitPromise;
   }
 
-  function scheduleIdleFirebaseReconnect() {
+  function scheduleFirebaseWarmup() {
     let shouldReconnect = false;
     try { shouldReconnect = localStorage.getItem(AUTH_HINT_KEY) === "1"; } catch (e) {}
-    if (!shouldReconnect) return;
+    if (!shouldReconnect && !isPwaStandalone()) return;
     const trigger = () => { ensureFirebaseSync().catch(() => {}); };
     window.addEventListener("load", () => {
       setTimeout(() => {
@@ -670,6 +672,62 @@
         else trigger();
       }, 1800);
     }, { once: true });
+  }
+
+  function cloudLoginError(error) {
+    const code = error?.code;
+    const message = {
+      "auth/popup-blocked": "瀏覽器阻擋了 Google 登入視窗",
+      "auth/popup-closed-by-user": "Google 登入視窗已關閉，登入尚未完成",
+      "auth/operation-not-supported-in-this-environment": "目前的瀏覽器環境無法完成 Google 登入",
+      "auth/web-storage-unsupported": "目前的瀏覽器環境無法使用登入所需的儲存空間",
+      "auth/unauthorized-domain": "目前網址未獲 Firebase 授權",
+      "auth/network-request-failed": "無法連線至 Google 登入服務",
+      "gwent/popup-timeout": "Google 登入逾時，可能無法將結果帶回主畫面 App"
+    }[code] || "Google 登入服務暫時無法使用";
+    return code ? `${message}（${code}）` : message;
+  }
+
+  async function handleCloudClick() {
+    if (cloudAction) return;
+    cloudAction = true;
+    const trigger = $("cloud-login-btn");
+    trigger.disabled = true;
+    let loginTimer;
+    try {
+      if (!firebaseApi) {
+        updateCloudPanel(null, "Google 登入服務載入中…");
+        await ensureFirebaseSync();
+        if (!firebaseApi.auth.currentUser) {
+          updateCloudPanel(null, "Google 登入已就緒，請再點一次開啟登入視窗。");
+          return;
+        }
+      }
+      if (firebaseApi.auth.currentUser) {
+        const saved = await firebaseApi.push();
+        showToast(saved ? "雲端設定已同步" : "雲端設定暫未寫入，請確認連線後重試");
+        return;
+      }
+
+      saveMatchSnapshot();
+      updateCloudPanel(null, "等待 Google 登入視窗完成…");
+      // Keep the invocation in the original click stack. A second try after warmup
+      // supplies a fresh gesture even when the SDK download took several seconds.
+      const login = firebaseApi.signIn();
+      const deadline = new Promise((_, reject) => {
+        loginTimer = setTimeout(() => reject({ code: "gwent/popup-timeout" }), 90000);
+      });
+      await Promise.race([login, deadline]);
+    } catch (error) {
+      const message = cloudLoginError(error);
+      updateCloudPanel(null, message);
+      updateSyncButtonUI("error", message);
+      $("cloud-safari-fallback").classList.toggle("hidden", !isPwaStandalone());
+    } finally {
+      clearTimeout(loginTimer);
+      trigger.disabled = false;
+      cloudAction = false;
+    }
   }
 
   // ==================== TIMERS, MOOD & SCREEN SWITCHING ====================
@@ -3335,25 +3393,12 @@
     });
 
     // Firebase Sync
-    $("cloud-login-btn").addEventListener("click", () => $("gwent-sync-btn").click());
-    $("cloud-resync-btn").addEventListener("click", () => $("gwent-sync-btn").click());
+    for (const id of ["cloud-login-btn", "cloud-resync-btn", "gwent-sync-btn"]) {
+      $(id).addEventListener("click", handleCloudClick);
+    }
+    $("cloud-data-safari").addEventListener("click", saveMatchSnapshot);
     $("cloud-logout-btn").addEventListener("click", async () => {
       try { const api = await ensureFirebaseSync(); await api.signOut(); showToast("已登出雲端同步"); } catch (e) {}
-    });
-    $("gwent-sync-btn").addEventListener("click", async () => {
-      try {
-        const api = await ensureFirebaseSync();
-        if (api.auth.currentUser) {
-          await api.push();
-          showToast("Firebase 已登入，設定已同步");
-        } else {
-          await api.signIn();
-          await api.push();
-          showToast("Firebase 登入成功，已啟用跨裝置同步");
-        }
-      } catch (e) {
-        showToast(`Firebase 同步失敗：${e && e.code ? e.code : "無法連線"}`);
-      }
     });
 
     // Home & Tools Menu
@@ -3791,5 +3836,5 @@
     updateFullscreenButton();
   renderSetupScreen();
   bindEvents();
-  scheduleIdleFirebaseReconnect();
+  scheduleFirebaseWarmup();
 })();

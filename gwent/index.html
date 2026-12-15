@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>GWENT v2.5.3 — 輕量戰場視覺微調｜巫師 3 經典昆特牌</title>
-  <meta name="description" content="GWENT v2.5.3 輕量戰場視覺微調：55% 高辨識度背景卡圖、局部漸層遮罩、描邊戰力數字、20–100% 透明度滑桿、桌機全螢幕、手機 PWA 與 Firebase 跨裝置同步。">
+  <title>GWENT v2.5.4 — 輕量戰場視覺微調｜巫師 3 經典昆特牌</title>
+  <meta name="description" content="GWENT v2.5.4 輕量戰場視覺微調：55% 高辨識度背景卡圖、局部漸層遮罩、描邊戰力數字、20–100% 透明度滑桿、桌機全螢幕、手機 PWA 與 Firebase 跨裝置同步。">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -17,12 +17,12 @@
   <meta name="mobile-web-app-capable" content="yes">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/style.css?v=2.5.3">
-  <link rel="stylesheet" href="css/effects.css?v=2.5.3">
-  <link rel="stylesheet" href="css/mobile.css?v=2.5.3">
-  <link rel="stylesheet" href="css/codex.css?v=2.5.3">
-  <link rel="stylesheet" href="css/battlefield.css?v=2.5.3">
-  <script src="js/assets-data.js?v=2.5.3"></script>
+  <link rel="stylesheet" href="css/style.css?v=2.5.4">
+  <link rel="stylesheet" href="css/effects.css?v=2.5.4">
+  <link rel="stylesheet" href="css/mobile.css?v=2.5.4">
+  <link rel="stylesheet" href="css/codex.css?v=2.5.4">
+  <link rel="stylesheet" href="css/battlefield.css?v=2.5.4">
+  <script src="js/assets-data.js?v=2.5.4"></script>
 </head>
 <body data-font-scale="1" data-fx-quality="high" data-fx-weather="on" data-fx-speed="normal" data-board-weather-intensity="low">
   <script>
@@ -47,7 +47,7 @@
     <!-- ========== TOP UTILITY TOOLBAR ========== -->
     <header id="top-toolbar" class="top-toolbar" role="banner">
       <div class="toolbar-left">
-        <span class="brand-mini">GWENT <small>v2.5.3</small></span>
+        <span class="brand-mini">GWENT <small>v2.5.4</small></span>
         <div class="fs-group desktop-only-flex" id="font-size-ctrl" role="group" aria-label="字體大小">
           <button type="button" class="tb-btn fs-btn" data-fs="0.9" aria-label="字體 90%">90%</button>
           <button type="button" class="tb-btn fs-btn" data-fs="1" aria-label="字體 100%">100%</button>
@@ -87,7 +87,7 @@
             <img data-src="assets/icons/deck_shield_monsters.webp" alt="怪物" class="mini-shield" width="34" height="38" decoding="async">
           </div>
           <h1 class="setup-title">昆特牌 GWENT</h1>
-          <p class="setup-subtitle">v2.5.3 輕量戰場・巫師 3 經典規則單人對戰</p>
+          <p class="setup-subtitle">v2.5.4 輕量戰場・巫師 3 經典規則單人對戰</p>
         </header>
 
         <!-- Resume Unfinished Match Banner -->
@@ -137,11 +137,15 @@
 
             <div class="setup-section cloud-card">
               <h2 class="setup-label">雲端跨裝置同步</h2>
-              <p id="cloud-status" class="cloud-status-text">尚未登入（本機自動保存設定與戰局）</p>
+              <p id="cloud-status" class="cloud-status-text" role="status">尚未登入（本機自動保存設定與戰局）</p>
               <div class="cloud-btn-row">
                 <button type="button" id="cloud-login-btn" class="btn-ghost-sm">Google 登入同步</button>
                 <button type="button" id="cloud-resync-btn" class="btn-ghost-sm hidden">重新同步</button>
                 <button type="button" id="cloud-logout-btn" class="btn-ghost-sm hidden">登出</button>
+              </div>
+              <div id="cloud-safari-fallback" class="hidden">
+                <p class="cloud-status-text">可改在 Safari 登入。Safari 與主畫面 App 各有自己的登入狀態與本機戰局。</p>
+                <a id="cloud-data-safari" class="btn-ghost-sm" href="https://wyverner2005.github.io/web-game/gwent/" target="_blank" rel="noopener noreferrer">在 Safari 開啟 GWENT</a>
               </div>
             </div>
           </div>
@@ -977,14 +981,14 @@
     </div>
   </div>
 
-  <script defer src="data/gwent-data.js?v=2.5.3"></script>
-  <script defer src="js/events.js?v=2.5.3"></script>
-  <script defer src="js/engine.js?v=2.5.3"></script>
-  <script defer src="js/ai.js?v=2.5.3"></script>
-  <script defer src="js/audio.js?v=2.5.3"></script>
-  <script defer src="js/effects.js?v=2.5.3"></script>
-  <script defer src="js/quick-info.js?v=2.5.3"></script>
-  <script defer src="js/card-codex.js?v=2.5.3"></script>
+  <script defer src="data/gwent-data.js?v=2.5.4"></script>
+  <script defer src="js/events.js?v=2.5.4"></script>
+  <script defer src="js/engine.js?v=2.5.4"></script>
+  <script defer src="js/ai.js?v=2.5.4"></script>
+  <script defer src="js/audio.js?v=2.5.4"></script>
+  <script defer src="js/effects.js?v=2.5.4"></script>
+  <script defer src="js/quick-info.js?v=2.5.4"></script>
+  <script defer src="js/card-codex.js?v=2.5.4"></script>
   <!-- Mobile Portrait Collapsible Parchment Bottom Sheet (v2.2) -->
   <div id="mobile-sheet-backdrop" class="mobile-sheet-backdrop hidden" aria-hidden="true"></div>
   <section id="mobile-card-sheet" class="mobile-card-sheet hidden" role="dialog" aria-label="卡牌能力介紹">
@@ -1028,7 +1032,7 @@
           <li>向下滑動選單，點擊 <strong>「加入主畫面」</strong>。</li>
           <li>點擊右上角 <strong>「新增」</strong>，之後從桌面 <strong>GWENT 昆特牌</strong> 圖示啟動即可！</li>
         </ol>
-        <p class="pwa-guide-note">提示：iOS Safari 與主畫面 Web App 的本機儲存空間彼此獨立；若要跨環境共享進度，請登入右上角 Firebase 同步。</p>
+        <p class="pwa-guide-note">提示：Safari 與主畫面 App 各自保存本機戰局和登入狀態。Google 登入後可使用雲端設定同步。</p>
         <div id="pwa-native-install-wrap" class="pwa-native-install-wrap hidden">
           <button type="button" id="btn-pwa-native-install" class="btn-primary-lg">立即安裝至主畫面</button>
         </div>
@@ -1048,8 +1052,8 @@
     </div>
   </div>
 
-  <script defer src="js/ui.js?v=2.5.3"></script>
-  <script defer src="js/mobile-ui.js?v=2.5.3"></script>
+  <script defer src="js/ui.js?v=2.5.4"></script>
+  <script defer src="js/mobile-ui.js?v=2.5.4"></script>
   <script>
     (function () {
       if (!("serviceWorker" in navigator) || !location.protocol.startsWith("http")) return;

@@ -1,6 +1,6 @@
-/* GWENT v2.5.3 Service Worker — Scoped Versioned Cache, Safe Update Flow & Firebase Bypass */
+/* GWENT v2.5.4 Service Worker — Scoped Versioned Cache, Safe Update Flow & Firebase Bypass */
 const CACHE_PREFIX = "gwent-";
-const CACHE_NAME = "gwent-v2.5.3-compact-polish";
+const CACHE_NAME = "gwent-v2.5.4-google-login";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -8,22 +8,22 @@ const CORE_ASSETS = [
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/apple-touch-icon.png",
-  "./css/style.css?v=2.5.3",
-  "./css/effects.css?v=2.5.3",
-  "./css/mobile.css?v=2.5.3",
-  "./css/codex.css?v=2.5.3",
-  "./css/battlefield.css?v=2.5.3",
-  "./data/gwent-data.js?v=2.5.3",
-  "./js/assets-data.js?v=2.5.3",
-  "./js/events.js?v=2.5.3",
-  "./js/engine.js?v=2.5.3",
-  "./js/ai.js?v=2.5.3",
-  "./js/audio.js?v=2.5.3",
-  "./js/effects.js?v=2.5.3",
-  "./js/quick-info.js?v=2.5.3",
-  "./js/card-codex.js?v=2.5.3",
-  "./js/ui.js?v=2.5.3",
-  "./js/mobile-ui.js?v=2.5.3"
+  "./css/style.css?v=2.5.4",
+  "./css/effects.css?v=2.5.4",
+  "./css/mobile.css?v=2.5.4",
+  "./css/codex.css?v=2.5.4",
+  "./css/battlefield.css?v=2.5.4",
+  "./data/gwent-data.js?v=2.5.4",
+  "./js/assets-data.js?v=2.5.4",
+  "./js/events.js?v=2.5.4",
+  "./js/engine.js?v=2.5.4",
+  "./js/ai.js?v=2.5.4",
+  "./js/audio.js?v=2.5.4",
+  "./js/effects.js?v=2.5.4",
+  "./js/quick-info.js?v=2.5.4",
+  "./js/card-codex.js?v=2.5.4",
+  "./js/ui.js?v=2.5.4",
+  "./js/mobile-ui.js?v=2.5.4"
 ];
 
 function shouldBypassCache(url) {
@@ -88,7 +88,7 @@ self.addEventListener("fetch", event => {
   // Navigations fetch fresh HTML, with an offline copy from the worker's own build.
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
-    if (url.searchParams.get("v") === "2.5.3") {
+    if (url.searchParams.get("v") === "2.5.4") {
       const cached = await cache.match(req);
       if (cached) return cached;
     }

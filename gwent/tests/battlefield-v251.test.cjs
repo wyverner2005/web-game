@@ -125,7 +125,7 @@ async function assertFirebasePreferenceIsolation(browser) {
         export const getFirestore = () => ({});
         export const doc = (...path) => path.slice(1).join("/");
         export const serverTimestamp = () => 0;
-        export const onSnapshot = (ref, cb) => cb({ data: () => ({
+        export const onSnapshot = (ref, _options, cb) => cb({ data: () => ({
           fx: { speed: "fast", quality: "off" }, fontScale: "0.9", boardMode: "compact"
         }) });
         export const setDoc = async (ref, data) => { window.gwentTestFirebaseWrite = {ref, data}; };
@@ -144,6 +144,9 @@ async function assertFirebasePreferenceIsolation(browser) {
     await page.locator('[data-quality="low"]').click();
     await page.locator("#btn-save-close-settings").click();
     await page.locator("#cloud-login-btn").click();
+    await page.waitForFunction(() => document.querySelector("#cloud-status").textContent.includes("已就緒"));
+    await page.locator("#cloud-login-btn").click();
+    await page.locator("#cloud-resync-btn").click();
     await page.waitForFunction(() => Boolean(window.gwentTestFirebaseWrite));
     const verified = await page.evaluate(() => ({
       mode: document.body.dataset.boardMode, font: document.body.dataset.fontScale,
