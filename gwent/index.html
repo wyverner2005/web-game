@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>GWENT v2.5.2 — 輕量戰場｜巫師 3 經典昆特牌</title>
-  <meta name="description" content="GWENT v2.5.2 輕量戰場：三層疊合資訊優先戰場卡、390px 同列五卡、裝置獨立透明背景設定、桌機全螢幕、手機 PWA 與 Firebase 跨裝置同步。">
+  <title>GWENT v2.5.3 — 輕量戰場視覺微調｜巫師 3 經典昆特牌</title>
+  <meta name="description" content="GWENT v2.5.3 輕量戰場視覺微調：55% 高辨識度背景卡圖、局部漸層遮罩、描邊戰力數字、20–100% 透明度滑桿、桌機全螢幕、手機 PWA 與 Firebase 跨裝置同步。">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -17,12 +17,12 @@
   <meta name="mobile-web-app-capable" content="yes">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/style.css?v=2.5.2">
-  <link rel="stylesheet" href="css/effects.css?v=2.5.2">
-  <link rel="stylesheet" href="css/mobile.css?v=2.5.2">
-  <link rel="stylesheet" href="css/codex.css?v=2.5.2">
-  <link rel="stylesheet" href="css/battlefield.css?v=2.5.2">
-  <script src="js/assets-data.js?v=2.5.2"></script>
+  <link rel="stylesheet" href="css/style.css?v=2.5.3">
+  <link rel="stylesheet" href="css/effects.css?v=2.5.3">
+  <link rel="stylesheet" href="css/mobile.css?v=2.5.3">
+  <link rel="stylesheet" href="css/codex.css?v=2.5.3">
+  <link rel="stylesheet" href="css/battlefield.css?v=2.5.3">
+  <script src="js/assets-data.js?v=2.5.3"></script>
 </head>
 <body data-font-scale="1" data-fx-quality="high" data-fx-weather="on" data-fx-speed="normal" data-board-weather-intensity="low">
   <script>
@@ -47,7 +47,7 @@
     <!-- ========== TOP UTILITY TOOLBAR ========== -->
     <header id="top-toolbar" class="top-toolbar" role="banner">
       <div class="toolbar-left">
-        <span class="brand-mini">GWENT <small>v2.5.2</small></span>
+        <span class="brand-mini">GWENT <small>v2.5.3</small></span>
         <div class="fs-group desktop-only-flex" id="font-size-ctrl" role="group" aria-label="字體大小">
           <button type="button" class="tb-btn fs-btn" data-fs="0.9" aria-label="字體 90%">90%</button>
           <button type="button" class="tb-btn fs-btn" data-fs="1" aria-label="字體 100%">100%</button>
@@ -87,7 +87,7 @@
             <img data-src="assets/icons/deck_shield_monsters.webp" alt="怪物" class="mini-shield" width="34" height="38" decoding="async">
           </div>
           <h1 class="setup-title">昆特牌 GWENT</h1>
-          <p class="setup-subtitle">v2.5.2 輕量戰場・巫師 3 經典規則單人對戰</p>
+          <p class="setup-subtitle">v2.5.3 輕量戰場・巫師 3 經典規則單人對戰</p>
         </header>
 
         <!-- Resume Unfinished Match Banner -->
@@ -824,8 +824,8 @@
             <label class="setting-row"><span>戰場卡牌大小</span>
               <select data-board-pref="cardSize"><option value="small">小</option><option value="standard">標準</option><option value="large">大</option></select>
             </label>
-            <label class="setting-row"><span>背景卡圖透明度 <strong id="board-art-opacity-val">30%</strong></span>
-              <input type="range" data-board-pref="artOpacity" min="0" max="60" step="5" value="30">
+            <label class="setting-row"><span>背景卡圖不透明度 <strong id="board-art-opacity-val">55%</strong></span>
+              <input type="range" data-board-pref="artOpacity" min="20" max="100" step="5" value="55">
             </label>
             <label class="setting-row"><span>戰力數字大小</span>
               <select data-board-pref="power"><option value="standard">標準</option><option value="large">大</option><option value="largest">特大</option></select>
@@ -977,14 +977,14 @@
     </div>
   </div>
 
-  <script defer src="data/gwent-data.js?v=2.5.2"></script>
-  <script defer src="js/events.js?v=2.5.2"></script>
-  <script defer src="js/engine.js?v=2.5.2"></script>
-  <script defer src="js/ai.js?v=2.5.2"></script>
-  <script defer src="js/audio.js?v=2.5.2"></script>
-  <script defer src="js/effects.js?v=2.5.2"></script>
-  <script defer src="js/quick-info.js?v=2.5.2"></script>
-  <script defer src="js/card-codex.js?v=2.5.2"></script>
+  <script defer src="data/gwent-data.js?v=2.5.3"></script>
+  <script defer src="js/events.js?v=2.5.3"></script>
+  <script defer src="js/engine.js?v=2.5.3"></script>
+  <script defer src="js/ai.js?v=2.5.3"></script>
+  <script defer src="js/audio.js?v=2.5.3"></script>
+  <script defer src="js/effects.js?v=2.5.3"></script>
+  <script defer src="js/quick-info.js?v=2.5.3"></script>
+  <script defer src="js/card-codex.js?v=2.5.3"></script>
   <!-- Mobile Portrait Collapsible Parchment Bottom Sheet (v2.2) -->
   <div id="mobile-sheet-backdrop" class="mobile-sheet-backdrop hidden" aria-hidden="true"></div>
   <section id="mobile-card-sheet" class="mobile-card-sheet hidden" role="dialog" aria-label="卡牌能力介紹">
@@ -1048,8 +1048,8 @@
     </div>
   </div>
 
-  <script defer src="js/ui.js?v=2.5.2"></script>
-  <script defer src="js/mobile-ui.js?v=2.5.2"></script>
+  <script defer src="js/ui.js?v=2.5.3"></script>
+  <script defer src="js/mobile-ui.js?v=2.5.3"></script>
   <script>
     (function () {
       if (!("serviceWorker" in navigator) || !location.protocol.startsWith("http")) return;

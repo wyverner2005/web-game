@@ -1,10 +1,10 @@
-/* v2.5.2 Lightweight Battlefield presentation and safe-area layout. */
+/* v2.5.3 Compact Battlefield visual polish and safe-area layout. */
 body {
   --board-card-factor: 1;
   --board-hand-factor: 1;
   --board-power-factor: 1;
   --board-zoom-factor: 1;
-  --board-art-opacity: 0.30;
+  --board-art-opacity: 0.55;
   --board-compact-width: 72px;
   --board-compact-height: 76px;
   --board-tactical-width: 68px;
@@ -200,7 +200,7 @@ body:is([data-board-mode="compact"], [data-board-mode="tactical"],
   box-shadow: 0 0 7px rgba(232, 199, 117, 0.36), inset 0 0 8px rgba(232, 199, 117, 0.14);
 }
 
-/* Layer 2a: Background card art */
+/* Layer 2a: Background card art (default 55% opacity; hero slightly brighter) */
 body:is([data-board-mode="compact"], [data-board-mode="tactical"],
   [data-board-mode="device"]:is([data-viewport-mode="mobile-portrait"], [data-viewport-mode="mobile-landscape"])) .board-card-img {
   position: absolute;
@@ -208,14 +208,26 @@ body:is([data-board-mode="compact"], [data-board-mode="tactical"],
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 50% 22%;
-  opacity: var(--board-art-opacity, 0.30);
+  object-position: 50% 20%;
+  opacity: var(--board-art-opacity, 0.55);
   z-index: 1;
   pointer-events: none;
-  filter: saturate(0.9) contrast(1.06);
+  filter: saturate(1.02) contrast(1.04);
 }
 
-/* Layer 2b: Dark gradient scrim for contrast */
+body:is([data-board-mode="compact"],
+  [data-board-mode="device"]:is([data-viewport-mode="mobile-portrait"], [data-viewport-mode="mobile-landscape"])) .board-card.is-hero .board-card-img {
+  opacity: min(1, calc(var(--board-art-opacity, 0.55) + 0.14));
+  filter: brightness(1.08) saturate(1.06) contrast(1.04);
+}
+
+/* Keep weather debuff clear via red power + down delta without heavily darkening card art */
+body:is([data-board-mode="compact"],
+  [data-board-mode="device"]:is([data-viewport-mode="mobile-portrait"], [data-viewport-mode="mobile-landscape"])) .battle-row.is-fogged .row-lane .board-card-img {
+  filter: saturate(0.96) contrast(1.02);
+}
+
+/* Layer 2b: Localized gradient scrim (keeps character portrait clear; anchors center power & bottom tag) */
 body:is([data-board-mode="compact"], [data-board-mode="tactical"],
   [data-board-mode="device"]:is([data-viewport-mode="mobile-portrait"], [data-viewport-mode="mobile-landscape"])) .board-card::before {
   content: "";
@@ -223,12 +235,9 @@ body:is([data-board-mode="compact"], [data-board-mode="tactical"],
   inset: 0;
   z-index: 2;
   pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    rgba(14, 11, 7, 0.34) 0%,
-    rgba(12, 9, 6, 0.54) 50%,
-    rgba(9, 7, 4, 0.84) 100%
-  );
+  background:
+    radial-gradient(ellipse 68% 42% at 50% 42%, rgba(10, 8, 5, 0.42) 0%, rgba(10, 8, 5, 0.12) 62%, transparent 100%),
+    linear-gradient(180deg, transparent 0%, transparent 56%, rgba(8, 6, 4, 0.58) 100%);
 }
 
 /* Layer 3: Foreground power & ability */
@@ -255,13 +264,17 @@ body:is([data-board-mode="compact"], [data-board-mode="tactical"],
   font-weight: 900;
   line-height: 1;
   color: #f7f0dc;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.96), 0 0 8px rgba(0, 0, 0, 0.85);
+  -webkit-text-stroke: 1.3px rgba(10, 8, 5, 0.94);
+  paint-order: stroke fill;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.98), 0 0 6px rgba(0, 0, 0, 0.88), 0 2px 8px rgba(0, 0, 0, 0.65);
 }
 
 body:is([data-board-mode="compact"], [data-board-mode="tactical"],
   [data-board-mode="device"]:is([data-viewport-mode="mobile-portrait"], [data-viewport-mode="mobile-landscape"])) .board-card .card-str-pill.hero {
-  color: #ffd978;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.98), 0 0 10px rgba(232, 184, 72, 0.42);
+  color: #ffe082;
+  -webkit-text-stroke: 1.3px rgba(14, 10, 4, 0.96);
+  paint-order: stroke fill;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.98), 0 0 8px rgba(232, 184, 72, 0.45), 0 2px 8px rgba(0, 0, 0, 0.7);
 }
 
 body:is([data-board-mode="compact"], [data-board-mode="tactical"],
@@ -277,7 +290,9 @@ body:is([data-board-mode="compact"], [data-board-mode="tactical"],
 body:is([data-board-mode="compact"], [data-board-mode="tactical"],
   [data-board-mode="device"]:is([data-viewport-mode="mobile-portrait"], [data-viewport-mode="mobile-landscape"])) .board-card .card-str-pill small {
   font-size: 0.40em;
-  opacity: 0.94;
+  opacity: 0.96;
+  -webkit-text-stroke: 0.75px rgba(10, 8, 5, 0.95);
+  paint-order: stroke fill;
 }
 
 body:is([data-board-mode="compact"], [data-board-mode="tactical"],
@@ -300,8 +315,9 @@ body:is([data-board-mode="compact"], [data-board-mode="tactical"],
   [data-board-mode="device"]:is([data-viewport-mode="mobile-portrait"], [data-viewport-mode="mobile-landscape"])) .board-card .board-ability {
   padding: 1px 3px;
   border-radius: 3px;
-  background: rgba(14, 11, 7, 0.78);
-  border: 1px solid rgba(196, 160, 94, 0.25);
+  background: rgba(14, 11, 7, 0.74);
+  backdrop-filter: blur(2px);
+  border: 1px solid rgba(212, 178, 108, 0.34);
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -321,7 +337,7 @@ body[data-board-mode="tactical"] .board-card {
   border-color: rgba(172, 168, 134, 0.56);
 }
 body[data-board-mode="tactical"] .board-card-img {
-  opacity: calc(var(--board-art-opacity, 0.30) * 0.16) !important;
+  opacity: calc(var(--board-art-opacity, 0.55) * 0.14) !important;
   filter: grayscale(0.6) contrast(1.05);
 }
 body[data-board-mode="tactical"] .board-card::before {
@@ -373,7 +389,10 @@ body[data-board-weather-intensity="low"] .fx-weather-canvas {
   mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.75) 68%, transparent 94%);
 }
 body[data-board-weather-intensity="low"] .row-weather-overlay {
-  opacity: 0.68;
+  opacity: 0.45;
+}
+body[data-board-weather-intensity="normal"] .row-weather-overlay {
+  opacity: 0.62;
 }
 body[data-board-weather-intensity="low"] .row-weather-overlay::after {
   opacity: 0.30;

@@ -302,16 +302,18 @@
     const defaults = {
       mode: "device", power: "standard", abilities: "both",
       cardSize: "standard", adaptive: true, handSize: "standard",
-      artOpacity: 30, weatherIntensity: "low"
+      artOpacity: 55, artOpacityVersion: 253, weatherIntensity: "low"
     };
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(storageKey)) || {}; } catch (e) {}
     const prefs = { ...defaults };
 
+    const clampArtOpacity = v => Math.max(20, Math.min(100, Number.isFinite(Number(v)) ? Number(v) : defaults.artOpacity));
+
     const applyPref = (key, val) => {
       document.body.dataset["board" + key[0].toUpperCase() + key.slice(1)] = String(val);
       if (key === "artOpacity") {
-        const clamped = Math.max(0, Math.min(60, Number(val) || 0));
+        const clamped = clampArtOpacity(val);
         document.body.style.setProperty("--board-art-opacity", (clamped / 100).toFixed(2));
         const readout = $("board-art-opacity-val");
         if (readout) readout.textContent = `${clamped}%`;
@@ -327,8 +329,9 @@
       if (toggle) {
         control.checked = prefs[key] = typeof saved[key] === "boolean" ? saved[key] : defaults[key];
       } else if (range) {
-        const num = typeof saved[key] === "number" ? saved[key] : Number(saved[key]);
-        prefs[key] = Number.isFinite(num) ? Math.max(0, Math.min(60, num)) : defaults[key];
+        // Migrate pre-v2.5.3 artOpacity default (30%) cleanly to v2.5.3 default (55%)
+        const hasV253 = saved.artOpacityVersion === 253 && saved[key] !== undefined;
+        prefs[key] = hasV253 ? clampArtOpacity(saved[key]) : defaults[key];
         control.value = String(prefs[key]);
       } else {
         if ([...control.options].some(option => option.value === saved[key])) prefs[key] = saved[key];
@@ -336,7 +339,8 @@
       }
       applyPref(key, prefs[key]);
       const onUpdate = () => {
-        prefs[key] = toggle ? control.checked : (range ? Math.max(0, Math.min(60, Number(control.value) || 0)) : control.value);
+        prefs[key] = toggle ? control.checked : (range ? clampArtOpacity(control.value) : control.value);
+        prefs.artOpacityVersion = 253;
         applyPref(key, prefs[key]);
         try { localStorage.setItem(storageKey, JSON.stringify(prefs)); } catch (e) {}
       };
@@ -1961,8 +1965,18 @@
           const direction = delta > 0 ? "↑" : delta < 0 ? "↓" : "";
           const abs = card.isDecoy ? [DATA.ABILITIES.decoy] : DATA.getAbilityListForCard(def);
           const primary = abs.find(ab => ab.id !== "hero" && ab.id !== "agile") || abs[0];
-          const labels = [...new Set([primary, ...abs].filter(Boolean))].filter(ab => ab.id !== "hero" || ab === primary);
-          const heroMark = def.hero
+          const seenIcons = new Set();
+          const labels = [...new Set([primary, ...abs].filter(Boolean))]
+            .filter(ab => ab.id !== "hero" || ab === primary)
+            .filter(ab => {
+              const dedupeKey = `${ab.icon || ""}|${abilityShortLabels[ab.id] || ab.nameZh}`;
+              if (seenIcons.has(dedupeKey)) return false;
+              seenIcons.add(dedupeKey);
+              return true;
+            });
+          // Avoid duplicate hero icon on pure hero cards (bottom pill already shows hero icon);
+          // keep corner hero emblem when hero also carries another special ability (e.g. Medic/Spy/Muster).
+          const heroMark = def.hero && primary !== DATA.ABILITIES.hero
             ? `<img class="board-hero-mark" src="${resolveAsset(DATA.ABILITIES.hero.icon)}" alt="英雄" width="13" height="13">` : "";
           const buffs = steps.some(step => step.tone === "buff");
           const debuffs = steps.some(step => step.tone === "debuff");
