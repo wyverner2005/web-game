@@ -312,98 +312,179 @@ body[data-viewport-mode="mobile-landscape"] .inspect-bottom-bar button {
 }
 
 /* ==========================================================================
-   SECTION 4: HOME & FACTION SELECTION (2x2 PORTRAIT / 4-COL LANDSCAPE)
+   SECTION 4: v3.0.1 MOBILE HOME & DECK EXPERIENCE (NO LINE-CLAMP / SAFE AREA)
    ========================================================================== */
-body[data-viewport-mode="mobile-portrait"] .setup-screen {
-  padding: 10px max(10px, env(safe-area-inset-right)) max(22px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
-}
-body[data-viewport-mode="mobile-portrait"] .setup-header {
-  margin-bottom: 10px;
-}
-body[data-viewport-mode="mobile-portrait"] .setup-title {
-  font-size: 1.55rem;
-}
-body[data-viewport-mode="mobile-portrait"] .faction-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  gap: 8px;
-}
-body[data-viewport-mode="mobile-portrait"] .faction-card {
-  padding: 10px 9px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  text-align: left;
-  min-height: 112px;
-}
-body[data-viewport-mode="mobile-portrait"] .faction-card-top {
-  gap: 7px;
-  align-items: center;
-}
-body[data-viewport-mode="mobile-portrait"] .faction-card-shield {
-  width: 30px;
-  height: 34px;
-  flex-shrink: 0;
-}
-body[data-viewport-mode="mobile-portrait"] .faction-card-zh {
-  font-size: 0.96rem;
-}
-body[data-viewport-mode="mobile-portrait"] .faction-card-en {
-  font-size: 0.68rem;
-}
-body[data-viewport-mode="mobile-portrait"] .faction-card .faction-leader-row {
-  display: none;
-}
-body[data-viewport-mode="mobile-portrait"] .faction-card .faction-perk-box {
-  font-size: 0.74rem;
-  line-height: 1.32;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  padding: 5px 6px;
-}
-body[data-viewport-mode="mobile-portrait"] .faction-card.selected {
-  border: 2px solid var(--gold-bright);
-  box-shadow: 0 0 0 2px rgba(223, 198, 139, 0.38), 0 6px 18px rgba(0, 0, 0, 0.65);
-}
-body[data-viewport-mode="mobile-portrait"] #btn-start-match {
-  min-height: 48px;
-  font-size: 1.05rem;
+@media (max-width: 959px) {
+  .setup-screen {
+    padding: 10px max(10px, env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  }
+  .setup-shell {
+    padding: 14px 12px 18px;
+  }
+  .setup-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+  }
+  .setup-header-brand {
+    justify-content: center;
+    text-align: center;
+  }
+  .setup-emblem-row {
+    display: none;
+  }
+  .setup-title-line {
+    justify-content: center;
+  }
+  .setup-title {
+    font-size: calc(1.55rem * var(--font-scale, 1));
+  }
+  .setup-subtitle {
+    font-size: calc(0.84rem * var(--font-scale, 1));
+  }
+  .ce-hub-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 0;
+  }
+  .ce-hub-btn {
+    padding: 8px 6px;
+    font-size: calc(0.84rem * var(--font-scale, 1));
+  }
+
+  /* Complete Edition Mode: 1-line summary on mobile, tap to toggle */
+  .ce-mode-summary-btn {
+    display: flex;
+  }
+  .setup-mode-section:not(.is-expanded) .ce-content-set-bar {
+    display: none;
+  }
+  .setup-mode-section.is-expanded .ce-content-set-bar {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  /* Compact 2-column faction cards on mobile portrait — natural wrapping, ZERO clipping */
+  .faction-grid,
+  .faction-grid[data-faction-count="5"],
+  .faction-grid[data-faction-count="4"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .faction-card {
+    padding: 10px 9px;
+    gap: 6px;
+    min-height: 0;
+  }
+  .faction-card-shield {
+    width: 30px;
+    height: 34px;
+  }
+  .faction-card-zh {
+    font-size: calc(16.5px * var(--font-scale, 1));
+    line-height: 1.25;
+  }
+  .faction-card-en {
+    font-size: calc(11.5px * var(--font-scale, 1));
+  }
+  .faction-short-perk {
+    font-size: calc(13px * var(--font-scale, 1));
+  }
+
+  /* Ability body text: 16–17px on mobile, natural wrapping, zero overflow:hidden */
+  .faction-detail-desc,
+  .leader-detail-ability {
+    font-size: calc(16px * var(--font-scale, 1));
+    line-height: 1.5;
+  }
+  .faction-detail-style,
+  .leader-detail-note {
+    font-size: calc(14.5px * var(--font-scale, 1));
+    line-height: 1.45;
+  }
+
+  /* Horizontal scrollable leader strip on mobile */
+  .ce-leader-strip {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+    gap: 8px;
+    padding-bottom: 6px;
+    scrollbar-width: thin;
+  }
+  .ce-leader-chip {
+    flex: 0 0 auto;
+    min-width: 176px;
+    max-width: 240px;
+    scroll-snap-align: start;
+  }
+
+  /* Deck row stacks cleanly on mobile */
+  .ce-deck-select-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .deck-action-btns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  /* Hide desktop inline start button on mobile (replaced by sticky bottom CTA) */
+  .setup-col-side .setup-actions {
+    display: none;
+  }
+
+  /* Sticky bottom CTA bar with iPhone PWA safe area */
+  .mobile-setup-sticky-cta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    padding: 10px max(12px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    background: linear-gradient(180deg, rgba(23, 22, 16, 0.94), rgba(14, 13, 9, 0.99));
+    border-top: 1px solid rgba(180, 154, 98, 0.45);
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.72);
+  }
+  .mobile-setup-sticky-cta #btn-mobile-start-match {
+    flex: 1 1 auto;
+    min-height: 48px;
+    font-size: calc(17.5px * var(--font-scale, 1));
+  }
+  .btn-mobile-resume {
+    flex: 0 0 auto;
+    min-height: 48px;
+    padding: 0 14px;
+    border-radius: var(--radius-md);
+    background: linear-gradient(180deg, #547058 0%, #394D3C 100%);
+    border: 1.5px solid #96B89B;
+    color: #EEFAEF;
+    font-family: var(--font-serif);
+    font-size: calc(15.5px * var(--font-scale, 1));
+    font-weight: 800;
+    white-space: nowrap;
+  }
 }
 
-/* Mobile Landscape Setup Screen: 4-Column Factions */
+/* Mobile Landscape Setup Screen: wider faction row while keeping sticky CTA & safe area */
 body[data-viewport-mode="mobile-landscape"] .setup-screen {
-  padding: 8px max(12px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  padding: 8px max(14px, env(safe-area-inset-right)) calc(86px + env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
 }
-body[data-viewport-mode="mobile-landscape"] .setup-header {
-  margin-bottom: 8px;
+body[data-viewport-mode="mobile-landscape"] .faction-grid[data-faction-count="5"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-body[data-viewport-mode="mobile-landscape"] .setup-emblem-row {
-  display: none;
-}
-body[data-viewport-mode="mobile-landscape"] .setup-title {
-  font-size: 1.35rem;
-}
-body[data-viewport-mode="mobile-landscape"] .faction-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-  gap: 8px;
-}
-body[data-viewport-mode="mobile-landscape"] .faction-card {
-  padding: 8px;
-  gap: 5px;
-}
-body[data-viewport-mode="mobile-landscape"] .faction-card .faction-leader-row {
-  display: none;
-}
-body[data-viewport-mode="mobile-landscape"] .faction-card .faction-perk-box {
-  font-size: 0.72rem;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  padding: 4px 5px;
+body[data-viewport-mode="mobile-landscape"] .faction-grid[data-faction-count="4"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 /* ==========================================================================

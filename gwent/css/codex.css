@@ -1428,3 +1428,57 @@ body.is-codex-open {
     flex-direction: row !important;
   }
 }
+
+/* v3.0.1 Unified Decklist Category Tag Accents */
+.codex-tag.is-leader {
+  background: rgba(212, 175, 55, 0.24);
+  border-color: rgba(240, 205, 114, 0.72);
+  color: #FFE9A8;
+  font-weight: 800;
+}
+.codex-tag.is-unit {
+  background: rgba(120, 145, 175, 0.18);
+  border-color: rgba(160, 185, 215, 0.45);
+  color: #DCE8F7;
+}
+.codex-tag.is-special {
+  background: rgba(154, 108, 224, 0.2);
+  border-color: rgba(188, 152, 245, 0.55);
+  color: #EAD8FF;
+}
+.codex-tag.is-weather {
+  background: rgba(82, 154, 198, 0.22);
+  border-color: rgba(132, 198, 236, 0.55);
+  color: #D6F0FF;
+}
+
+@media (max-width: 767px) {
+  .codex-header {
+    flex-wrap: wrap;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .codex-header-left {
+    display: contents;
+  }
+  .codex-back-btn {
+    order: 1;
+    min-height: 36px;
+    padding: 0 10px;
+    font-size: 14px;
+  }
+  .codex-header-right {
+    order: 2;
+    margin-left: auto;
+  }
+  .codex-title-wrap {
+    order: 3;
+    flex: 1 0 100%;
+  }
+  .codex-title {
+    font-size: 17px;
+  }
+  .codex-subtitle {
+    font-size: 12.5px;
+  }
+}

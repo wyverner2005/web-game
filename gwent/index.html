@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>GWENT v3.0 Complete Edition｜巫師 3 完全版昆特牌</title>
-  <meta name="description" content="GWENT v3.0 Complete Edition：完整收錄《巫師 3：狂獵》本體、石之心與血與酒五大陣營（含史凱利傑）、22 位領袖、自訂牌組工坊、完整卡牌圖鑑與 PWA 跨裝置同步。">
+  <title>GWENT v3.0.1 Complete Edition｜巫師 3 完全版昆特牌</title>
+  <meta name="description" content="GWENT v3.0.1 Complete Edition：完整收錄《巫師 3：狂獵》本體、石之心與血與酒五大陣營（含史凱利傑）、22 位領袖、自訂牌組工坊、完整卡牌圖鑑與 PWA 跨裝置同步。">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -17,13 +17,13 @@
   <meta name="mobile-web-app-capable" content="yes">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/style.css?v=3.0.0">
-  <link rel="stylesheet" href="css/effects.css?v=3.0.0">
-  <link rel="stylesheet" href="css/mobile.css?v=3.0.0-hand.1">
-  <link rel="stylesheet" href="css/codex.css?v=3.0.0">
-  <link rel="stylesheet" href="css/battlefield.css?v=3.0.0-hand.1">
-  <link rel="stylesheet" href="css/workshop.css?v=3.0.0">
-  <script src="js/assets-data.js?v=3.0.0"></script>
+  <link rel="stylesheet" href="css/style.css?v=3.0.1">
+  <link rel="stylesheet" href="css/effects.css?v=3.0.1">
+  <link rel="stylesheet" href="css/mobile.css?v=3.0.1">
+  <link rel="stylesheet" href="css/codex.css?v=3.0.1">
+  <link rel="stylesheet" href="css/battlefield.css?v=3.0.1">
+  <link rel="stylesheet" href="css/workshop.css?v=3.0.1">
+  <script src="js/assets-data.js?v=3.0.1"></script>
 </head>
 <body data-font-scale="1" data-fx-quality="high" data-fx-weather="on" data-fx-speed="normal" data-board-weather-intensity="low">
   <script>
@@ -48,7 +48,7 @@
     <!-- ========== TOP UTILITY TOOLBAR ========== -->
     <header id="top-toolbar" class="top-toolbar" role="banner">
       <div class="toolbar-left">
-        <span class="brand-mini">GWENT <small>v3.0</small></span>
+        <span class="brand-mini">GWENT <small>v3.0.1</small></span>
         <div class="fs-group desktop-only-flex" id="font-size-ctrl" role="group" aria-label="字體大小">
           <button type="button" class="tb-btn fs-btn" data-fs="0.9" aria-label="字體 90%">90%</button>
           <button type="button" class="tb-btn fs-btn" data-fs="1" aria-label="字體 100%">100%</button>
@@ -64,119 +64,151 @@
 
       <div class="toolbar-right">
         <button type="button" id="btn-fullscreen" class="tb-btn desktop-only-flex" title="切換全螢幕模式">⛶ 全螢幕</button>
+        <button type="button" id="btn-open-rules" class="tb-btn desktop-only-flex" title="完整規則說明">規則</button>
+        <button type="button" id="btn-open-settings" class="tb-btn tb-icon-mobile" title="遊戲設定" aria-label="設定">⚙<span class="tb-label"> 設定</span></button>
         <a href="https://wyverner2005.github.io/beyond-the-sky/" id="btn-beyond-sky" class="tb-btn tb-portal" title="前往天空之外入口網">天空之外</a>
         <button type="button" id="btn-pwa-install" class="tb-btn tb-icon-mobile mobile-only-flex" title="加入主畫面開啟沉浸式獨立遊戲" aria-label="沉浸遊戲">📱<span class="tb-label"> 沉浸</span></button>
-        <button type="button" id="btn-open-settings" class="tb-btn tb-icon-mobile" title="遊戲設定" aria-label="設定">⚙<span class="tb-label"> 設定</span></button>
-        <button type="button" id="btn-open-rules" class="tb-btn desktop-only-flex">規則</button>
         <button type="button" id="btn-open-log" class="tb-btn tb-icon-mobile tb-game-only hidden mobile-only-flex" title="戰鬥紀錄" aria-label="戰鬥紀錄">📜<span class="tb-label"> 紀錄</span></button>
         <button type="button" id="btn-tools-menu" class="tb-btn tb-icon-mobile mobile-only-flex" title="工具選單" aria-label="工具選單">☰<span class="tb-label"> 選單</span></button>
-        <button type="button" id="gwent-home-btn" class="tb-btn tb-home desktop-only-flex" title="返回首頁">首頁</button>
+        <button type="button" id="gwent-home-btn" class="tb-btn tb-home tb-game-only hidden desktop-only-flex" title="返回首頁">首頁</button>
       </div>
     </header>
 
     <!-- Non-blocking toast -->
     <div id="app-toast" class="app-toast hidden" role="status" aria-live="polite"></div>
 
-    <!-- ========== SETUP SCREEN ========== -->
+    <!-- ========== SETUP SCREEN (v3.0.1 Home & Deck Experience) ========== -->
     <section id="setup-screen" class="setup-screen">
       <div class="setup-shell">
         <header class="setup-header">
-          <div class="setup-emblem-row">
-            <img data-src="assets/icons/deck_shield_realms.webp" alt="北方領域" class="mini-shield" width="34" height="38" decoding="async">
-            <img data-src="assets/icons/deck_shield_nilfgaard.webp" alt="尼弗迦德" class="mini-shield" width="34" height="38" decoding="async">
-            <img data-src="assets/icons/deck_shield_scoiatael.webp" alt="松鼠黨" class="mini-shield" width="34" height="38" decoding="async">
-            <img data-src="assets/icons/deck_shield_monsters.webp" alt="怪物" class="mini-shield" width="34" height="38" decoding="async">
-            <img src="assets/factions/skellige_shield.webp" alt="史凱利傑" class="mini-shield" width="34" height="38" decoding="async">
+          <div class="setup-header-brand">
+            <div class="setup-emblem-row" aria-hidden="true">
+              <img data-src="assets/icons/deck_shield_realms.webp" alt="北方領域" class="mini-shield" width="30" height="34" decoding="async">
+              <img data-src="assets/icons/deck_shield_nilfgaard.webp" alt="尼弗迦德" class="mini-shield" width="30" height="34" decoding="async">
+              <img data-src="assets/icons/deck_shield_scoiatael.webp" alt="松鼠黨" class="mini-shield" width="30" height="34" decoding="async">
+              <img data-src="assets/icons/deck_shield_monsters.webp" alt="怪物" class="mini-shield" width="30" height="34" decoding="async">
+              <img src="assets/factions/skellige_shield.webp" alt="史凱利傑" class="mini-shield" width="30" height="34" decoding="async">
+            </div>
+            <div class="setup-title-group">
+              <div class="setup-title-line">
+                <h1 class="setup-title">GWENT</h1>
+                <span class="ce-eyebrow">COMPLETE EDITION · v3.0.1</span>
+              </div>
+              <p class="setup-subtitle">巫師 3：狂獵・石之心・血與酒｜五大陣營・22 位領袖</p>
+            </div>
           </div>
-          <div class="ce-eyebrow">COMPLETE EDITION</div>
-          <h1 class="setup-title">GWENT</h1>
-          <p class="setup-subtitle">THE WITCHER III · v3.0｜五大陣營・22 位領袖・雙擴充完全收錄</p>
+
+          <nav class="ce-hub-row" aria-label="首頁主要功能入口">
+            <button type="button" id="btn-open-workshop" class="ce-hub-btn ce-hub-accent">⚔ 牌組工坊</button>
+            <button type="button" id="btn-open-full-codex" class="ce-hub-btn">📖 完整圖鑑</button>
+            <button type="button" id="btn-open-history" class="ce-hub-btn">🏆 對戰紀錄</button>
+          </nav>
         </header>
 
-        <nav class="ce-hub-row" aria-label="完全版主功能入口">
-          <button type="button" id="btn-open-workshop" class="ce-hub-btn ce-hub-accent">⚔ 牌組工坊</button>
-          <button type="button" id="btn-open-full-codex" class="ce-hub-btn">📖 完整卡牌圖鑑</button>
-          <button type="button" id="btn-open-history" class="ce-hub-btn">🏆 對戰紀錄</button>
-          <button type="button" id="btn-open-rules-hub" class="ce-hub-btn">📜 規則教學</button>
-          <button type="button" id="btn-open-settings-hub" class="ce-hub-btn">⚙ 遊戲設定</button>
-          <a href="https://wyverner2005.github.io/beyond-the-sky/" class="ce-hub-btn">🌌 返回天空之外</a>
-        </nav>
-
-        <!-- Resume Unfinished Match Banner -->
-        <div id="resume-match-card" class="resume-card hidden">
-          <div class="resume-card-info">
-            <div class="resume-card-title">偵測到尚未完成的對戰</div>
-            <p id="resume-match-summary" class="resume-card-sub"></p>
-          </div>
-          <div class="resume-card-actions">
-            <button type="button" id="btn-resume-match" class="btn-primary-md">繼續未完成對戰</button>
-            <button type="button" id="btn-discard-save" class="btn-ghost-sm">捨棄存檔</button>
-          </div>
+        <!-- Content Set Mode Selector (Desktop inline bar / Mobile 1-line summary toggle) -->
+        <div class="setup-mode-section">
+          <button type="button" id="content-set-summary-btn" class="ce-mode-summary-btn" aria-expanded="false" aria-controls="content-set-bar">
+            <span class="ce-mode-summary-text" id="content-set-summary-text">Complete Edition 完全版・5 陣營</span>
+            <span class="ce-mode-summary-action">切換模式 ▾</span>
+          </button>
+          <div id="content-set-bar" class="ce-content-set-bar" role="radiogroup" aria-label="選擇內容集"></div>
         </div>
 
+        <!-- Full-Width Faction Selection (Desktop 5-col / 4-col single row; Mobile 2-col compact) -->
+        <section class="setup-factions-section" aria-label="選擇陣營">
+          <div class="setup-section-head">
+            <h2 class="setup-label">1. 選擇你的陣營</h2>
+          </div>
+          <div id="player-faction-grid" class="faction-grid"></div>
+        </section>
+
+        <!-- Below Factions: Desktop 60% Left / 40% Right Split -->
         <div class="setup-grid-layout">
           <div class="setup-col-main">
-            <div class="setup-section">
+            <!-- Selected Faction Full Trait -->
+            <div id="selected-faction-detail" class="setup-panel-block faction-detail-panel" aria-live="polite"></div>
+
+            <!-- Leader Selection + Full Ability -->
+            <div class="setup-panel-block leader-panel">
               <div class="setup-section-head">
-                <h2 class="setup-label">0. 選擇內容集（本體／擴充）</h2>
+                <h2 class="setup-label">2. 選擇領袖</h2>
               </div>
-              <div id="content-set-bar" class="ce-content-set-bar"></div>
+              <div id="player-leader-strip" class="ce-leader-strip" role="radiogroup" aria-label="選擇領袖"></div>
+              <div id="selected-leader-detail" class="leader-detail-box" aria-live="polite"></div>
             </div>
 
-            <div class="setup-section">
+            <!-- Deck Selection + Unified Card Codex + Workshop -->
+            <div class="setup-panel-block deck-panel">
               <div class="setup-section-head">
-                <h2 class="setup-label">1. 選擇你的陣營與領袖</h2>
-                <div style="display:flex;gap:6px;">
-                  <button type="button" id="btn-edit-faction-deck" class="btn-ghost-sm">編輯牌組</button>
-                  <button type="button" id="btn-preview-deck" class="btn-ghost-sm">展開牌表</button>
+                <h2 class="setup-label">3. 出戰牌組</h2>
+                <div id="selected-deck-stats" class="deck-stats-inline"></div>
+              </div>
+              <div class="ce-deck-select-row">
+                <select id="player-deck-select" aria-label="選擇出戰牌組"></select>
+                <div class="deck-action-btns">
+                  <button type="button" id="btn-preview-deck" class="btn-codex-deck">📖 瀏覽完整牌表</button>
+                  <button type="button" id="btn-edit-faction-deck" class="btn-ghost-sm">⚔ 編輯牌組</button>
                 </div>
               </div>
-              <div id="player-faction-grid" class="faction-grid"></div>
-              <div id="player-leader-strip" class="ce-leader-strip"></div>
-              <div class="ce-deck-select-row">
-                <label for="player-deck-select" style="font-size:0.78rem;color:#cdb98d;">出戰牌組：</label>
-                <select id="player-deck-select" aria-label="選擇出戰牌組"></select>
+            </div>
+          </div>
+
+          <aside class="setup-col-side" aria-label="對戰設定與開戰">
+            <!-- Resume Unfinished Match Banner (if saved match exists) -->
+            <div id="resume-match-card" class="resume-card hidden">
+              <div class="resume-card-info">
+                <div class="resume-card-title">偵測到尚未完成的對戰</div>
+                <p id="resume-match-summary" class="resume-card-sub"></p>
+              </div>
+              <div class="resume-card-actions">
+                <button type="button" id="btn-resume-match" class="btn-primary-md">繼續未完成對戰</button>
+                <button type="button" id="btn-discard-save" class="btn-ghost-sm">捨棄存檔</button>
               </div>
             </div>
 
-            <!-- Live Selected Faction Brief & Premade Deck Strip -->
-            <div id="selected-faction-brief" class="faction-brief-panel"></div>
-          </div>
-
-          <div class="setup-col-side">
-            <div class="setup-section">
-              <h2 class="setup-label">2. 選擇 AI 對手陣營</h2>
+            <div class="setup-panel-block">
+              <h2 class="setup-label">4. AI 對手陣營</h2>
               <div id="ai-faction-pills" class="pill-row"></div>
             </div>
 
-            <div class="setup-section">
-              <h2 class="setup-label">3. 選擇 AI 難度</h2>
+            <div class="setup-panel-block">
+              <h2 class="setup-label">5. AI 難度</h2>
               <div id="difficulty-pills" class="diff-grid"></div>
             </div>
 
             <div class="setup-actions">
               <button type="button" id="btn-start-match" class="btn-primary-lg">開始新對決</button>
-              <div class="setup-secondary-row">
-                <button type="button" id="btn-open-rules-setup" class="btn-secondary">完整規則說明</button>
-                <button type="button" id="btn-open-settings-setup" class="btn-secondary">遊戲設定</button>
-              </div>
             </div>
 
-            <div class="setup-section cloud-card">
-              <h2 class="setup-label">雲端跨裝置同步</h2>
-              <p id="cloud-status" class="cloud-status-text" role="status">尚未登入（本機自動保存設定與戰局）</p>
-              <div class="cloud-btn-row">
-                <button type="button" id="cloud-login-btn" class="btn-ghost-sm">Google 登入同步</button>
-                <button type="button" id="cloud-resync-btn" class="btn-ghost-sm hidden">重新同步</button>
-                <button type="button" id="cloud-logout-btn" class="btn-ghost-sm hidden">登出</button>
-              </div>
-              <div id="cloud-safari-fallback" class="hidden">
-                <p class="cloud-status-text">可改在 Safari 登入。Safari 與主畫面 App 各有自己的登入狀態與本機戰局。</p>
-                <a id="cloud-data-safari" class="btn-ghost-sm" href="https://wyverner2005.github.io/web-game/gwent/" target="_blank" rel="noopener noreferrer">在 Safari 開啟 GWENT</a>
+            <!-- Collapsible Compact Cloud Sync Bar -->
+            <div id="cloud-card" class="cloud-card">
+              <button type="button" id="cloud-toggle-btn" class="cloud-summary-bar" aria-expanded="false" aria-controls="cloud-expand-body">
+                <span class="cloud-summary-left">
+                  <span id="cloud-status-dot" class="cloud-status-dot" aria-hidden="true"></span>
+                  <span id="cloud-status" class="cloud-status-text" role="status">尚未登入（本機自動保存設定與戰局）</span>
+                </span>
+                <span id="cloud-toggle-chevron" class="cloud-toggle-chevron" aria-hidden="true">▾</span>
+              </button>
+              <div id="cloud-expand-body" class="cloud-expand-body hidden">
+                <div class="cloud-btn-row">
+                  <button type="button" id="cloud-login-btn" class="btn-ghost-sm">Google 登入同步</button>
+                  <button type="button" id="cloud-resync-btn" class="btn-ghost-sm hidden">重新同步</button>
+                  <button type="button" id="cloud-logout-btn" class="btn-ghost-sm hidden">登出</button>
+                </div>
+                <div id="cloud-safari-fallback" class="hidden">
+                  <p class="cloud-safari-note">可改在 Safari 登入。Safari 與主畫面 App 各有自己的登入狀態與本機戰局。</p>
+                  <a id="cloud-data-safari" class="btn-ghost-sm" href="https://wyverner2005.github.io/web-game/gwent/" target="_blank" rel="noopener noreferrer">在 Safari 開啟 GWENT</a>
+                </div>
               </div>
             </div>
-          </div>
+          </aside>
         </div>
+      </div>
+
+      <!-- Mobile Fixed Bottom Start CTA (respects iPhone PWA safe area) -->
+      <div id="mobile-setup-cta" class="mobile-setup-sticky-cta" aria-label="快速開始對戰">
+        <button type="button" id="btn-mobile-resume-match" class="btn-mobile-resume hidden">繼續對戰</button>
+        <button type="button" id="btn-mobile-start-match" class="btn-primary-lg">開始新對決</button>
       </div>
     </section>
 
@@ -919,7 +951,7 @@
           <button type="button" id="tool-open-settings" class="btn-secondary-lg">遊戲設定</button>
           <button type="button" id="tool-open-rules" class="btn-secondary-lg">巫師 3 昆特牌規則</button>
           <a href="https://wyverner2005.github.io/beyond-the-sky/" id="tool-beyond-sky" class="btn-secondary-lg" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center">前往天空之外入口網</a>
-          <button type="button" id="tool-return-home" class="btn-danger-lg">返回首頁（自動保存戰局）</button>
+          <button type="button" id="tool-return-home" class="btn-danger-lg tool-game-only hidden">返回首頁（自動保存戰局）</button>
         </div>
       </div>
     </div>
@@ -1025,15 +1057,15 @@
     </div>
   </div>
 
-  <script defer src="data/gwent-data.js?v=3.0.0-art.1"></script>
-  <script defer src="js/events.js?v=3.0.0"></script>
-  <script defer src="js/engine.js?v=3.0.0"></script>
-  <script defer src="js/ai.js?v=3.0.0"></script>
-  <script defer src="js/audio.js?v=3.0.0"></script>
-  <script defer src="js/effects.js?v=3.0.0"></script>
-  <script defer src="js/quick-info.js?v=3.0.0"></script>
-  <script defer src="js/card-codex.js?v=3.0.0"></script>
-  <script defer src="js/deck-workshop.js?v=3.0.0"></script>
+  <script defer src="data/gwent-data.js?v=3.0.1"></script>
+  <script defer src="js/events.js?v=3.0.1"></script>
+  <script defer src="js/engine.js?v=3.0.1"></script>
+  <script defer src="js/ai.js?v=3.0.1"></script>
+  <script defer src="js/audio.js?v=3.0.1"></script>
+  <script defer src="js/effects.js?v=3.0.1"></script>
+  <script defer src="js/quick-info.js?v=3.0.1"></script>
+  <script defer src="js/card-codex.js?v=3.0.1"></script>
+  <script defer src="js/deck-workshop.js?v=3.0.1"></script>
   <!-- Mobile Portrait Collapsible Parchment Bottom Sheet (v2.2) -->
   <div id="mobile-sheet-backdrop" class="mobile-sheet-backdrop hidden" aria-hidden="true"></div>
   <section id="mobile-card-sheet" class="mobile-card-sheet hidden" role="dialog" aria-label="卡牌能力介紹">
@@ -1097,8 +1129,8 @@
     </div>
   </div>
 
-  <script defer src="js/ui.js?v=3.0.0"></script>
-  <script defer src="js/mobile-ui.js?v=3.0.0"></script>
+  <script defer src="js/ui.js?v=3.0.1"></script>
+  <script defer src="js/mobile-ui.js?v=3.0.1"></script>
   <script>
     (function () {
       if (!("serviceWorker" in navigator) || !location.protocol.startsWith("http")) return;

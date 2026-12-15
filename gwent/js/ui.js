@@ -607,12 +607,14 @@
     const st = $("cloud-status");
     if (!st) return;
     st.textContent = message || (user
-      ? `${user.email || user.displayName || "Google 帳號"}・已登入，正在讀取雲端設定…`
+      ? `${user.email || user.displayName || "Google 帳號"}・已登入同步`
       : "尚未登入（本機自動保存設定與戰局）");
-    $("cloud-login-btn").classList.toggle("hidden", !!user);
-    $("cloud-resync-btn").classList.toggle("hidden", !user);
-    $("cloud-logout-btn").classList.toggle("hidden", !user);
-    if (user) $("cloud-safari-fallback").classList.add("hidden");
+    const dot = $("cloud-status-dot");
+    if (dot) dot.classList.toggle("is-authed", !!user);
+    if ($("cloud-login-btn")) $("cloud-login-btn").classList.toggle("hidden", !!user);
+    if ($("cloud-resync-btn")) $("cloud-resync-btn").classList.toggle("hidden", !user);
+    if ($("cloud-logout-btn")) $("cloud-logout-btn").classList.toggle("hidden", !user);
+    if (user && $("cloud-safari-fallback")) $("cloud-safari-fallback").classList.add("hidden");
   }
 
   window.gwentSyncPush = function () {
@@ -821,7 +823,8 @@
     $("setup-screen").classList.add("hidden");
     $("game-screen").classList.remove("hidden");
     $("btn-open-log").classList.remove("hidden");
-    document.querySelectorAll(".tool-game-only").forEach(el => el.classList.remove("hidden"));
+    document.querySelectorAll(".tb-game-only, .tool-game-only").forEach(el => el.classList.remove("hidden"));
+    if ($("mobile-setup-cta")) $("mobile-setup-cta").classList.add("hidden");
     updateBgmMood();
   }
 
@@ -862,17 +865,64 @@
     document.body.classList.remove("in-match");
     $("game-screen").classList.add("hidden");
     $("btn-open-log").classList.add("hidden");
-    document.querySelectorAll(".tool-game-only").forEach(el => el.classList.add("hidden"));
+    document.querySelectorAll(".tb-game-only, .tool-game-only").forEach(el => el.classList.add("hidden"));
     $("setup-screen").classList.remove("hidden");
+    if ($("mobile-setup-cta")) $("mobile-setup-cta").classList.remove("hidden");
     window.scrollTo(0, 0);
     renderSetupScreen();
     updateBgmMood();
   }
 
-  // ==================== SETUP SCREEN ====================
+  // ==================== SETUP SCREEN (v3.0.1 Home & Deck Experience) ====================
+  let mobileModeDrawerOpen = false;
+
+  function computeDeckStats(deck) {
+    let total = 0;
+    let units = 0;
+    let heroes = 0;
+    let special = 0;
+    let weather = 0;
+    if (deck && Array.isArray(deck.entries)) {
+      for (const [cid, count] of deck.entries) {
+        const def = DATA.getCardDef(cid);
+        if (!def) continue;
+        const n = Number(count) || 0;
+        total += n;
+        if (def.type === "unit") {
+          units += n;
+          if (def.hero) heroes += n;
+        } else if (def.type === "special") {
+          special += n;
+        } else if (def.type === "weather") {
+          weather += n;
+        }
+      }
+    }
+    return { total, units, heroes, normalUnits: units - heroes, special, weather };
+  }
+
+  function getActiveSetupDeck(factionId = setupPlayerFaction, contentSetId = setupContentSet) {
+    if (window.GwentWorkshop) {
+      const found = window.GwentWorkshop.getDeckById(setupPlayerDeckId, factionId, contentSetId);
+      if (found) return found;
+    }
+    const premade = DATA.getPremadeDeckForContentSet
+      ? DATA.getPremadeDeckForContentSet(factionId, contentSetId)
+      : DATA.PREMADE_DECKS[factionId];
+    return {
+      id: `premade_${factionId}`,
+      nameZh: `${premade.nameZh || ((DATA.FACTIONS[factionId] && DATA.FACTIONS[factionId].nameZh) ? DATA.FACTIONS[factionId].nameZh + "預組牌組" : "預設牌組")}（預設）`,
+      faction: factionId,
+      leaderId: premade.leaderId,
+      entries: premade.entries.map(([cid, cnt]) => [cid, cnt]),
+      isPremade: true
+    };
+  }
+
   function renderSetupScreen() {
     const saved = loadSavedMatch();
     const resumeCard = $("resume-match-card");
+    const mobResumeBtn = $("btn-mobile-resume-match");
     if (saved && saved.state) {
       const s = saved.state;
       const pf = DATA.FACTIONS[s.players.player.factionId];
@@ -881,11 +931,13 @@
       $("resume-match-summary").textContent =
         `${pf ? pf.nameZh : ""} vs ${af ? af.nameZh : ""}（${diffLabel} AI）｜第 ${s.round} 局・我方手牌 ${s.players.player.hand.length} 張`;
       resumeCard.classList.remove("hidden");
+      if (mobResumeBtn) mobResumeBtn.classList.remove("hidden");
     } else {
       resumeCard.classList.add("hidden");
+      if (mobResumeBtn) mobResumeBtn.classList.add("hidden");
     }
 
-    const activeCS = DATA.getContentSet ? DATA.getContentSet(setupContentSet) : { id: "complete", factions: FACTION_ORDER };
+    const activeCS = DATA.getContentSet ? DATA.getContentSet(setupContentSet) : { id: "complete", nameZh: "Complete Edition 完全版", shortZh: "完全版", factions: FACTION_ORDER };
     const allowedFactions = activeCS.factions || FACTION_ORDER;
     if (!allowedFactions.includes(setupPlayerFaction)) {
       setupPlayerFaction = allowedFactions[0];
@@ -896,10 +948,24 @@
       setupAiFaction = "random";
     }
 
+    // Content Set 1-line Summary (Mobile) + Inline Bar (Desktop / Expanded Mobile)
+    const summaryTextEl = $("content-set-summary-text");
+    const summaryBtn = $("content-set-summary-btn");
+    const modeSection = summaryBtn ? summaryBtn.closest(".setup-mode-section") : null;
+    if (summaryTextEl) {
+      summaryTextEl.textContent = `${activeCS.nameZh}・${allowedFactions.length} 陣營`;
+    }
+    if (modeSection) {
+      modeSection.classList.toggle("is-expanded", mobileModeDrawerOpen);
+    }
+    if (summaryBtn) {
+      summaryBtn.setAttribute("aria-expanded", mobileModeDrawerOpen ? "true" : "false");
+    }
+
     const csBar = $("content-set-bar");
     if (csBar && DATA.CONTENT_SETS) {
       csBar.innerHTML = Object.values(DATA.CONTENT_SETS).map(cs => `
-        <button type="button" class="ce-set-pill ${setupContentSet === cs.id ? "active" : ""}" data-content-set="${cs.id}">
+        <button type="button" class="ce-set-pill ${setupContentSet === cs.id ? "active" : ""}" data-content-set="${cs.id}" role="radio" aria-checked="${setupContentSet === cs.id ? "true" : "false"}">
           <strong>${escapeHtml(cs.nameZh)}</strong>
           <span>${escapeHtml(cs.shortZh)}・${cs.factions.length} 陣營</span>
         </button>
@@ -908,37 +974,43 @@
         btn.addEventListener("click", () => {
           if (AUDIO) AUDIO.playSfx("select");
           setupContentSet = btn.dataset.contentSet;
-          setupPlayerLeaderId = null;
-          setupPlayerDeckId = null;
+          mobileModeDrawerOpen = false;
+          // Preserve leader & deck only if still valid in new content set
+          const nextCS = DATA.getContentSet ? DATA.getContentSet(setupContentSet) : activeCS;
+          if (!nextCS.factions.includes(setupPlayerFaction)) {
+            setupPlayerFaction = nextCS.factions[0];
+            setupPlayerLeaderId = null;
+            setupPlayerDeckId = null;
+          } else {
+            const nextLeaders = DATA.getFactionLeaders ? DATA.getFactionLeaders(setupPlayerFaction, setupContentSet) : [];
+            if (!nextLeaders.some(l => Number(l.id) === Number(setupPlayerLeaderId))) {
+              setupPlayerLeaderId = null;
+            }
+          }
           saveSetupPrefs();
           renderSetupScreen();
         });
       });
     }
 
+    // Full-Width Faction Cards (Emblem + Full Name + Short Perk ONLY)
     const grid = $("player-faction-grid");
+    grid.dataset.factionCount = String(allowedFactions.length);
     grid.innerHTML = allowedFactions.map(fid => {
       const f = DATA.FACTIONS[fid];
-      const leader = DATA.getCardDef(f.leaderId);
-      const leaderAb = DATA.ABILITIES[leader.abilities[0]];
       const isSel = setupPlayerFaction === fid;
       return `
-        <button type="button" class="faction-card ${isSel ? "selected" : ""}" data-player-faction="${fid}">
+        <button type="button" class="faction-card ${isSel ? "selected" : ""}" data-player-faction="${fid}" data-faction="${fid}" aria-pressed="${isSel ? "true" : "false"}">
           <div class="faction-card-top">
-            <img src="${resolveAsset(f.shield)}" alt="${f.nameZh}" class="faction-card-shield" width="36" height="40" decoding="async">
-            <div>
-              <div class="faction-card-zh">${f.nameZh}</div>
-              <div class="faction-card-en">${f.nameEn}</div>
+            <img src="${resolveAsset(f.shield)}" alt="${escapeHtml(f.nameZh)}" class="faction-card-shield" width="40" height="44" decoding="async">
+            <div class="faction-card-titles">
+              <div class="faction-card-zh">${escapeHtml(f.nameZh)}</div>
+              <div class="faction-card-en">${escapeHtml(f.nameEn)}</div>
             </div>
           </div>
-          <div class="faction-perk-box">
-            <strong>特性・${f.perkTitleZh}：</strong>${f.perkDescZh}
-          </div>
-          <div class="faction-leader-row">
-            <div>
-              <div><strong style="color:#DFC68B">領袖：${leader.nameZh}</strong></div>
-              <div>${leaderAb.descZh}</div>
-            </div>
+          <div class="faction-short-perk">
+            <span class="faction-perk-badge">特性</span>
+            <span class="faction-perk-short-text">${escapeHtml(f.perkTitleZh)}</span>
           </div>
         </button>
       `;
@@ -948,34 +1020,51 @@
       btn.addEventListener("click", () => {
         if (AUDIO) AUDIO.playSfx("select");
         if (QI) QI.hide(true);
-        setupPlayerFaction = btn.dataset.playerFaction;
-        setupPlayerLeaderId = null;
-        setupPlayerDeckId = null;
-        saveSetupPrefs();
-        renderSetupScreen();
+        if (setupPlayerFaction !== btn.dataset.playerFaction) {
+          setupPlayerFaction = btn.dataset.playerFaction;
+          setupPlayerLeaderId = null;
+          setupPlayerDeckId = null;
+          saveSetupPrefs();
+          renderSetupScreen();
+        }
       });
     });
 
-    renderSelectedFactionBrief(setupPlayerFaction);
-
-    const aiPills = $("ai-faction-pills");
-    // Render Leader & Custom Deck Selectors for chosen faction
-    const leaderStrip = $("player-leader-strip");
+    // Resolve Active Deck & Leader BEFORE rendering detail panels
     const facLeaders = DATA.getFactionLeaders ? DATA.getFactionLeaders(setupPlayerFaction, setupContentSet) : [];
-    if (!setupPlayerLeaderId || !facLeaders.some(l => Number(l.id) === Number(setupPlayerLeaderId))) {
-      const defDeck = DATA.getPremadeDeckForContentSet ? DATA.getPremadeDeckForContentSet(setupPlayerFaction, setupContentSet) : DATA.PREMADE_DECKS[setupPlayerFaction];
-      setupPlayerLeaderId = defDeck ? defDeck.leaderId : (facLeaders[0] && facLeaders[0].id);
+    const availDecks = window.GwentWorkshop
+      ? window.GwentWorkshop.getDecksForFaction(setupPlayerFaction, setupContentSet)
+      : [getActiveSetupDeck(setupPlayerFaction, setupContentSet)];
+
+    if (!setupPlayerDeckId || !availDecks.some(d => d.id === setupPlayerDeckId)) {
+      setupPlayerDeckId = availDecks[0].id;
     }
+    const activeDeck = availDecks.find(d => d.id === setupPlayerDeckId) || availDecks[0];
+
+    if (!setupPlayerLeaderId || !facLeaders.some(l => Number(l.id) === Number(setupPlayerLeaderId))) {
+      setupPlayerLeaderId = activeDeck && activeDeck.leaderId
+        ? activeDeck.leaderId
+        : (facLeaders[0] && facLeaders[0].id);
+    }
+
+    // 1. Selected Faction Full Trait Panel
+    renderSelectedFactionDetail(setupPlayerFaction);
+
+    // 2. Leader Selector Strip + Full Leader Ability Box
+    const leaderStrip = $("player-leader-strip");
     if (leaderStrip) {
-      leaderStrip.innerHTML = facLeaders.map(ld => `
-        <button type="button" class="ce-leader-chip ${Number(setupPlayerLeaderId) === Number(ld.id) ? "active" : ""}" data-setup-leader="${ld.id}" title="${escapeHtml(ld.noteZh || "")}">
-          <img src="${resolveAsset(DATA.getCardThumb(ld))}" alt="${escapeHtml(ld.nameZh)}" loading="lazy">
-          <div>
-            <span class="lc-name">${escapeHtml(ld.nameZh)}</span>
-            <span class="lc-tag">${ld.isPassive ? "被動" : "主動"}・${escapeHtml(DATA.getExpansionLabelZh(ld.expansion))}</span>
-          </div>
-        </button>
-      `).join("");
+      leaderStrip.innerHTML = facLeaders.map(ld => {
+        const isAct = Number(setupPlayerLeaderId) === Number(ld.id);
+        return `
+          <button type="button" class="ce-leader-chip ${isAct ? "active" : ""}" data-setup-leader="${ld.id}" role="radio" aria-checked="${isAct ? "true" : "false"}">
+            <img src="${resolveAsset(DATA.getCardThumb(ld))}" alt="${escapeHtml(ld.nameZh)}" loading="lazy" width="38" height="52">
+            <div class="lc-meta">
+              <span class="lc-name">${escapeHtml(ld.nameZh)}</span>
+              <span class="lc-tag">${ld.isPassive ? "被動" : "主動"}・${escapeHtml(DATA.getExpansionLabelZh(ld.expansion))}</span>
+            </div>
+          </button>
+        `;
+      }).join("");
       leaderStrip.querySelectorAll("[data-setup-leader]").forEach(btn => {
         btn.addEventListener("click", () => {
           if (AUDIO) AUDIO.playSfx("select");
@@ -985,26 +1074,44 @@
         });
       });
     }
+    renderSelectedLeaderDetail(setupPlayerLeaderId);
 
+    // 3. Deck Selector + Live Non-Double-Counted Stats
     const deckSel = $("player-deck-select");
-    if (deckSel && window.GwentWorkshop) {
-      const availDecks = window.GwentWorkshop.getDecksForFaction(setupPlayerFaction, setupContentSet);
-      if (!setupPlayerDeckId || !availDecks.some(d => d.id === setupPlayerDeckId)) {
-        setupPlayerDeckId = availDecks[0].id;
-      }
+    if (deckSel) {
       deckSel.innerHTML = availDecks.map(d => {
         const v = DATA.validateDeck(d, setupContentSet);
         return `<option value="${escapeHtml(d.id)}" ${d.id === setupPlayerDeckId ? "selected" : ""}>${escapeHtml(d.nameZh)}${v.valid ? "" : "（草稿・不可開戰）"}</option>`;
       }).join("");
       deckSel.onchange = () => {
         setupPlayerDeckId = deckSel.value;
-        const chosen = window.GwentWorkshop.getDeckById(setupPlayerDeckId, setupPlayerFaction, setupContentSet);
+        const chosen = window.GwentWorkshop
+          ? window.GwentWorkshop.getDeckById(setupPlayerDeckId, setupPlayerFaction, setupContentSet)
+          : null;
         if (chosen && chosen.leaderId) setupPlayerLeaderId = chosen.leaderId;
         saveSetupPrefs();
         renderSetupScreen();
       };
     }
 
+    const deckStatsEl = $("selected-deck-stats");
+    if (deckStatsEl && activeDeck) {
+      const stats = computeDeckStats(activeDeck);
+      const validRes = DATA.validateDeck(Object.assign({}, activeDeck, { leaderId: setupPlayerLeaderId || activeDeck.leaderId }), setupContentSet);
+      deckStatsEl.innerHTML = `
+        <span>共 <strong>${stats.total}</strong> 張</span>
+        <span class="ds-sep">·</span>
+        <span>單位 <strong>${stats.units}</strong>（含英雄 ${stats.heroes}）</span>
+        <span class="ds-sep">·</span>
+        <span>特殊 ${stats.special}</span>
+        <span class="ds-sep">·</span>
+        <span>天氣 ${stats.weather}</span>
+        ${validRes.valid ? "" : `<span class="ds-invalid">⚠ 未達開戰條件</span>`}
+      `;
+    }
+
+    // 4. AI Faction Pills
+    const aiPills = $("ai-faction-pills");
     const aiChoices = [{ id: "random", nameZh: "隨機陣營", shield: null }].concat(
       allowedFactions.map(fid => ({
         id: fid,
@@ -1013,9 +1120,9 @@
       }))
     );
     aiPills.innerHTML = aiChoices.map(c => `
-      <button type="button" class="choice-pill ${setupAiFaction === c.id ? "selected" : ""}" data-ai-faction="${c.id}">
+      <button type="button" class="choice-pill ${setupAiFaction === c.id ? "selected" : ""}" data-ai-faction="${c.id}" aria-pressed="${setupAiFaction === c.id ? "true" : "false"}">
         ${c.shield ? `<img src="${resolveAsset(c.shield)}" alt="" width="18" height="20" decoding="async">` : "🎲"}
-        <span>${c.nameZh}</span>
+        <span>${escapeHtml(c.nameZh)}</span>
       </button>
     `).join("");
 
@@ -1028,11 +1135,12 @@
       });
     });
 
+    // 5. AI Difficulty Pills
     const diffGrid = $("difficulty-pills");
     diffGrid.innerHTML = DIFF_OPTIONS.map(d => `
-      <button type="button" class="diff-card ${setupDifficulty === d.id ? "selected" : ""}" data-diff="${d.id}">
-        <strong>${d.nameZh}</strong>
-        <span>${d.descZh}</span>
+      <button type="button" class="diff-card ${setupDifficulty === d.id ? "selected" : ""}" data-diff="${d.id}" aria-pressed="${setupDifficulty === d.id ? "true" : "false"}">
+        <strong>${escapeHtml(d.nameZh)}</strong>
+        <span>${escapeHtml(d.descZh)}</span>
       </button>
     `).join("");
 
@@ -1046,119 +1154,144 @@
     });
   }
 
-  function renderSelectedFactionBrief(factionId) {
-    const box = $("selected-faction-brief");
+  function renderSelectedFactionDetail(factionId) {
+    const box = $("selected-faction-detail");
     if (!box) return;
     const f = DATA.FACTIONS[factionId];
-    const deckDef = DATA.PREMADE_DECKS[factionId];
-    const leaderDef = DATA.getCardDef(deckDef.leaderId);
-
-    let total = 0;
-    let units = 0;
-    let heroes = 0;
-    const entries = deckDef.entries.map(([cid, count]) => {
-      const def = DATA.getCardDef(cid);
-      total += count;
-      if (def.type === "unit") units += count;
-      if (def.hero) heroes += count;
-      return { def, count };
-    });
-    entries.sort((a, b) => {
-      if (a.def.type !== b.def.type) return a.def.type === "unit" ? -1 : 1;
-      if ((b.def.strength || 0) !== (a.def.strength || 0)) return (b.def.strength || 0) - (a.def.strength || 0);
-      return a.def.hero === b.def.hero ? 0 : (a.def.hero ? -1 : 1);
-    });
-
-    const items = [{ def: leaderDef, count: 1, isLeader: true }].concat(entries);
-    const groupItems = items.map(it => ({ def: it.def }));
-
+    if (!f) return;
     box.innerHTML = `
-      <div class="brief-head">
-        <div class="brief-title">${f.nameZh}・預組牌組一覽（懸停或點擊即時看能力）</div>
-        <div class="brief-stats">共 ${total} 張（單位 ${units}｜英雄 ${heroes}｜特殊／天氣 ${total - units}）</div>
+      <div class="faction-detail-head">
+        <img src="${resolveAsset(f.shield)}" alt="${escapeHtml(f.nameZh)}" class="faction-detail-shield" width="38" height="42" decoding="async">
+        <div class="faction-detail-titles">
+          <h3 class="faction-detail-name">${escapeHtml(f.nameZh)} <small>${escapeHtml(f.nameEn)}</small></h3>
+          <span class="faction-detail-perk-tag">陣營特性・${escapeHtml(f.perkTitleZh)}</span>
+        </div>
       </div>
-      <div class="brief-deck-strip">
-        ${items.map((it, idx) => `
-          <button type="button" class="brief-card-chip ${it.def.hero ? "is-hero" : ""}" data-brief-idx="${idx}">
-            <span>${it.isLeader ? "👑 " : ""}${escapeHtml(it.def.nameZh)}</span>
-            ${it.def.type === "unit" ? `<strong>${it.def.strength}</strong>` : ""}
-            ${it.count > 1 ? `<small>×${it.count}</small>` : ""}
-          </button>
-        `).join("")}
-      </div>
+      <p class="faction-detail-desc">${escapeHtml(f.perkDescZh)}</p>
+      ${f.styleDescZh ? `<p class="faction-detail-style">戰術風格：${escapeHtml(f.styleDescZh)}</p>` : ""}
     `;
-
-    box.querySelectorAll("[data-brief-idx]").forEach(btn => {
-      const idx = Number(btn.dataset.briefIdx);
-      const def = items[idx].def;
-      const openBig = () => openInspector(groupItems, idx, `${f.nameZh}預組牌組`);
-
-      btn.addEventListener("mouseenter", () => {
-        if (isDesktop() && QI) QI.show(btn, { def, onInspect: openBig }, { pin: false });
-      });
-      btn.addEventListener("mouseleave", () => {
-        if (isDesktop() && QI) QI.scheduleHide();
-      });
-      btn.addEventListener("click", ev => {
-        ev.stopPropagation();
-        if (AUDIO) AUDIO.playSfx("select");
-        if (QI) {
-          QI.show(btn, { def, onInspect: openBig }, { pin: true, force: true });
-        } else {
-          openBig();
-        }
-      });
-    });
   }
 
-  function openDeckPreview(factionId) {
-    if (QI) QI.hide(true);
-    const Codex = getCodex();
-    const f = DATA.FACTIONS[factionId];
-    const deckDef = DATA.PREMADE_DECKS[factionId];
-    const leaderDef = DATA.getCardDef(deckDef.leaderId);
+  function renderSelectedLeaderDetail(leaderId) {
+    const box = $("selected-leader-detail");
+    if (!box) return;
+    const ld = DATA.getCardDef(leaderId);
+    if (!ld) {
+      box.innerHTML = "";
+      return;
+    }
+    const ab = ld.abilities && ld.abilities[0] ? DATA.ABILITIES[ld.abilities[0]] : null;
+    const abilityDesc = (ab && ab.descZh) || ld.noteZh || "無特殊能力";
+    const extraNote = ld.noteZh && ab && ab.descZh && ld.noteZh !== ab.descZh ? ld.noteZh : "";
+    box.innerHTML = `
+      <div class="leader-detail-inner">
+        <button type="button" class="leader-detail-art-btn" id="btn-inspect-selected-leader" title="點擊檢視領袖大圖">
+          <img src="${resolveAsset(DATA.getCardThumb(ld))}" alt="${escapeHtml(ld.nameZh)}" width="56" height="78" decoding="async">
+        </button>
+        <div class="leader-detail-text">
+          <div class="leader-detail-head">
+            <strong class="leader-detail-name">${escapeHtml(ld.nameZh)}</strong>
+            <span class="leader-detail-badge">${ld.isPassive ? "被動能力" : "主動能力（每場一次）"}</span>
+            <span class="leader-detail-exp">${escapeHtml(DATA.getExpansionLabelZh(ld.expansion))}</span>
+          </div>
+          <p class="leader-detail-ability">${escapeHtml(abilityDesc)}</p>
+          ${extraNote ? `<p class="leader-detail-note">${escapeHtml(extraNote)}</p>` : ""}
+        </div>
+      </div>
+    `;
+    const artBtn = $("btn-inspect-selected-leader");
+    if (artBtn) {
+      artBtn.addEventListener("click", () => {
+        if (AUDIO) AUDIO.playSfx("select");
+        openInspector([{ def: ld }], 0, "領袖卡牌詳情");
+      });
+    }
+  }
 
-    // Merge identical cards by cardId and sum counts
-    let total = 0;
-    let units = 0;
+  function openDeckPreview(factionId = setupPlayerFaction) {
+    if (QI) QI.hide(true);
+    if (AUDIO) AUDIO.playSfx("select");
+    const Codex = getCodex();
+    if (!Codex) return;
+
+    const f = DATA.FACTIONS[factionId];
+    const activeDeck = getActiveSetupDeck(factionId, setupContentSet);
+    const activeLeaderId = setupPlayerLeaderId || activeDeck.leaderId || f.leaderId;
+    const leaderDef = DATA.getCardDef(activeLeaderId) || DATA.getCardDef(f.leaderId);
+
+    // Merge identical cards by cardId and compute accurate stats (Heroes are a subset of Units, never double-counted)
+    const stats = computeDeckStats(activeDeck);
     const mergedMap = new Map();
-    for (const [cid, count] of deckDef.entries) {
+    for (const [cid, count] of (activeDeck.entries || [])) {
       const def = DATA.getCardDef(cid);
       if (!def) continue;
-      total += count;
-      if (def.type === "unit") units += count;
       if (mergedMap.has(cid)) {
         mergedMap.get(cid).count += count;
       } else {
         mergedMap.set(cid, { def, count });
       }
     }
-    const entries = Array.from(mergedMap.values());
-    entries.sort((a, b) => {
-      const order = { unit: 0, special: 1, weather: 2 };
-      if (a.def.type !== b.def.type) return (order[a.def.type] ?? 9) - (order[b.def.type] ?? 9);
+
+    const categoryRank = def => {
+      if (def.type === "unit" && def.hero) return 1;
+      if (def.type === "unit") return 2;
+      if (def.type === "special") return 3;
+      if (def.type === "weather") return 4;
+      return 5;
+    };
+    const entries = Array.from(mergedMap.values()).sort((a, b) => {
+      const ra = categoryRank(a.def);
+      const rb = categoryRank(b.def);
+      if (ra !== rb) return ra - rb;
       if ((b.def.strength || 0) !== (a.def.strength || 0)) return (b.def.strength || 0) - (a.def.strength || 0);
-      return a.def.hero === b.def.hero ? 0 : (a.def.hero ? -1 : 1);
+      return a.def.nameZh.localeCompare(b.def.nameZh, "zh-Hant");
     });
 
+    const groupInfoFor = def => {
+      if (def.type === "unit" && def.hero) {
+        return { groupKey: "hero", groupTitle: "★ 英雄單位（計入單位牌）", groupMeta: `${stats.heroes} 張` };
+      }
+      if (def.type === "unit") {
+        return { groupKey: "unit", groupTitle: "⚔ 一般單位", groupMeta: `${stats.normalUnits} 張` };
+      }
+      if (def.type === "special") {
+        return { groupKey: "special", groupTitle: "✦ 特殊牌", groupMeta: `${stats.special} 張` };
+      }
+      return { groupKey: "weather", groupTitle: "⛈ 天氣牌", groupMeta: `${stats.weather} 張` };
+    };
+
     const codexItems = [
-      Codex.CardDataAdapter.fromGwentCard({ def: leaderDef, instanceId: `deck_leader_${leaderDef.id}`, count: 1 })
+      Codex.CardDataAdapter.fromGwentCard({
+        def: leaderDef,
+        instanceId: `deck_leader_${leaderDef.id}`,
+        count: 1,
+        groupKey: "leader",
+        groupTitle: "👑 領袖牌",
+        groupMeta: "1 位"
+      })
     ].concat(
-      entries.map(e => Codex.CardDataAdapter.fromGwentCard({
-        def: e.def,
-        instanceId: `deck_card_${e.def.id}`,
-        count: e.count
-      }))
+      entries.map(e => {
+        const g = groupInfoFor(e.def);
+        return Codex.CardDataAdapter.fromGwentCard({
+          def: e.def,
+          instanceId: `deck_card_${e.def.id}`,
+          count: e.count,
+          groupKey: g.groupKey,
+          groupTitle: g.groupTitle,
+          groupMeta: g.groupMeta
+        });
+      })
     );
 
     Codex.openCatalog({
-      contextId: `deck_${factionId}`,
-      title: `${f.nameZh}・完整預組牌表`,
-      subtitle: `領袖：${leaderDef.nameZh}｜共 ${total} 張（單位 ${units} 張、特殊與天氣 ${total - units} 張）`,
+      contextId: `deck_${factionId}_${activeDeck.id}_${leaderDef.id}`,
+      title: activeDeck.nameZh.startsWith(f.nameZh) ? activeDeck.nameZh : `${f.nameZh}・${activeDeck.nameZh}`,
+      subtitle: `領袖：${leaderDef.nameZh}｜牌組共 ${stats.total} 張（單位 ${stats.units}〔含英雄 ${stats.heroes}〕・特殊 ${stats.special}・天氣 ${stats.weather}）`,
       items: codexItems,
       allowClose: true,
       showControls: true,
-      getCounterBadge: (_sel, shown) => `<span class="codex-counter-pill">共 ${total} 張（${shown} 種）</span>`
+      groupByRow: true,
+      getCounterBadge: (_sel, shown) => `<span class="codex-counter-pill">牌組 ${stats.total} 張（${shown} 條目）</span>`
     });
   }
 
@@ -3522,7 +3655,7 @@
 
     // Settings open/close & live controls
     $("btn-open-settings").addEventListener("click", openSettingsModal);
-    $("btn-open-settings-setup").addEventListener("click", openSettingsModal);
+    if ($("btn-open-settings-setup")) $("btn-open-settings-setup").addEventListener("click", openSettingsModal);
     $("btn-close-settings").addEventListener("click", () => $("settings-modal").classList.add("hidden"));
     $("btn-save-close-settings").addEventListener("click", () => {
       $("settings-modal").classList.add("hidden");
@@ -3654,11 +3787,41 @@
     if ($("btn-open-settings-hub")) $("btn-open-settings-hub").addEventListener("click", openSettingsModal);
     if ($("btn-open-history")) $("btn-open-history").addEventListener("click", renderHistoryModal);
     if ($("btn-close-history")) $("btn-close-history").addEventListener("click", () => $("history-modal").classList.add("hidden"));
-    $("btn-open-rules-setup").addEventListener("click", () => $("rules-modal").classList.remove("hidden"));
-    $("btn-start-match").addEventListener("click", () => {
+    if ($("btn-open-rules-setup")) $("btn-open-rules-setup").addEventListener("click", () => $("rules-modal").classList.remove("hidden"));
+    const triggerStartMatch = () => {
       if (AUDIO) AUDIO.unlock();
       startNewMatch(setupPlayerFaction, setupAiFaction, setupDifficulty);
-    });
+    };
+    $("btn-start-match").addEventListener("click", triggerStartMatch);
+    if ($("btn-mobile-start-match")) {
+      $("btn-mobile-start-match").addEventListener("click", triggerStartMatch);
+    }
+    if ($("btn-mobile-resume-match")) {
+      $("btn-mobile-resume-match").addEventListener("click", () => {
+        if (AUDIO) AUDIO.unlock();
+        resumeSavedMatch();
+      });
+    }
+    if ($("content-set-summary-btn")) {
+      $("content-set-summary-btn").addEventListener("click", () => {
+        if (AUDIO) AUDIO.playSfx("select");
+        mobileModeDrawerOpen = !mobileModeDrawerOpen;
+        const sec = $("content-set-summary-btn").closest(".setup-mode-section");
+        if (sec) sec.classList.toggle("is-expanded", mobileModeDrawerOpen);
+        $("content-set-summary-btn").setAttribute("aria-expanded", mobileModeDrawerOpen ? "true" : "false");
+      });
+    }
+    if ($("cloud-toggle-btn")) {
+      $("cloud-toggle-btn").addEventListener("click", () => {
+        const body = $("cloud-expand-body");
+        const chev = $("cloud-toggle-chevron");
+        if (!body) return;
+        const willOpen = body.classList.contains("hidden");
+        body.classList.toggle("hidden", !willOpen);
+        $("cloud-toggle-btn").setAttribute("aria-expanded", willOpen ? "true" : "false");
+        if (chev) chev.textContent = willOpen ? "▴" : "▾";
+      });
+    }
     $("btn-resume-match").addEventListener("click", () => {
       if (AUDIO) AUDIO.unlock();
       resumeSavedMatch();

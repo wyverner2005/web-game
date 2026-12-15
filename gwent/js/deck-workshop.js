@@ -55,7 +55,7 @@ window.GwentWorkshop = (function () {
     const premade = DATA.getPremadeDeckForContentSet(factionId, contentSetId || "complete");
     const list = [{
       id: `premade_${factionId}`,
-      nameZh: `${premade.nameZh}（預設）`,
+      nameZh: `${premade.nameZh || ((DATA.FACTIONS[factionId] && DATA.FACTIONS[factionId].nameZh) ? DATA.FACTIONS[factionId].nameZh + "預組牌組" : "預設牌組")}（預設）`,
       faction: factionId,
       leaderId: premade.leaderId,
       entries: premade.entries.map(([cid, cnt]) => [cid, cnt]),

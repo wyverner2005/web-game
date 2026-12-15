@@ -329,10 +329,18 @@ window.CardCodex = (function () {
 
   function renderTagsHtml(item) {
     const tags = [];
-    if (item.isHero) {
-      tags.push(`<span class="codex-tag is-hero"><img src="${resolveAsset("assets/icons/power_hero.webp")}" alt="">英雄</span>`);
+    if (item.type === "leader") {
+      tags.push(`<span class="codex-tag is-leader">👑 領袖</span>`);
+    } else if (item.type === "unit" && item.isHero) {
+      tags.push(`<span class="codex-tag is-hero"><img src="${resolveAsset("assets/icons/power_hero.webp")}" alt="">英雄單位</span>`);
+    } else if (item.type === "unit") {
+      tags.push(`<span class="codex-tag is-unit">⚔ 單位</span>`);
+    } else if (item.type === "special") {
+      tags.push(`<span class="codex-tag is-special">✦ 特殊牌</span>`);
+    } else if (item.type === "weather") {
+      tags.push(`<span class="codex-tag is-weather">⛈ 天氣牌</span>`);
     }
-    if (item.rowName) {
+    if (item.rowName && item.type === "unit") {
       const iconHtml = item.rowIcon ? `<img src="${resolveAsset(item.rowIcon)}" alt="">` : "";
       tags.push(`<span class="codex-tag">${iconHtml}${esc(item.rowName)}</span>`);
     }

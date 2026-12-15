@@ -44,9 +44,9 @@
 }
 .ce-hub-row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 0;
 }
 .ce-hub-btn {
   display: inline-flex;
@@ -74,16 +74,12 @@
   color: #f3e8ff;
 }
 
-/* 5-faction grid */
-.faction-grid {
-  grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)) !important;
+/* 5-faction grid layout is managed cleanly by responsive CSS Grid in style.css & mobile.css */
+.faction-card[data-faction="skellige"]:not(.selected) {
+  border-color: rgba(154, 108, 224, 0.4);
 }
-.faction-card[data-faction="skellige"] {
-  border-color: rgba(154, 108, 224, 0.45);
-}
-.faction-card[data-faction="skellige"].active {
-  border-color: #c299ff;
-  box-shadow: 0 0 0 1px rgba(194, 153, 255, 0.55), 0 8px 20px rgba(72, 36, 128, 0.35);
+.faction-card.selected {
+  border-color: var(--gold-bright, #DFC68B) !important;
 }
 
 /* Leader & Deck Selector on Home */
