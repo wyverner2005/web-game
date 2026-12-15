@@ -1,6 +1,6 @@
-/* GWENT v2.5 Service Worker — Scoped Versioned Cache, Safe Update Flow & Firebase Bypass */
+/* GWENT v2.5.1 Service Worker — Scoped Versioned Cache, Safe Update Flow & Firebase Bypass */
 const CACHE_PREFIX = "gwent-";
-const CACHE_NAME = "gwent-v2.5.0-immersive-pwa";
+const CACHE_NAME = "gwent-v2.5.1-battlefield";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -8,21 +8,22 @@ const CORE_ASSETS = [
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/apple-touch-icon.png",
-  "./css/style.css",
-  "./css/effects.css",
-  "./css/mobile.css",
-  "./css/codex.css",
-  "./data/gwent-data.js",
-  "./js/assets-data.js",
-  "./js/events.js",
-  "./js/engine.js",
-  "./js/ai.js",
-  "./js/audio.js",
-  "./js/effects.js",
-  "./js/quick-info.js",
-  "./js/card-codex.js",
-  "./js/ui.js",
-  "./js/mobile-ui.js"
+  "./css/style.css?v=2.5.1",
+  "./css/effects.css?v=2.5.1",
+  "./css/mobile.css?v=2.5.1",
+  "./css/codex.css?v=2.5.1",
+  "./css/battlefield.css?v=2.5.1",
+  "./data/gwent-data.js?v=2.5.1",
+  "./js/assets-data.js?v=2.5.1",
+  "./js/events.js?v=2.5.1",
+  "./js/engine.js?v=2.5.1",
+  "./js/ai.js?v=2.5.1",
+  "./js/audio.js?v=2.5.1",
+  "./js/effects.js?v=2.5.1",
+  "./js/quick-info.js?v=2.5.1",
+  "./js/card-codex.js?v=2.5.1",
+  "./js/ui.js?v=2.5.1",
+  "./js/mobile-ui.js?v=2.5.1"
 ];
 
 function shouldBypassCache(url) {
@@ -39,7 +40,9 @@ function shouldBypassCache(url) {
 self.addEventListener("install", event => {
   // Do NOT force skipWaiting() automatically — wait for user confirmation so active matches are never interrupted
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(CORE_ASSETS)).catch(() => {})
+    caches.open(CACHE_NAME).then(cache => cache.addAll(
+      CORE_ASSETS.map(asset => new Request(new URL(asset, self.registration.scope), { cache: "reload" }))
+    ))
   );
 });
 
@@ -57,7 +60,16 @@ self.addEventListener("activate", event => {
 
 self.addEventListener("message", event => {
   if (event.data && event.data.type === "SKIP_WAITING") {
-    self.skipWaiting();
+    event.waitUntil((async () => {
+      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      const otherGameWindows = windows.some(client =>
+        client.id !== event.source?.id && client.url.startsWith(self.registration.scope));
+      if (otherGameWindows) {
+        event.source?.postMessage({ type: "GWENT_UPDATE_OTHER_WINDOWS" });
+        return;
+      }
+      await self.skipWaiting();
+    })());
   }
 });
 
@@ -72,16 +84,24 @@ self.addEventListener("fetch", event => {
   }
   if (shouldBypassCache(url)) return;
 
-  // Network-First for HTML, JS, CSS & manifest so HTML and JS never mismatch versions
-  event.respondWith(
-    fetch(req, { cache: req.mode === "navigate" ? "no-cache" : "default" })
-      .then(res => {
-        if (res && res.ok && res.type === "basic") {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(req, copy)).catch(() => {});
-        }
-        return res;
-      })
-      .catch(() => caches.match(req).then(cached => cached || (req.mode === "navigate" ? caches.match("./index.html") : undefined)))
-  );
+  // Versioned scripts/styles are served from the corresponding build's precache.
+  // Navigations fetch fresh HTML, with an offline copy from the worker's own build.
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    if (url.searchParams.get("v") === "2.5.1") {
+      const cached = await cache.match(req);
+      if (cached) return cached;
+    }
+    try {
+      const res = await fetch(req, { cache: req.mode === "navigate" ? "no-cache" : "default" });
+      if (res.ok && res.type === "basic" && req.mode !== "navigate") {
+        await cache.put(req, res.clone()).catch(() => {});
+      }
+      return res;
+    } catch {
+      return (await cache.match(req)) ||
+        (req.mode === "navigate" && await cache.match("./index.html")) ||
+        Response.error();
+    }
+  })());
 });

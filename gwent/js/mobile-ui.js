@@ -73,7 +73,7 @@
   function applyImmersionUI() {
     document.body.classList.toggle("is-immersion-mode", immersionMode);
     const btn = $("btn-toggle-immersion");
-    if (btn) btn.textContent = immersionMode ? "展開手牌" : "收合";
+    if (btn) btn.textContent = immersionMode ? "顯示牌列" : "隱藏牌列";
   }
 
   function setImmersionMode(on, persist = true) {

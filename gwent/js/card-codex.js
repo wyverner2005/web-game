@@ -149,6 +149,10 @@ window.CardCodex = (function () {
         currentStrength = isDecoy ? 0 : breakdown.effective;
       }
 
+      const weatherKey = breakdown && input.state?.weather && E && Object.keys(E.WEATHER_ROW_MAP)
+        .find(key => E.WEATHER_ROW_MAP[key] === input.rowKey && input.state.weather[key]);
+      const activeWeather = weatherKey ? E.WEATHER_NAMES_ZH[weatherKey] : null;
+
       if (currentStrength === undefined) {
         currentStrength = isDecoy ? 0 : meta.baseStrength;
       }
@@ -186,6 +190,7 @@ window.CardCodex = (function () {
         groupTitle: input.groupTitle || null,
         groupMeta: input.groupMeta || null,
         breakdown,
+        activeWeather,
         preview: input.preview || null,
         side: input.side || null,
         rowKey: input.rowKey || null,
@@ -1091,6 +1096,8 @@ window.CardCodex = (function () {
         <div class="codex-viewer-section">
           <div class="codex-viewer-section-title">即時戰力解析（引擎計算）</div>
           <div class="codex-breakdown-steps">
+            <div class="codex-bd-step"><strong>目前實際戰力</strong><span class="codex-bd-val">${item.currentStrength}</span></div>
+            ${item.activeWeather ? `<div class="codex-bd-step"><span>戰列天氣・${esc(item.activeWeather)}${item.isHero ? "（英雄免疫）" : ""}</span></div>` : ""}
             ${item.breakdown.steps.map(st => `
               <div class="codex-bd-step tone-${esc(st.tone || "neutral")}">
                 <span><strong>${esc(st.label)}</strong>${st.detail ? `・${esc(st.detail)}` : ""}</span>

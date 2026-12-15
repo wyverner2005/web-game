@@ -58,6 +58,7 @@
   let matchEpoch = 0;
   let lastTurnSide = null;
   let lastRowCardUids = {};
+  const recentBoardPlays = new Map();
   let gameIconsHydrated = false;
   let draggingUid = null;
   let lastBannerTurnKey = "";
@@ -268,7 +269,8 @@
       const btn = $("btn-hand-compact");
       if (btn) {
         btn.classList.toggle("active", !!isCompact);
-        btn.textContent = isCompact ? "展開" : "精簡";
+        btn.textContent = isCompact ? "大卡" : "縮圖";
+        btn.setAttribute("aria-pressed", String(isCompact));
       }
       try { localStorage.setItem(HAND_COMPACT_KEY, isCompact ? "1" : "0"); } catch (e) {}
     };
@@ -280,6 +282,8 @@
       });
     }
 
+    initBattlefieldPreferences();
+
     // ResizeObserver for dynamic battlefield height recalculation
     if ("ResizeObserver" in window && !boardResizeObserver) {
       const arena = document.querySelector(".tabletop-arena");
@@ -290,6 +294,39 @@
     }
     window.addEventListener("resize", updateFullscreenButton);
     document.addEventListener("webkitfullscreenchange", updateFullscreenButton);
+  }
+
+  function initBattlefieldPreferences() {
+    const storageKey = "gwent_battlefield_display_v251";
+    const controls = [...document.querySelectorAll("[data-board-pref]")];
+    const defaults = {
+      mode: "device", power: "standard", abilities: "both",
+      cardSize: "standard", adaptive: true, handSize: "standard"
+    };
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(storageKey)) || {}; } catch (e) {}
+    const prefs = { ...defaults };
+    for (const control of controls) {
+      const key = control.dataset.boardPref;
+      const toggle = control.type === "checkbox";
+      if (toggle) {
+        control.checked = prefs[key] = typeof saved[key] === "boolean" ? saved[key] : defaults[key];
+      } else {
+        if ([...control.options].some(option => option.value === saved[key])) prefs[key] = saved[key];
+        control.value = prefs[key];
+      }
+      document.body.dataset["board" + key[0].toUpperCase() + key.slice(1)] = prefs[key];
+      control.addEventListener("change", () => {
+        prefs[key] = toggle ? control.checked : control.value;
+        document.body.dataset["board" + key[0].toUpperCase() + key.slice(1)] = prefs[key];
+        try { localStorage.setItem(storageKey, JSON.stringify(prefs)); } catch (e) {}
+      });
+    }
+  }
+
+  function syncedEffectSettings(settings) {
+    const { weatherAnimations, cardAnimations, abilityEffects, speed } = settings;
+    return { weatherAnimations, cardAnimations, abilityEffects, speed };
   }
 
   function openLogDrawer() {
@@ -519,7 +556,7 @@
           ref,
           {
             audio: AUDIO ? AUDIO.getSettings() : null,
-            fx: FX ? FX.getSettings() : null,
+            fx: FX ? syncedEffectSettings(FX.getSettings()) : null,
             setupPrefs: { playerFaction: setupPlayerFaction, aiFaction: setupAiFaction, difficulty: setupDifficulty },
             updatedAt: fsMod.serverTimestamp()
           },
@@ -543,7 +580,7 @@
                 AUDIO.updateSettings(d.audio);
                 updateMuteButtonIcon();
               }
-              if (d.fx && FX) FX.updateSettings(d.fx);
+              if (d.fx && FX) FX.updateSettings(syncedEffectSettings(d.fx));
             },
             err => updateSyncButtonUI("error", `Firebase 同步失敗：${err.code || "error"}`)
           );
@@ -653,6 +690,7 @@
     matchEpoch++;
     lastTurnSide = null;
     lastRowCardUids = {};
+    recentBoardPlays.clear();
     clearAiTimer();
     if (getMob()) { getMob().hideCardDetail(false); getMob().hideTargetBanner(); }
     closeLogDrawer();
@@ -917,6 +955,7 @@
     matchEpoch++;
     lastTurnSide = null;
     lastRowCardUids = {};
+    recentBoardPlays.clear();
     clearAiTimer();
     closeLogDrawer();
     if (QI) QI.hide(true);
@@ -963,6 +1002,7 @@
     matchEpoch++;
     lastTurnSide = null;
     lastRowCardUids = {};
+    recentBoardPlays.clear();
     clearAiTimer();
     closeLogDrawer();
     if (QI) QI.hide(true);
@@ -1409,6 +1449,7 @@
           const isScorchVictim = !!(ctx && ctx.scorchTargets && ctx.scorchTargets.has(uid));
 
           btn.classList.toggle("target-card", isTargetUnit);
+          btn.setAttribute("aria-label", isTargetUnit ? `合法誘餌目標，${btn.title}` : btn.title);
           btn.classList.toggle("target-dimmed", isDimmedUnit);
           btn.classList.toggle("scorch-preview-target", isScorchVictim);
 
@@ -1812,6 +1853,16 @@
     });
   }
 
+  const abilityShortLabels = {
+    bond: "連結", morale: "士氣", unit_horn: "號角", horn: "號角",
+    scorch_c: "灼燒", scorch_r: "灼燒", scorch_s: "灼燒",
+    frost: "天氣", fog: "天氣", rain: "天氣", clear: "天氣"
+  };
+
+  function renderBoardAbility(ability, shortLabel = abilityShortLabels[ability.id] || ability.nameZh) {
+    return `<span class="board-ability" title="${escapeHtml(ability.nameZh)}"><img src="${resolveAsset(ability.icon)}" alt="" width="14" height="14" decoding="async"><span>${escapeHtml(shortLabel)}</span></span>`;
+  }
+
   function renderAllRows() {
     const E = getE();
     for (const side of ["ai", "player"]) {
@@ -1825,10 +1876,11 @@
         const hornCardDef = row.hornCard ? DATA.getCardDef(row.hornCard.cardId) : null;
         hornEl.classList.toggle("active", hornActive);
         hornEl.classList.toggle("has-horn-card", !!(hornCardDef && isDesktop()));
-        if (hornCardDef && isDesktop()) {
-          hornEl.innerHTML = `<img class="horn-card-art" src="${DATA.getCardThumb(hornCardDef)}" alt="指揮官號角" width="120" height="172" decoding="async">`;
-        } else if (row.hornCard || row.leaderHorn || hornActive) {
-          hornEl.innerHTML = `<img src="${resolveAsset("assets/icons/card_ability_horn.webp")}" alt="號角生效" width="16" height="16" decoding="async">`;
+        if (hornCardDef || hornActive) {
+          hornEl.innerHTML = renderBoardAbility(DATA.ABILITIES.horn);
+          if (hornCardDef && isDesktop()) {
+            hornEl.innerHTML += `<img class="horn-card-art" src="${DATA.getCardThumb(hornCardDef)}" alt="指揮官號角" width="120" height="172" decoding="async">`;
+          }
         } else {
           hornEl.innerHTML = "";
         }
@@ -1837,6 +1889,14 @@
         ov.className = "row-weather-overlay";
         const rowContainer = document.querySelector(`.battle-row[data-side="${side}"][data-row="${rk}"]`);
         rowContainer.classList.remove("is-fogged");
+        rowContainer.classList.toggle("has-units", row.cards.length > 0);
+        const weatherKey = { close: "frost", ranged: "fog", siege: "rain" }[rk];
+        const weathered = E.isRowWeathered(state, rk);
+        rowContainer.querySelector(".board-weather-status")?.remove();
+        if (weathered) {
+          rowContainer.querySelector(".row-sidebar").insertAdjacentHTML("beforeend",
+            `<span class="board-weather-status">${renderBoardAbility(DATA.ABILITIES[weatherKey], { frost: "冰霜", fog: "濃霧", rain: "暴雨" }[weatherKey])}</span>`);
+        }
 
         if (rk === "close" && state.weather.frost) ov.classList.add("frost");
         else if (rk === "ranged" && state.weather.fog) {
@@ -1857,28 +1917,56 @@
         lane.classList.toggle("density-tight", row.cards.length >= 9 && row.cards.length < 13);
         lane.classList.toggle("density-crowded", row.cards.length >= 13);
 
-        lane.innerHTML = row.cards.map((card, idx) => {
+        const groups = new Map();
+        const entries = row.cards.map(card => {
           const def = DATA.getCardDef(card.cardId);
-          const eff = E.getCardEffectiveStrength(state, side, rk, card);
+          const strength = E.getCardStrengthBreakdown(state, side, rk, card);
+          const bond = !card.isDecoy && !def.hero && def.abilities.includes("bond") && def.bondGroup;
+          const key = bond ? `bond:${def.bondGroup}` : `card:${def.deck}:${def.nameEn}`;
+          if (!groups.has(key)) groups.set(key, { count: 0, total: 0, tone: groups.size % 4 });
+          const group = groups.get(key);
+          group.count++;
+          group.total += strength.effective;
+          return { card, def, strength, bond, group };
+        });
 
-          let pillClass = "";
-          if (def.hero) pillClass = "hero";
-          else if (!card.isDecoy && eff > def.strength) pillClass = "buffed";
-          else if (!card.isDecoy && eff < def.strength) pillClass = "debuffed";
-
-          const abIcon = card.isDecoy ? DATA.ABILITIES.decoy.icon : DATA.getPrimaryAbilityIcon(def);
+        lane.innerHTML = entries.map(({ card, def, strength, bond, group }, idx) => {
+          const { effective, tone, steps } = strength;
+          const delta = effective - strength.base;
+          const pillClass = { gold: "hero", buff: "buffed", debuff: "debuffed" }[tone] || "";
+          const direction = delta > 0 ? "↑" : delta < 0 ? "↓" : "";
+          const abs = card.isDecoy ? [DATA.ABILITIES.decoy] : DATA.getAbilityListForCard(def);
+          const primary = abs.find(ab => ab.id !== "hero" && ab.id !== "agile") || abs[0];
+          const labels = [...new Set([primary, ...abs].filter(Boolean))].filter(ab => ab.id !== "hero" || ab === primary);
+          const heroMark = def.hero && primary !== DATA.ABILITIES.hero
+            ? `<img class="board-hero-mark" src="${resolveAsset(DATA.ABILITIES.hero.icon)}" alt="英雄" width="14" height="14">` : "";
+          const buffs = steps.some(step => step.tone === "buff");
+          const debuffs = steps.some(step => step.tone === "debuff");
+          const mixed = buffs && debuffs;
+          const groupLabel = `${bond ? "連結" : "同卡"} ×${group.count}・合計 ${group.total}`;
+          const status = steps.filter(step => step.key !== "base").map(step => step.label).join("、");
+          const accessibleName = [def.nameZh, `目前戰力 ${effective}`,
+            delta ? `較基礎${delta > 0 ? "增加" : "減少"} ${Math.abs(delta)}` : "",
+            abs.map(ab => ab.nameZh).join("、"), status,
+            group.count > 1 ? groupLabel : ""].filter(Boolean).join("，");
+          const recentAt = recentBoardPlays.get(card.uid);
+          const recent = recentAt == null ? Infinity : performance.now() - recentAt;
 
           return `
-            <button type="button"
-              class="board-card ${def.hero ? "is-hero" : ""} ${card.isDecoy ? "is-decoy" : ""} ${state.lastAiAction && state.lastAiAction.cardId === card.cardId && state.lastAiAction.round === state.round && (side === "ai" || def.abilities.includes("spy")) && idx === row.cards.length - 1 ? "is-ai-recent" : ""}"
+            <button type="button" class="board-card ${def.hero ? "is-hero" : ""} ${card.isDecoy ? "is-decoy" : ""} ${recent < 1500 ? "is-recent-play" : ""}"
+              ${recent < 1500 ? `style="--recent-delay: -${Math.round(recent)}ms"` : ""}
+              ${group.count > 1 ? `data-unit-group="${group.tone}"` : ""}
               data-board-side="${side}"
               data-board-row="${rk}"
               data-board-uid="${card.uid}"
               data-board-idx="${idx}"
-              title="${escapeHtml(def.nameZh)}">
-              <img class="board-card-img" src="${DATA.getCardThumb(def)}" alt="${escapeHtml(def.nameZh)}" width="180" height="259" loading="lazy" decoding="async">
-              ${card.isDecoy ? "" : `<span class="card-str-pill ${pillClass}">${eff}</span>`}
-              ${abIcon ? `<img class="card-ab-dot" src="${resolveAsset(abIcon)}" alt="" width="17" height="17" decoding="async">` : ""}
+              aria-label="${escapeHtml(accessibleName)}"
+              title="${escapeHtml(accessibleName)}">
+              <img class="board-card-img" src="${DATA.getCardThumb(def)}" alt="" width="180" height="259" loading="lazy" decoding="async">
+              <span class="card-str-pill ${pillClass}"><span>${effective}</span>${direction ? `<small>${direction}${Math.abs(delta)}</small>` : ""}${mixed ? '<small class="board-mixed">↑↓</small>' : ""}</span>
+              ${heroMark}
+              ${labels.length ? `<span class="board-abilities">${labels.map(ab => renderBoardAbility(ab)).join("")}</span>` : ""}
+              ${group.count > 1 ? `<span class="board-group-label">×${group.count}・合計 ${group.total}</span>` : ""}
             </button>
           `;
         }).join("");
@@ -1942,55 +2030,9 @@
               return;
             }
 
-            // Otherwise: strictly inspect via unified Mobile Sheet/Pane or Desktop Quick Info!
+            // Card Codex shares the engine breakdown and keeps all board inspection read-only.
             if (AUDIO) AUDIO.playSfx("select");
-            if (!isDesktop() && getMob()) {
-              const rowCards = state.players[bSide].rows[bRow].cards;
-              const rowBrowserItems = rowCards.map((c, cIdx) => {
-                const d = DATA.getCardDef(c.cardId);
-                const eVal = E.getCardEffectiveStrength(state, bSide, bRow, c);
-                return {
-                  uid: c.uid,
-                  badge: bSide === "player" ? "我方場上卡牌" : "敵方場上卡牌",
-                  def: d,
-                  state,
-                  side: bSide,
-                  rowKey: bRow,
-                  cardObj: c,
-                  effectiveStrength: c.isDecoy ? null : eVal,
-                  isDecoy: !!c.isDecoy,
-                  onInspect: () => {
-                    const groupItems = rowCards.map(rc => {
-                      const rd = DATA.getCardDef(rc.cardId);
-                      const reVal = E.getCardEffectiveStrength(state, bSide, bRow, rc);
-                      return { def: rd, card: rc, side: bSide, rowKey: bRow, effectiveStrength: rc.isDecoy ? null : reVal, isDecoy: !!rc.isDecoy };
-                    });
-                    const sideZh = bSide === "player" ? "我方" : "對手";
-                    const rowZh = DATA.ROWS[bRow] ? DATA.ROWS[bRow].nameZh : "";
-                    openInspector(groupItems, cIdx, `${sideZh}${rowZh}`);
-                  }
-                };
-              });
-              getMob().openCardBrowser({
-                source: "board",
-                items: rowBrowserItems,
-                startIndex: bIdx,
-                badge: bSide === "player" ? "我方場上卡牌" : "敵方場上卡牌"
-              });
-            } else if (QI) {
-              QI.show(btn, {
-                def,
-                state,
-                side: bSide,
-                rowKey: bRow,
-                cardObj,
-                effectiveStrength: cardObj.isDecoy ? null : eff,
-                isDecoy: !!cardObj.isDecoy,
-                onInspect: openBigForRow
-              }, { pin: true, force: true });
-            } else {
-              openBigForRow();
-            }
+            openBigForRow();
           });
 
           // Desktop drag-and-drop Decoy directly onto legal unit
@@ -2921,6 +2963,12 @@
     }
 
     const events = E.drainEvents(state);
+    for (const [uid, time] of recentBoardPlays) {
+      if (performance.now() - time > 1500) recentBoardPlays.delete(uid);
+    }
+    for (const event of events) {
+      if (event.type === "CARD_PLAYED" && event.payload.cardUid) recentBoardPlays.set(event.payload.cardUid, performance.now());
+    }
     if (EVT && events.length > 0) EVT.emitBatch(events);
 
     if (FX) {
