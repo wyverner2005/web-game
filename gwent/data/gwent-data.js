@@ -597,7 +597,7 @@ window.GWENT_DATA = (function () {
     "nameZh": "史凱利傑",
     "nameEn": "Skellige",
     "color": "#7b4fb8",
-    "shield": "assets/factions/skellige_shield.webp",
+    "shield": "assets/factions/skellige_seafarer_shield.svg",
     "cardBack": "assets/factions/skellige_back.webp",
     "perkTitleZh": "決勝局復甦",
     "perkDescZh": "第 3 局開始時，從己方墓地隨機復活 2 張非英雄單位牌直接回到戰場。",
