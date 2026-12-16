@@ -35,7 +35,7 @@ for (const c of allCards) {
   }
 }
 assert.strictEqual(Object.keys(D.FACTIONS).length, 5, "Must have 5 factions");
-assert.strictEqual(D.getAllLeaders("complete").length, 22, "Must have 22 leaders in Complete Edition");
+assert.strictEqual(D.getAllLeaders("complete").length, 25, "Must have 25 leaders in Complete Edition (v3.1+)");
 assert.strictEqual(D.getAllLeaders("hos").length, 20, "Must have 20 leaders in HoS");
 assert.strictEqual(D.getAllLeaders("classic").length, 16, "Must have 16 leaders in Classic");
 

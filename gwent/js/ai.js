@@ -191,7 +191,8 @@ window.GwentAI = (function () {
 
     if (E.canUseLeader(state, side).ok) {
       const lDef = DATA.getCardDef(me.leaderId);
-      if (lDef && lDef.abilities[0] === "eredin_king") {
+      const lAb = lDef && lDef.abilities[0];
+      if (lAb === "eredin_king") {
         // Pick best distinct weather type from deck
         const seenW = new Set();
         for (const wc of me.deck) {
@@ -200,6 +201,15 @@ window.GwentAI = (function () {
             seenW.add(wd.weatherType);
             moves.push({ type: "leader", def: lDef, options: { weatherCardUid: wc.uid } });
           }
+        }
+      } else if (lAb === "skellige_arnjolf" && typeof E.getArnjolfCandidates === "function") {
+        for (const cand of E.getArnjolfCandidates(state, side)) {
+          moves.push({ type: "leader", def: lDef, options: { arnjolfUid: cand.uid } });
+        }
+      } else if (lAb === "skellige_harald" && typeof E.getValidMardroemeRows === "function") {
+        for (const rk of E.getValidMardroemeRows(state, side)) {
+          if (rk === "siege") continue;
+          moves.push({ type: "leader", def: lDef, options: { targetRow: rk } });
         }
       } else {
         moves.push({ type: "leader", def: lDef, options: { _autoResolve: true } });
@@ -404,6 +414,22 @@ window.GwentAI = (function () {
         } else {
           score -= 10;
         }
+      } else if (ab === "skellige_arnjolf") {
+        if (simResult.myDelta >= (diff === "hard" ? 12 : 8)) score += 10;
+        else if (!oppPassed && simResult.myDelta < 6) score -= 12;
+        else score += 4;
+      } else if (ab === "skellige_harald") {
+        const rk = move.options && move.options.targetRow;
+        const bOnRow = rk ? me.rows[rk].cards.filter(c => {
+          const d = DATA.getCardDef(c.cardId);
+          return d && d.abilities && d.abilities.includes("berserker");
+        }).length : 0;
+        if (bOnRow > 0) score += bOnRow * 8 + 4;
+        else score -= 35;
+      } else if (ab === "skellige_eist") {
+        if (state.weather.storm) score -= 50;
+        else if (simResult.netSwing < (diff === "hard" ? 7 : 3)) score -= 24;
+        else score += 5;
       }
     }
 

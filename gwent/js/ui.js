@@ -16,6 +16,7 @@
   const FACTION_ORDER = ["realms", "nilfgaard", "scoiatael", "monsters", "skellige"];
   const HISTORY_KEY = "gwent_match_history_v3";
   const SAVED_MATCH_BACKUP_KEY = "gwent_saved_match_v2_backup";
+  const SAVE_SLOTS_KEY = "gwent_saved_matches_v33";
   const DIFF_OPTIONS = [
     { id: "easy", nameZh: "簡單", descZh: "酒館新手・輕鬆體驗" },
     { id: "normal", nameZh: "普通", descZh: "老練牌手・攻守兼備" },
@@ -39,12 +40,16 @@
 
   // Setup state (persisted)
   const savedSetup = loadSetupPrefs();
+  let setupPlayMode = savedSetup.playMode || "standard"; // 'standard' | 'advanced' | 'solo'
   let setupContentSet = savedSetup.contentSet || "complete";
   let setupPlayerFaction = savedSetup.playerFaction;
   let setupAiFaction = savedSetup.aiFaction;
   let setupDifficulty = savedSetup.difficulty;
   let setupPlayerLeaderId = savedSetup.playerLeaderId || null;
   let setupPlayerDeckId = savedSetup.playerDeckId || null;
+  let setupSoloDeckMode = savedSetup.soloDeckMode || "full_faction"; // 'full_faction' | 'standard_deck'
+  let setupSoloLeaderVariant = savedSetup.soloLeaderVariant !== false;
+  let setupSoloFastMode = !!savedSetup.soloFastMode;
 
   // Live match UI state
   let state = null;
@@ -87,6 +92,7 @@
   const $ = id => document.getElementById(id);
   const getE = () => window.GwentEngine;
   const getAI = () => window.GwentAI;
+  const getSolo = () => window.GwentSolo;
   const isDesktop = () => window.innerWidth >= 1024 && window.innerHeight > 540;
   const getMob = () => window.GWENT_MOBILE;
   const getCodex = () => window.CardCodex;
@@ -446,21 +452,37 @@
     }
   }
 
-  // ==================== SETUP PREFS & MATCH AUTO-SAVE ====================
+  // ==================== SETUP PREFS & MODE-ISOLATED MATCH AUTO-SAVE ====================
   function loadSetupPrefs() {
-    const fallback = { contentSet: "complete", playerFaction: "skellige", aiFaction: "random", difficulty: "normal", playerLeaderId: null, playerDeckId: null };
+    const fallback = {
+      playMode: "standard",
+      contentSet: "complete",
+      playerFaction: "skellige",
+      aiFaction: "random",
+      difficulty: "normal",
+      playerLeaderId: null,
+      playerDeckId: null,
+      soloDeckMode: "full_faction",
+      soloLeaderVariant: true,
+      soloFastMode: false
+    };
     try {
       const raw = localStorage.getItem(SETUP_PREFS_KEY);
       if (!raw) return fallback;
       const p = JSON.parse(raw);
       const cs = DATA.CONTENT_SETS && DATA.CONTENT_SETS[p.contentSet] ? p.contentSet : "complete";
+      const pm = DATA.PLAY_MODES && DATA.PLAY_MODES[p.playMode] ? p.playMode : "standard";
       return {
+        playMode: pm,
         contentSet: cs,
         playerFaction: DATA.FACTIONS[p.playerFaction] ? p.playerFaction : "realms",
         aiFaction: p.aiFaction === "random" || DATA.FACTIONS[p.aiFaction] ? p.aiFaction : fallback.aiFaction,
         difficulty: ["easy", "normal", "hard"].includes(p.difficulty) ? p.difficulty : fallback.difficulty,
         playerLeaderId: p.playerLeaderId || null,
-        playerDeckId: p.playerDeckId || null
+        playerDeckId: p.playerDeckId || null,
+        soloDeckMode: p.soloDeckMode === "standard_deck" ? "standard_deck" : "full_faction",
+        soloLeaderVariant: p.soloLeaderVariant !== false,
+        soloFastMode: !!p.soloFastMode
       };
     } catch (e) {
       return fallback;
@@ -470,30 +492,51 @@
   function saveSetupPrefs() {
     try {
       localStorage.setItem(SETUP_PREFS_KEY, JSON.stringify({
+        playMode: setupPlayMode,
         contentSet: setupContentSet,
         playerFaction: setupPlayerFaction,
         aiFaction: setupAiFaction,
         difficulty: setupDifficulty,
         playerLeaderId: setupPlayerLeaderId,
-        playerDeckId: setupPlayerDeckId
+        playerDeckId: setupPlayerDeckId,
+        soloDeckMode: setupSoloDeckMode,
+        soloLeaderVariant: setupSoloLeaderVariant,
+        soloFastMode: setupSoloFastMode
       }));
+    } catch (e) {}
+  }
+
+  function readSaveSlots() {
+    try {
+      const raw = localStorage.getItem(SAVE_SLOTS_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function writeSaveSlots(slots) {
+    try {
+      localStorage.setItem(SAVE_SLOTS_KEY, JSON.stringify(slots));
     } catch (e) {}
   }
 
   function migrateSavedMatchIfNeeded(parsed, rawJson) {
     if (!parsed || !parsed.state) return null;
     const s = parsed.state;
-    const isLegacy = !parsed.schemaVersion || parsed.schemaVersion < 3;
+    const isLegacy = !parsed.schemaVersion || parsed.schemaVersion < 3 || !s.playMode;
     if (isLegacy) {
       try {
-        if (!localStorage.getItem(SAVED_MATCH_BACKUP_KEY)) {
+        if (rawJson && !localStorage.getItem(SAVED_MATCH_BACKUP_KEY)) {
           localStorage.setItem(SAVED_MATCH_BACKUP_KEY, rawJson);
         }
       } catch (e) {}
       try {
         s.schemaVersion = 3;
-        s.rulesetVersion = DATA.RULESET_VERSION || "3.0.0-complete";
+        s.rulesetVersion = s.rulesetVersion || DATA.RULESET_VERSION || "3.3.0-legendary";
         s.contentSet = s.contentSet || "complete";
+        s.playMode = s.playMode || (s.solo ? "solo" : "standard");
         if (!s.weather) s.weather = { frost: null, fog: null, rain: null, storm: null };
         if (!("storm" in s.weather)) s.weather.storm = null;
         for (const side of ["player", "ai"]) {
@@ -511,9 +554,9 @@
           }
         }
         parsed.schemaVersion = 3;
+        parsed.playMode = s.playMode;
         parsed.rulesetVersion = s.rulesetVersion;
         parsed.migratedFrom = parsed.version || 2;
-        try { localStorage.setItem(SAVED_MATCH_KEY, JSON.stringify(parsed)); } catch (e) {}
       } catch (e) {
         return null;
       }
@@ -523,41 +566,89 @@
 
   function saveMatchSnapshot() {
     if (!state) return;
+    const modeKey = state.playMode || "standard";
     if (state.phase === "match_end") {
-      clearSavedMatch();
+      clearSavedMatch(modeKey);
       return;
     }
     try {
       const copy = Object.assign({}, state, { _eventQueue: [] });
-      localStorage.setItem(SAVED_MATCH_KEY, JSON.stringify({
-        version: 3,
+      const payload = {
+        version: 4,
         schemaVersion: DATA.SCHEMA_VERSION || 3,
-        rulesetVersion: DATA.RULESET_VERSION || "3.0.0-complete",
+        playMode: modeKey,
+        contentSet: state.contentSet || "complete",
+        rulesetVersion: state.rulesetVersion || DATA.RULESET_VERSION || "3.3.0-legendary",
         savedAt: Date.now(),
         state: copy
-      }));
+      };
+      const slots = readSaveSlots();
+      slots[modeKey] = payload;
+      writeSaveSlots(slots);
+      // Mirror active match to legacy key for backward compatibility with older scripts/tests
+      localStorage.setItem(SAVED_MATCH_KEY, JSON.stringify(payload));
     } catch (e) {}
   }
 
-  function loadSavedMatch() {
+  function loadSavedMatch(forMode) {
+    const modeKey = forMode || setupPlayMode || "standard";
     try {
-      const raw = localStorage.getItem(SAVED_MATCH_KEY);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      if (!parsed || !parsed.state || !parsed.state.players || !parsed.state.players.player || !parsed.state.players.ai) {
+      const slots = readSaveSlots();
+      let candidate = slots[modeKey] || null;
+
+      // Also check legacy key (supports v2/v3 migration and direct test seeding!)
+      const legacyRaw = localStorage.getItem(SAVED_MATCH_KEY);
+      if (legacyRaw) {
+        const legacyParsed = migrateSavedMatchIfNeeded(JSON.parse(legacyRaw), legacyRaw);
+        if (legacyParsed && legacyParsed.state && legacyParsed.state.phase !== "match_end") {
+          const legacyMode = legacyParsed.playMode || legacyParsed.state.playMode || "standard";
+          if (legacyMode === modeKey && (!candidate || (legacyParsed.savedAt || 0) >= (candidate.savedAt || 0))) {
+            candidate = legacyParsed;
+            slots[modeKey] = legacyParsed;
+            writeSaveSlots(slots);
+          }
+        }
+      }
+
+      if (!candidate || !candidate.state || !candidate.state.players || !candidate.state.players.player || !candidate.state.players.ai) {
         return null;
       }
-      if (parsed.state.phase === "match_end") return null;
-      return migrateSavedMatchIfNeeded(parsed, raw);
+      if (candidate.state.phase === "match_end") return null;
+      return migrateSavedMatchIfNeeded(candidate, null);
     } catch (e) {
       return null;
     }
   }
 
+  function getOtherModeSavedSummaries(excludeMode) {
+    const slots = readSaveSlots();
+    const list = [];
+    for (const mk of ["standard", "advanced", "solo"]) {
+      if (mk === excludeMode) continue;
+      const item = slots[mk];
+      if (item && item.state && item.state.phase !== "match_end") {
+        const mMeta = DATA.getPlayMode ? DATA.getPlayMode(mk) : { nameZh: mk };
+        list.push(`${mMeta.nameZh}（第 ${item.state.round} 局）`);
+      }
+    }
+    return list;
+  }
+
   window.gwentSaveMatchBeforeUpdate = saveMatchSnapshot;
 
-  function clearSavedMatch() {
-    try { localStorage.removeItem(SAVED_MATCH_KEY); } catch (e) {}
+  function clearSavedMatch(forMode) {
+    const modeKey = forMode || (state && state.playMode) || setupPlayMode || "standard";
+    try {
+      const slots = readSaveSlots();
+      delete slots[modeKey];
+      writeSaveSlots(slots);
+      const legacyRaw = localStorage.getItem(SAVED_MATCH_KEY);
+      if (legacyRaw) {
+        const lp = JSON.parse(legacyRaw);
+        const lm = (lp && (lp.playMode || (lp.state && lp.state.playMode))) || "standard";
+        if (lm === modeKey) localStorage.removeItem(SAVED_MATCH_KEY);
+      }
+    } catch (e) {}
   }
 
   // ==================== FONT SCALE & FIREBASE SYNC ====================
@@ -901,35 +992,49 @@
     return { total, units, heroes, normalUnits: units - heroes, special, weather };
   }
 
-  function getActiveSetupDeck(factionId = setupPlayerFaction, contentSetId = setupContentSet) {
+  function getActiveSetupDeck(factionId = setupPlayerFaction, contentSetId = setupContentSet, playMode = setupPlayMode) {
+    const deckMode = playMode === "advanced" ? "advanced" : "standard";
     if (window.GwentWorkshop) {
-      const found = window.GwentWorkshop.getDeckById(setupPlayerDeckId, factionId, contentSetId);
+      const found = window.GwentWorkshop.getDeckById(setupPlayerDeckId, factionId, contentSetId, deckMode);
       if (found) return found;
     }
-    const premade = DATA.getPremadeDeckForContentSet
-      ? DATA.getPremadeDeckForContentSet(factionId, contentSetId)
+    const premade = DATA.getPremadeDeckForMode
+      ? DATA.getPremadeDeckForMode(factionId, contentSetId, deckMode)
       : DATA.PREMADE_DECKS[factionId];
     return {
-      id: `premade_${factionId}`,
+      id: premade.id || `premade_${factionId}`,
       nameZh: `${premade.nameZh || ((DATA.FACTIONS[factionId] && DATA.FACTIONS[factionId].nameZh) ? DATA.FACTIONS[factionId].nameZh + "預組牌組" : "預設牌組")}（預設）`,
+      tipZh: premade.tipZh || "",
       faction: factionId,
       leaderId: premade.leaderId,
       entries: premade.entries.map(([cid, cnt]) => [cid, cnt]),
-      isPremade: true
+      isPremade: true,
+      isAdvancedPremade: !!premade.isAdvancedPremade
     };
   }
 
   function renderSetupScreen() {
-    const saved = loadSavedMatch();
+    const isSolo = setupPlayMode === "solo";
+    const isAdv = setupPlayMode === "advanced";
+    const activeModeMeta = DATA.getPlayMode ? DATA.getPlayMode(setupPlayMode) : { id: "standard", nameZh: "標準對決", descZh: "" };
+
+    // 0a. Mode-Isolated Unfinished Match Resume Banner
+    const saved = loadSavedMatch(setupPlayMode);
+    const otherSaved = getOtherModeSavedSummaries(setupPlayMode);
     const resumeCard = $("resume-match-card");
     const mobResumeBtn = $("btn-mobile-resume-match");
     if (saved && saved.state) {
       const s = saved.state;
       const pf = DATA.FACTIONS[s.players.player.factionId];
       const af = DATA.FACTIONS[s.players.ai.factionId];
-      const diffLabel = (DIFF_OPTIONS.find(d => d.id === s.difficulty) || DIFF_OPTIONS[1]).nameZh;
+      const modeName = activeModeMeta.nameZh;
+      const diffLabel = s.playMode === "solo"
+        ? `單人挑戰${s.solo && s.solo.leaderVariant ? "・領袖變體" : ""}`
+        : `${(DIFF_OPTIONS.find(d => d.id === s.difficulty) || DIFF_OPTIONS[1]).nameZh} AI`;
+      if ($("resume-match-title")) $("resume-match-title").textContent = `偵測到尚未完成的【${modeName}】`;
       $("resume-match-summary").textContent =
-        `${pf ? pf.nameZh : ""} vs ${af ? af.nameZh : ""}（${diffLabel} AI）｜第 ${s.round} 局・我方手牌 ${s.players.player.hand.length} 張`;
+        `${pf ? pf.nameZh : ""} vs ${af ? af.nameZh : ""}（${diffLabel}）｜第 ${s.round} 局・我方手牌 ${s.players.player.hand.length} 張` +
+        (otherSaved.length ? `｜另有未完成：${otherSaved.join("、")}` : "");
       resumeCard.classList.remove("hidden");
       if (mobResumeBtn) mobResumeBtn.classList.remove("hidden");
     } else {
@@ -937,7 +1042,40 @@
       if (mobResumeBtn) mobResumeBtn.classList.add("hidden");
     }
 
-    const activeCS = DATA.getContentSet ? DATA.getContentSet(setupContentSet) : { id: "complete", nameZh: "Complete Edition 完全版", shortZh: "完全版", factions: FACTION_ORDER };
+    // 0b. Play Mode Bar (Separated from Card Pool!)
+    const modeBar = $("play-mode-bar");
+    if (modeBar && DATA.PLAY_MODES) {
+      const MODE_ICONS = { standard: "⚔", advanced: "🛡", solo: "🎯" };
+      modeBar.innerHTML = Object.values(DATA.PLAY_MODES).map(pm => `
+        <button type="button" class="ce-mode-card ${setupPlayMode === pm.id ? "active" : ""}" data-play-mode="${pm.id}" role="radio" aria-checked="${setupPlayMode === pm.id ? "true" : "false"}">
+          <div class="ce-mode-card-head">
+            <strong>${MODE_ICONS[pm.id] || "⚔"} ${escapeHtml(pm.nameZh)}</strong>
+            <span class="ce-mode-badge">${escapeHtml(pm.badgeZh)}</span>
+          </div>
+          <p>${escapeHtml(pm.descZh)}</p>
+        </button>
+      `).join("");
+      modeBar.querySelectorAll("[data-play-mode]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          if (AUDIO) AUDIO.playSfx("select");
+          if (setupPlayMode !== btn.dataset.playMode) {
+            setupPlayMode = btn.dataset.playMode;
+            setupPlayerDeckId = null; // Auto-select appropriate premade deck for the mode!
+            saveSetupPrefs();
+            renderSetupScreen();
+          }
+        });
+      });
+    }
+    if ($("play-mode-rule-hint")) {
+      $("play-mode-rule-hint").textContent = isAdv
+        ? "第二版 p.19：單位 ≥ 22｜特殊＋天氣 ≤ 5｜間諜 ≤ 2｜醫護 ≤ 2｜總戰力 ≤ 130"
+        : isSolo
+        ? "第二版 p.24–27：不同陣營｜對手自動翻牌｜支援領袖變體"
+        : "標準構築：單位 ≥ 22｜特殊＋天氣 ≤ 10｜自由配置";
+    }
+
+    const activeCS = DATA.getContentSet ? DATA.getContentSet(setupContentSet) : { id: "complete", nameZh: "完全版卡池", shortZh: "完全版", factions: FACTION_ORDER };
     const allowedFactions = activeCS.factions || FACTION_ORDER;
     if (!allowedFactions.includes(setupPlayerFaction)) {
       setupPlayerFaction = allowedFactions[0];
@@ -947,13 +1085,18 @@
     if (setupAiFaction !== "random" && !allowedFactions.includes(setupAiFaction)) {
       setupAiFaction = "random";
     }
+    // Solo Challenge enforces distinct opponent faction!
+    if (isSolo && (setupAiFaction === "random" || setupAiFaction === setupPlayerFaction || !allowedFactions.includes(setupAiFaction))) {
+      const others = allowedFactions.filter(f => f !== setupPlayerFaction);
+      setupAiFaction = others[0] || "nilfgaard";
+    }
 
-    // Content Set 1-line Summary (Mobile) + Inline Bar (Desktop / Expanded Mobile)
+    // Card Pool Summary (Mobile) + Inline Bar (Desktop / Expanded Mobile)
     const summaryTextEl = $("content-set-summary-text");
     const summaryBtn = $("content-set-summary-btn");
     const modeSection = summaryBtn ? summaryBtn.closest(".setup-mode-section") : null;
     if (summaryTextEl) {
-      summaryTextEl.textContent = `${activeCS.nameZh}・${allowedFactions.length} 陣營`;
+      summaryTextEl.textContent = `卡池：${activeCS.nameZh}・${allowedFactions.length} 陣營`;
     }
     if (modeSection) {
       modeSection.classList.toggle("is-expanded", mobileModeDrawerOpen);
@@ -975,7 +1118,6 @@
           if (AUDIO) AUDIO.playSfx("select");
           setupContentSet = btn.dataset.contentSet;
           mobileModeDrawerOpen = false;
-          // Preserve leader & deck only if still valid in new content set
           const nextCS = DATA.getContentSet ? DATA.getContentSet(setupContentSet) : activeCS;
           if (!nextCS.factions.includes(setupPlayerFaction)) {
             setupPlayerFaction = nextCS.factions[0];
@@ -1031,10 +1173,11 @@
     });
 
     // Resolve Active Deck & Leader BEFORE rendering detail panels
+    const deckRuleMode = isAdv ? "advanced" : "standard";
     const facLeaders = DATA.getFactionLeaders ? DATA.getFactionLeaders(setupPlayerFaction, setupContentSet) : [];
     const availDecks = window.GwentWorkshop
-      ? window.GwentWorkshop.getDecksForFaction(setupPlayerFaction, setupContentSet)
-      : [getActiveSetupDeck(setupPlayerFaction, setupContentSet)];
+      ? window.GwentWorkshop.getDecksForFaction(setupPlayerFaction, setupContentSet, deckRuleMode)
+      : [getActiveSetupDeck(setupPlayerFaction, setupContentSet, deckRuleMode)];
 
     if (!setupPlayerDeckId || !availDecks.some(d => d.id === setupPlayerDeckId)) {
       setupPlayerDeckId = availDecks[0].id;
@@ -1076,17 +1219,53 @@
     }
     renderSelectedLeaderDetail(setupPlayerLeaderId);
 
-    // 3. Deck Selector + Live Non-Double-Counted Stats
+    // 3. Deck Selector + Live Mode-Aware Validation Stats + Advanced Tip / Solo Note
+    const advTipEl = $("advanced-tip-banner");
+    const soloNoteEl = $("solo-deck-note");
+    const deckCtrlRow = $("setup-deck-controls");
+    const soloFullDeckActive = isSolo && setupSoloDeckMode === "full_faction";
+
+    if ($("setup-deck-heading")) {
+      $("setup-deck-heading").textContent = isSolo
+        ? (soloFullDeckActive ? "3. 玩家出戰牌庫（完整陣營牌庫）" : "3. 玩家自選牌組（標準組牌變體）")
+        : (isAdv ? "3. 進階出戰牌組（第二版 p.19 檢核）" : "3. 出戰牌組");
+    }
+
+    if (advTipEl) {
+      const advMeta = DATA.ADVANCED_PREMADE_DECKS && DATA.ADVANCED_PREMADE_DECKS[setupPlayerFaction];
+      if (isAdv && advMeta && advMeta.tipZh) {
+        advTipEl.textContent = `💡 進階戰術提示：${advMeta.tipZh}`;
+        advTipEl.classList.remove("hidden");
+      } else {
+        advTipEl.classList.add("hidden");
+      }
+    }
+
+    if (soloNoteEl) {
+      if (isSolo) {
+        soloNoteEl.textContent = soloFullDeckActive
+          ? "🎯 官方預設：自動採用該陣營完整實體牌庫（含中立與晴空萬里，排除所有惡劣天氣與備用生成卡）。"
+          : "🎯 標準組牌變體：使用下方自選牌組出戰，開戰時將依官方 Solo 規則自動移除惡劣天氣牌（保留晴空萬里）。";
+        soloNoteEl.classList.remove("hidden");
+      } else {
+        soloNoteEl.classList.add("hidden");
+      }
+    }
+
+    if (deckCtrlRow) {
+      deckCtrlRow.classList.toggle("hidden", soloFullDeckActive);
+    }
+
     const deckSel = $("player-deck-select");
     if (deckSel) {
       deckSel.innerHTML = availDecks.map(d => {
-        const v = DATA.validateDeck(d, setupContentSet);
-        return `<option value="${escapeHtml(d.id)}" ${d.id === setupPlayerDeckId ? "selected" : ""}>${escapeHtml(d.nameZh)}${v.valid ? "" : "（草稿・不可開戰）"}</option>`;
+        const v = DATA.validateDeck(d, setupContentSet, deckRuleMode);
+        return `<option value="${escapeHtml(d.id)}" ${d.id === setupPlayerDeckId ? "selected" : ""}>${escapeHtml(d.nameZh)}${v.valid ? "" : (isAdv ? "（不符進階限制）" : "（草稿・不可開戰）")}</option>`;
       }).join("");
       deckSel.onchange = () => {
         setupPlayerDeckId = deckSel.value;
         const chosen = window.GwentWorkshop
-          ? window.GwentWorkshop.getDeckById(setupPlayerDeckId, setupPlayerFaction, setupContentSet)
+          ? window.GwentWorkshop.getDeckById(setupPlayerDeckId, setupPlayerFaction, setupContentSet, deckRuleMode)
           : null;
         if (chosen && chosen.leaderId) setupPlayerLeaderId = chosen.leaderId;
         saveSetupPrefs();
@@ -1095,32 +1274,64 @@
     }
 
     const deckStatsEl = $("selected-deck-stats");
-    if (deckStatsEl && activeDeck) {
-      const stats = computeDeckStats(activeDeck);
-      const validRes = DATA.validateDeck(Object.assign({}, activeDeck, { leaderId: setupPlayerLeaderId || activeDeck.leaderId }), setupContentSet);
-      deckStatsEl.innerHTML = `
-        <span>共 <strong>${stats.total}</strong> 張</span>
-        <span class="ds-sep">·</span>
-        <span>單位 <strong>${stats.units}</strong>（含英雄 ${stats.heroes}）</span>
-        <span class="ds-sep">·</span>
-        <span>特殊 ${stats.special}</span>
-        <span class="ds-sep">·</span>
-        <span>天氣 ${stats.weather}</span>
-        ${validRes.valid ? "" : `<span class="ds-invalid">⚠ 未達開戰條件</span>`}
-      `;
+    if (deckStatsEl) {
+      if (soloFullDeckActive && getSolo()) {
+        const soloPool = getSolo().buildFullFactionSoloDeck(setupPlayerFaction, setupContentSet, { excludeBadWeather: true });
+        const stSolo = computeDeckStats(soloPool);
+        deckStatsEl.innerHTML = `
+          <span>完整牌庫 <strong>${stSolo.total}</strong> 張</span>
+          <span class="ds-sep">·</span>
+          <span>單位 <strong>${stSolo.units}</strong>（英雄 ${stSolo.heroes}）</span>
+          <span class="ds-sep">·</span>
+          <span>特殊 ${stSolo.special}・晴空 ${stSolo.weather}</span>
+        `;
+      } else if (activeDeck) {
+        const validRes = DATA.validateDeck(Object.assign({}, activeDeck, { leaderId: setupPlayerLeaderId || activeDeck.leaderId }), setupContentSet, deckRuleMode);
+        const s = validRes.stats;
+        if (isAdv) {
+          deckStatsEl.innerHTML = `
+            <span>單位 <strong>${s.unitCount}</strong>/22+</span>
+            <span class="ds-sep">·</span>
+            <span>特殊＋天氣 <strong>${s.specialCount}</strong>/5</span>
+            <span class="ds-sep">·</span>
+            <span>間諜 <strong>${s.spyCount}</strong>/2</span>
+            <span class="ds-sep">·</span>
+            <span>醫護 <strong>${s.medicCount}</strong>/2</span>
+            <span class="ds-sep">·</span>
+            <span>總戰力 <strong>${s.totalStrength}</strong>/130</span>
+            ${validRes.valid ? "" : `<span class="ds-invalid">⚠ ${escapeHtml(validRes.errors[0] || "未達進階條件")}</span>`}
+          `;
+        } else {
+          const stats = computeDeckStats(activeDeck);
+          deckStatsEl.innerHTML = `
+            <span>共 <strong>${stats.total}</strong> 張</span>
+            <span class="ds-sep">·</span>
+            <span>單位 <strong>${stats.units}</strong>（含英雄 ${stats.heroes}）</span>
+            <span class="ds-sep">·</span>
+            <span>特殊 ${stats.special}</span>
+            <span class="ds-sep">·</span>
+            <span>天氣 ${stats.weather}</span>
+            ${validRes.valid ? "" : `<span class="ds-invalid">⚠ 未達開戰條件</span>`}
+          `;
+        }
+      }
     }
 
-    // 4. AI Faction Pills
+    // 4. Opponent Faction Pills (Solo enforces distinct faction!)
+    if ($("ai-faction-heading")) {
+      $("ai-faction-heading").textContent = isSolo ? "4. 單人對手陣營（須與我方不同）" : "4. AI 對手陣營";
+    }
     const aiPills = $("ai-faction-pills");
-    const aiChoices = [{ id: "random", nameZh: "隨機陣營", shield: null }].concat(
+    const aiChoices = (isSolo ? [] : [{ id: "random", nameZh: "隨機陣營", shield: null }]).concat(
       allowedFactions.map(fid => ({
         id: fid,
         nameZh: DATA.FACTIONS[fid].nameZh,
-        shield: DATA.FACTIONS[fid].shield
+        shield: DATA.FACTIONS[fid].shield,
+        disabled: isSolo && fid === setupPlayerFaction
       }))
     );
     aiPills.innerHTML = aiChoices.map(c => `
-      <button type="button" class="choice-pill ${setupAiFaction === c.id ? "selected" : ""}" data-ai-faction="${c.id}" aria-pressed="${setupAiFaction === c.id ? "true" : "false"}">
+      <button type="button" class="choice-pill ${setupAiFaction === c.id ? "selected" : ""}" data-ai-faction="${c.id}" aria-pressed="${setupAiFaction === c.id ? "true" : "false"}" ${c.disabled ? "disabled style=\"opacity:0.38;cursor:not-allowed;\"" : ""}>
         ${c.shield ? `<img src="${resolveAsset(c.shield)}" alt="" width="18" height="20" decoding="async">` : "🎲"}
         <span>${escapeHtml(c.nameZh)}</span>
       </button>
@@ -1128,6 +1339,7 @@
 
     aiPills.querySelectorAll("[data-ai-faction]").forEach(btn => {
       btn.addEventListener("click", () => {
+        if (btn.disabled) return;
         if (AUDIO) AUDIO.playSfx("select");
         setupAiFaction = btn.dataset.aiFaction;
         saveSetupPrefs();
@@ -1135,7 +1347,16 @@
       });
     });
 
-    // 5. AI Difficulty Pills
+    // 5. AI Difficulty (Duel) vs Solo Challenge Options (Solo)
+    if ($("difficulty-section")) $("difficulty-section").classList.toggle("hidden", isSolo);
+    if ($("solo-options-panel")) $("solo-options-panel").classList.toggle("hidden", !isSolo);
+
+    if (isSolo) {
+      if ($("btn-solo-deck-full")) $("btn-solo-deck-full").classList.toggle("selected", setupSoloDeckMode === "full_faction");
+      if ($("btn-solo-deck-std")) $("btn-solo-deck-std").classList.toggle("selected", setupSoloDeckMode === "standard_deck");
+      if ($("solo-leader-variant-toggle")) $("solo-leader-variant-toggle").checked = !!setupSoloLeaderVariant;
+    }
+
     const diffGrid = $("difficulty-pills");
     diffGrid.innerHTML = DIFF_OPTIONS.map(d => `
       <button type="button" class="diff-card ${setupDifficulty === d.id ? "selected" : ""}" data-diff="${d.id}" aria-pressed="${setupDifficulty === d.id ? "true" : "false"}">
@@ -1152,6 +1373,11 @@
         renderSetupScreen();
       });
     });
+
+    // Update Start CTA label by active play mode
+    const ctaText = isSolo ? "開始官方單人挑戰" : (isAdv ? "開始進階對決" : "開始標準對決");
+    if ($("btn-start-match")) $("btn-start-match").textContent = ctaText;
+    if ($("btn-mobile-start-match")) $("btn-mobile-start-match").textContent = ctaText;
   }
 
   function renderSelectedFactionDetail(factionId) {
@@ -1298,8 +1524,17 @@
   // ==================== START & RESUME MATCH ====================
   function startNewMatch(pFac, aFacChoice, diff) {
     const E = getE();
+    const Solo = getSolo();
     if (!E) {
       showToast("遊戲引擎尚未載入，請重新整理頁面");
+      return;
+    }
+    const playMode = setupPlayMode || "standard";
+    const isSolo = playMode === "solo";
+    const isAdv = playMode === "advanced";
+
+    if (isSolo && !Solo) {
+      showToast("單人挑戰引擎尚未載入，請重新整理頁面");
       return;
     }
 
@@ -1325,15 +1560,29 @@
     const cs = DATA.getContentSet ? DATA.getContentSet(setupContentSet) : { id: "complete", factions: FACTION_ORDER };
     const allowedFacs = cs.factions || FACTION_ORDER;
     let actualAiFac = aFacChoice;
-    if (actualAiFac === "random" || !allowedFacs.includes(actualAiFac)) {
+    if (isSolo) {
+      if (!allowedFacs.includes(actualAiFac) || actualAiFac === pFac) {
+        const others = allowedFacs.filter(f => f !== pFac);
+        actualAiFac = others[0] || "nilfgaard";
+      }
+    } else if (actualAiFac === "random" || !allowedFacs.includes(actualAiFac)) {
       actualAiFac = allowedFacs[Math.floor(Math.random() * allowedFacs.length)];
     }
 
+    const deckRuleMode = isAdv ? "advanced" : "standard";
     let chosenDeck = null;
-    if (window.GwentWorkshop && setupPlayerDeckId) {
-      chosenDeck = window.GwentWorkshop.getDeckById(setupPlayerDeckId, pFac, setupContentSet);
+    if (!isSolo || setupSoloDeckMode === "standard_deck") {
+      if (window.GwentWorkshop && setupPlayerDeckId) {
+        chosenDeck = window.GwentWorkshop.getDeckById(setupPlayerDeckId, pFac, setupContentSet, deckRuleMode);
+      } else {
+        chosenDeck = getActiveSetupDeck(pFac, setupContentSet, deckRuleMode);
+      }
       if (chosenDeck) {
-        const check = DATA.validateDeck(Object.assign({}, chosenDeck, { leaderId: setupPlayerLeaderId || chosenDeck.leaderId }), setupContentSet);
+        const check = DATA.validateDeck(
+          Object.assign({}, chosenDeck, { leaderId: setupPlayerLeaderId || chosenDeck.leaderId }),
+          setupContentSet,
+          deckRuleMode
+        );
         if (!check.valid) {
           showToast(`牌組不合法：${check.errors[0]}`);
           return;
@@ -1341,15 +1590,27 @@
       }
     }
 
-    const aiLeaders = DATA.getFactionLeaders ? DATA.getFactionLeaders(actualAiFac, setupContentSet) : [];
-    const aiLeaderId = aiLeaders.length > 0 ? aiLeaders[Math.floor(Math.random() * aiLeaders.length)].id : null;
+    if (isSolo) {
+      state = Solo.createSoloMatch(pFac, actualAiFac, {
+        contentSet: setupContentSet,
+        soloDeckMode: setupSoloDeckMode,
+        playerDeck: setupSoloDeckMode === "standard_deck" ? chosenDeck : null,
+        playerLeaderId: setupPlayerLeaderId || (chosenDeck && chosenDeck.leaderId),
+        leaderVariant: setupSoloLeaderVariant,
+        fastSettlement: setupSoloFastMode
+      });
+    } else {
+      const aiLeaders = DATA.getFactionLeaders ? DATA.getFactionLeaders(actualAiFac, setupContentSet) : [];
+      const aiLeaderId = aiLeaders.length > 0 ? aiLeaders[Math.floor(Math.random() * aiLeaders.length)].id : null;
 
-    state = E.createMatch(pFac, actualAiFac, diff, {
-      contentSet: setupContentSet,
-      playerDeck: chosenDeck,
-      playerLeaderId: setupPlayerLeaderId || (chosenDeck && chosenDeck.leaderId),
-      aiLeaderId
-    });
+      state = E.createMatch(pFac, actualAiFac, diff, {
+        contentSet: setupContentSet,
+        playMode,
+        playerDeck: chosenDeck,
+        playerLeaderId: setupPlayerLeaderId || (chosenDeck && chosenDeck.leaderId),
+        aiLeaderId
+      });
+    }
     saveMatchSnapshot();
 
     if (AUDIO) AUDIO.playSfx("shuffle");
@@ -1365,7 +1626,7 @@
 
   function resumeSavedMatch() {
     const E = getE();
-    const saved = loadSavedMatch();
+    const saved = loadSavedMatch(setupPlayMode);
     if (!E || !saved || !saved.state) {
       showToast("找不到可繼續的存檔");
       renderSetupScreen();
@@ -1392,6 +1653,9 @@
 
     state = saved.state;
     state._eventQueue = [];
+    if (state.playMode === "solo" && state.solo) {
+      setupSoloFastMode = !!state.solo.fastSettlement;
+    }
     E.syncUidCounterFromState(state);
 
     enterMatchView();
@@ -1580,7 +1844,11 @@
       Codex.closeViewer(true);
       Codex.closeCatalog();
     }
-    E.finishMulligan(state, AI.performMulligan);
+    if (state.playMode === "solo" && getSolo()) {
+      getSolo().finishSoloMulligan(state);
+    } else {
+      E.finishMulligan(state, AI.performMulligan);
+    }
     afterStateChange();
   }
 
@@ -1639,6 +1907,30 @@
         validUnits: new Set(),
         scorchTargets: new Set(),
         rowBadges: {},
+        preview: null,
+        isPending: true
+      };
+    }
+
+    if (state.pendingAction && state.pendingAction.type === "harald_row" && state.pendingAction.side === "player") {
+      const validRows = (state.pendingAction.validRows || E.getValidMardroemeRows(state, "player")).map(rk => ({
+        side: "player",
+        rowKey: rk
+      }));
+      const rowBadges = {};
+      for (const vr of validRows) {
+        rowBadges[`player:${vr.rowKey}`] = { text: "部署蘑菇", cls: "is-pos" };
+      }
+      return {
+        mode: "harald_row",
+        isLocked: true,
+        card: null,
+        def: DATA.getCardDef(526),
+        canPlayNow: true,
+        validRows,
+        validUnits: new Set(),
+        scorchTargets: new Set(),
+        rowBadges,
         preview: null,
         isPending: true
       };
@@ -2046,19 +2338,67 @@
     const aFac = DATA.FACTIONS[a.factionId];
     const pTotal = E.getTotalScore(state, "player");
     const aTotal = E.getTotalScore(state, "ai");
+    const isSolo = state.playMode === "solo" && !!state.solo;
+    const isAdv = state.playMode === "advanced";
     const diffMeta = DIFF_OPTIONS.find(d => d.id === state.difficulty);
-    const diffZh = `${diffMeta ? diffMeta.nameZh : "普通"} AI`;
+    const diffZh = isSolo
+      ? `單人牌庫${state.solo.leaderVariant ? "・領袖變體" : ""}`
+      : `${isAdv ? "進階・" : ""}${diffMeta ? diffMeta.nameZh : "普通"} AI`;
 
     if (selectedHandUid && !p.hand.some(c => c.uid === selectedHandUid)) selectedHandUid = null;
     if (hoveredHandUid && !p.hand.some(c => c.uid === hoveredHandUid)) hoveredHandUid = null;
 
     const ctx = getActivePreviewContext();
 
+    // --- Official Solo Challenge Status Strip ---
+    const soloStrip = $("solo-hud-strip");
+    if (soloStrip) {
+      soloStrip.classList.toggle("hidden", !isSolo);
+      if (isSolo) {
+        const solo = state.solo;
+        if ($("solo-phase-badge")) $("solo-phase-badge").textContent = solo.phaseLabel || "官方單人挑戰";
+        const lastBtn = $("solo-last-flip-btn");
+        if (lastBtn) {
+          if (solo.lastFlippedCard && solo.lastFlippedCard.cardId != null) {
+            lastBtn.classList.remove("hidden");
+            $("solo-last-flip-name").textContent = solo.lastFlippedCard.nameZh || (DATA.getCardDef(solo.lastFlippedCard.cardId)?.nameZh || "卡牌");
+            lastBtn.dataset.cardId = String(solo.lastFlippedCard.cardId);
+          } else {
+            lastBtn.classList.add("hidden");
+          }
+        }
+        const decoyBadge = $("solo-hidden-decoy-badge");
+        if (decoyBadge) {
+          const hCnt = (solo.hiddenDecoyCards || []).length;
+          decoyBadge.classList.toggle("hidden", hCnt === 0);
+          decoyBadge.textContent = `🎭 覆蓋藏牌 ×${hCnt}`;
+        }
+        const pileBadge = $("solo-leader-pile-badge");
+        if (pileBadge) {
+          if (solo.leaderVariant) {
+            pileBadge.classList.remove("hidden");
+            pileBadge.textContent = `👑 覆蓋領袖 ×${(solo.opponentLeaderDeck || []).length}`;
+          } else {
+            pileBadge.classList.add("hidden");
+          }
+        }
+        if ($("solo-next-hint")) {
+          $("solo-next-hint").textContent = solo.nextActionHint || "";
+        }
+        const speedBtn = $("btn-solo-speed");
+        if (speedBtn) {
+          const fast = !!setupSoloFastMode;
+          speedBtn.classList.toggle("is-fast", fast);
+          speedBtn.textContent = fast ? "⚡ 快速結算" : "⏱ 一般速度";
+        }
+      }
+    }
+
     // --- Mobile HUD ---
     $("ai-shield").src = resolveAsset(aFac.shield);
     $("ai-faction-name").textContent = aFac.nameZh;
     $("ai-diff-tag").textContent = diffZh;
-    $("ai-hand-count").textContent = a.hand.length;
+    $("ai-hand-count").textContent = isSolo ? a.deck.length : a.hand.length;
     $("ai-deck-count").textContent = a.deck.length;
     $("ai-grave-count").textContent = a.grave.length;
     $("ai-total-score").textContent = aTotal;
@@ -2068,10 +2408,18 @@
     $("ai-hud").classList.toggle("active-turn", turnUI.isPlaying && !turnUI.isAnimating && state.activeSide === "ai");
     renderGems($("ai-gems"), a.gems);
 
+    // Mask unrevealed Solo opponent leader behind faction cardback (zero spoiler!)
+    const soloLeaderRevealed = isSolo && state.solo.revealedLeaderThisRound != null;
     const aLeaderDef = DATA.getCardDef(a.leaderId);
-    $("ai-leader-img").src = DATA.getCardThumb(aLeaderDef);
-    $("btn-ai-leader").classList.toggle("used", a.leaderUsed);
-    $("ai-leader-tag").textContent = a.leaderUsed ? "已用" : "領袖";
+    const aiLeaderImgSrc = isSolo && !soloLeaderRevealed
+      ? resolveAsset(aFac.cardBack)
+      : DATA.getCardThumb(aLeaderDef);
+    const aiLeaderTagText = isSolo
+      ? (soloLeaderRevealed ? "已翻開" : (state.solo.leaderVariant ? `牌堆×${(state.solo.opponentLeaderDeck || []).length}` : "單人"))
+      : (a.leaderUsed ? "已用" : "領袖");
+    $("ai-leader-img").src = aiLeaderImgSrc;
+    $("btn-ai-leader").classList.toggle("used", isSolo ? !soloLeaderRevealed : a.leaderUsed);
+    $("ai-leader-tag").textContent = aiLeaderTagText;
 
     $("player-shield").src = resolveAsset(pFac.shield);
     $("player-faction-name").textContent = pFac.nameZh;
@@ -2103,10 +2451,10 @@
     renderGems($("desktop-ai-gems"), a.gems);
     $("desktop-ai-score").textContent = aTotal;
     $("desktop-ai-score").classList.toggle("leading", aTotal > pTotal);
-    $("desktop-ai-leader-img").src = DATA.getCardThumb(aLeaderDef);
-    $("desktop-btn-ai-leader").classList.toggle("used", a.leaderUsed);
-    $("desktop-ai-leader-tag").textContent = a.leaderUsed ? "已用" : "領袖";
-    $("desktop-ai-hand").textContent = a.hand.length;
+    $("desktop-ai-leader-img").src = aiLeaderImgSrc;
+    $("desktop-btn-ai-leader").classList.toggle("used", isSolo ? !soloLeaderRevealed : a.leaderUsed);
+    $("desktop-ai-leader-tag").textContent = aiLeaderTagText;
+    $("desktop-ai-hand").textContent = isSolo ? a.deck.length : a.hand.length;
 
     $("desktop-left-round").textContent = `第 ${state.round} 局`;
     const diffVal = pTotal - aTotal;
@@ -3170,6 +3518,16 @@
   // ==================== LEADER QUICK INFO & ACTIVATION ====================
   function showLeaderQuickInfo(anchorEl, side, pin) {
     if (!state || !QI) return;
+    if (side === "ai" && state.playMode === "solo" && state.solo && state.solo.revealedLeaderThisRound == null) {
+      if (pin) {
+        showToast(
+          state.solo.leaderVariant
+            ? `對手領袖牌堆覆蓋中（剩餘 ${(state.solo.opponentLeaderDeck || []).length} 位），將於局末我方領先時翻開。`
+            : "本場單人挑戰已關閉官方領袖變體。"
+        );
+      }
+      return;
+    }
     const E = getE();
     const def = DATA.getCardDef(state.players[side].leaderId);
     const isPlayer = side === "player";
@@ -3280,6 +3638,12 @@
       return;
     }
 
+    if (pa.type === "harald_row") {
+      renderBoard();
+      showToast("殘廢者哈拉德：請點擊我方發光的戰列，從牌庫部署「特殊蘑菇」！");
+      return;
+    }
+
     const isMedic = pa.type === "medic";
     const PA_META = {
       medic: { title: "醫護能力：選擇復活單位", sub: "選擇 1 張己方墓地非英雄單位立即復活上場。", btn: "復活此單位上場" },
@@ -3287,7 +3651,9 @@
       eredin_weather: { title: "艾瑞汀・狂獵之王：選擇天氣牌", sub: "從牌庫中任選 1 張天氣牌立即打出。", btn: "立即打出此天氣" },
       eredin_bringer: { title: "艾瑞汀・死亡使者：回收墓地單位", sub: "從己方墓地選擇 1 張非英雄單位收回手牌。", btn: "收回至手牌" },
       eredin_destroyer_discard: { title: `艾瑞汀・世界毀滅者：棄牌（尚須棄 ${pa.remainingDiscards || 1} 張）`, sub: "從手牌選擇要棄掉的卡牌。", btn: "確認棄掉此牌" },
-      eredin_destroyer_pick: { title: "艾瑞汀・世界毀滅者：從牌庫精選 1 張", sub: "選擇 1 張牌庫中的卡牌加入手牌。", btn: "加入手牌" }
+      eredin_destroyer_pick: { title: "艾瑞汀・世界毀滅者：從牌庫精選 1 張", sub: "選擇 1 張牌庫中的卡牌加入手牌。", btn: "加入手牌" },
+      arnjolf_pick: { title: "阿尼約夫・弒父者：召出緊密連結同袍", sub: "選擇 1 張與我方場上同名的緊密連結單位，從牌庫立即打出並重洗牌庫。", btn: "立即召出此同袍" },
+      solo_emhyr_discard: { title: "單人領袖變體・恩希爾：選擇棄置手牌", sub: "對手的恩希爾領袖觸發：請從手牌隨機展示的候選中選擇 1 張棄置至墓地。", btn: "棄置此牌" }
     };
     const meta = PA_META[pa.type] || PA_META.emhyr;
     const items = pa.candidates.map(card => Codex.CardDataAdapter.fromGwentCard({
@@ -3459,12 +3825,35 @@
     }
 
     if (state.phase === "playing" && state.activeSide === "ai") {
-      const thinkDelay = FX ? Math.round(520 * FX.speedScale()) : 300;
+      const isSolo = state.playMode === "solo" && getSolo();
+      const fastSolo = isSolo && !!setupSoloFastMode;
+      const thinkDelay = isSolo
+        ? (fastSolo ? 70 : (FX ? Math.round(480 * FX.speedScale()) : 340))
+        : (FX ? Math.round(520 * FX.speedScale()) : 300);
+
       aiTurnTimer = setTimeout(async () => {
         aiTurnTimer = null;
         if (myEpoch !== matchEpoch || !state || state.phase !== "playing" || state.activeSide !== "ai" || $("game-screen").classList.contains("hidden")) return;
         isBusy = true;
         renderBoard();
+
+        if (isSolo) {
+          const savedRects = FX ? FX.captureBoardRects() : null;
+          const res = getSolo().executeOpponentSoloTurn(state);
+          // Show showcase for the latest flipped card in Normal speed!
+          if (!fastSolo && res && res.steps && res.steps.length > 0 && FX && !FX.isOff()) {
+            const firstDef = DATA.getCardDef(res.steps[0].cardId);
+            if (firstDef) {
+              try { await FX.showAiCardShowcase(firstDef); } catch (e) {}
+            }
+          }
+          if (myEpoch !== matchEpoch || !state || $("game-screen").classList.contains("hidden")) {
+            if (myEpoch === matchEpoch) isBusy = false;
+            return;
+          }
+          afterStateChange({ savedRects, skipFx: fastSolo });
+          return;
+        }
 
         const chosen = AI.chooseAction(state);
         try {
@@ -3502,10 +3891,11 @@
     if (QI) QI.hide(true);
     const b = state.lastBanner || { title: "本局結束", subtitle: "" };
     const sum = state.lastRoundSummary;
+    const isSolo = state.playMode === "solo";
 
     $("round-banner-title").textContent = b.title;
     $("round-banner-sub").textContent = sum
-      ? `最終戰力：我方 ${sum.playerScore} ： AI ${sum.aiScore} ${sum.note || ""}`
+      ? `最終戰力：我方 ${sum.playerScore} ： ${isSolo ? "單人對手" : "AI"} ${sum.aiScore} ${sum.note || ""}`
       : b.subtitle;
 
     const gemsRow = $("round-banner-gems");
@@ -3516,9 +3906,9 @@
         <small>手牌剩 ${state.players.player.hand.length} 張</small>
       </div>
       <div class="banner-gem-side">
-        <span>AI（${DATA.FACTIONS[state.players.ai.factionId].nameZh}）</span>
+        <span>${isSolo ? "單人對手" : "AI"}（${DATA.FACTIONS[state.players.ai.factionId].nameZh}）</span>
         <div class="gem-pair" id="banner-a-gems"></div>
-        <small>手牌剩 ${state.players.ai.hand.length} 張</small>
+        <small>${isSolo ? `牌庫剩 ${state.players.ai.deck.length} 張` : `手牌剩 ${state.players.ai.hand.length} 張`}</small>
       </div>
     `;
     renderGems($("banner-p-gems"), state.players.player.gems);
@@ -3533,7 +3923,7 @@
     }
 
     $("round-next-info").textContent = sum
-      ? `下一局（第 ${state.round + 1} 局）將由【${sum.nextStarter === "player" ? "你" : "AI 對手"}】先手出牌。`
+      ? `下一局（第 ${state.round + 1} 局）將由【${sum.nextStarter === "player" ? "你" : (isSolo ? "單人對手" : "AI 對手")}】先手出牌。`
       : "";
 
     $("round-modal").classList.remove("hidden");
@@ -3544,16 +3934,19 @@
     const b = state.lastBanner || { title: "對決結束", subtitle: "" };
     const pFac = DATA.FACTIONS[state.players.player.factionId];
     const aFac = DATA.FACTIONS[state.players.ai.factionId];
+    const playMode = state.playMode || "standard";
+    const isSolo = playMode === "solo";
     try {
       const hList = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
       hList.unshift({
         at: Date.now(),
         winner: state.winner,
+        playMode,
         playerFaction: state.players.player.factionId,
         aiFaction: state.players.ai.factionId,
         playerFactionZh: pFac ? pFac.nameZh : "",
         aiFactionZh: aFac ? aFac.nameZh : "",
-        difficulty: state.difficulty || "normal",
+        difficulty: isSolo ? (state.solo && state.solo.leaderVariant ? "solo+領袖變體" : "solo") : (state.difficulty || "normal"),
         contentSet: state.contentSet || "complete",
         rounds: (state.roundHistory || []).length
       });
@@ -3566,19 +3959,19 @@
     $("match-end-title").textContent = b.title;
     $("match-end-sub").textContent =
       state.winner === "player"
-        ? `你以【${pFac.nameZh}】擊敗了【${aFac.nameZh}】，贏得這場昆特牌對決！`
+        ? `你以【${pFac.nameZh}】擊敗了【${aFac.nameZh}】，贏得這場${isSolo ? "官方單人挑戰" : "昆特牌對決"}！`
         : state.winner === "ai"
         ? `【${aFac.nameZh}】在這場對決中技高一籌，調整讓局節奏再戰一次吧！`
         : "雙方勢均力敵，最終以平局收場！";
 
     $("match-end-tbody").innerHTML = state.roundHistory.map(r => {
-      const resLabel = r.winner === "player" ? "你勝" : r.winner === "ai" ? "AI 勝" : "平手";
+      const resLabel = r.winner === "player" ? "你勝" : r.winner === "ai" ? (isSolo ? "對手勝" : "AI 勝") : "平手";
       return `<tr><td>第 ${r.round} 局</td><td>${r.playerScore}</td><td>${r.aiScore}</td><td>${resLabel}</td></tr>`;
     }).join("");
 
     const totalP = state.roundHistory.reduce((acc, r) => acc + r.playerScore, 0);
     const totalA = state.roundHistory.reduce((acc, r) => acc + r.aiScore, 0);
-    $("match-end-stats").textContent = `累計總戰力：我方 ${totalP} vs AI ${totalA}｜剩餘手牌：我方 ${state.players.player.hand.length} 張 / AI ${state.players.ai.hand.length} 張`;
+    $("match-end-stats").textContent = `累計總戰力：我方 ${totalP} vs ${isSolo ? "對手" : "AI"} ${totalA}｜剩餘資源：我方手牌 ${state.players.player.hand.length} 張 / ${isSolo ? `對手牌庫 ${state.players.ai.deck.length}` : `AI 手牌 ${state.players.ai.hand.length}`} 張`;
 
     $("match-end-modal").classList.remove("hidden");
   }
@@ -3739,13 +4132,17 @@
       window.GwentWorkshop.open({
         faction: setupPlayerFaction,
         contentSet: setupContentSet,
+        playMode: setupPlayMode === "advanced" ? "advanced" : "standard",
         deckId: setupPlayerDeckId,
         onDeckChanged: () => {
           renderSetupScreen();
           if (typeof syncDecksToCloud === "function") syncDecksToCloud();
         },
-        onStartWithDeck: (savedDeck, csId) => {
+        onStartWithDeck: (savedDeck, csId, wsPlayMode) => {
           setupContentSet = csId || setupContentSet;
+          if (wsPlayMode === "advanced" || wsPlayMode === "standard") {
+            setupPlayMode = wsPlayMode;
+          }
           setupPlayerFaction = savedDeck.faction;
           setupPlayerLeaderId = savedDeck.leaderId;
           setupPlayerDeckId = savedDeck.id;
@@ -3769,18 +4166,29 @@
         const wins = hist.filter(h => h.winner === "player").length;
         const losses = hist.filter(h => h.winner === "ai").length;
         const draws = hist.filter(h => h.winner === "draw").length;
+        const stdCnt = hist.filter(h => !h.playMode || h.playMode === "standard").length;
+        const advCnt = hist.filter(h => h.playMode === "advanced").length;
+        const soloCnt = hist.filter(h => h.playMode === "solo").length;
+        const modeLabel = pm => pm === "solo" ? "官方單人挑戰" : (pm === "advanced" ? "進階對決" : "標準對決");
         body.innerHTML = `
-          <p style="margin-bottom:10px;"><strong>總場次：${hist.length}</strong>｜勝 ${wins}｜負 ${losses}｜平 ${draws}</p>
+          <p style="margin-bottom:10px;">
+            <strong>總場次：${hist.length}</strong>｜勝 ${wins}｜負 ${losses}｜平 ${draws}
+            <span style="color:#b4a17a;font-size:0.78rem;margin-left:8px;">（標準 ${stdCnt}・進階 ${advCnt}・單人 ${soloCnt}）</span>
+          </p>
           <div style="display:flex;flex-direction:column;gap:8px;">
-            ${hist.slice(0, 30).map(h => `
-              <div style="padding:8px 10px;border-radius:8px;border:1px solid rgba(180,154,98,0.28);background:rgba(24,20,14,0.85);font-size:0.82rem;">
-                <strong style="color:${h.winner === "player" ? "#8ee09a" : (h.winner === "ai" ? "#ff8f84" : "#e6c670")};">
-                  ${h.winner === "player" ? "勝利" : (h.winner === "ai" ? "落敗" : "平手")}
-                </strong>
-                ・${escapeHtml(h.playerFactionZh)} vs ${escapeHtml(h.aiFactionZh)}（${escapeHtml(h.difficulty)}）
-                <div style="font-size:0.72rem;color:#b4a17a;margin-top:2px;">${new Date(h.at).toLocaleString("zh-TW")}・內容集：${escapeHtml(h.contentSet || "complete")}</div>
-              </div>
-            `).join("")}
+            ${hist.slice(0, 30).map(h => {
+              const pm = h.playMode || "standard";
+              return `
+                <div style="padding:8px 10px;border-radius:8px;border:1px solid rgba(180,154,98,0.28);background:rgba(24,20,14,0.85);font-size:0.82rem;">
+                  <span class="mode-tag-pill mode-${escapeHtml(pm)}">${escapeHtml(modeLabel(pm))}</span>
+                  <strong style="color:${h.winner === "player" ? "#8ee09a" : (h.winner === "ai" ? "#ff8f84" : "#e6c670")};">
+                    ${h.winner === "player" ? "勝利" : (h.winner === "ai" ? "落敗" : "平手")}
+                  </strong>
+                  ・${escapeHtml(h.playerFactionZh)} vs ${escapeHtml(h.aiFactionZh)}（${escapeHtml(h.difficulty)}）
+                  <div style="font-size:0.72rem;color:#b4a17a;margin-top:2px;">${new Date(h.at).toLocaleString("zh-TW")}・卡池：${escapeHtml(h.contentSet || "complete")}</div>
+                </div>
+              `;
+            }).join("")}
           </div>
         `;
       }
@@ -3795,6 +4203,39 @@
     if ($("btn-open-history")) $("btn-open-history").addEventListener("click", renderHistoryModal);
     if ($("btn-close-history")) $("btn-close-history").addEventListener("click", () => $("history-modal").classList.add("hidden"));
     if ($("btn-open-rules-setup")) $("btn-open-rules-setup").addEventListener("click", () => $("rules-modal").classList.remove("hidden"));
+
+    // Solo Challenge Setup & Battlefield HUD Controls
+    document.querySelectorAll("[data-solo-deck]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (AUDIO) AUDIO.playSfx("select");
+        setupSoloDeckMode = btn.dataset.soloDeck === "standard_deck" ? "standard_deck" : "full_faction";
+        saveSetupPrefs();
+        renderSetupScreen();
+      });
+    });
+    if ($("solo-leader-variant-toggle")) {
+      $("solo-leader-variant-toggle").addEventListener("change", ev => {
+        setupSoloLeaderVariant = !!ev.target.checked;
+        saveSetupPrefs();
+      });
+    }
+    if ($("btn-solo-speed")) {
+      $("btn-solo-speed").addEventListener("click", () => {
+        setupSoloFastMode = !setupSoloFastMode;
+        if (state && state.solo) state.solo.fastSettlement = setupSoloFastMode;
+        saveSetupPrefs();
+        saveMatchSnapshot();
+        renderBoard();
+        showToast(setupSoloFastMode ? "單人結算速度：快速結算" : "單人結算速度：一般速度");
+      });
+    }
+    if ($("solo-last-flip-btn")) {
+      $("solo-last-flip-btn").addEventListener("click", () => {
+        const cid = Number($("solo-last-flip-btn").dataset.cardId);
+        const def = DATA.getCardDef(cid);
+        if (def) openInspector([{ def }], 0, "對手最新翻牌詳情");
+      });
+    }
     const triggerStartMatch = () => {
       if (AUDIO) AUDIO.unlock();
       startNewMatch(setupPlayerFaction, setupAiFaction, setupDifficulty);
@@ -3879,6 +4320,18 @@
 
         if (state.pendingAction && state.pendingAction.type === "agile_revive" && state.pendingAction.side === "player") {
           if (side === "player" && (rk === "close" || rk === "ranged")) {
+            isBusy = true;
+            if (QI) QI.hide(true);
+            const savedRects = FX ? FX.captureBoardRects() : null;
+            E.resolvePendingAction(state, { rowKey: rk });
+            afterStateChange({ savedRects });
+          }
+          return;
+        }
+
+        if (state.pendingAction && state.pendingAction.type === "harald_row" && state.pendingAction.side === "player") {
+          const validRows = state.pendingAction.validRows || E.getValidMardroemeRows(state, "player");
+          if (side === "player" && validRows.includes(rk)) {
             isBusy = true;
             if (QI) QI.hide(true);
             const savedRects = FX ? FX.captureBoardRects() : null;
@@ -4182,7 +4635,11 @@
       if (isBusy) return;
       $("round-modal").classList.add("hidden");
       isBusy = true;
-      getE().startNextRound(state);
+      if (state && state.playMode === "solo" && getSolo()) {
+        getSolo().startNextSoloRound(state);
+      } else {
+        getE().startNextRound(state);
+      }
       afterStateChange();
     });
 

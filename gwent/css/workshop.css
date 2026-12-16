@@ -484,3 +484,254 @@
 .dw-actions, .dw-foot, .dw-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .dw-actions button, .dw-foot button, .dw-footer button { width: auto !important; flex: 0 0 auto; }
 #dw-btn-battle { margin-left: auto; }
+
+/* ---- v3.2 & v3.3 Play Mode Selector, Advanced Workshop & Solo HUD ---- */
+.setup-playmode-section {
+  margin: 8px 0 6px;
+}
+.mode-rule-hint {
+  font-size: 0.74rem;
+  color: #cbb88f;
+}
+.ce-play-mode-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+.ce-mode-card {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(188, 160, 100, 0.36);
+  background: linear-gradient(180deg, rgba(32, 26, 18, 0.92), rgba(20, 16, 11, 0.96));
+  color: #e4d4af;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease;
+}
+.ce-mode-card:hover {
+  border-color: rgba(236, 200, 108, 0.7);
+  transform: translateY(-1px);
+}
+.ce-mode-card.active {
+  border-color: #f0cc6c;
+  background: linear-gradient(135deg, rgba(186, 146, 56, 0.28), rgba(28, 22, 14, 0.96));
+  box-shadow: 0 0 0 1px rgba(240, 204, 108, 0.45), 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.ce-mode-card[data-play-mode="solo"].active {
+  border-color: #b48cff;
+  background: linear-gradient(135deg, rgba(114, 68, 198, 0.3), rgba(24, 18, 36, 0.96));
+  box-shadow: 0 0 0 1px rgba(180, 140, 255, 0.5);
+}
+.ce-mode-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.ce-mode-card strong {
+  font-size: 0.92rem;
+  color: #f9ebc6;
+}
+.ce-mode-badge {
+  font-size: 0.66rem;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(212, 175, 55, 0.18);
+  border: 1px solid rgba(212, 175, 55, 0.42);
+  color: #edd082;
+  white-space: nowrap;
+}
+.ce-mode-card p {
+  margin: 4px 0 0;
+  font-size: 0.72rem;
+  line-height: 1.38;
+  color: #bfa97c;
+}
+.setup-pool-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #bfa97c;
+  margin-right: 6px;
+}
+
+.adv-tip-banner,
+.solo-deck-note,
+.dw-adv-tip {
+  margin: 6px 0 4px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(212, 175, 55, 0.38);
+  background: rgba(164, 128, 44, 0.14);
+  color: #f1dfb2;
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+.solo-deck-note {
+  border-color: rgba(154, 114, 232, 0.48);
+  background: rgba(96, 58, 168, 0.16);
+  color: #e6d8ff;
+}
+
+.dw-mode-switch {
+  display: inline-flex;
+  gap: 4px;
+}
+.dw-stats-grid-adv {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+
+.solo-options-panel {
+  border-color: rgba(154, 114, 232, 0.45);
+}
+.solo-opt-group {
+  margin-bottom: 10px;
+}
+.solo-opt-label {
+  display: block;
+  font-size: 0.74rem;
+  color: #cbb88f;
+  margin-bottom: 5px;
+}
+.solo-seg-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.solo-toggle-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(180, 154, 98, 0.3);
+  background: rgba(18, 14, 24, 0.72);
+  cursor: pointer;
+}
+.solo-toggle-copy strong {
+  display: block;
+  font-size: 0.82rem;
+  color: #f3e4bd;
+}
+.solo-toggle-copy span {
+  display: block;
+  font-size: 0.72rem;
+  line-height: 1.38;
+  color: #bfa97c;
+  margin-top: 2px;
+}
+.solo-rule-footnote {
+  margin: 8px 0 0;
+  font-size: 0.72rem;
+  color: #b4a17a;
+  line-height: 1.4;
+}
+
+/* ---- Solo Challenge In-Game Status Strip ---- */
+.solo-hud-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  padding: 5px 10px;
+  margin: 0 0 4px;
+  border-radius: 8px;
+  border: 1px solid rgba(164, 126, 238, 0.48);
+  background: linear-gradient(90deg, rgba(36, 24, 58, 0.94), rgba(22, 18, 30, 0.94));
+  color: #ece2ff;
+  font-size: 0.74rem;
+}
+.solo-hud-left,
+.solo-hud-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.solo-phase-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(144, 98, 228, 0.35);
+  border: 1px solid rgba(196, 166, 255, 0.65);
+  color: #f6efff;
+  font-weight: 800;
+  font-size: 0.72rem;
+}
+.solo-chip-btn {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 198, 108, 0.58);
+  background: rgba(58, 44, 22, 0.86);
+  color: #f8e9c2;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+.solo-chip-btn:hover {
+  border-color: #ffe08a;
+  background: rgba(82, 62, 28, 0.96);
+}
+.solo-info-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #d8cef2;
+  font-size: 0.7rem;
+}
+.solo-next-hint {
+  color: #c8bddf;
+  font-size: 0.7rem;
+}
+.solo-speed-btn {
+  padding: 3px 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(212, 175, 55, 0.55);
+  background: rgba(42, 34, 20, 0.9);
+  color: #f3e2b6;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.solo-speed-btn.is-fast {
+  border-color: #7ee29a;
+  background: rgba(26, 66, 40, 0.9);
+  color: #c8ffd8;
+}
+
+.mode-tag-pill {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  margin-right: 4px;
+  background: rgba(212, 175, 55, 0.2);
+  color: #f0d386;
+  border: 1px solid rgba(212, 175, 55, 0.45);
+}
+.mode-tag-pill.mode-solo {
+  background: rgba(134, 86, 218, 0.25);
+  color: #dfcbff;
+  border-color: rgba(176, 134, 255, 0.5);
+}
+.mode-tag-pill.mode-advanced {
+  background: rgba(66, 146, 214, 0.25);
+  color: #b8e0ff;
+  border-color: rgba(114, 184, 248, 0.5);
+}
+
+@media (max-width: 760px) {
+  .ce-play-mode-bar {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .ce-mode-card {
+    padding: 8px 10px;
+  }
+  .solo-next-hint {
+    display: none;
+  }
+}
+

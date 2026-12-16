@@ -8,6 +8,7 @@ window.GwentWorkshop = (function () {
   let overlayEl = null;
   let activeFaction = "skellige";
   let activeContentSet = "complete";
+  let activePlayMode = "standard";
   let activeDeckId = null;
   let draftDeck = null;
   let poolSearch = "";
@@ -51,16 +52,54 @@ window.GwentWorkshop = (function () {
     }
   }
 
-  function getDecksForFaction(factionId, contentSetId) {
+  function getDecksForFaction(factionId, contentSetId, playMode) {
+    const modeId = playMode || "standard";
+    const list = [];
+
+    // In Advanced Mode, place the verified Advanced Premade Deck first!
+    if (modeId === "advanced" && DATA.getPremadeDeckForMode) {
+      const adv = DATA.getPremadeDeckForMode(factionId, contentSetId || "complete", "advanced");
+      if (adv && adv.isAdvancedPremade) {
+        list.push({
+          id: adv.id,
+          nameZh: `${adv.nameZh}（進階預設）`,
+          tipZh: adv.tipZh || "",
+          faction: factionId,
+          leaderId: adv.leaderId,
+          entries: adv.entries.map(([cid, cnt]) => [cid, cnt]),
+          isPremade: true,
+          isAdvancedPremade: true
+        });
+      }
+    }
+
     const premade = DATA.getPremadeDeckForContentSet(factionId, contentSetId || "complete");
-    const list = [{
+    list.push({
       id: `premade_${factionId}`,
-      nameZh: `${premade.nameZh || ((DATA.FACTIONS[factionId] && DATA.FACTIONS[factionId].nameZh) ? DATA.FACTIONS[factionId].nameZh + "預組牌組" : "預設牌組")}（預設）`,
+      nameZh: `${premade.nameZh || ((DATA.FACTIONS[factionId] && DATA.FACTIONS[factionId].nameZh) ? DATA.FACTIONS[factionId].nameZh + "預組牌組" : "預設牌組")}（標準預設）`,
       faction: factionId,
       leaderId: premade.leaderId,
       entries: premade.entries.map(([cid, cnt]) => [cid, cnt]),
       isPremade: true
-    }];
+    });
+
+    // Also expose Advanced premade in Standard list as an optional balanced preset
+    if (modeId !== "advanced" && DATA.getPremadeDeckForMode) {
+      const adv = DATA.getPremadeDeckForMode(factionId, contentSetId || "complete", "advanced");
+      if (adv && adv.isAdvancedPremade) {
+        list.push({
+          id: adv.id,
+          nameZh: `${adv.nameZh}（進階預組）`,
+          tipZh: adv.tipZh || "",
+          faction: factionId,
+          leaderId: adv.leaderId,
+          entries: adv.entries.map(([cid, cnt]) => [cid, cnt]),
+          isPremade: true,
+          isAdvancedPremade: true
+        });
+      }
+    }
+
     // Add matching strategy presets
     for (const preset of Object.values(DATA.STRATEGY_PRESETS || {})) {
       if (preset.faction !== factionId) continue;
@@ -81,8 +120,8 @@ window.GwentWorkshop = (function () {
     return list;
   }
 
-  function getDeckById(deckId, factionId, contentSetId) {
-    const all = getDecksForFaction(factionId, contentSetId);
+  function getDeckById(deckId, factionId, contentSetId, playMode) {
+    const all = getDecksForFaction(factionId, contentSetId, playMode);
     return all.find(d => d.id === deckId) || all[0];
   }
 
@@ -156,6 +195,7 @@ window.GwentWorkshop = (function () {
 
   function open(opts = {}) {
     activeContentSet = opts.contentSet || "complete";
+    activePlayMode = opts.playMode === "advanced" ? "advanced" : "standard";
     const cs = DATA.getContentSet(activeContentSet);
     activeFaction = opts.faction && cs.factions.includes(opts.faction) ? opts.faction : cs.factions[0];
     onDeckChangedCb = opts.onDeckChanged || onDeckChangedCb;
@@ -170,12 +210,12 @@ window.GwentWorkshop = (function () {
   }
 
   function loadDeckIntoDraft(deckId) {
-    const decks = getDecksForFaction(activeFaction, activeContentSet);
+    const decks = getDecksForFaction(activeFaction, activeContentSet, activePlayMode);
     const chosen = (deckId && decks.find(d => d.id === deckId)) || decks[0];
     activeDeckId = chosen.id;
     draftDeck = {
       id: chosen.isPremade ? null : chosen.id,
-      nameZh: chosen.isPremade ? `${DATA.FACTIONS[activeFaction].nameZh} 自訂牌組` : chosen.nameZh,
+      nameZh: chosen.isPremade ? `${DATA.FACTIONS[activeFaction].nameZh} ${activePlayMode === "advanced" ? "進階自訂牌組" : "自訂牌組"}` : chosen.nameZh,
       faction: activeFaction,
       leaderId: chosen.leaderId,
       entries: chosen.entries.map(([cid, cnt]) => [Number(cid), Number(cnt)]),
@@ -214,29 +254,30 @@ window.GwentWorkshop = (function () {
   }
 
   function openCardInspect(cardId) {
-    if (!window.GwentCodex) return;
+    const Codex = window.CardCodex || window.GwentCodex;
+    if (!Codex) return;
     const def = DATA.getCardDef(cardId);
     if (!def) return;
-    window.GwentCodex.openViewer({
-      items: [{
-        uid: `dw_${def.id}`,
-        cardId: def.id,
-        def,
-        strength: def.strength,
-        baseStrength: def.strength,
-        subtitle: `${DATA.getFactionLabelZh(def.faction)}・${DATA.getExpansionLabelZh(def.expansion)}`
-      }],
-      startIndex: 0
+    const item = Codex.CardDataAdapter
+      ? Codex.CardDataAdapter.fromGwentCard({ def, instanceId: `dw_${def.id}` })
+      : { uid: `dw_${def.id}`, cardId: def.id, def, strength: def.strength, baseStrength: def.strength };
+    Codex.openViewer({
+      items: [item],
+      startIndex: 0,
+      title: "牌組工坊卡牌檢視"
     });
   }
 
   function render() {
     const el = ensureOverlay();
     const cs = DATA.getContentSet(activeContentSet);
-    const val = DATA.validateDeck(draftDeck, activeContentSet);
+    const val = DATA.validateDeck(draftDeck, activeContentSet, activePlayMode);
     const s = val.stats;
+    const lim = val.limits;
+    const isAdv = activePlayMode === "advanced";
     const leaders = DATA.getFactionLeaders(activeFaction, activeContentSet);
-    const allDecks = getDecksForFaction(activeFaction, activeContentSet);
+    const allDecks = getDecksForFaction(activeFaction, activeContentSet, activePlayMode);
+    const advPremade = DATA.ADVANCED_PREMADE_DECKS && DATA.ADVANCED_PREMADE_DECKS[activeFaction];
     const eligiblePool = DATA.getDeckEligibleCards(activeFaction, activeContentSet)
       .filter(c => {
         if (poolFilterExp !== "all" && c.expansion !== poolFilterExp) return false;
@@ -269,9 +310,19 @@ window.GwentWorkshop = (function () {
       <div class="dw-topbar">
         <div>
           <div class="dw-topbar-title">⚔ 牌組工坊 Deck Workshop</div>
-          <div style="font-size:0.72rem;color:#bfa97c;">內容集：${esc(cs.nameZh)}（單位 ≥ 22、特殊 ≤ 10、1 位合法領袖）</div>
+          <div style="font-size:0.72rem;color:#bfa97c;">
+            卡池：${esc(cs.nameZh)}｜檢核規則：${isAdv
+              ? "進階對決（單位 ≥ 22、特殊＋天氣 ≤ 5、間諜 ≤ 2、醫護 ≤ 2、總戰力 ≤ 130）"
+              : "標準對決（單位 ≥ 22、特殊＋天氣 ≤ 10、1 位合法領袖）"}
+          </div>
         </div>
-        <button type="button" id="dw-btn-close" class="btn-icon-close" aria-label="關閉牌組工坊">✕</button>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div class="dw-mode-switch" role="radiogroup" aria-label="構築檢核規則">
+            <button type="button" class="dw-fac-tab ${!isAdv ? "active" : ""}" data-dw-mode="standard">標準對決</button>
+            <button type="button" class="dw-fac-tab ${isAdv ? "active" : ""}" data-dw-mode="advanced">進階對決</button>
+          </div>
+          <button type="button" id="dw-btn-close" class="btn-icon-close" aria-label="關閉牌組工坊">✕</button>
+        </div>
       </div>
       <div class="dw-toolbar">
         <div class="dw-faction-tabs">
@@ -335,17 +386,20 @@ window.GwentWorkshop = (function () {
 
         <div class="dw-pane dw-pane-deck">
           <div class="dw-stats-box">
-            <div class="dw-stats-grid">
-              <div class="dw-stat-pill ${s.unitCount >= 22 ? "ok" : "bad"}"><span>單位牌</span><strong>${s.unitCount} / 22+</strong></div>
-              <div class="dw-stat-pill ${s.specialCount <= 10 ? "ok" : "bad"}"><span>特殊與天氣</span><strong>${s.specialCount} / 10</strong></div>
-              <div class="dw-stat-pill"><span>總基礎戰力</span><strong>${s.totalStrength}</strong></div>
+            <div class="dw-stats-grid dw-stats-grid-adv">
+              <div class="dw-stat-pill ${s.unitCount >= lim.minUnits ? "ok" : "bad"}"><span>單位牌</span><strong>${s.unitCount} / ${lim.minUnits}+</strong></div>
+              <div class="dw-stat-pill ${s.specialCount <= lim.maxSpecials ? "ok" : "bad"}"><span>特殊＋天氣</span><strong>${s.specialCount} / ${lim.maxSpecials}</strong></div>
+              <div class="dw-stat-pill ${isAdv ? (s.spyCount <= lim.maxSpies ? "ok" : "bad") : ""}"><span>間諜牌</span><strong>${isAdv ? `${s.spyCount} / ${lim.maxSpies}` : s.spyCount}</strong></div>
+              <div class="dw-stat-pill ${isAdv ? (s.medicCount <= lim.maxMedics ? "ok" : "bad") : ""}"><span>醫護牌</span><strong>${isAdv ? `${s.medicCount} / ${lim.maxMedics}` : s.medicCount}</strong></div>
+              <div class="dw-stat-pill ${isAdv ? (s.totalStrength <= lim.maxStrength ? "ok" : "bad") : ""}"><span>總基礎戰力</span><strong>${isAdv ? `${s.totalStrength} / ${lim.maxStrength}` : s.totalStrength}</strong></div>
               <div class="dw-stat-pill"><span>英雄數</span><strong>${s.heroCount}</strong></div>
             </div>
             <div style="color:#c8b68e;font-size:0.72rem;">
-              戰列分布：近戰 ${s.rowDist.close}｜遠程 ${s.rowDist.ranged}｜攻城 ${s.rowDist.siege}｜敏捷 ${s.rowDist.agile}
+              戰列：近戰 ${s.rowDist.close}｜遠程 ${s.rowDist.ranged}｜攻城 ${s.rowDist.siege}｜敏捷 ${s.rowDist.agile}
               &nbsp;·&nbsp;
-              能力：間諜 ${s.abilityDist.spy}｜醫護 ${s.abilityDist.medic}｜集結 ${s.abilityDist.muster}｜連結 ${s.abilityDist.bond}｜狂戰 ${s.abilityDist.berserker}
+              集結 ${s.abilityDist.muster}｜連結 ${s.abilityDist.bond}｜狂戰 ${s.abilityDist.berserker}
             </div>
+            ${isAdv && advPremade && advPremade.tipZh ? `<div class="dw-adv-tip">💡 進階戰術建議：${esc(advPremade.tipZh)}</div>` : ""}
             <div class="ce-leader-strip" style="margin-top:8px;">
               ${leaders.map(ld => `
                 <button type="button" class="ce-leader-chip ${Number(draftDeck.leaderId) === Number(ld.id) ? "active" : ""}" data-dw-leader="${ld.id}">
@@ -358,7 +412,7 @@ window.GwentWorkshop = (function () {
               `).join("")}
             </div>
             ${val.valid
-              ? `<div class="dw-valid-ok">✓ 牌組完全合法！可直接儲存並開始對戰。</div>`
+              ? `<div class="dw-valid-ok">✓ 符合「${isAdv ? "進階對決" : "標準對決"}」全部規範！可直接儲存並開戰。</div>`
               : `<div class="dw-errors">${val.errors.map(e => `• ${esc(e)}`).join("<br>")}</div>`
             }
           </div>
@@ -383,7 +437,7 @@ window.GwentWorkshop = (function () {
       <div class="dw-deck-actions">
         <button type="button" id="dw-btn-save" class="btn-primary-md">${val.valid ? "儲存牌組" : "儲存為草稿"}</button>
         <button type="button" id="dw-btn-duplicate" class="btn-secondary">另存副本</button>
-        <button type="button" id="dw-btn-restore" class="btn-ghost-sm">還原預設</button>
+        <button type="button" id="dw-btn-restore" class="btn-ghost-sm">還原${isAdv ? "進階" : "標準"}預設</button>
         ${draftDeck.id ? `<button type="button" id="dw-btn-delete" class="btn-ghost-sm" style="color:#ff9488;">刪除此牌組</button>` : ""}
         <button type="button" id="dw-btn-battle" class="btn-primary-md" style="margin-left:auto;" ${val.valid ? "" : "disabled"}>用此牌組開戰</button>
       </div>
@@ -396,6 +450,12 @@ window.GwentWorkshop = (function () {
     const el = overlayEl;
     if (!el) return;
     el.querySelector("#dw-btn-close").onclick = close;
+    el.querySelectorAll("[data-dw-mode]").forEach(btn => {
+      btn.onclick = () => {
+        activePlayMode = btn.getAttribute("data-dw-mode") === "advanced" ? "advanced" : "standard";
+        render();
+      };
+    });
     el.querySelectorAll("[data-dw-faction]").forEach(btn => {
       btn.onclick = () => {
         activeFaction = btn.getAttribute("data-dw-faction");
@@ -441,7 +501,9 @@ window.GwentWorkshop = (function () {
       saveCurrentDraft(true);
     };
     el.querySelector("#dw-btn-restore").onclick = () => {
-      const premade = DATA.getPremadeDeckForContentSet(activeFaction, activeContentSet);
+      const premade = DATA.getPremadeDeckForMode
+        ? DATA.getPremadeDeckForMode(activeFaction, activeContentSet, activePlayMode)
+        : DATA.getPremadeDeckForContentSet(activeFaction, activeContentSet);
       draftDeck.leaderId = premade.leaderId;
       draftDeck.entries = premade.entries.map(([cid, cnt]) => [cid, cnt]);
       render();
@@ -449,12 +511,12 @@ window.GwentWorkshop = (function () {
     const delBtn = el.querySelector("#dw-btn-delete");
     if (delBtn) delBtn.onclick = deleteCurrentDeck;
     el.querySelector("#dw-btn-battle").onclick = () => {
-      const val = DATA.validateDeck(draftDeck, activeContentSet);
+      const val = DATA.validateDeck(draftDeck, activeContentSet, activePlayMode);
       if (!val.valid) return;
       const saved = saveCurrentDraft(false);
       close();
       if (typeof onStartWithDeckCb === "function") {
-        onStartWithDeckCb(saved, activeContentSet);
+        onStartWithDeckCb(saved, activeContentSet, activePlayMode);
       }
     };
   }

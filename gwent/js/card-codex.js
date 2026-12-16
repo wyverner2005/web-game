@@ -319,7 +319,7 @@ window.CardCodex = (function () {
     openCatalog({
       contextId: "complete_codex_v3",
       title: opts.title || "GWENT 3.0 完整卡牌圖鑑",
-      subtitle: `收錄狂獵本體、石之心與血與酒共 ${items.length} 張卡牌定義（含 22 位領袖、變身與召喚生成卡）`,
+      subtitle: `收錄狂獵本體、石之心與血與酒共 ${items.length} 張卡牌定義（含 ${DATA.getAllLeaders("complete").length} 位領袖、變身與召喚生成卡）`,
       items,
       allowClose: true,
       showControls: true,

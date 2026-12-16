@@ -1,7 +1,37 @@
 /* GWENT v3.0 Complete Edition — Single Source of Truth Card & Faction Database */
 window.GWENT_DATA = (function () {
   const SCHEMA_VERSION = 3;
-  const RULESET_VERSION = "3.0.0-complete";
+  const RULESET_VERSION = "3.3.0-legendary";
+
+  const PLAY_MODES = {
+    "standard": {
+      "id": "standard",
+      "nameZh": "標準對決",
+      "shortZh": "標準",
+      "nameEn": "Standard Duel",
+      "badgeZh": "標準 AI 對決",
+      "descZh": "標準構築規則：單位 ≥ 22、特殊與天氣 ≤ 10、1 位領袖，無總戰力或能力張數上限。",
+      "limits": { minUnits: 22, maxSpecials: 10, maxSpies: Infinity, maxMedics: Infinity, maxStrength: Infinity }
+    },
+    "advanced": {
+      "id": "advanced",
+      "nameZh": "進階對決",
+      "shortZh": "進階",
+      "nameEn": "Advanced Mode",
+      "badgeZh": "官方進階規則",
+      "descZh": "第二版說明書 p.19 平衡賽制：單位 ≥ 22、特殊＋天氣 ≤ 5、間諜 ≤ 2、醫護 ≤ 2、單位總基礎戰力 ≤ 130。",
+      "limits": { minUnits: 22, maxSpecials: 5, maxSpies: 2, maxMedics: 2, maxStrength: 130 }
+    },
+    "solo": {
+      "id": "solo",
+      "nameZh": "官方單人挑戰",
+      "shortZh": "單人挑戰",
+      "nameEn": "Solo Challenge",
+      "badgeZh": "第二版 Solo 規則",
+      "descZh": "第二版說明書 p.24–27 單人規則：對抗自動翻牌陣營牌庫，玩家排除惡劣天氣，支援獨立領袖變體開關。",
+      "limits": { minUnits: 22, maxSpecials: 10, maxSpies: Infinity, maxMedics: Infinity, maxStrength: Infinity }
+    }
+  };
 
   const ROWS = {
   "close": {
@@ -57,7 +87,7 @@ window.GWENT_DATA = (function () {
   const CONTENT_SETS = {
   "classic": {
     "id": "classic",
-    "nameZh": "Classic 狂獵本體",
+    "nameZh": "狂獵本體卡池",
     "shortZh": "狂獵本體",
     "expansions": [
       "base"
@@ -72,7 +102,7 @@ window.GWENT_DATA = (function () {
   },
   "hos": {
     "id": "hos",
-    "nameZh": "Hearts of Stone 石之心",
+    "nameZh": "石之心卡池",
     "shortZh": "本體＋石之心",
     "expansions": [
       "base",
@@ -88,7 +118,7 @@ window.GWENT_DATA = (function () {
   },
   "complete": {
     "id": "complete",
-    "nameZh": "Complete Edition 完全版",
+    "nameZh": "完全版卡池",
     "shortZh": "完全版（含雙擴充）",
     "expansions": [
       "base",
@@ -102,7 +132,7 @@ window.GWENT_DATA = (function () {
       "scoiatael",
       "skellige"
     ],
-    "descZh": "收錄狂獵本體＋石之心＋血與酒五大陣營（含史凱利傑、22 位領袖、狂戰士變身與海姆達爾）。"
+    "descZh": "收錄狂獵本體＋石之心＋血與酒五大陣營（含史凱利傑完整 5 位領袖，共 25 位領袖、狂戰士變身與海姆達爾）。"
   }
 };
 
@@ -448,7 +478,7 @@ window.GWENT_DATA = (function () {
     "nameZh": "領袖：風暴抗性",
     "shortZh": "領袖",
     "icon": "assets/icons/card_ability_leader.webp",
-    "descZh": "被動：己方非英雄單位在惡劣天氣中僅損失一半戰力（向上取整）。",
+    "descZh": "被動：己方非英雄單位在惡劣天氣中僅損失一半戰力（向下取整，最低保留 1）。",
     "symbol": "👑"
   },
   "skellige_crach": {
@@ -457,6 +487,30 @@ window.GWENT_DATA = (function () {
     "shortZh": "領袖",
     "icon": "assets/icons/card_ability_leader.webp",
     "descZh": "將雙方墓地中所有卡牌洗回各自的牌庫。",
+    "symbol": "👑"
+  },
+  "skellige_arnjolf": {
+    "id": "skellige_arnjolf",
+    "nameZh": "領袖：同袍呼喚",
+    "shortZh": "領袖",
+    "icon": "assets/icons/card_ability_bond.webp",
+    "descZh": "選擇 1 張我方場上具有「緊密連結」的單位，從牌庫中尋找 1 張同名卡立即打出，然後重洗牌庫。",
+    "symbol": "👑"
+  },
+  "skellige_harald": {
+    "id": "skellige_harald",
+    "nameZh": "領袖：蘑菇儀式",
+    "shortZh": "領袖",
+    "icon": "assets/icons/card_ability_mardroeme.webp",
+    "descZh": "從牌庫中尋找 1 張「特殊蘑菇」立即打出至我方合法戰列，然後重洗牌庫。",
+    "symbol": "👑"
+  },
+  "skellige_eist": {
+    "id": "skellige_eist",
+    "nameZh": "領袖：喚風海王",
+    "shortZh": "領袖",
+    "icon": "assets/icons/card_ability_storm.webp",
+    "descZh": "從牌庫中尋找 1 張「史凱利傑風暴」立即打出，然後重洗牌庫。",
     "symbol": "👑"
   }
 };
@@ -551,7 +605,10 @@ window.GWENT_DATA = (function () {
     "leaderId": 530,
     "leaderIds": [
       530,
-      531
+      531,
+      532,
+      533,
+      534
     ],
     "expansion": "baw"
   }
@@ -7103,8 +7160,8 @@ window.GWENT_DATA = (function () {
     "abilities": [
       "skellige_bran"
     ],
-    "noteZh": "被動領袖（血與酒）：己方非英雄單位受惡劣天氣影響時僅損失一半基礎戰力（向上取整，而非降至 1）。",
-    "abilityDescription": "被動領袖（血與酒）：己方非英雄單位受惡劣天氣影響時僅損失一半基礎戰力（向上取整，而非降至 1）。",
+    "noteZh": "被動領袖（血與酒／第二版說明書 p.7）：己方非英雄單位受惡劣天氣影響時僅損失一半基礎戰力（向下取整，最低保留 1，而非降至 1）。",
+    "abilityDescription": "被動領袖（血與酒／第二版說明書 p.7）：己方非英雄單位受惡劣天氣影響時僅損失一半基礎戰力（向下取整，最低保留 1，而非降至 1）。",
     "maxCopies": 1,
     "summonGroup": null,
     "transformationTarget": null,
@@ -7116,7 +7173,7 @@ window.GWENT_DATA = (function () {
     "imgFull": "assets/cards/full/skellige_530_king_bran.webp",
     "imagePath": "assets/cards/full/skellige_530_king_bran.webp",
     "artSource": "v3.0-generated-heraldic-webp",
-    "referenceSource": "Witcher 3 / GwentTracker / gwentcards",
+    "referenceSource": "Witcher 3 / Gwent 2nd Edition Rulebook p.7",
     "leaderAbility": "halfWeather",
     "isPassive": true
   },
@@ -7150,8 +7207,110 @@ window.GWENT_DATA = (function () {
     "imgFull": "assets/cards/full/skellige_531_crach_an_craite.webp",
     "imagePath": "assets/cards/full/skellige_531_crach_an_craite.webp",
     "artSource": "v3.0-generated-heraldic-webp",
-    "referenceSource": "Witcher 3 / GwentTracker / gwentcards",
+    "referenceSource": "Witcher 3 / Gwent 2nd Edition Rulebook p.27",
     "leaderAbility": "reshuffleDiscards",
+    "isPassive": false
+  },
+  "532": {
+    "id": 532,
+    "nameZh": "阿尼約夫・弒父者",
+    "nameEn": "Arnjolf the Patricide",
+    "faction": "skellige",
+    "deck": "skellige",
+    "expansion": "baw",
+    "type": "leader",
+    "row": "leader",
+    "allowedRows": [],
+    "strength": 0,
+    "basePower": 0,
+    "hero": false,
+    "isHero": false,
+    "abilities": [
+      "skellige_arnjolf"
+    ],
+    "noteZh": "主動領袖（實體版新增）：選擇我方場上 1 張具有「緊密連結」的單位，從牌庫中尋找 1 張同名卡立即打出，隨後重洗牌庫。",
+    "abilityDescription": "主動領袖（實體版新增）：選擇我方場上 1 張具有「緊密連結」的單位，從牌庫中尋找 1 張同名卡立即打出，隨後重洗牌庫。",
+    "maxCopies": 1,
+    "summonGroup": null,
+    "transformationTarget": null,
+    "avengerTarget": null,
+    "deckEligible": false,
+    "isToken": false,
+    "img": "assets/cards/thumb/skellige_532_arnjolf_the_patricide.webp",
+    "imgThumb": "assets/cards/thumb/skellige_532_arnjolf_the_patricide.webp",
+    "imgFull": "assets/cards/full/skellige_532_arnjolf_the_patricide.webp",
+    "imagePath": "assets/cards/full/skellige_532_arnjolf_the_patricide.webp",
+    "artSource": "v3.1-generated-skellige-leader-webp",
+    "referenceSource": "Gwent: The Legendary Card Game (2nd Edition Rulebook p.27)",
+    "leaderAbility": "tutorTightBond",
+    "isPassive": false
+  },
+  "533": {
+    "id": 533,
+    "nameZh": "殘廢者哈拉德・安・奎特",
+    "nameEn": "Harald an Craite: The Cripple",
+    "faction": "skellige",
+    "deck": "skellige",
+    "expansion": "baw",
+    "type": "leader",
+    "row": "leader",
+    "allowedRows": [],
+    "strength": 0,
+    "basePower": 0,
+    "hero": false,
+    "isHero": false,
+    "abilities": [
+      "skellige_harald"
+    ],
+    "noteZh": "主動領袖（實體版新增）：從牌庫中尋找 1 張「特殊蘑菇」立即打出至我方合法戰列（可立即觸發同列狂戰士變身），隨後重洗牌庫。",
+    "abilityDescription": "主動領袖（實體版新增）：從牌庫中尋找 1 張「特殊蘑菇」立即打出至我方合法戰列（可立即觸發同列狂戰士變身），隨後重洗牌庫。",
+    "maxCopies": 1,
+    "summonGroup": null,
+    "transformationTarget": null,
+    "avengerTarget": null,
+    "deckEligible": false,
+    "isToken": false,
+    "img": "assets/cards/thumb/skellige_533_harald_an_craite_the_cripple.webp",
+    "imgThumb": "assets/cards/thumb/skellige_533_harald_an_craite_the_cripple.webp",
+    "imgFull": "assets/cards/full/skellige_533_harald_an_craite_the_cripple.webp",
+    "imagePath": "assets/cards/full/skellige_533_harald_an_craite_the_cripple.webp",
+    "artSource": "v3.1-generated-skellige-leader-webp",
+    "referenceSource": "Gwent: The Legendary Card Game (2nd Edition Rulebook p.27)",
+    "leaderAbility": "tutorMardroeme",
+    "isPassive": false
+  },
+  "534": {
+    "id": 534,
+    "nameZh": "埃斯特・圖爾塞克",
+    "nameEn": "Eist Tuirseach",
+    "faction": "skellige",
+    "deck": "skellige",
+    "expansion": "baw",
+    "type": "leader",
+    "row": "leader",
+    "allowedRows": [],
+    "strength": 0,
+    "basePower": 0,
+    "hero": false,
+    "isHero": false,
+    "abilities": [
+      "skellige_eist"
+    ],
+    "noteZh": "主動領袖（實體版新增）：從牌庫中尋找 1 張「史凱利傑風暴」立即打出（削弱雙方遠程與攻城列），隨後重洗牌庫。",
+    "abilityDescription": "主動領袖（實體版新增）：從牌庫中尋找 1 張「史凱利傑風暴」立即打出（削弱雙方遠程與攻城列），隨後重洗牌庫。",
+    "maxCopies": 1,
+    "summonGroup": null,
+    "transformationTarget": null,
+    "avengerTarget": null,
+    "deckEligible": false,
+    "isToken": false,
+    "img": "assets/cards/thumb/skellige_534_eist_tuirseach.webp",
+    "imgThumb": "assets/cards/thumb/skellige_534_eist_tuirseach.webp",
+    "imgFull": "assets/cards/full/skellige_534_eist_tuirseach.webp",
+    "imagePath": "assets/cards/full/skellige_534_eist_tuirseach.webp",
+    "artSource": "v3.1-generated-skellige-leader-webp",
+    "referenceSource": "Gwent: The Legendary Card Game (2nd Edition Rulebook p.27)",
+    "leaderAbility": "tutorSkelligeStorm",
     "isPassive": false
   }
 };
@@ -8485,6 +8644,10 @@ window.GWENT_DATA = (function () {
     return (EXPANSIONS[expId] && EXPANSIONS[expId].nameZh) || "狂獵本體";
   }
 
+  function getPlayMode(modeId) {
+    return PLAY_MODES[modeId] || PLAY_MODES.standard;
+  }
+
   function getContentSet(setId) {
     return CONTENT_SETS[setId] || CONTENT_SETS.complete;
   }
@@ -8516,6 +8679,81 @@ window.GWENT_DATA = (function () {
     });
   }
 
+  const ADVANCED_PREMADE_DECKS = {
+    realms: {
+      id: "advanced_realms",
+      faction: "realms",
+      leaderId: 24,
+      nameZh: "北方領域・進階攻城連結",
+      tipZh: "精選 2 名低戰力間諜與攻城緊密連結，善用領袖號角與誘餌控牌差。",
+      entries: [
+        [1, 2], [5, 1], [10, 1], [2, 1],
+        [49, 1], [47, 1],
+        [15, 1], [32, 1],
+        [34, 1], [39, 1],
+        [29, 2], [30, 3], [28, 3], [320, 3], [54, 1], [55, 1], [27, 1], [14, 1], [6, 1], [318, 3]
+      ]
+    },
+    nilfgaard: {
+      id: "advanced_nilfgaard",
+      faction: "nilfgaard",
+      leaderId: 59,
+      nameZh: "尼弗迦德・進階控場帝國",
+      tipZh: "以雙間諜配雙醫護穩控資源，善用平局制勝與恩希爾墓地掠奪拉開牌差。",
+      entries: [
+        [1, 2], [5, 1], [10, 1], [4, 1],
+        [0, 1], [88, 1],
+        [73, 1], [67, 1],
+        [75, 1], [331, 1],
+        [71, 4], [90, 1], [91, 1], [346, 3], [63, 1], [70, 1], [14, 1], [333, 1], [335, 1], [343, 1], [345, 1], [6, 1]
+      ]
+    },
+    monsters: {
+      id: "advanced_monsters",
+      faction: "monsters",
+      leaderId: 93,
+      nameZh: "怪物・進階集結狂潮",
+      tipZh: "用老巫婆、吸血鬼與蟹蜘蛛集結瞬間濾牌鋪場，並透過領袖近戰號角一舉壓垮對手。",
+      entries: [
+        [1, 1], [5, 1], [10, 1], [4, 1], [9, 1],
+        [0, 1], [15, 1],
+        [124, 1], [125, 1],
+        [105, 1], [106, 1], [107, 1],
+        [98, 1], [99, 1], [100, 1], [101, 1],
+        [131, 1], [132, 1], [133, 1], [134, 1], [135, 1],
+        [127, 1], [128, 1], [129, 1], [379, 3],
+        [14, 1], [363, 1], [376, 1], [364, 1]
+      ]
+    },
+    scoiatael: {
+      id: "advanced_scoiatael",
+      faction: "scoiatael",
+      leaderId: 408,
+      nameZh: "松鼠黨・進階靈活游擊",
+      tipZh: "以敏捷單位避開天氣，搭配雙醫護與集結濾牌，開局搶後手掌控節奏。",
+      entries: [
+        [1, 2], [5, 1], [10, 1], [2, 1],
+        [0, 1], [159, 2],
+        [167, 1], [390, 1], [392, 1],
+        [173, 1], [148, 1], [149, 1], [150, 1], [158, 1], [395, 1],
+        [162, 1], [163, 1], [164, 1], [401, 3], [403, 3], [400, 2], [14, 1], [6, 1]
+      ]
+    },
+    skellige: {
+      id: "advanced_skellige",
+      faction: "skellige",
+      leaderId: 530,
+      nameZh: "史凱利傑・進階狂熊風暴",
+      tipZh: "以布蘭王抗性壓低總戰力上限的損耗，並靠蘑菇狂熊、緊密連結與第 3 局復甦逆轉。",
+      entries: [
+        [526, 2], [1, 1], [304, 1], [5, 1],
+        [0, 1], [15, 1], [509, 1],
+        [502, 1], [503, 1],
+        [523, 3], [515, 3], [513, 1], [517, 3], [521, 3], [520, 3], [525, 1], [504, 1], [524, 1], [512, 1], [20, 1]
+      ]
+    }
+  };
+
   function getPremadeDeckForContentSet(factionId, contentSetId) {
     const cs = getContentSet(contentSetId || "complete");
     if (cs.id === "classic") {
@@ -8543,32 +8781,68 @@ window.GWENT_DATA = (function () {
     };
   }
 
+  function getPremadeDeckForMode(factionId, contentSetId, playMode) {
+    if (playMode === "advanced" && ADVANCED_PREMADE_DECKS[factionId]) {
+      const cs = getContentSet(contentSetId || "complete");
+      const adv = ADVANCED_PREMADE_DECKS[factionId];
+      const filteredEntries = adv.entries
+        .filter(([cid]) => {
+          const def = getCardDef(cid);
+          return def && isExpansionAllowed(def.expansion, cs.id);
+        })
+        .map(([cid, cnt]) => [cid, cnt]);
+      let leaderId = adv.leaderId;
+      const lDef = getCardDef(leaderId);
+      if (!lDef || !isExpansionAllowed(lDef.expansion, cs.id)) {
+        const avail = getFactionLeaders(factionId, cs.id);
+        if (avail.length > 0) leaderId = avail[0].id;
+      }
+      return {
+        id: adv.id,
+        faction: factionId,
+        nameZh: adv.nameZh,
+        tipZh: adv.tipZh,
+        leaderId,
+        entries: filteredEntries,
+        isAdvancedPremade: true
+      };
+    }
+    return getPremadeDeckForContentSet(factionId, contentSetId);
+  }
+
   /**
-   * Real-time Deck Legality Validator (Single Source of Truth for Deck Workshop & Engine)
+   * Real-time Deck Legality Validator (Single Source of Truth for Deck Workshop, Setup & Engine)
+   * Supports Standard ('standard'), Advanced ('advanced', 2nd Edition Rulebook p.19), and Solo ('solo').
    * deckConfig: { faction, leaderId, entries: [[cardId, count], ...] }
    */
-  function validateDeck(deckConfig, contentSetId) {
+  function validateDeck(deckConfig, contentSetId, playMode) {
     const cs = getContentSet(contentSetId || "complete");
+    const mode = getPlayMode(playMode || "standard");
+    const limits = mode.limits;
     const errors = [];
     const faction = deckConfig && deckConfig.faction;
     if (!faction || !FACTIONS[faction]) {
       errors.push("無效的陣營選擇。");
     } else if (!cs.factions.includes(faction)) {
-      errors.push(`目前內容集「${cs.nameZh}」不支援【${FACTIONS[faction].nameZh}】陣營。`);
+      errors.push(`目前卡池「${cs.nameZh}」不支援【${FACTIONS[faction].nameZh}】陣營。`);
     }
 
     const leaderDef = deckConfig && deckConfig.leaderId != null ? getCardDef(deckConfig.leaderId) : null;
     if (!leaderDef || leaderDef.type !== "leader") {
-      errors.push("必須選擇 1 張合法的領袖卡。");
+      errors.push("必須選擇 1 位合法的領袖卡。");
     } else {
       if (leaderDef.faction !== faction) errors.push("領袖卡與所選陣營不符。");
-      if (!isExpansionAllowed(leaderDef.expansion, cs.id)) errors.push(`領袖「${leaderDef.nameZh}」不屬於目前內容集。`);
+      if (!isExpansionAllowed(leaderDef.expansion, cs.id)) errors.push(`領袖「${leaderDef.nameZh}」不屬於目前卡池。`);
     }
 
     let unitCount = 0;
     let specialCount = 0;
+    let weatherCount = 0;
+    let pureSpecialCount = 0;
     let totalStrength = 0;
     let heroCount = 0;
+    let spyCount = 0;
+    let medicCount = 0;
     const rowDist = { close: 0, ranged: 0, siege: 0, agile: 0 };
     const abilityDist = { spy: 0, medic: 0, muster: 0, bond: 0, morale: 0, berserker: 0, scorch: 0 };
     const variantCounts = {};
@@ -8582,14 +8856,14 @@ window.GWENT_DATA = (function () {
         continue;
       }
       if (!def.deckEligible || def.isToken || def.type === "leader") {
-        errors.push(`「${def.nameZh}」為召喚／變身生成卡或領袖卡，不可直接編入牌組。`);
+        errors.push(`「${def.nameZh}」為生成卡／備用牌或領袖卡，不可編入主牌組。`);
         continue;
       }
       if (def.faction !== faction && def.faction !== "neutral") {
         errors.push(`「${def.nameZh}」屬於【${getFactionLabelZh(def.faction)}】，不可編入【${getFactionLabelZh(faction)}】。`);
       }
       if (!isExpansionAllowed(def.expansion, cs.id)) {
-        errors.push(`「${def.nameZh}」（${getExpansionLabelZh(def.expansion)}）不屬於目前所選內容集。`);
+        errors.push(`「${def.nameZh}」（${getExpansionLabelZh(def.expansion)}）不屬於目前所選卡池。`);
       }
       if (count > (def.maxCopies || 1)) {
         errors.push(`「${def.nameZh}」最多允許 ${def.maxCopies || 1} 張（目前 ${count} 張）。`);
@@ -8601,36 +8875,58 @@ window.GWENT_DATA = (function () {
         }
       }
 
+      // Multi-ability cards count toward EVERY applicable limit; Heroes do NOT bypass ability limits.
+      const abs = def.abilities || [];
+      if (abs.includes("spy")) spyCount += count;
+      if (abs.includes("medic")) medicCount += count;
+
       if (def.type === "unit") {
         unitCount += count;
         totalStrength += (def.strength || 0) * count;
         if (def.hero) heroCount += count;
         if (rowDist[def.row] != null) rowDist[def.row] += count;
-        for (const ab of (def.abilities || [])) {
+        for (const ab of abs) {
           if (ab === "scorch" || ab === "scorch_c" || ab === "scorch_r" || ab === "scorch_s") abilityDist.scorch += count;
           else if (abilityDist[ab] != null) abilityDist[ab] += count;
         }
       } else {
         specialCount += count;
+        if (def.type === "weather") weatherCount += count;
+        else pureSpecialCount += count;
       }
     }
 
-    if (unitCount < 22) {
-      errors.push(`單位牌不足：至少需要 22 張單位牌（目前 ${unitCount} 張）。`);
+    if (unitCount < limits.minUnits) {
+      errors.push(`單位牌不足：至少需要 ${limits.minUnits} 張單位牌（含英雄，目前 ${unitCount} 張）。`);
     }
-    if (specialCount > 10) {
-      errors.push(`特殊牌過多：特殊與天氣牌合計最多 10 張（目前 ${specialCount} 張）。`);
+    if (specialCount > limits.maxSpecials) {
+      errors.push(`特殊與天氣牌超標：合計最多 ${limits.maxSpecials} 張（目前 ${specialCount} 張）。`);
+    }
+    if (spyCount > limits.maxSpies) {
+      errors.push(`間諜牌超標：進階模式最多 ${limits.maxSpies} 張（含英雄間諜，目前 ${spyCount} 張）。`);
+    }
+    if (medicCount > limits.maxMedics) {
+      errors.push(`醫護牌超標：進階模式最多 ${limits.maxMedics} 張（含英雄醫護，目前 ${medicCount} 張）。`);
+    }
+    if (totalStrength > limits.maxStrength) {
+      errors.push(`單位總戰力超標：進階模式印刷基礎戰力合計最多 ${limits.maxStrength}（目前 ${totalStrength}）。`);
     }
 
     return {
       valid: errors.length === 0,
+      playMode: mode.id,
+      limits,
       errors,
       stats: {
         unitCount,
         specialCount,
+        pureSpecialCount,
+        weatherCount,
         totalCards: unitCount + specialCount,
         totalStrength,
         heroCount,
+        spyCount,
+        medicCount,
         rowDist,
         abilityDist
       }
@@ -8792,6 +9088,7 @@ window.GWENT_DATA = (function () {
   return {
     SCHEMA_VERSION,
     RULESET_VERSION,
+    PLAY_MODES,
     ROWS,
     EXPANSIONS,
     CONTENT_SETS,
@@ -8799,17 +9096,20 @@ window.GWENT_DATA = (function () {
     FACTIONS,
     CARDS,
     PREMADE_DECKS,
+    ADVANCED_PREMADE_DECKS,
     STRATEGY_PRESETS,
     getCardDef,
     getCardByNameZh,
     getFactionLabelZh,
     getExpansionLabelZh,
+    getPlayMode,
     getContentSet,
     isExpansionAllowed,
     getFactionLeaders,
     getAllLeaders,
     getDeckEligibleCards,
     getPremadeDeckForContentSet,
+    getPremadeDeckForMode,
     validateDeck,
     getRelatedCards,
     getCanonicalCardMeta,
