@@ -45,7 +45,7 @@ import {
   getWarRanking,
   getConquerableTargets,
   isProtected,
-} from './rules.js?v=v3-2';
+} from './rules.js?v=v3-10';
 import {
   SOLO_SCENARIOS,
   LEARNER_TECHS,
@@ -477,8 +477,9 @@ function renderSystemCard(state, sys, viewerIdx, isActiveHuman) {
             let subTag = '';
             if (pl.conqueredBy !== undefined && pl.conqueredBy !== null) {
               const conq = state.players[pl.conqueredBy];
-              ringStyle = `box-shadow: 0 0 0 2.5px #fb7185, 0 0 12px #fb7185;`;
-              subTag = `<span class="sys-owner-tag bg-rose-950/90 border border-rose-400/75 text-rose-200">⚔ ${esc(conq.name.slice(0, 3))}佔領</span>`;
+              const label = conq.isAI ? `AI-${conq.seat+1}` : conq.seat===viewerIdx?'我方':`P${conq.seat+1}`;
+              ringStyle = `box-shadow: 0 0 0 2.5px ${conq.colorHex}, 0 0 12px ${conq.colorHex};`;
+              subTag = `<span class="sys-owner-tag" title="${esc(conq.name)} · 戰艦佔領" style="background:${conq.colorSoft};border:1px solid ${conq.colorBorder};color:${conq.colorHex}">⚔ ${esc(label)} 佔領</span>`;
             } else if (owner) {
               const canUpg = isActiveHuman && state.phase === 'action' && owner.seat === viewerIdx && pl.level === 1 && checkUpgrade(state, viewerIdx, sys.index, pi).ok;
               if (canUpg) {
@@ -486,7 +487,8 @@ function renderSystemCard(state, sys, viewerIdx, isActiveHuman) {
                 subTag = `<span class="sys-owner-tag bg-amber-400 text-slate-950 border border-amber-200 shadow">⬆ 可發展星港</span>`;
               } else {
                 ringStyle = `box-shadow: 0 0 0 2.5px ${owner.colorHex}, 0 0 12px ${owner.colorHex};`;
-                subTag = `<span class="sys-owner-tag" style="background:${owner.colorSoft};border:1px solid ${owner.colorBorder};color:${owner.colorHex}">${pl.level === 2 ? '★星港' : '●據點'} ${esc(owner.name.slice(0, 3))}</span>`;
+                const label = owner.isAI ? `AI-${owner.seat+1}` : owner.seat===viewerIdx?'我方':Number.isInteger(owner.seat)?`P${owner.seat+1}`:owner.name;
+                subTag = `<span class="sys-owner-tag" title="${esc(owner.name)}" style="background:${owner.colorSoft||'#341520'};border:1px solid ${owner.colorBorder||owner.colorHex};color:${owner.colorHex}">${pl.level === 2 ? '★星港' : '●據點'} ${esc(label)}</span>`;
               }
             } else if (isActiveHuman && state.phase === 'action') {
               const chk = checkColonize(state, viewerIdx, sys.index, pi);
@@ -907,11 +909,12 @@ export function renderLogList(state) {
   return `
     <ol class="space-y-1.5 max-h-64 overflow-y-auto pr-1 text-xs m-0 p-0 list-none">
       ${state.log.map(item => `
-        <li class="rounded-lg bg-slate-950/75 border border-slate-800/90 px-2.5 py-1.5 leading-snug">
+        <li class="rounded-lg bg-slate-950/75 border border-slate-800/90 px-2.5 py-1.5 leading-snug ${item.impact ? 'impact-log-entry' : ''}">
           <div class="flex items-center justify-between gap-2 mb-0.5">
             <span class="font-extrabold" style="color:${item.colorHex}">${esc(item.actor)}</span>
             <span class="text-[10px] text-slate-400">${item.round ? `第 ${item.round} 紀元` : '開局'}</span>
           </div>
+          ${item.impact ? `<div class="impact-log-label">⚠ ${esc(item.impact.title)}</div>` : ''}
           <div class="text-slate-200">${esc(item.text)}</div>
         </li>
       `).join('')}

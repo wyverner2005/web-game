@@ -386,17 +386,17 @@ test('V1.1 Command Center: integrated mulligan pre-select, swipeable tabs, colla
   assert(modal.innerHTML.includes('固定陣營配置'));
 });
 
-test('cache busting and service worker versions are synchronized to v3-9', () => {
+test('cache busting and service worker versions are synchronized to v3-10', () => {
   const indexHtml = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const swJs = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const mainJs = fs.readFileSync(new URL('../js/main.js', import.meta.url), 'utf8');
-  assert(indexHtml.includes('styles.css?v=v3-9'));
-  assert(indexHtml.includes('js/main.js?v=v3-9'));
-  assert(indexHtml.includes('js/galactic-advisor.js?v=v3-9'));
+  assert(indexHtml.includes('styles.css?v=v3-10'));
+  assert(indexHtml.includes('js/main.js?v=v3-10'));
+  assert(indexHtml.includes('js/galactic-advisor.js?v=v3-10'));
   assert(indexHtml.includes('viewport-fit=cover'));
-  assert(swJs.includes("cachePrefix + 'v3-9'"));
+  assert(swJs.includes("cachePrefix + 'v3-10'"));
   assert(swJs.includes('skipWaiting'));
-  assert(mainJs.includes("./galactic-advisor.js?v=v3-9"));
-  assert(mainJs.includes("./ui.js?v=v3-9"));
+  assert(mainJs.includes("./galactic-advisor.js?v=v3-10"));
+  assert(mainJs.includes("./ui.js?v=v3-10"));
 });
 

@@ -50,19 +50,20 @@ import {
   checkTrade,
   checkPlayFaction,
   applyAction,
+  getNewHumanImpactLogs,
   checkManufacture,
   checkRetrieve,
   checkNominate,
   getWarRanking,
   getConquerableTargets,
   startProductionPhase,
-} from './rules.js?v=v3-2';
+} from './rules.js?v=v3-10';
 import {
   LEARNER_TECHS,
   createSoloScenarioState,
 } from './solo.js?v=v3-8';
-import { chooseAIAction } from './ai.js?v=v3-8';
-import { analyzeOpeningHand } from './galactic-advisor.js?v=v3-9';
+import { chooseAIAction } from './ai.js?v=v3-10';
+import { analyzeOpeningHand } from './galactic-advisor.js?v=v3-10';
 import { playTone, setSoundEnabled, toggleMusic, isMusicEnabled, onMusicStateChange } from './audio.js?v=v3-2';
 import {
   renderSetupScreen,
@@ -87,7 +88,7 @@ import {
   renderGalacticAdvisorSectionHtml,
   renderAdvisorCommandCenterModalHtml,
   renderSoloAdvisorModalHtml,
-} from './ui.js?v=v3-9';
+} from './ui.js?v=v3-10';
 
 const warmArt = createArtWarmer(Image);
 const artByFaction = new Map(FACTIONS.map(faction => [faction.id, faction.art]));
@@ -211,6 +212,41 @@ function showToast(msg) {
   }, 2200);
 }
 
+// Critical effects are acknowledged once, independently of the existing recruit/choice modal.
+function impactDialogOpen() {
+  const modal=document.getElementById('impact-modal');
+  return Boolean(modal&&!modal.classList.contains('hidden'));
+}
+function hideImpactDialog() {
+  const modal=document.getElementById('impact-modal');
+  if(modal){modal.classList.add('hidden');modal.innerHTML='';}
+}
+function acknowledgeImpactDialog() {
+  hideImpactDialog();
+  const underlying=document.querySelector('#detail-modal:not(.hidden) button, #handoff-overlay:not(.hidden) button');
+  underlying?.focus();
+  scheduleAIIfNeeded();
+}
+function showImpactDialog(logs) {
+  const modal=document.getElementById('impact-modal');
+  if(!modal||!logs.length)return;
+  clearAITimer();
+  const heading=logs.length===1?'⚠ '+logs[0].impact.title:'⚠ 我方受到多項敵方效果';
+  modal.innerHTML=`<section class="impact-dialog" role="alertdialog" aria-modal="true" aria-labelledby="impact-title">
+    <header><h2 id="impact-title">${escapeGalleryHtml(heading)}</h2></header>
+    <div class="impact-list">${logs.map(item=>`<article class="impact-item">
+      <div class="impact-actor"><span style="--impact-color:${escapeGalleryHtml(item.colorHex)}" class="impact-dot"></span>${escapeGalleryHtml(item.actor)} · R${item.round}</div>
+      <p>${escapeGalleryHtml(item.text)}</p>
+    </article>`).join('')}</div>
+    <button type="button" id="impact-acknowledge" class="btn-primary">確認，繼續對局</button>
+  </section>`;
+  modal.classList.remove('hidden');
+  const button=modal.querySelector('#impact-acknowledge');
+  button?.addEventListener('click',acknowledgeImpactDialog);
+  modal.onkeydown=e=>{if(e.key==='Tab'){e.preventDefault();button?.focus();}};
+  button?.focus();
+}
+
 // --- Layout & Preferences ---
 function isWideActive() {
   if (window.innerWidth < 1024) return false;
@@ -276,6 +312,7 @@ function updateHeaderStatus() {
 }
 
 function closeModals() {
+  hideImpactDialog();
   const resumeAI = aiPausedByReveal;
   aiPausedByReveal = false;
   const _dm = document.getElementById('detail-modal'); if (_dm) { _dm.onclick = null; _dm.classList.add('hidden'); _dm.innerHTML = ''; }
@@ -306,12 +343,14 @@ function executeAndRefresh(action, confirmed=false) {
     if(variants.length>1){renderDetailModal(document.getElementById('detail-modal'),{title:'選擇付款與派系能力',subtitle:'只支付你選擇的成本；未選的能力不會自動觸發',rows:[],actions:variants.map((a,i)=>({label:a.label,primary:i===0,run:()=>executeAndRefresh(a,true)})),onClose:closeModals});return true;}
     if(variants.length===1)action=variants[0];
   }
+  const firstLogId=state.nextLogId;
   const res = applyAction(state, action);
   if (!res.ok) {
     playTone('error');
     showToast(res.error || '無法執行此行動');
     return false;
   }
+  const impacts=getNewHumanImpactLogs(state,firstLogId);
   const lastLogActor = state.log[0]?.actor;
   if (state.phase === 'finished') {
     playTone('victory');
@@ -319,7 +358,7 @@ function executeAndRefresh(action, confirmed=false) {
   } else if (lastLogActor === '黃金時代') {
     playTone('golden_age');
     triggerActionFx('🌟 黃金時代啟動！', '#fbbf24', false);
-  } else if (action.type === 'war_conquer') {
+  } else if (['war_conquer','surprise_conquer','swarm'].includes(action.type)) {
     playTone('war_conquer');
     triggerActionFx(res.toast || '⚔️ 霸主佔領敵星！', '#fb7185', true);
   } else if (action.type === 'recruit_faction' || action.type === 'draft_pick') {
@@ -352,9 +391,11 @@ function executeAndRefresh(action, confirmed=false) {
     clearAITimer();
     aiPausedByReveal = true;
     openEnemyRecruitSpotlight(action.playerIdx, action.factionId, action.type === 'draft_pick');
+    showImpactDialog(impacts);
     return true;
   }
 
+  showImpactDialog(impacts);
   scheduleAIIfNeeded();
   return true;
 }
@@ -362,7 +403,7 @@ function executeAndRefresh(action, confirmed=false) {
 function scheduleAIIfNeeded() {
   clearAITimer();
   if(cloudPanel&&!cloudPanel.canPlay())return;
-  if (!state || state.phase === 'finished' || state.pendingHandoffPlayerIdx !== null || aiPausedByReveal) return;
+  if (!state || state.phase === 'finished' || state.pendingHandoffPlayerIdx !== null || aiPausedByReveal || impactDialogOpen()) return;
   const activeP = state.players[state.activePlayerIdx];
   if (!activeP || !activeP.isAI) return;
 
@@ -2342,6 +2383,7 @@ function init() {
 
   window.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
+      if(impactDialogOpen()){e.preventDefault();acknowledgeImpactDialog();return;}
       const zoomOv = document.getElementById('card-zoom-overlay');
       if (zoomOv && !zoomOv.classList.contains('hidden')) {
         zoomOv.classList.add('hidden');

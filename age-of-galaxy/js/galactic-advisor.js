@@ -3,8 +3,8 @@
 
 import { OFFICIAL_FACTIONS, UNIQUE_TECHS } from './official.js?v=v3-2';
 import { FACTIONS, PLANET_TYPES, IDEOLOGIES, TRADE_CONTRACTS } from './data.js?v=v3-2';
-import { getFactionById, getTechById } from './rules.js?v=v3-2';
-import { buildVisibleState, scoreFactionValue } from './ai.js?v=v3-8';
+import { getFactionById, getTechById } from './rules.js?v=v3-10';
+import { buildVisibleState, scoreFactionValue } from './ai.js?v=v3-10';
 import { getSoloScenarioById } from './solo.js?v=v3-8';
 
 export const ADVISOR_VERSION = '1.1.0';

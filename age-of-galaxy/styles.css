@@ -3622,3 +3622,25 @@ body.layout-wide.in-match { overflow-y:visible; }
 }
 
 
+
+/* Critical enemy effects — compact, safe-area-aware acknowledgement. */
+#impact-modal { z-index: 11000; }
+.impact-dialog {
+  display: flex; flex-direction: column; gap: .85rem;
+  width: min(100%, 30rem); max-height: min(82dvh, 42rem);
+  padding: 1.1rem; border-radius: 1rem; background: #10141f;
+  border: 1px solid #fb7185; color: #f8fafc;
+  box-shadow: 0 16px 50px #000b; overflow: hidden;
+}
+.impact-dialog h2 { margin: 0; color: #fda4af; font-size: 1.1rem; line-height: 1.4; }
+.impact-list { display: grid; gap: .55rem; overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
+.impact-item { border: 1px solid #493040; background: #1a1420; border-radius: .65rem; padding: .7rem; }
+.impact-actor { display: flex; align-items: center; gap: .4rem; font-size: .85rem; color: #cbd5e1; font-weight: 700; }
+.impact-dot { display: inline-block; width: .7em; height: .7em; border-radius: 50%; background: var(--impact-color,#fda4af); flex: none; }
+.impact-item p { margin: .35rem 0 0; line-height: 1.55; font-size: .94rem; overflow-wrap: anywhere; }
+#impact-acknowledge { width: 100%; min-height: 46px; padding: .6rem; border-radius: .65rem; font-size: 1rem; flex-shrink: 0; }
+.impact-log-entry { border-color: #9f5361 !important; }
+.impact-log-label { color: #fda4af; font-weight: 700; margin-bottom: .2rem; }
+@media (max-width: 600px) {
+  .impact-dialog { padding: .85rem; max-height: calc(100dvh - max(1rem, env(safe-area-inset-top)) - max(1rem, env(safe-area-inset-bottom))); }
+}

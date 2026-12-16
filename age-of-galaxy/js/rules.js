@@ -104,15 +104,32 @@ export function canAfford(player, cost) {
   return { ok: missing.length === 0, missing };
 }
 
-export function addLog(state, actor, colorHex, text) {
+export function addLog(state, actor, colorHex, text, impact = null) {
   state.log.unshift({
     id: state.nextLogId++,
     round: state.round,
     actor,
     colorHex,
     text,
+    ...(impact ? { impact } : {}),
   });
   if (state.log.length > 120) state.log.length = 120;
+}
+
+// Public, persisted impact records. Only actual losses of human players need a pause.
+export function getNewHumanImpactLogs(state, firstLogId) {
+  return state.log.filter(item => item.id >= firstLogId && item.impact &&
+    state.players[item.impact.targetSeat] && !state.players[item.impact.targetSeat].isAI)
+    .sort((a, b) => a.id - b.id);
+}
+function logResourceLoss(state, attacker, target, ability, resource, before, after) {
+  const lost = before - after;
+  if (lost <= 0) return;
+  const unit = resource === '戰艦' ? ' 艘戰艦' : ' ' + resource;
+  const text = `【${ability}】${target.name} 失去 ${lost}${unit}（${before} → ${after}）。`;
+  addLog(state, attacker.name, attacker.colorHex, text, {
+    targetSeat: target.seat, title: `${target.name} · ${resource}損失`, ability,
+  });
 }
 
 // --- Action Validators ---
@@ -990,6 +1007,7 @@ function applyCoreAction(state, action) {
     const sys = state.systems[action.sysIdx];
     const pl = sys.planets[action.planetIdx];
     const prevOwner = state.players[pl.owner];
+    const previousLevel = pl.level;
     const pType = PLANET_TYPES[pl.type];
     p.fleet = Math.max(0, p.fleet - 1);
     pl.owner = null;
@@ -1007,8 +1025,11 @@ function applyCoreAction(state, action) {
       if (checkSoloImmediateOutcome(state)) return { ok: true, toast: '🏆 抵達新家園！' };
     }
     if(hasFaction(p,'gnox'))gainResources(p,{credits:3});
-    const note = `⚔️ 霸主「${p.name}」派遣 1 艘戰艦佔領 ${prevOwner?.name||'空置星球'} 位於 ${sys.code} 的「${pType.name}」，原持有者失去控制權！`;
-    addLog(state, p.name, p.colorHex, note);
+    const lossLabel = previousLevel === 2 ? '星港' : '據點';
+    const note = `【霸主佔領】派遣 1 艘戰艦佔領 ${sys.code} · ${pType.name}；${prevOwner ? prevOwner.name + '失去未受保護的' + lossLabel : '原為空置星球'}。`;
+    addLog(state, p.name, p.colorHex, note, prevOwner ? {
+      targetSeat: prevOwner.seat, title: `${prevOwner.name} · ${lossLabel}遭佔領`, ability: '霸主佔領',
+    } : null);
     if (state.phaseReport && state.phaseReport.type === 'war') {
       state.phaseReport.conquerNote = note;
     }
@@ -1217,7 +1238,9 @@ function applyCoreAction(state, action) {
     if(tech.id==='quantum_archive')gainResources(p,action.xenology==='relics'?{relics:1}:{influence:2});
     if(tech.id==='ocean_ecology')gainResources(p,{prestige:ownedPlanets(state,p).filter(x=>['oceanic','verdant'].includes(x.type)).length});
     if(tech.id==='xenobiology')gainResources(p,{prestige:new Set(ownedPlanets(state,p).map(x=>x.type)).size});
-    if(tech.id==='cloaking_cruiser')state.players.filter(r=>r.seat!==pIdx).forEach(r=>loseFleet(r,2));
+    if(tech.id==='cloaking_cruiser')state.players.filter(r=>r.seat!==pIdx).forEach(r=>{
+      const before=r.fleet;loseFleet(r,2);logResourceLoss(state,p,r,'隱形戰艦','戰艦',before,r.fleet);
+    });
     if (tech.id === 'ln_synthetic_cloning') gainResources(p, { industry: p.techs.length });
     if(tech.id==='space_telescope')state.systems[0].anomalies.push(...[0,1].map(i=>({id:`private_${pIdx}_${i}`,privateSeat:pIdx,x:30+i*40,y:50,claimedBy:null,_hidden:JSON.parse(JSON.stringify(ANOMALY_POOL[Math.floor(Math.random()*ANOMALY_POOL.length)]))})));
     if(tech.id==='psionic_connection')gainResources(p,{prestige:action.psionicSpend||0});
@@ -1413,8 +1436,12 @@ function resolveFactionDebut(state,p,id){
  const gains={ophrellic:{relics:2,research:1},voicavus:{industry:p.techs.length},vlandeur:{influence:2},drorda:{power:1},bjordolf:{power:1},dhafizah:{influence:1,prestige:1},ujamba:{relics:1,industry:1},ichorpion:{influence:1}};
  if(gains[id])gainResources(p,gains[id]);
  if(id==='pholtar'){const n=getPlayerOutpostCounts(state,p.seat).outposts;gainResources(p,{credits:n,research:n});}
- if(id==='quowen')for(const other of state.players)if(other.seat!==p.seat)loseFleet(other,1);
- if(id==='ichorpion')for(const other of state.players)if(other.seat!==p.seat)other.influence=Math.max(0,other.influence-1);
+ if(id==='quowen')for(const other of state.players)if(other.seat!==p.seat){
+  const before=other.fleet;loseFleet(other,1);logResourceLoss(state,p,other,'陰謀','戰艦',before,other.fleet);
+ }
+ if(id==='ichorpion')for(const other of state.players)if(other.seat!==p.seat){
+  const before=other.influence;other.influence=Math.max(0,other.influence-1);logResourceLoss(state,p,other,'心靈控制','影響力',before,other.influence);
+ }
  if(id==='shrynix')state.pendingChoice={type:'surprise',playerIdx:p.seat,resume:'stay'};
  syncFactionStrength(state);
 }
@@ -1434,9 +1461,8 @@ function resolveFactionProduction(state){
  state.players.forEach((p,i)=>{
   for(const attacker of attacks[i]){
    const before=p.fleet,loss=loseFleet(p,1);
-   addLog(state,attacker.name,attacker.colorHex,loss>0
-    ? `生產結束派系能力【高度侵略】：${p.name}失去 ${loss} 艘手邊戰艦（${before} → ${p.fleet}）。`
-    : `生產結束派系能力【高度侵略】：${p.name}沒有手邊戰艦，本次未損失戰艦。`);
+    if(loss>0)logResourceLoss(state,attacker,p,'高度侵略','戰艦',before,p.fleet);
+    else addLog(state,attacker.name,attacker.colorHex,`生產結束派系能力【高度侵略】：${p.name}沒有手邊戰艦，本次未損失戰艦。`);
   }
   gainResources(p,changes[i]);
   if(Object.values(changes[i]).some(Boolean))addLog(state,p.name,p.colorHex,`生產結束派系能力：${formatBundle(changes[i])}`);
@@ -1567,8 +1593,15 @@ function validateOptions(state,a){
  return '';
 }
 function conquerPlanet(state,p,a){
- const pl=state.systems[a.sysIdx].planets[a.planetIdx];pl.owner=null;pl.level=0;pl.conqueredBy=p.seat;
+ const sys=state.systems[a.sysIdx],pl=sys.planets[a.planetIdx],previousOwner=state.players[pl.owner];
+ const lossLabel=pl.level===2?'星港':'據點';
+ const ability=a.type==='swarm'?'鐮刀蟲 · 群湧':'什萊尼克斯 · 突襲';
+ const cost=a.type==='swarm'?'支付 2 艘戰艦，再派遣 1 艘戰艦':'派遣 1 艘戰艦';
+ pl.owner=null;pl.level=0;pl.conqueredBy=p.seat;
  acquiredPlanet(state,p,pl);if(hasFaction(p,'gnox'))gainResources(p,{credits:3});
+ addLog(state,p.name,p.colorHex,`【${ability}】${cost}佔領 ${sys.code} · ${PLANET_TYPES[pl.type].name}；${previousOwner?previousOwner.name+'失去未受保護的'+lossLabel:'原為空置星球'}。`,previousOwner?{
+   targetSeat:previousOwner.seat,title:`${previousOwner.name} · ${lossLabel}遭佔領`,ability
+ }:null);
 }
 export function applyAction(state,action){
  const p=state.players[action.playerIdx];if(!p)return {ok:false,error:'玩家不存在。'};
@@ -1683,7 +1716,7 @@ export function applyAction(state,action){
    if (!pl || pl.owner !== 0 || isProtected(state, pl)) return { ok: false, error: '此星球受保護或非我方星球。' };
    pl.owner = -1; pl.level = 1; pl.botTag = 'outlaw';
    state.pendingChoice = null;
-   addLog(state, '法外之徒', '#fb7185', `法外之徒奪走了 ${state.systems[action.sysIdx].code} ${PLANET_TYPES[pl.type].name}！`);
+   addLog(state, '法外之徒', '#fb7185', `法外之徒奪走了 ${state.systems[action.sysIdx].code} ${PLANET_TYPES[pl.type].name}！`,{targetSeat:0,title:'我方星球遭奪取',ability:'法外之徒襲擊'});
    finishAfterWar(state);
    syncFactionStrength(state); return { ok: true, toast: '法外之徒階段結束' };
   }
@@ -1789,6 +1822,7 @@ function resolveSwarmDie(state, finalRoll) {
     for (const sys of state.systems) {
       for (const pl of sys.planets) {
         if ((pl.type === 'verdant' || pl.type === 'desert') && pl.owner !== -1 && pl.conqueredBy !== 0 && !isProtected(state, pl)) {
+          if(pl.owner===0)addLog(state,'鐮刀蟲群','#fb7185',`【骰出 1】我方失去 ${sys.code} · ${PLANET_TYPES[pl.type].name} 的未受保護${pl.level===2?'星港':'據點'}。`,{targetSeat:0,title:'我方據點／星港遭佔領',ability:'蟲群侵佔'});
           pl.owner = -1; pl.level = 1; pl.botTag = 'scythe';
           taken++;
         }
@@ -1864,13 +1898,15 @@ function triggerSoloBotAfterAction(state) {
       return false;
     }
     if (raw === 5 || raw === 4) {
+      const beforePrestige=p.prestige;
       p.prestige = Math.max(0, p.prestige - 1);
+      logResourceLoss(state,{name:'澤弗翁',colorHex:'#38bdf8'},p,`骰出 ${raw}`,'聲望',beforePrestige,p.prestige);
       const empty = [];
       state.systems.forEach((sys, si) => {
         if (si > state.fleetPos) return;
         sys.planets.forEach((pl, pi) => { if (pl.owner === null && pl.conqueredBy == null) empty.push({ si, pi }); });
       });
-      solo.lastDieRoll = `骰出 ${raw}：澤弗翁殖民並使我方失去 1 聲望`;
+      solo.lastDieRoll = `骰出 ${raw}：澤弗翁殖民並使我方失去 ${beforePrestige-p.prestige} 聲望`;
       addLog(state, '澤弗翁', '#38bdf8', solo.lastDieRoll);
       if (empty.length > 0) {
         state.pendingChoice = { type: 'zephrion_colonize', playerIdx: 0, resume: 'turn' };
@@ -1889,8 +1925,10 @@ function triggerSoloBotAfterAction(state) {
       solo.lastDieRoll = `骰出 ${raw}：澤弗翁研發「${nextTech.name}」（${nextTech.redLabel}）`;
       addLog(state, '澤弗翁', '#38bdf8', solo.lastDieRoll);
     } else {
+      const beforePrestige=p.prestige;
       p.prestige = Math.max(0, p.prestige - 1);
-      solo.lastDieRoll = `骰出 ${raw}：該欄科技已滿，使我方失去 1 聲望`;
+      logResourceLoss(state,{name:'澤弗翁',colorHex:'#38bdf8'},p,`骰出 ${raw}`,'聲望',beforePrestige,p.prestige);
+      solo.lastDieRoll = `骰出 ${raw}：該欄科技已滿，使我方失去 ${beforePrestige-p.prestige} 聲望`;
       addLog(state, '澤弗翁', '#38bdf8', solo.lastDieRoll);
     }
     return false;

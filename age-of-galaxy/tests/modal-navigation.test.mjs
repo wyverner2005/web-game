@@ -30,6 +30,7 @@ class Element {
   querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
   addEventListener(type, fn) { (this.events[type] ||= []).push(fn); }
   scrollIntoView(options) { this.lastScroll = options; }
+  focus() { this.focused = true; }
   click() { for (const fn of this.events.click || []) fn({target:this,preventDefault(){},stopPropagation(){}}); }
 }
 const elements = new Map();
@@ -328,3 +329,21 @@ const protectionHtml=run('renderWarProtectionOverviewHtml(state,0)');
 const ruleTag=protectionHtml.match(/<details[^>]*data-war-protection-rules[^>]*>/)?.[0];
 assert(ruleTag&&!/\bopen\b/.test(ruleTag),'protection explanation starts collapsed');
 console.log('PASS: prestige includes live standings, ability shortcut/private boundary, collapsed protection rules and hard AI defaults');
+
+// Critical effect modal is a separate layer: it neither closes a pending recruit nor replays a prior event.
+setMatch();scope.match.phase='action';scope.match.pendingHandoffPlayerIdx=null;scope.match.activePlayerIdx=0;
+const impactedPlanet=scope.match.systems[0].planets[0];
+Object.assign(impactedPlanet,{owner:null,level:0,conqueredBy:1});
+run('renderGameBoard(board,state,uiState,handlers)');
+assert(board.innerHTML.includes('AI-2 佔領'));
+assert(board.innerHTML.includes('box-shadow: 0 0 0 2.5px '+scope.match.players[1].colorHex));
+run("openEnemyRecruitSpotlight(1,state.players[1].hand[0],false)");
+const recruitHtml=modal.innerHTML;
+scope.impactFixture=[{actor:scope.match.players[1].name,colorHex:scope.match.players[1].colorHex,round:1,text:'【突襲】S3 溫帶據點遭佔領',impact:{title:'我方據點遭佔領'}}];
+run('var scheduledAfterImpact=0; scheduleAIIfNeeded=()=>scheduledAfterImpact++; showImpactDialog(impactFixture)');
+const impactModal=document.getElementById('impact-modal');
+assert(!impactModal.classList.contains('hidden'));assert(impactModal.innerHTML.includes('S3 溫帶據點遭佔領'));
+assert.equal(modal.innerHTML,recruitHtml);assert(impactModal.querySelector('#impact-acknowledge').focused);
+impactModal.querySelector('#impact-acknowledge').click();
+assert(impactModal.classList.contains('hidden'));assert.equal(modal.innerHTML,recruitHtml);assert.equal(run('scheduledAfterImpact'),1);
+console.log('PASS: real owner color and AI number; critical effect acknowledgement preserves recruit modal');
