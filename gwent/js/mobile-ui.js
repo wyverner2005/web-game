@@ -202,6 +202,8 @@
         predHtml = `<div class="ms-pred-box">預測：近戰 ${formatSigned(preview.rowPreviews.close.myDelta)} ／ 遠程 ${formatSigned(preview.rowPreviews.ranged.myDelta)}</div>`;
       } else if (preview.needsChoice === "horn") {
         predHtml = `<div class="ms-pred-box is-pos">預測：號角最高 +${preview.myDelta} 戰力</div>`;
+      } else if (preview.needsChoice === "mardroeme") {
+        predHtml = `<div class="ms-pred-box">選擇我方戰列，預測最高 ${formatSigned(preview.myDelta)} 戰力</div>`;
       } else if (preview.needsChoice === "decoy") {
         predHtml = `<div class="ms-pred-box">預測：選擇我方場上非英雄單位回收</div>`;
       } else {

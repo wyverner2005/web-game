@@ -756,6 +756,11 @@
   white-space: nowrap;
 }
 
+button.row-deploy-hint {
+  min-height: 32px;
+  pointer-events: auto;
+}
+
 /* ==================== REDUCED MOTION & QUALITY OFF ==================== */
 body[data-fx-quality="off"] .row-weather-overlay::after,
 body[data-fx-weather="off"] .row-weather-overlay::after,

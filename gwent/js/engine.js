@@ -612,6 +612,13 @@ window.GwentEngine = (function () {
     return rows;
   }
 
+  function getSpecialRowTargets(state, side, def) {
+    if (def.type !== "special") return null;
+    if (def.abilities.includes("horn")) return { ability: "horn", rows: getValidHornRows(state, side) };
+    if (def.abilities.includes("mardroeme")) return { ability: "mardroeme", rows: getValidMardroemeRows(state, side) };
+    return null;
+  }
+
   function getRevivableUnits(state, side) {
     return state.players[side].grave.filter(c => {
       const def = DATA.getCardDef(c.cardId);
@@ -2693,8 +2700,9 @@ window.GwentEngine = (function () {
       });
     }
 
-    if (def.type === "special" && def.abilities.includes("horn") && !simOpts.targetRow) {
-      const validRows = getValidHornRows(state, side);
+    const specialTarget = getSpecialRowTargets(state, side, def);
+    if (specialTarget && !simOpts.targetRow) {
+      const validRows = specialTarget.rows;
       const rowPreviews = {};
       let best = null;
       for (const rk of validRows) {
@@ -2703,7 +2711,7 @@ window.GwentEngine = (function () {
       }
       const summaryParts = validRows.map(rk => `${ROW_NAMES_ZH[rk].replace("列", "")} +${rowPreviews[rk].myDelta}`);
       return Object.assign({}, best, {
-        needsChoice: "horn",
+        needsChoice: specialTarget.ability,
         rowPreviews,
         notes: [`各列增益：${summaryParts.join("｜")}`]
       });
@@ -2739,7 +2747,8 @@ window.GwentEngine = (function () {
 
     // Run exact engine playCard on isolated simulation clone
     const beforeScoreState = cloneState(sim);
-    playCard(sim, side, uid, simOpts);
+    const result = playCard(sim, side, uid, simOpts);
+    if (!result.ok) return { ok: false, reason: result.reason, scorchTargets, notes: [result.reason] };
     const diff = diffSimulation(beforeScoreState, sim, side);
 
     if (def.abilities.includes("spy")) {
@@ -2870,6 +2879,7 @@ window.GwentEngine = (function () {
     isRowMardroemeActive,
     getValidHornRows,
     getValidMardroemeRows,
+    getSpecialRowTargets,
     getRevivableUnits,
     canPlayCard,
     canUseLeader,

@@ -1,6 +1,6 @@
-/* GWENT v3.0.1 Service Worker — Scoped Versioned Cache, Safe Update Flow & Firebase Bypass */
+/* GWENT v3.0.2 Service Worker — Scoped Versioned Cache, Safe Update Flow & Firebase Bypass */
 const CACHE_PREFIX = "gwent-";
-const CACHE_NAME = "gwent-v3.0.1-hand-return-1";
+const CACHE_NAME = "gwent-v3.0.2-mardroeme";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -8,24 +8,24 @@ const CORE_ASSETS = [
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/apple-touch-icon.png",
-  "./css/style.css?v=3.0.1",
-  "./css/effects.css?v=3.0.1",
-  "./css/mobile.css?v=3.0.1",
-  "./css/codex.css?v=3.0.1-hand-return.1",
-  "./css/battlefield.css?v=3.0.1",
-  "./css/workshop.css?v=3.0.1",
-  "./data/gwent-data.js?v=3.0.1",
-  "./js/assets-data.js?v=3.0.1",
-  "./js/events.js?v=3.0.1",
-  "./js/engine.js?v=3.0.1",
-  "./js/ai.js?v=3.0.1",
-  "./js/audio.js?v=3.0.1",
-  "./js/effects.js?v=3.0.1",
-  "./js/quick-info.js?v=3.0.1",
-  "./js/card-codex.js?v=3.0.1-hand-return.1",
-  "./js/deck-workshop.js?v=3.0.1",
-  "./js/ui.js?v=3.0.1",
-  "./js/mobile-ui.js?v=3.0.1"
+  "./css/style.css?v=3.0.2",
+  "./css/effects.css?v=3.0.2",
+  "./css/mobile.css?v=3.0.2",
+  "./css/codex.css?v=3.0.2",
+  "./css/battlefield.css?v=3.0.2",
+  "./css/workshop.css?v=3.0.2",
+  "./data/gwent-data.js?v=3.0.2",
+  "./js/assets-data.js?v=3.0.2",
+  "./js/events.js?v=3.0.2",
+  "./js/engine.js?v=3.0.2",
+  "./js/ai.js?v=3.0.2",
+  "./js/audio.js?v=3.0.2",
+  "./js/effects.js?v=3.0.2",
+  "./js/quick-info.js?v=3.0.2",
+  "./js/card-codex.js?v=3.0.2",
+  "./js/deck-workshop.js?v=3.0.2",
+  "./js/ui.js?v=3.0.2",
+  "./js/mobile-ui.js?v=3.0.2"
 ];
 
 function shouldBypassCache(url) {
@@ -90,7 +90,7 @@ self.addEventListener("fetch", event => {
   // Navigations fetch fresh HTML, with an offline copy from the worker's own build.
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
-    if (url.searchParams.get("v") === "3.0.1") {
+    if (url.searchParams.get("v") === "3.0.2") {
       const cached = await cache.match(req);
       if (cached) return cached;
     }

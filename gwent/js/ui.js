@@ -1688,14 +1688,13 @@
       } else if (def.type === "special") {
         if (def.abilities.includes("decoy")) {
           E.getDecoyTargets(state, "player").forEach(t => validUnits.add(t.card.uid));
-        } else if (def.abilities.includes("horn")) {
-          E.getValidHornRows(state, "player").forEach(rk => {
+        } else if (preview?.rowPreviews) {
+          const label = preview.needsChoice === "mardroeme" ? "蘑菇" : "號角";
+          for (const [rk, rowPreview] of Object.entries(preview.rowPreviews)) {
             validRows.push({ side: "player", rowKey: rk });
-            if (preview && preview.rowPreviews && preview.rowPreviews[rk]) {
-              const d = preview.rowPreviews[rk].myDelta;
-              rowBadges[`player:${rk}`] = { text: `號角 +${d}`, cls: d > 0 ? "is-pos" : "is-neutral" };
-            }
-          });
+            const d = rowPreview.myDelta;
+            rowBadges[`player:${rk}`] = { text: `${label} ${formatSigned(d)}`, cls: d > 0 ? "is-pos" : "is-neutral" };
+          }
         }
       } else if (def.type === "weather") {
         if (def.weatherType === "clear") {
@@ -1757,6 +1756,7 @@
     const validRowSet = new Set((ctx && ctx.validRows ? ctx.validRows : []).map(r => `${r.side}:${r.rowKey}`));
     const showDeployCue = hasRowTargeting && (ctx.isLocked || ctx.isPending);
     const showDecoyCue = hasUnitTargeting && ctx.isLocked;
+    const choosingMardroeme = showDeployCue && ctx.preview?.needsChoice === "mardroeme";
 
     // Targeting status pill & cancel button in hand bar
     const statusPill = $("targeting-status-pill");
@@ -1769,7 +1769,9 @@
         statusPill.textContent = "誘餌目標模式：請點擊發光的我方場上單位回收";
         statusPill.classList.remove("hidden");
       } else if (showDeployCue) {
-        statusPill.textContent = "出牌模式：點擊發光戰列空白處即可出牌（點擊場上既有卡僅檢視）";
+        statusPill.textContent = choosingMardroeme
+          ? "點擊戰列的「部署蘑菇」按鈕"
+          : "出牌模式：點擊發光戰列空白處即可出牌（點擊場上既有卡僅檢視）";
         statusPill.classList.remove("hidden");
       } else {
         statusPill.classList.add("hidden");
@@ -1804,11 +1806,15 @@
         const oldHint = rowContainer.querySelector(".row-deploy-hint");
         if (oldHint) oldHint.remove();
         if (isValidRow && showDeployCue) {
-          const h = document.createElement("span");
+          const h = document.createElement(choosingMardroeme ? "button" : "span");
           h.className = "row-deploy-hint";
-          h.textContent = ctx.def && ctx.def.type === "special" && ctx.def.abilities.includes("horn")
-            ? "點擊此列吹響號角"
-            : "點擊此列部署";
+          if (choosingMardroeme) {
+            h.type = "button";
+            h.textContent = "部署蘑菇";
+            h.setAttribute("aria-label", `在${DATA.ROWS[rk].nameZh}部署蘑菇`);
+          } else {
+            h.textContent = ctx.preview?.needsChoice === "horn" ? "點擊此列吹響號角" : "點擊此列部署";
+          }
           rowContainer.appendChild(h);
         }
 
@@ -1964,12 +1970,13 @@
     const tState = getTurnUIState();
     applyPreviewHighlights(ctx);
     renderMobileSelectionAndBottomBar(ctx, tState.leaderReadyNow, tState.canAct);
+    const mushroom = ctx?.preview?.needsChoice === "mardroeme";
     const targetTitle = d.abilities.includes("decoy")
       ? "誘餌：選擇我方場上單位"
-      : d.row === "agile" ? `敏捷：${d.nameZh}` : "指揮官號角：選擇戰列";
+      : d.row === "agile" ? `敏捷：${d.nameZh}` : mushroom ? "特殊蘑菇：選擇戰列" : "指揮官號角：選擇戰列";
     const targetSub = d.abilities.includes("decoy")
       ? "點擊發光的非英雄單位回收至手牌"
-      : d.row === "agile" ? "點擊發光的近戰或遠程列部署" : "點擊發光的我方戰列吹響號角";
+      : d.row === "agile" ? "點擊發光的近戰或遠程列部署" : mushroom ? "點擊我方戰列的「部署蘑菇」" : "點擊發光的我方戰列吹響號角";
     getMob().showTargetBanner(targetTitle, targetSub, () => {
       selectedHandUid = null;
       const nextCtx = getActivePreviewContext();
@@ -2743,8 +2750,8 @@
     if (prev && prev.ok) {
       if (prev.needsChoice === "agile") {
         prevBadge.textContent = `近 ${formatSigned(prev.rowPreviews.close.myDelta)} / 遠 ${formatSigned(prev.rowPreviews.ranged.myDelta)}`;
-      } else if (prev.needsChoice === "horn") {
-        prevBadge.textContent = `最高 +${prev.myDelta}`;
+      } else if (prev.needsChoice === "horn" || prev.needsChoice === "mardroeme") {
+        prevBadge.textContent = `最高 ${formatSigned(prev.myDelta)}`;
         if (prev.myDelta > 0) prevBadge.classList.add("is-pos");
       } else if (prev.needsChoice === "decoy") {
         prevBadge.textContent = "點選場上目標";
@@ -2779,7 +2786,7 @@
     } else if (def.type === "special" && (def.abilities.includes("horn") || def.abilities.includes("mardroeme"))) {
       primaryBtn.disabled = false;
       primaryBtn.classList.add("is-targeting");
-      primaryLabel.textContent = "選擇號角戰列";
+      primaryLabel.textContent = prev?.needsChoice === "mardroeme" ? "選擇蘑菇戰列" : "選擇號角戰列";
       primarySub.textContent = "點擊發光的我方戰列";
     } else {
       primaryBtn.disabled = false;
@@ -3897,10 +3904,8 @@
           } else if (def.row === rk) {
             executePlayerCardPlay(card.uid, {});
           }
-        } else if (def.type === "special" && def.abilities.includes("horn") && side === "player") {
-          if (E.getValidHornRows(state, "player").includes(rk)) {
-            executePlayerCardPlay(card.uid, { targetRow: rk });
-          }
+        } else if (side === "player" && E.getSpecialRowTargets(state, "player", def)?.rows.includes(rk)) {
+          executePlayerCardPlay(card.uid, { targetRow: rk });
         } else if (def.type === "weather") {
           if (def.weatherType === "clear" || E.WEATHER_ROW_MAP[def.weatherType] === rk) {
             executePlayerCardPlay(card.uid, {});
@@ -3920,7 +3925,7 @@
           const expectedSide = def.abilities.includes("spy") ? "ai" : "player";
           ok = side === expectedSide && (def.row === rk || (def.row === "agile" && (rk === "close" || rk === "ranged")));
         } else if (def.type === "special" && (def.abilities.includes("horn") || def.abilities.includes("mardroeme"))) {
-          ok = side === "player" && E.getValidHornRows(state, "player").includes(rk);
+          ok = side === "player" && E.getSpecialRowTargets(state, "player", def).rows.includes(rk);
         } else if (def.type === "weather" || (def.type === "special" && def.abilities.includes("scorch"))) {
           ok = true;
         }
@@ -3947,8 +3952,8 @@
             if (def.row === "agile" && (rk === "close" || rk === "ranged")) executePlayerCardPlay(uid, { targetRow: rk });
             else if (def.row === rk) executePlayerCardPlay(uid, {});
           }
-        } else if (def.type === "special" && def.abilities.includes("horn") && side === "player") {
-          if (E.getValidHornRows(state, "player").includes(rk)) executePlayerCardPlay(uid, { targetRow: rk });
+        } else if (side === "player" && E.getSpecialRowTargets(state, "player", def)?.rows.includes(rk)) {
+          executePlayerCardPlay(uid, { targetRow: rk });
         } else if (def.type === "weather" || (def.type === "special" && def.abilities.includes("scorch"))) {
           executePlayerCardPlay(uid, {});
         }
