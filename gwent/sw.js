@@ -1,6 +1,6 @@
 /* GWENT v3.3.0 Service Worker — Scoped Versioned Cache, Safe Update Flow & Firebase Bypass */
 const CACHE_PREFIX = "gwent-";
-const CACHE_NAME = "gwent-v3.3.0-legendary-shield1";
+const CACHE_NAME = "gwent-v3.3.0-legendary-shield2";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -14,7 +14,7 @@ const CORE_ASSETS = [
   "./css/codex.css?v=3.3.0",
   "./css/battlefield.css?v=3.3.0",
   "./css/workshop.css?v=3.3.0",
-  "./data/gwent-data.js?v=3.3.0-shield1",
+  "./data/gwent-data.js?v=3.3.0",
   "./assets/factions/skellige_seafarer_shield.svg",
   "./js/assets-data.js?v=3.3.0",
   "./js/events.js?v=3.3.0",
@@ -92,7 +92,7 @@ self.addEventListener("fetch", event => {
   // Navigations fetch fresh HTML, with an offline copy from the worker's own build.
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
-    if (["3.3.0", "3.3.0-shield1"].includes(url.searchParams.get("v"))) {
+    if (url.searchParams.get("v") === "3.3.0") {
       const cached = await cache.match(req);
       if (cached) return cached;
     }
