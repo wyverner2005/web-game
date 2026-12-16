@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 108" role="img" aria-label="Purple seafarer heraldic shield">
+ <defs>
+  <linearGradient id="metal" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#f3e7c2"/><stop offset=".35" stop-color="#93866b"/><stop offset=".65" stop-color="#e0cfa4"/><stop offset="1" stop-color="#514938"/></linearGradient>
+  <linearGradient id="field" x1="0" x2=".85" y1="0" y2="1"><stop stop-color="#8057a3"/><stop offset=".48" stop-color="#4c296f"/><stop offset="1" stop-color="#231637"/></linearGradient>
+  <linearGradient id="silver" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#fff6df"/><stop offset="1" stop-color="#c8bfde"/></linearGradient>
+ </defs>
+ <path d="M48 3 91 17 88 53Q85 82 48 104 11 82 8 53L5 17Z" fill="#191522" stroke="#201a1a" stroke-width="2"/>
+ <path d="M48 7 86 20 83 53Q80 77 48 98 16 77 13 53L10 20Z" fill="url(#metal)"/>
+ <path d="M48 12 81 23 78 52Q76 73 48 92 20 73 18 52L15 23Z" fill="url(#field)" stroke="#20132f" stroke-width="2"/>
+ <path d="M48 15 78 25 75 51Q72 73 48 88 24 73 21 51L18 25Z" fill="none" stroke="#bda1d9" stroke-opacity=".45" stroke-width="1"/>
+ <g fill="url(#silver)" stroke="#302244" stroke-width="1.6" stroke-linejoin="round">
+  <path d="M47 24 51 24 51 63 47 63Z"/>
+  <path d="M43 29Q30 33 26 53L43 49Z"/>
+  <path d="M53 28Q69 35 72 53L53 48Z"/>
+  <path d="M19 55Q30 62 44 62L67 62Q75 57 76 50L81 53Q78 68 66 72L35 72Q25 70 19 55Z"/>
+  <path d="M76 50 72 43 77 37 83 42 78 43 80 47Z"/>
+ </g>
+ <g stroke="#eee4ff" stroke-width="2.5" fill="none" stroke-linecap="round"><path d="M28 76Q38 72 48 76T68 76"/><path d="M37 82Q43 80 48 82T59 82"/></g>
+ <circle cx="48" cy="17" r="1.5" fill="#e0ca9b"/>
+ </svg>
