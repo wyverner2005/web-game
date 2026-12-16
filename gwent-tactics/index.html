@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>GWENT：雙排戰術｜原創雙排單人策略卡牌遊戲 v1.0.0</title>
+  <meta name="description" content="GWENT：雙排戰術 — 完全獨立原創雙排策略卡牌遊戲，收錄六大原創陣營、108 張原創卡牌、相鄰連動與狀態系統、三級 AI、精簡戰略顧問、牌組研究與戰後復盤。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <meta name="theme-color" content="#171610">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="GWENT 雙排戰術">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/style.css?v=1.0.0">
+  <link rel="stylesheet" href="css/battlefield.css?v=1.0.0">
+  <link rel="stylesheet" href="css/codex.css?v=1.0.0">
+  <link rel="stylesheet" href="css/workshop.css?v=1.0.0">
+  <link rel="stylesheet" href="css/effects.css?v=1.0.0">
+  <link rel="stylesheet" href="css/mobile.css?v=1.0.0">
+</head>
+<body data-font-scale="1" data-board-zoom="1">
+  <script>
+    (function(){
+      try{
+        var fs = localStorage.getItem('gt2r_font_scale');
+        if (fs) document.body.setAttribute('data-font-scale', fs);
+        var bz = localStorage.getItem('gt2r_board_zoom');
+        if (bz) document.body.setAttribute('data-board-zoom', bz);
+      }catch(e){}
+    })();
+  </script>
+
+  <div id="fx-banner-layer" class="fx-banner-layer" aria-live="polite"></div>
+  <div id="app-toast" class="app-toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- ========== TOP UTILITY TOOLBAR ========== -->
+  <header class="top-toolbar" role="banner">
+    <div class="toolbar-left">
+      <span class="brand-mini">GWENT 雙排戰術 <small>v1.0.0</small></span>
+      <div class="fs-group desktop-only-flex" role="group" aria-label="字體大小">
+        <button type="button" class="tb-btn fs-btn" data-fs="0.9">90%</button>
+        <button type="button" class="tb-btn fs-btn active" data-fs="1">100%</button>
+        <button type="button" class="tb-btn fs-btn" data-fs="1.15">115%</button>
+        <button type="button" class="tb-btn fs-btn" data-fs="1.3">130%</button>
+      </div>
+      <button type="button" id="btn-quick-mute" class="tb-btn" title="音效開關">🔊</button>
+      <button type="button" id="btn-toggle-advisor" class="tb-btn" title="開啟或關閉精簡戰略顧問">🧭 顧問</button>
+      <button type="button" id="gt2r-sync-btn" class="tb-btn hidden" style="display:none" title="Firebase 雲端同步">
+        <span id="sync-btn-label">雲端同步</span>
+      </button>
+    </div>
+
+    <div class="toolbar-right">
+      <button type="button" id="btn-fullscreen" class="tb-btn desktop-only-flex" title="切換桌機全螢幕">⛶ 全螢幕</button>
+      <button type="button" id="btn-open-rules" class="tb-btn desktop-only-flex">規則</button>
+      <button type="button" id="btn-open-settings" class="tb-btn">⚙ 設定</button>
+      <a href="https://wyverner2005.github.io/beyond-the-sky/" class="tb-btn tb-portal" title="返回天空之外入口網">天空之外</a>
+      <button type="button" id="btn-pwa-install" class="tb-btn mobile-only-flex" title="PWA 獨立安裝指南">📱 安裝</button>
+      <button type="button" id="gwent-home-btn" class="tb-btn tb-game-only hidden">首頁</button>
+    </div>
+  </header>
+
+  <!-- ========== SETUP SCREEN ========== -->
+  <main id="setup-screen" class="setup-screen">
+    <header class="setup-header">
+      <div>
+        <div class="ce-eyebrow">TWO-ROW ORIGINAL TACTICAL EDITION · v1.0.0</div>
+        <h1 class="setup-title">GWENT：雙排戰術</h1>
+        <p class="setup-subtitle">六大原創陣營・雙方各兩排（近戰／遠程）・相鄰連動・狀態引擎・三級 AI</p>
+      </div>
+      <nav class="ce-hub-row" aria-label="主要功能入口">
+        <button type="button" id="btn-open-workshop" class="ce-hub-btn ce-hub-accent">⚔ 牌組工坊與研究</button>
+        <button type="button" id="btn-open-full-codex" class="ce-hub-btn">📖 卡牌圖鑑</button>
+        <button type="button" id="btn-open-history" class="ce-hub-btn">🏆 戰績復盤</button>
+      </nav>
+    </header>
+
+    <section aria-label="選擇我方陣營">
+      <h2 class="setup-label">1. 選擇你的原創陣營（六大陣營）</h2>
+      <div id="setup-factions-grid" class="factions-grid"></div>
+      <div id="setup-faction-detail" class="faction-detail-box"></div>
+    </section>
+
+    <section aria-label="選擇領袖">
+      <h2 class="setup-label">2. 選擇陣營領袖</h2>
+      <div id="setup-leaders-row" class="leaders-row"></div>
+    </section>
+
+    <section class="setup-two-col">
+      <div class="setup-box">
+        <h2 class="setup-label" style="margin-top:0">3. 我方牌組與先攻戰術物</h2>
+        <label style="display:block;font-size:0.85em;margin-bottom:4px;">出戰牌組（預組或自訂）</label>
+        <select id="setup-deck-select" class="setup-select"></select>
+        <label style="display:block;font-size:0.85em;margin:10px 0 4px;">藍幣先攻戰術物（Stratagem）</label>
+        <select id="setup-strat-select" class="setup-select"></select>
+      </div>
+
+      <div class="setup-box">
+        <h2 class="setup-label" style="margin-top:0">4. AI 對手陣營與難度</h2>
+        <label style="display:block;font-size:0.85em;margin-bottom:4px;">對手陣營</label>
+        <select id="setup-ai-faction" class="setup-select"></select>
+        <label style="display:block;font-size:0.85em;margin:10px 0 4px;">AI 思考強度</label>
+        <div class="diff-group">
+          <button type="button" class="diff-btn" data-diff="easy">簡單</button>
+          <button type="button" class="diff-btn active" data-diff="normal">一般</button>
+          <button type="button" class="diff-btn" data-diff="hard">困難</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="setup-launch-bar">
+      <button type="button" id="btn-start-match" class="btn-primary-lg">⚔ 開始 AI 雙排對戰</button>
+      <button type="button" id="btn-resume-match" class="btn-secondary-lg hidden">▶ 繼續上次戰局</button>
+      <button type="button" id="btn-start-sandbox" class="btn-secondary-lg">🧪 沙盒練習模式（額外模式）</button>
+    </div>
+  </main>
+
+  <!-- ========== GAME SCREEN (2-ROW BATTLEFIELD) ========== -->
+  <section id="game-screen" class="game-screen hidden">
+    <!-- Top Match HUD -->
+    <div class="battle-hud">
+      <div class="hud-side">
+        <div id="leader-ai-box" class="hud-leader-box"></div>
+        <span class="hud-score-pill" id="score-ai">0</span>
+        <span id="crowns-ai">▫️▫️</span>
+        <span id="passed-ai-badge" class="passed-badge hidden">已讓過</span>
+      </div>
+
+      <div class="hud-center">
+        <span id="round-badge" class="round-badge">R1</span>
+        <span id="deck-count-ai" style="font-size:0.82em;color:var(--text-muted)">敵手牌 10</span>
+      </div>
+
+      <div class="hud-side">
+        <span id="passed-player-badge" class="passed-badge hidden">已讓過</span>
+        <span id="crowns-player">▫️▫️</span>
+        <span class="hud-score-pill" id="score-player">0</span>
+        <button type="button" id="leader-player-btn" class="hud-leader-btn"></button>
+      </div>
+    </div>
+
+    <!-- Contextual Bars -->
+    <div id="mulligan-bar" class="mulligan-bar hidden">
+      <span>🔄 <strong>調度換牌階段</strong>：點擊下方手牌可替換（剩餘 <strong id="mulligan-left-count">2</strong> 次）</span>
+      <button type="button" id="btn-finish-mulligan" class="btn-primary-md">完成換牌並開戰</button>
+    </div>
+
+    <div id="target-prompt-bar" class="target-prompt-bar hidden">
+      <span>🎯 <strong>技能目標選擇</strong>：請點擊高亮的單位或戰場排位</span>
+      <button type="button" id="btn-cancel-target" class="btn-ghost-xs">取消選擇</button>
+    </div>
+
+    <div id="advisor-bar" class="advisor-bar hidden">
+      <div>
+        <div id="advisor-headline" class="advisor-headline">戰略顧問分析中</div>
+        <div id="advisor-reason" class="advisor-reason"></div>
+      </div>
+    </div>
+
+    <div id="sandbox-toolbar" class="sandbox-toolbar hidden">
+      <span>🧪 <strong>沙盒練習模式</strong>：自由測試雙排與相鄰機制</span>
+      <div style="display:flex;gap:6px;">
+        <button type="button" id="btn-sb-draw" class="btn-ghost-xs">抽 1 張牌</button>
+        <button type="button" id="btn-sb-ai-move" class="btn-ghost-xs">讓 AI 行動 1 次</button>
+        <button type="button" id="btn-sb-reset" class="btn-ghost-xs">重置沙盒</button>
+      </div>
+    </div>
+
+    <!-- 2-Row Battlefield -->
+    <div class="battlefield-wrap">
+      <!-- AI Ranged -->
+      <div class="bf-row-box row-ranged">
+        <div class="bf-row-meta">
+          <span class="bf-row-label">敵・遠程</span>
+          <span class="bf-row-power" id="power-ai-ranged">0</span>
+          <span class="bf-row-eff hidden" id="eff-ai-ranged"></span>
+        </div>
+        <div class="bf-row-cards" id="row-ai-ranged"></div>
+      </div>
+
+      <!-- AI Melee -->
+      <div class="bf-row-box row-melee">
+        <div class="bf-row-meta">
+          <span class="bf-row-label">敵・近戰</span>
+          <span class="bf-row-power" id="power-ai-melee">0</span>
+          <span class="bf-row-eff hidden" id="eff-ai-melee"></span>
+        </div>
+        <div class="bf-row-cards" id="row-ai-melee"></div>
+      </div>
+
+      <div class="bf-divider"></div>
+
+      <!-- Player Melee -->
+      <div class="bf-row-box row-melee">
+        <div class="bf-row-meta">
+          <span class="bf-row-label">我・近戰</span>
+          <span class="bf-row-power" id="power-player-melee">0</span>
+          <span class="bf-row-eff hidden" id="eff-player-melee"></span>
+        </div>
+        <div class="bf-row-cards" id="row-player-melee"></div>
+      </div>
+
+      <!-- Player Ranged -->
+      <div class="bf-row-box row-ranged">
+        <div class="bf-row-meta">
+          <span class="bf-row-label">我・遠程</span>
+          <span class="bf-row-power" id="power-player-ranged">0</span>
+          <span class="bf-row-eff hidden" id="eff-player-ranged"></span>
+        </div>
+        <div class="bf-row-cards" id="row-player-ranged"></div>
+      </div>
+    </div>
+
+    <!-- Hand Dock -->
+    <div class="hand-dock">
+      <div id="player-hand" class="hand-scroll"></div>
+      <div class="hand-controls">
+        <button type="button" id="btn-pass-turn" class="btn-pass">讓過 PASS</button>
+        <div id="deck-count-player" class="deck-mini-stat">牌庫 15</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== MODALS ========== -->
+  <!-- Card Zoom Inspect Modal -->
+  <div id="card-inspect-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title">卡牌放大預覽與能力詳解</h3>
+        <button type="button" id="btn-close-inspect" class="btn-icon-close">✕</button>
+      </div>
+      <div id="card-inspect-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Card Codex Modal -->
+  <div id="codex-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title">📖 原創卡牌圖鑑 (Card Codex)</h3>
+        <button type="button" id="btn-close-codex" class="btn-icon-close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="codex-toolbar">
+          <input type="search" id="codex-search" placeholder="搜尋卡名、標籤或關鍵字...">
+          <select id="codex-filter-faction">
+            <option value="all">全部陣營</option>
+            <option value="ironbound">鐵誓帝國</option>
+            <option value="shadow">幽影議會</option>
+            <option value="verdant">蒼翠盟約</option>
+            <option value="abyssal">深淵狂潮</option>
+            <option value="frostcrown">霜冠氏族</option>
+            <option value="astral">星輝秘社</option>
+            <option value="neutral">中立卡牌</option>
+          </select>
+          <select id="codex-filter-tier">
+            <option value="all">全部稀有度</option>
+            <option value="gold">金色傳奇</option>
+            <option value="bronze">銅色精銳</option>
+          </select>
+          <select id="codex-filter-row">
+            <option value="all">全部排位</option>
+            <option value="melee">近戰排</option>
+            <option value="ranged">遠程排</option>
+            <option value="any">任意排</option>
+          </select>
+          <span id="codex-count" style="font-size:0.84em;color:var(--text-muted)"></span>
+        </div>
+        <div id="codex-grid" class="codex-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Deck Workshop & Research Modal -->
+  <div id="workshop-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title">⚔ 自訂牌組工坊與牌組研究</h3>
+        <button type="button" id="btn-close-workshop" class="btn-icon-close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="ws-top-controls">
+          <select id="ws-faction-select">
+            <option value="ironbound">鐵誓帝國</option>
+            <option value="shadow">幽影議會</option>
+            <option value="verdant">蒼翠盟約</option>
+            <option value="abyssal">深淵狂潮</option>
+            <option value="frostcrown">霜冠氏族</option>
+            <option value="astral">星輝秘社</option>
+          </select>
+          <input type="text" id="ws-deck-name" placeholder="牌組名稱">
+          <select id="ws-leader-select"></select>
+          <select id="ws-strat-select"></select>
+          <button type="button" id="ws-save-btn" class="btn-primary-md">儲存牌組</button>
+          <button type="button" id="ws-reset-starter-btn" class="btn-ghost-xs">載入預組</button>
+        </div>
+        <div id="ws-deck-status" class="ws-status-bar"></div>
+        <div class="ws-columns">
+          <div>
+            <h4 style="margin:0 0 6px;color:var(--gold-bright)">可用卡牌池（點擊加入）</h4>
+            <div id="ws-pool-grid" class="ws-pool-grid"></div>
+          </div>
+          <div>
+            <h4 style="margin:0 0 6px;color:var(--gold-bright)">目前牌組清單（點擊移除）</h4>
+            <div id="ws-deck-list" class="ws-deck-list"></div>
+            <h4 style="margin:8px 0 6px;color:var(--gold-bright)">牌組研究分析</h4>
+            <div id="deck-research-body"></div>
+          </div>
+        </div>
+        <h4 style="margin:14px 0 6px;color:var(--gold-bright)">已儲存的自訂牌組</h4>
+        <div id="ws-saved-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Post-Match Review Modal -->
+  <div id="post-match-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title">📊 戰後復盤與統計分析</h3>
+        <button type="button" id="btn-close-pm" class="btn-icon-close">✕</button>
+      </div>
+      <div id="post-match-body" class="modal-body"></div>
+      <div class="modal-foot">
+        <button type="button" id="btn-pm-rematch" class="btn-primary-md">再戰一局</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Match History Modal -->
+  <div id="history-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-head">
+        <h3 class="modal-title">🏆 歷史對戰紀錄</h3>
+        <button type="button" id="btn-close-history" class="btn-icon-close">✕</button>
+      </div>
+      <div id="history-list-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Graveyard Picker Modal -->
+  <div id="graveyard-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-head">
+        <h3 class="modal-title">🪦 從墓場選擇復活目標</h3>
+        <button type="button" id="btn-close-gy" class="btn-icon-close">✕</button>
+      </div>
+      <div id="graveyard-list" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Rules Modal -->
+  <div id="rules-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-head">
+        <h3 class="modal-title">📜 雙排戰術基本規則</h3>
+        <button type="button" id="btn-close-rules" class="btn-icon-close">✕</button>
+      </div>
+      <div class="modal-body" style="font-size:0.9em;line-height:1.6;">
+        <p><strong>1. 三戰兩勝制：</strong>雙方各抽 10 張牌開局，每回合輪流打出一張牌（或使用場上「指令」與領袖技能）直到「讓過（Pass）」。總戰力較高者贏得該回合皇冠。</p>
+        <p><strong>2. 雙排與相鄰站位：</strong>戰場分為「近戰排」與「遠程排」。出牌時可點擊「＋」選擇精準插槽位置，觸發相鄰增益、列陣效果或防範順劈傷害。</p>
+        <p><strong>3. 核心狀態圖示：</strong>🔰護盾（擋 1 次傷害）、🛡護甲（吸傷）、💚活力（每回合 +1）、🩸流血（每回合 -1）、☠中毒（2 層即摧毀）、🔒鎖定、✨面紗（免疫狀態）、🏰衛士（保護同排友軍）、♾堅韌（跨回合留場）。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settings-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-head">
+        <h3 class="modal-title">⚙ 裝置獨立顯示與戰場縮放設定</h3>
+        <button type="button" id="btn-close-settings" class="btn-icon-close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p><strong>戰場縮放比例（本機裝置獨立儲存）：</strong></p>
+        <div style="display:flex;gap:8px;margin-bottom:14px;">
+          <button type="button" class="tb-btn bz-btn" data-bz="0.85">85% 緊湊</button>
+          <button type="button" class="tb-btn bz-btn active" data-bz="1">100% 標準</button>
+          <button type="button" class="tb-btn bz-btn" data-bz="1.15">115% 放大</button>
+        </div>
+        <p><strong>字體大小：</strong></p>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="tb-btn fs-btn" data-fs="0.9">90%</button>
+          <button type="button" class="tb-btn fs-btn active" data-fs="1">100%</button>
+          <button type="button" class="tb-btn fs-btn" data-fs="1.15">115%</button>
+          <button type="button" class="tb-btn fs-btn" data-fs="1.3">130%</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PWA Install Guide Modal -->
+  <div id="pwa-guide-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-head">
+        <h3 class="modal-title">📱 沉浸式獨立遊戲模式（PWA）</h3>
+        <button type="button" id="btn-close-pwa-guide" class="btn-icon-close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p>將「GWENT：雙排戰術」加入主畫面後，可於手機直向或橫向以無網址列的全螢幕獨立模式遊玩，並與舊版昆特牌存檔完全隔離。</p>
+        <ol>
+          <li><strong>iPhone / iPad Safari</strong>：點擊「分享（□↑）」→「加入主畫面」。</li>
+          <li><strong>Android Chrome</strong>：點擊右上角選單 →「安裝應用程式」。</li>
+        </ol>
+        <div id="pwa-native-install-wrap" class="hidden">
+          <button type="button" id="btn-pwa-native-install" class="btn-primary-lg" style="width:100%">立即安裝至主畫面</button>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" id="btn-pwa-guide-ok" class="btn-secondary-lg">我知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Safe Service Worker Update Banner -->
+  <div id="sw-update-banner" class="sw-update-banner hidden" role="status" aria-live="polite">
+    <span class="sw-update-msg">偵測到 GWENT 雙排戰術新版本，可先保存戰局再安全更新。</span>
+    <div style="display:flex;gap:6px;">
+      <button type="button" id="btn-sw-apply-update" class="btn-primary-md">保存並更新</button>
+      <button type="button" id="btn-sw-dismiss-update" class="btn-ghost-xs">稍後</button>
+    </div>
+  </div>
+
+  <script defer src="data/cards-data.js?v=1.0.0"></script>
+  <script defer src="js/assets-data.js?v=1.0.0"></script>
+  <script defer src="js/events.js?v=1.0.0"></script>
+  <script defer src="js/engine.js?v=1.0.0"></script>
+  <script defer src="js/ai.js?v=1.0.0"></script>
+  <script defer src="js/audio.js?v=1.0.0"></script>
+  <script defer src="js/effects.js?v=1.0.0"></script>
+  <script defer src="js/quick-info.js?v=1.0.0"></script>
+  <script defer src="js/card-codex.js?v=1.0.0"></script>
+  <script defer src="js/deck-workshop.js?v=1.0.0"></script>
+  <script defer src="js/ui.js?v=1.0.0"></script>
+  <script defer src="js/mobile-ui.js?v=1.0.0"></script>
+  <script>
+    (function () {
+      if (!("serviceWorker" in navigator) || !location.protocol.startsWith("http")) return;
+      var waitingWorker = null;
+      var updateRequested = false;
+
+      function showUpdateBanner(worker) {
+        waitingWorker = worker;
+        var b = document.getElementById("sw-update-banner");
+        if (b) b.classList.remove("hidden");
+      }
+
+      navigator.serviceWorker.addEventListener("controllerchange", function () {
+        if (!updateRequested) return;
+        updateRequested = false;
+        window.location.reload();
+      });
+
+      window.addEventListener("load", function () {
+        navigator.serviceWorker.register("./sw.js", { scope: "./" }).then(function (reg) {
+          if (reg.waiting) showUpdateBanner(reg.waiting);
+          reg.addEventListener("updatefound", function () {
+            var nw = reg.installing;
+            if (!nw) return;
+            nw.addEventListener("statechange", function () {
+              if (nw.state === "installed" && navigator.serviceWorker.controller) showUpdateBanner(nw);
+            });
+          });
+        }).catch(function () {});
+
+        document.getElementById("btn-sw-apply-update")?.addEventListener("click", function () {
+          if (typeof window.gt2rSaveMatchBeforeUpdate === "function") {
+            try { window.gt2rSaveMatchBeforeUpdate(); } catch (e) {}
+          }
+          if (waitingWorker) {
+            updateRequested = true;
+            waitingWorker.postMessage({ type: "SKIP_WAITING" });
+          }
+        });
+        document.getElementById("btn-sw-dismiss-update")?.addEventListener("click", function () {
+          document.getElementById("sw-update-banner")?.classList.add("hidden");
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+{
+  "id": "./",
+  "name": "GWENT：雙排戰術 — 原創雙排單人策略卡牌",
+  "short_name": "GWENT 雙排戰術",
+  "description": "完全獨立原創雙排單人策略卡牌遊戲（六大陣營、相鄰連動、三級 AI、戰略顧問與牌組研究）。",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "fullscreen",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#171610",
+  "theme_color": "#171610",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+/* ==========================================================================
+   GWENT TACTICS — Deck Workshop Styles
+   ========================================================================== */
+.ws-top-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.ws-top-controls input, .ws-top-controls select {
+  padding: 7px 10px; border-radius: var(--radius-sm); border: 1px solid var(--gold-dim);
+  background: #1a1610; color: var(--text-bright); font-size: 0.88em;
+}
+.ws-status-bar { font-weight: 700; font-size: 0.92em; margin-bottom: 10px; }
+.ws-status-bar .ok { color: #8ff59f; }
+.ws-status-bar .warn { color: #ff8e82; }
+
+.ws-columns { display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; }
+.ws-pool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; max-height: 360px; overflow-y: auto; padding-right: 4px; }
+.ws-pool-card {
+  display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 6px;
+  border: 1px solid var(--gold-dim); background: #1e1912; cursor: pointer;
+}
+.ws-pool-card.tier-gold { border-color: #dfbf73; }
+.ws-pool-card.maxed { opacity: 0.45; }
+.ws-pool-card img { width: 38px; height: 38px; border-radius: 4px; object-fit: cover; }
+.ws-pool-name { font-size: 0.82em; font-weight: 700; color: var(--text-bright); }
+.ws-pool-sub { font-size: 0.72em; color: var(--text-muted); }
+
+.ws-deck-list { max-height: 220px; overflow-y: auto; border: 1px solid var(--gold-dim); border-radius: 6px; padding: 6px; background: rgba(15, 12, 9, 0.75); margin-bottom: 10px; }
+.ws-deck-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 8px; border-bottom: 1px solid rgba(180, 154, 98, 0.14); cursor: pointer; font-size: 0.84em; }
+.ws-deck-row:hover { background: rgba(180, 154, 98, 0.14); }
+.ws-row-prov { color: var(--gold-bright); width: 46px; }
+.ws-row-name { flex: 1; font-weight: 600; }
+.ws-row-cnt { color: var(--text-muted); font-weight: 700; }
+
+.ws-saved-item { display: flex; justify-content: space-between; align-items: center; padding: 8px; border: 1px solid var(--gold-dim); border-radius: 6px; margin-bottom: 6px; background: rgba(25, 20, 14, 0.8); }
+.ws-saved-meta { font-size: 0.78em; color: var(--text-muted); }
+.ws-empty { color: var(--text-muted); font-size: 0.86em; padding: 10px 0; }

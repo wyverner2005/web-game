@@ -1,0 +1,205 @@
+/* ==========================================================================
+   GWENT TACTICS — 2-Row Battlefield, Dwarf Cards, Statuses & Horizontal Hand
+   ========================================================================== */
+.game-screen {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--toolbar-h));
+  overflow: hidden;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 6px 10px;
+  gap: 6px;
+}
+
+.battle-hud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: var(--radius-md);
+  background: rgba(24, 20, 14, 0.92);
+  border: 1px solid var(--gold-dim);
+}
+.hud-side { display: flex; align-items: center; gap: 10px; }
+.hud-score-pill {
+  font-family: var(--font-serif);
+  font-size: 1.35em;
+  font-weight: 900;
+  color: var(--gold-bright);
+  background: #2b2217;
+  border: 1px solid var(--gold-bronze);
+  padding: 2px 12px;
+  border-radius: 999px;
+}
+.hud-leader-btn, .hud-leader-box {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 3px 8px; border-radius: 6px;
+  border: 1px solid var(--gold-dim); background: #231c14; color: var(--text-bright); font-size: 0.82em;
+}
+.hud-leader-btn { cursor: pointer; border-color: var(--gold-bright); }
+.hud-leader-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.hud-leader-btn img, .hud-leader-box img { width: 24px; height: 28px; border-radius: 4px; object-fit: cover; }
+.hud-center { display: flex; align-items: center; gap: 10px; }
+.round-badge { font-weight: 900; color: var(--gold-bright); background: #3b2d18; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--gold-bronze); }
+.passed-badge { background: #8b2620; color: #fff; padding: 2px 7px; border-radius: 4px; font-size: 0.78em; font-weight: 700; }
+
+/* Action / Prompt Bars */
+.mulligan-bar, .target-prompt-bar, .advisor-bar, .sandbox-toolbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 6px 12px; border-radius: var(--radius-sm);
+  background: rgba(56, 44, 22, 0.94); border: 1px solid var(--gold-bright); font-size: 0.88em;
+}
+.target-prompt-bar { background: rgba(120, 40, 32, 0.92); border-color: #f09b8c; }
+.advisor-bar { background: rgba(24, 48, 56, 0.92); border-color: #7ed6d3; }
+.advisor-headline { font-weight: 700; color: #9ad9e8; }
+.advisor-reason { font-size: 0.88em; color: var(--text-parchment); }
+
+/* 2-Row Battlefield Container */
+.battlefield-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 5px;
+  overflow-y: auto;
+  transform: scale(var(--bf-zoom));
+  transform-origin: top center;
+}
+.bf-divider { height: 2px; background: linear-gradient(90deg, transparent, var(--gold-bronze), transparent); opacity: 0.6; margin: 1px 0; }
+
+.bf-row-box {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  align-items: center;
+  gap: 8px;
+  min-height: 82px;
+  padding: 5px 8px;
+  border-radius: var(--radius-md);
+  background: rgba(32, 26, 19, 0.78);
+  border: 1px solid rgba(180, 154, 98, 0.25);
+}
+.bf-row-box.row-melee { border-left: 3px solid #b84a39; }
+.bf-row-box.row-ranged { border-left: 3px solid #4a78a8; }
+
+.bf-row-meta { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 3px; }
+.bf-row-label { font-size: 0.76em; color: var(--text-muted); font-weight: 700; }
+.bf-row-power { font-family: var(--font-serif); font-size: 1.25em; font-weight: 900; color: var(--text-bright); background: #1c1711; border: 1px solid var(--gold-dim); min-width: 34px; border-radius: 6px; padding: 1px 6px; }
+.bf-row-eff { font-size: 0.7em; background: #1d3544; color: #9be0ff; padding: 1px 5px; border-radius: 4px; }
+
+.bf-row-cards {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 4px;
+  min-height: 70px;
+}
+.bf-row-cards.row-target-valid { outline: 2px dashed var(--gold-bright); background: rgba(180, 154, 98, 0.14); border-radius: 6px; cursor: pointer; }
+.row-empty-hint { color: rgba(228, 212, 175, 0.28); font-size: 0.85em; margin: auto; }
+
+/* Horizontal Dwarf Card on Battlefield */
+.bf-card {
+  position: relative;
+  flex: 0 0 92px;
+  height: 66px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 2px solid #7e6c4b;
+  background: #1a1610;
+  cursor: pointer;
+  box-shadow: var(--shadow-card);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+.bf-card.tier-gold { border-color: #dfbf73; }
+.bf-card.order-ready { box-shadow: 0 0 10px rgba(126, 214, 211, 0.75); border-color: #7ed6d3; }
+.bf-card.target-valid { outline: 2px solid #ff6b57; box-shadow: 0 0 12px rgba(255, 107, 87, 0.75); transform: scale(1.04); }
+.bf-card.is-locked { filter: grayscale(0.55); }
+.bf-card-art { width: 100%; height: 100%; object-fit: cover; opacity: 0.85; display: block; }
+
+.bf-power {
+  position: absolute; top: 3px; left: 3px;
+  min-width: 22px; height: 22px; padding: 0 4px; border-radius: 50%;
+  background: #17130d; border: 1.5px solid var(--gold-bright);
+  color: #fff; font-weight: 900; font-size: 0.86em;
+  display: flex; align-items: center; justify-content: center;
+}
+.bf-power.pwr-buff { color: #8ff59f; border-color: #657c69; }
+.bf-power.pwr-dmg { color: #ff8e82; border-color: #94504a; }
+.bf-armor { position: absolute; top: 3px; right: 3px; background: rgba(30, 42, 54, 0.9); border: 1px solid #8bb4d9; color: #d9ecff; font-size: 0.68em; padding: 0 4px; border-radius: 4px; }
+.bf-order-pip { position: absolute; top: 26px; left: 3px; font-size: 0.68em; background: rgba(15, 15, 15, 0.85); padding: 0 4px; border-radius: 4px; }
+.bf-order-pip.ready { background: #1e5754; color: #a7fff9; }
+.bf-status-bar { position: absolute; bottom: 18px; left: 2px; right: 2px; display: flex; flex-wrap: wrap; gap: 2px; pointer-events: none; }
+.st-ico { font-size: 0.68em; background: rgba(0, 0, 0, 0.72); padding: 0 3px; border-radius: 3px; }
+.bf-card-name { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(16, 13, 9, 0.88); color: var(--text-bright); font-size: 0.68em; text-align: center; padding: 1px 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Adjacent Insertion Slot */
+.slot-insert-btn {
+  flex: 0 0 28px;
+  height: 58px;
+  border-radius: 5px;
+  border: 1.5px dashed var(--gold-bright);
+  background: rgba(180, 154, 98, 0.16);
+  color: var(--gold-bright);
+  font-weight: 900;
+  cursor: pointer;
+}
+.slot-insert-btn:hover { background: rgba(180, 154, 98, 0.38); }
+
+/* Horizontal Scrollable Hand */
+.hand-dock {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  padding-bottom: max(6px, env(safe-area-inset-bottom));
+  border-radius: var(--radius-md);
+  background: rgba(20, 17, 12, 0.95);
+  border: 1px solid var(--gold-dim);
+}
+.hand-scroll {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 2px;
+  scroll-snap-type: x proximity;
+}
+.hand-card {
+  position: relative;
+  flex: 0 0 82px;
+  height: 104px;
+  border-radius: 7px;
+  overflow: hidden;
+  border: 2px solid #7e6c4b;
+  background: #19150f;
+  cursor: pointer;
+  scroll-snap-align: start;
+  transition: transform 0.15s ease;
+}
+.hand-card.tier-gold { border-color: #f2d583; }
+.hand-card.selected { transform: translateY(-8px); border-color: #fff2b2; box-shadow: 0 0 14px rgba(242, 213, 131, 0.65); }
+.hand-card.advisor-rec { box-shadow: 0 0 10px rgba(126, 214, 211, 0.8); }
+.hand-art { width: 100%; height: 100%; object-fit: cover; display: block; }
+.hand-power, .hand-special {
+  position: absolute; top: 4px; left: 4px;
+  background: #17130d; border: 1.5px solid var(--gold-bright);
+  color: #fff; font-weight: 900; font-size: 0.85em;
+  min-width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+}
+.hand-special { border-radius: 4px; font-size: 0.65em; padding: 0 4px; height: auto; }
+.hand-row-tag { position: absolute; top: 4px; right: 4px; background: rgba(15, 13, 9, 0.82); font-size: 0.64em; padding: 1px 4px; border-radius: 4px; color: var(--text-parchment); }
+.hand-name { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(15, 12, 8, 0.9); color: var(--text-bright); font-size: 0.68em; text-align: center; padding: 2px 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hand-sel-actions { position: absolute; top: 28px; left: 0; right: 0; display: flex; justify-content: center; }
+.btn-xs-inspect { font-size: 0.68em; padding: 2px 5px; border-radius: 4px; border: 1px solid var(--gold-bright); background: rgba(20, 17, 12, 0.92); color: var(--gold-bright); cursor: pointer; }
+
+.hand-controls { display: flex; flex-direction: column; gap: 6px; align-items: stretch; min-width: 96px; }
+.btn-pass {
+  padding: 10px 14px; border-radius: 8px; border: 1px solid #e29587;
+  background: linear-gradient(180deg, #8b2620 0%, #5c1713 100%);
+  color: #fff; font-weight: 900; cursor: pointer;
+}
+.btn-pass:disabled { opacity: 0.45; cursor: not-allowed; }
+.deck-mini-stat { font-size: 0.76em; color: var(--text-muted); text-align: center; }
