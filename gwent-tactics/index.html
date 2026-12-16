@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>GWENT：雙排戰術｜原創雙排單人策略卡牌遊戲 v1.0.0</title>
+  <title>GWENT：雙排戰術｜原創雙排單人策略卡牌遊戲 v1.0.1</title>
   <meta name="description" content="GWENT：雙排戰術 — 完全獨立原創雙排策略卡牌遊戲，收錄六大原創陣營、108 張原創卡牌、相鄰連動與狀態系統、三級 AI、精簡戰略顧問、牌組研究與戰後復盤。">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -41,7 +41,7 @@
   <!-- ========== TOP UTILITY TOOLBAR ========== -->
   <header class="top-toolbar" role="banner">
     <div class="toolbar-left">
-      <span class="brand-mini">GWENT 雙排戰術 <small>v1.0.0</small></span>
+      <span class="brand-mini">GWENT 雙排戰術 <small>v1.0.1</small></span>
       <div class="fs-group desktop-only-flex" role="group" aria-label="字體大小">
         <button type="button" class="tb-btn fs-btn" data-fs="0.9">90%</button>
         <button type="button" class="tb-btn fs-btn active" data-fs="1">100%</button>
@@ -69,13 +69,14 @@
   <main id="setup-screen" class="setup-screen">
     <header class="setup-header">
       <div>
-        <div class="ce-eyebrow">TWO-ROW ORIGINAL TACTICAL EDITION · v1.0.0</div>
+        <div class="ce-eyebrow">TWO-ROW ORIGINAL TACTICAL EDITION · v1.0.1</div>
         <h1 class="setup-title">GWENT：雙排戰術</h1>
         <p class="setup-subtitle">六大原創陣營・雙方各兩排（近戰／遠程）・相鄰連動・狀態引擎・三級 AI</p>
       </div>
       <nav class="ce-hub-row" aria-label="主要功能入口">
+        <a class="ce-hub-btn ce-hub-accent" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;" href="./research.html">📚 官方卡池研究（繁中）</a>
         <button type="button" id="btn-open-workshop" class="ce-hub-btn ce-hub-accent">⚔ 牌組工坊與研究</button>
-        <button type="button" id="btn-open-full-codex" class="ce-hub-btn">📖 卡牌圖鑑</button>
+        <button type="button" id="btn-open-full-codex" class="ce-hub-btn">📖 原創卡牌圖鑑</button>
         <button type="button" id="btn-open-history" class="ce-hub-btn">🏆 戰績復盤</button>
       </nav>
     </header>
@@ -247,6 +248,7 @@
       </div>
       <div class="modal-body">
         <div class="codex-toolbar">
+          <a class="btn-secondary-lg" style="text-decoration:none;" href="./research.html" target="_blank" rel="noopener noreferrer">查看官方卡池研究 ↗</a>
           <input type="search" id="codex-search" placeholder="搜尋卡名、標籤或關鍵字...">
           <select id="codex-filter-faction">
             <option value="all">全部陣營</option>
