@@ -21,7 +21,18 @@ window.CardCodex = (function () {
 
   function resolveAsset(path) {
     if (!path) return "";
+    if (window.GwentImage) return window.GwentImage.resolve(path);
     return (window.GWENT_ASSETS && window.GWENT_ASSETS[path]) || path;
+  }
+
+  function cardImgAttrs(item, opts) {
+    if (window.GwentImage && item && item.def) {
+      return window.GwentImage.cardImgAttrs(item.def, opts);
+    }
+    const size = opts && opts.size === "full" ? "full" : "thumb";
+    const url = resolveAsset(size === "full" ? item.fullUrl : item.thumbUrl);
+    const loading = opts && (opts.priority === "high" || opts.priority === "eager") ? "eager" : "lazy";
+    return `src="${esc(url)}" loading="${loading}" decoding="async"`;
   }
 
   function formatSigned(n) {
@@ -318,7 +329,7 @@ window.CardCodex = (function () {
     }));
     openCatalog({
       contextId: "complete_codex_v3",
-      title: opts.title || "GWENT 3.0 完整卡牌圖鑑",
+      title: opts.title || "GWENT v3.3.1 完整卡牌圖鑑",
       subtitle: `收錄狂獵本體、石之心與血與酒共 ${items.length} 張卡牌定義（含 ${DATA.getAllLeaders("complete").length} 位領袖、變身與召喚生成卡）`,
       items,
       allowClose: true,
@@ -489,7 +500,7 @@ window.CardCodex = (function () {
         <button type="button" class="codex-preview-zoom-btn" data-codex-preview-zoom="${idx}">⛶ 大圖檢視</button>
       </div>
       <div class="codex-preview-art-wrap ${item.isHero ? "is-hero" : ""} ${isChecked ? "is-selected" : ""}" data-codex-preview-zoom="${idx}">
-        <img src="${item.fullUrl}" alt="${esc(item.name)}" width="280" height="402" decoding="async">
+        <img ${cardImgAttrs(item, { size: "full", priority: "high", surface: "codex-preview" })} alt="${esc(item.name)}" width="280" height="402">
         ${renderStrengthBadgeHtml(item, "codex-viewer-str")}
         ${item.count > 1 ? `<span class="codex-count-badge">×${item.count}</span>` : ""}
       </div>
@@ -736,6 +747,7 @@ window.CardCodex = (function () {
     catalogOverlayEl.classList.remove("hidden");
     const newBody = catalogOverlayEl.querySelector(".codex-body");
     if (newBody) newBody.scrollTop = prevScroll;
+    if (window.GwentImage) window.GwentImage.observeContainer(catalogOverlayEl);
 
     if (wasSearchFocused) {
       const inp = catalogOverlayEl.querySelector("#codex-search-input");
@@ -829,7 +841,7 @@ window.CardCodex = (function () {
       <article class="codex-row-card ${item.isHero ? "is-hero" : ""} ${isChecked ? "is-selected" : ""} ${item.isNew ? "is-new-draw" : ""}" data-codex-idx="${idx}" data-instance-id="${esc(item.instanceId)}">
         <div role="button" tabindex="0" class="codex-row-main" data-codex-open-viewer="${idx}" aria-label="檢視 ${esc(item.name)} 大圖與完整能力">
           <div class="codex-thumb-wrap">
-            <img src="${item.thumbUrl}" alt="${esc(item.name)}" width="180" height="259" loading="lazy" decoding="async">
+            <img ${cardImgAttrs(item, { size: "thumb", priority: idx < 18 ? "high" : "lazy", surface: "codex-list" })} alt="${esc(item.name)}" width="180" height="259">
             ${renderStrengthBadgeHtml(item)}
             ${item.count > 1 ? `<span class="codex-count-badge">×${item.count}</span>` : ""}
           </div>
@@ -875,7 +887,7 @@ window.CardCodex = (function () {
       <article class="codex-grid-card ${item.isHero ? "is-hero" : ""} ${isChecked ? "is-selected" : ""}" data-codex-idx="${idx}" data-instance-id="${esc(item.instanceId)}">
         <button type="button" class="codex-grid-main" data-codex-open-viewer="${idx}" aria-label="檢視 ${esc(item.name)} 大圖與完整能力">
           <div class="codex-grid-art">
-            <img src="${item.thumbUrl}" alt="${esc(item.name)}" width="180" height="259" loading="lazy" decoding="async">
+            <img ${cardImgAttrs(item, { size: "thumb", priority: idx < 18 ? "high" : "lazy", surface: "codex-wall" })} alt="${esc(item.name)}" width="180" height="259">
             ${renderStrengthBadgeHtml(item)}
             ${item.count > 1 ? `<span class="codex-count-badge">×${item.count}</span>` : ""}
           </div>
@@ -1225,7 +1237,7 @@ window.CardCodex = (function () {
         <div class="codex-viewer-stage" id="codex-viewer-stage">
           <div class="codex-viewer-art-pane" id="codex-viewer-art-pane">
             <div class="codex-viewer-frame ${item.isHero ? "is-hero" : ""} ${isChecked ? "is-selected" : ""}">
-              <img class="codex-viewer-img" src="${item.fullUrl}" alt="${esc(item.name)}" width="360" height="517" decoding="async">
+              <img class="codex-viewer-img" ${cardImgAttrs(item, { size: "full", priority: "high", surface: "codex-viewer" })} alt="${esc(item.name)}" width="360" height="517">
               ${renderStrengthBadgeHtml(item, "codex-viewer-str")}
               ${item.count > 1 ? `<span class="codex-count-badge">×${item.count}</span>` : ""}
             </div>
@@ -1266,6 +1278,17 @@ window.CardCodex = (function () {
     `;
 
     viewerOverlayEl.classList.remove("hidden");
+    // On-demand prefetch of adjacent prev/next full images for instant arrow navigation
+    if (window.GwentImage && total > 1) {
+      const adj = [];
+      if (viewerState.index > 0 && viewerState.items[viewerState.index - 1]) {
+        adj.push(viewerState.items[viewerState.index - 1].fullUrl);
+      }
+      if (viewerState.index < total - 1 && viewerState.items[viewerState.index + 1]) {
+        adj.push(viewerState.items[viewerState.index + 1].fullUrl);
+      }
+      if (adj.length) window.GwentImage.preload(adj);
+    }
     bindViewerEvents(item, actions);
   }
 

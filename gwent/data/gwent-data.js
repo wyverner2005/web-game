@@ -1,7 +1,8 @@
-/* GWENT v3.0 Complete Edition — Single Source of Truth Card & Faction Database */
+/* GWENT v3.3.1 Legendary Edition — Single Source of Truth Card & Faction Database */
 window.GWENT_DATA = (function () {
   const SCHEMA_VERSION = 3;
-  const RULESET_VERSION = "3.3.0-legendary";
+  const APP_VERSION = "3.3.1";
+  const RULESET_VERSION = "3.3.1-legendary";
 
   const PLAY_MODES = {
     "standard": {
@@ -9087,6 +9088,7 @@ window.GWENT_DATA = (function () {
 
   return {
     SCHEMA_VERSION,
+    APP_VERSION,
     RULESET_VERSION,
     PLAY_MODES,
     ROWS,

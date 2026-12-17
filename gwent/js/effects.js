@@ -267,7 +267,9 @@ window.GwentEffects = (function () {
     ghost.style.left = `${startX}px`;
     ghost.style.top = `${startY}px`;
     const img = document.createElement("img");
-    img.src = imgSrc;
+    const resolvedSrc = window.GwentImage ? window.GwentImage.resolve(imgSrc) : ((window.GWENT_ASSETS && window.GWENT_ASSETS[imgSrc]) || imgSrc);
+    img.dataset.gwSurface = "fx-fly";
+    img.src = resolvedSrc;
     ghost.appendChild(img);
     overlay.appendChild(ghost);
     trackNode(ghost, dur + 80);
@@ -411,9 +413,10 @@ window.GwentEffects = (function () {
 
     const box = document.createElement("div");
     box.className = `fx-ai-showcase ${cardDef.hero ? "is-hero" : ""}`;
+    const fallbackThumb = (window.GWENT_ASSETS && window.GWENT_ASSETS[DATA.getCardThumb(cardDef)]) || DATA.getCardThumb(cardDef);
     box.innerHTML = `
       <div class="fx-ai-showcase-art">
-        <img src="${DATA.getCardThumb(cardDef)}" alt="">
+        <img ${window.GwentImage ? window.GwentImage.cardImgAttrs(cardDef, { size: "thumb", priority: "high", surface: "fx-showcase" }) : `src="${fallbackThumb}"`} alt="">
       </div>
       <div class="fx-ai-showcase-body">
         <div class="fx-ai-showcase-kicker">AI 對手打出卡牌</div>

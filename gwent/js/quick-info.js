@@ -138,11 +138,12 @@ window.GwentQuickInfo = (function () {
           : `基礎戰力 <strong>${def.strength}</strong>`)
       : (def.type === "leader" ? "領袖技能（每場一次）" : "功能卡牌");
 
+    const resolveAsset = p => (window.GwentImage ? window.GwentImage.resolve(p) : ((window.GWENT_ASSETS && window.GWENT_ASSETS[p]) || p));
     const abList = DATA.getAbilityListForCard(def);
     const abilitiesHtml = abList.length
       ? abList.map(ab => `
           <div class="qi-ab-row">
-            <img src="${ab.icon}" alt="" class="qi-ab-icon" width="20" height="20" decoding="async">
+            <img src="${resolveAsset(ab.icon)}" alt="" class="qi-ab-icon" width="20" height="20" decoding="async">
             <div class="qi-ab-text">
               <span class="qi-keyword">${escapeHtml(ab.nameZh)}</span>：${escapeHtml(ab.descZh)}
             </div>

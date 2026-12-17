@@ -1,7 +1,26 @@
-# GWENT v3.3.0 — 官方單人挑戰、進階對決與 25 位領袖完整核對
+# GWENT v3.3.1 — 卡池完整度核對與圖片穩定性修正
 
-> **開發基礎**：GitHub `wyverner2005/web-game` commit `7198882882ae146da2553dda8677fcf39e8e87f7`（`/gwent/` 原版本 `v3.0.2`）  
-> **規則基準**：《巫師昆特牌：傳奇之戰》（*Gwent: The Legendary Card Game*）官方第二版說明書（2nd Edition Rulebook）
+> **開發基礎**：GitHub `wyverner2005/web-game` commit `f7d94a8671dea51eafa39274257b3c4569297af9`（保留近期更新之史凱利傑紫色戰船盾徽 `assets/factions/skellige_seafarer_shield.svg`）  
+> **目標定位**：純穩定性、卡池精算稽核、圖片載入最佳化與版本一致性修正（不新增玩法，不更動既有正常運作之規則與 Firebase／全螢幕功能）
+
+---
+
+## v3.3.1 — 卡池完整度核對、圖片穩定性修正與 PWA 快取強化 (2026-12-16)
+- **P0｜卡池完整度與張數差異核對（`CARD_POOL_AUDIT_v3.3.1.md`）**：
+  - 完整釐清 201 筆程式定義（25 領袖、163 可構築單位定義／206 張、9 特殊與天氣定義／27 張、4 衍生卡）與實體盒裝 436 張之間的 6 張差異來源：確認 9 組異圖卡 0 重複計算；指出 `516 變身年輕狂熊` 實體印刷 3 張 vs 程式 `maxCopies: 1` 解釋 +2 張（史凱利傑 88 → 90）；修正前版 `CARD_AUDIT.md` 牛魔王護衛隊重複計入筆誤；其餘 4 陣營各 1 張為實體印刷重複配置差異，遵守原則不為湊數任意新增卡牌或更改能力。
+- **P0｜全面根治卡圖空白問題（新增 `js/image-loader.js`）**：
+  - 建立統一圖片解析層 `window.GwentImage`：同步優先解析 `window.GWENT_ASSETS` 內嵌 Base64（支援先剝除查詢參數再查鍵），徹底消滅 84 張經典卡先發磁碟 404 再由 MutationObserver 改寫的競態空白問題。
+  - 全站 10 大卡圖介面（首頁領袖、牌組工坊、完整圖鑑、卡圖牆、開局棄牌、手牌、雙方戰場、墓地、放大檢視器、變身／生成卡）及動畫層（`effects.js`、`quick-info.js`、`mobile-ui.js`）全面改走統一解析與容錯管線。
+  - 移除手牌列、戰場單位與領袖列之 `loading="lazy"`（改為 `loading="eager" fetchpriority="high"`），消除 iOS Safari／水平捲動列長時間空白。
+  - 新增失敗自動重試（最多 2 次指數退避）＋「大圖失敗自動降級顯示已快取縮圖」＋「陣營紋章 SVG 終極備援」機制，永不顯示破圖或空白框，並於大圖檢視器加上縮圖即時背景佔位與相鄰預載。
+- **P1｜圖片載入效能、診斷紀錄與 PWA 離線快取強化（`sw.js`）**：
+  - 持久 HUD 元素（雙方盾徽、領袖、卡背）改用冪等 `setImgSrc()` 避免 `renderAll()` 重複請求與閃爍；長清單（圖鑑／卡圖牆／牌組工坊）可視區前 16–18 張優先載入、其餘以 `IntersectionObserver`（`420px` 預載邊界）搭配最大 4 並發限流暖載入；開局於空閒期輕量預暖牌庫與 4 張衍生卡縮圖。
+  - 提供 `window.GwentImage.getFailures()`、`getStats()`、`auditDom()` 失敗與健康診斷 API，並於 PWA 回到前景自動復原停滯圖片。
+  - Service Worker 升級為雙版本快取（`gwent-core-v3.3.1` + `gwent-img-v3.3.1`），圖片採 Cache-First 與正規化快取鍵、嚴格驗證 `HTTP 200` 與 `image/*` 才寫入快取、自動清理舊版快取，並保留「對戰中絕不自動強制更新」機制。
+- **P2｜版本標示統一與回歸測試**：
+  - 統一 `index.html`、`manifest.webmanifest`、`data/gwent-data.js`、`sw.js` 與靜態資源查詢參數為 `v3.3.1`；修正完整卡牌圖鑑標題仍顯示 `GWENT 3.0 完整卡牌圖鑑` → `GWENT v3.3.1 完整卡牌圖鑑`。
+  - 保留史凱利傑紫色戰船盾徽（`assets/factions/skellige_seafarer_shield.svg`）、Firebase 雲端存檔與既有戰局相容、桌機全螢幕與「天空之外」連結。
+  - 新增 `tests/image-stability-v331.test.cjs` 自動化測試，全站 5 套自動化測試＋500 場 AI 模擬＋10 大卡圖介面真實瀏覽器驗證全數通過（190/190 HTTP 200、0 筆 404、0 破圖）。
 
 ---
 

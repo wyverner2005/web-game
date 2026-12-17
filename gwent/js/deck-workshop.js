@@ -20,8 +20,16 @@ window.GwentWorkshop = (function () {
 
   function resolveAsset(path) {
     if (!path) return "";
+    if (window.GwentImage) return window.GwentImage.resolve(path);
     if (window.GWENT_ASSETS && window.GWENT_ASSETS[path]) return window.GWENT_ASSETS[path];
     return path;
+  }
+
+  function cardImgAttrs(def, opts) {
+    if (window.GwentImage && def) return window.GwentImage.cardImgAttrs(def, opts);
+    const url = resolveAsset(DATA.getCardThumb(def));
+    const loading = opts && (opts.priority === "high" || opts.priority === "eager") ? "eager" : "lazy";
+    return `src="${esc(url)}" loading="${loading}" decoding="async"`;
   }
 
   function esc(str) {
@@ -359,12 +367,12 @@ window.GwentWorkshop = (function () {
             </select>
           </div>
           <div class="dw-list">
-            ${eligiblePool.map(c => {
+            ${eligiblePool.map((c, idx) => {
               const cnt = getCardCountInDraft(c.id);
               const abLabels = DATA.getAbilityListForCard(c).map(a => `${a.symbol || ""}${a.shortZh || a.nameZh}`).join(" ");
               return `
                 <div class="dw-card-row ${cnt > 0 ? "in-deck" : ""}">
-                  <img class="dw-card-thumb" src="${esc(resolveAsset(DATA.getCardThumb(c)))}" alt="${esc(c.nameZh)}" loading="lazy" data-dw-inspect="${c.id}">
+                  <img class="dw-card-thumb" ${cardImgAttrs(c, { size: "thumb", priority: idx < 16 ? "high" : "lazy", surface: "workshop-pool" })} alt="${esc(c.nameZh)}" width="180" height="259" data-dw-inspect="${c.id}">
                   <div class="dw-card-info" data-dw-inspect="${c.id}">
                     <div class="dw-card-name">${c.hero ? "★ " : ""}${esc(c.nameZh)} <span style="font-weight:400;color:#a89670;font-size:0.74rem;">${esc(c.nameEn)}</span></div>
                     <div class="dw-card-meta">
@@ -403,7 +411,7 @@ window.GwentWorkshop = (function () {
             <div class="ce-leader-strip" style="margin-top:8px;">
               ${leaders.map(ld => `
                 <button type="button" class="ce-leader-chip ${Number(draftDeck.leaderId) === Number(ld.id) ? "active" : ""}" data-dw-leader="${ld.id}">
-                  <img src="${esc(resolveAsset(DATA.getCardThumb(ld)))}" alt="${esc(ld.nameZh)}" loading="lazy">
+                  <img ${cardImgAttrs(ld, { size: "thumb", priority: "eager", surface: "workshop-leader" })} alt="${esc(ld.nameZh)}" width="180" height="259">
                   <div>
                     <span class="lc-name">${esc(ld.nameZh)}</span>
                     <span class="lc-tag">${ld.isPassive ? "被動領袖" : "主動領袖"}・${esc(DATA.getExpansionLabelZh(ld.expansion))}</span>
@@ -417,9 +425,9 @@ window.GwentWorkshop = (function () {
             }
           </div>
           <div class="dw-list">
-            ${deckCardsSorted.map(({ def: c, count }) => `
+            ${deckCardsSorted.map(({ def: c, count }, idx) => `
               <div class="dw-card-row in-deck">
-                <img class="dw-card-thumb" src="${esc(resolveAsset(DATA.getCardThumb(c)))}" alt="${esc(c.nameZh)}" loading="lazy" data-dw-inspect="${c.id}">
+                <img class="dw-card-thumb" ${cardImgAttrs(c, { size: "thumb", priority: idx < 24 ? "eager" : "lazy", surface: "workshop-deck" })} alt="${esc(c.nameZh)}" width="180" height="259" data-dw-inspect="${c.id}">
                 <div class="dw-card-info" data-dw-inspect="${c.id}">
                   <div class="dw-card-name">${c.hero ? "★ " : ""}${esc(c.nameZh)}</div>
                   <div class="dw-card-meta">${c.type === "unit" ? `戰力 ${c.strength}・${esc(DATA.ROWS[c.row]?.shortZh || "")}` : "特殊／天氣"}</div>
@@ -443,6 +451,7 @@ window.GwentWorkshop = (function () {
       </div>
     `;
 
+    if (window.GwentImage) window.GwentImage.observeContainer(overlayEl);
     bindEvents();
   }
 

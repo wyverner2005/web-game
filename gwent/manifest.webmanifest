@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "GWENT v3.0.2 Complete Edition — 巫師 3 昆特牌",
-  "short_name": "GWENT v3.0.2",
-  "description": "巫師 3：狂獵＋石之心＋血與酒完全版昆特牌（五大陣營、22 位領袖、自訂牌組工坊）。",
+  "name": "GWENT v3.3.1 Legendary Edition — 巫師昆特牌",
+  "short_name": "GWENT v3.3.1",
+  "description": "巫師昆特牌 v3.3.1：五大陣營、25 位領袖、牌組工坊、進階對決與官方單人挑戰。",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

@@ -125,8 +125,28 @@
 
   // ==================== ASSETS HYDRATION ====================
   function resolveAsset(path) {
+    if (!path) return "";
+    if (window.GwentImage) return window.GwentImage.resolve(path);
     const assets = window.GWENT_ASSETS;
     return (assets && assets[path]) ? assets[path] : path;
+  }
+
+  function setImgSrc(el, path, opts) {
+    if (!el || !path) return;
+    if (window.GwentImage) {
+      window.GwentImage.setImgSrc(el, path, opts);
+      return;
+    }
+    const resolved = resolveAsset(path);
+    if (el.getAttribute("src") !== resolved) el.src = resolved;
+  }
+
+  function cardImgAttrs(def, opts) {
+    if (window.GwentImage && def) return window.GwentImage.cardImgAttrs(def, opts);
+    const size = opts && opts.size === "full" ? "full" : "thumb";
+    const url = resolveAsset(size === "full" ? DATA.getCardFull(def) : DATA.getCardThumb(def));
+    const loading = opts && (opts.priority === "high" || opts.priority === "eager") ? "eager" : "lazy";
+    return `src="${escapeHtml(url)}" loading="${loading}" decoding="async"`;
   }
 
   function hydrateCssAssets() {
@@ -425,7 +445,7 @@
       : `<div>${escapeHtml(item.fullAbilityText)}</div>`;
     box.innerHTML = `
       <div class="drawer-preview-art">
-        <img src="${item.fullUrl}" alt="${escapeHtml(item.name)}" width="230" height="330" decoding="async">
+        <img ${cardImgAttrs(def, { size: "full", priority: "high", surface: "drawer-preview" })} alt="${escapeHtml(item.name)}" width="230" height="330">
       </div>
       <h4 class="drawer-preview-title">${escapeHtml(item.name)}</h4>
       <div class="drawer-preview-badges">
@@ -534,7 +554,7 @@
       } catch (e) {}
       try {
         s.schemaVersion = 3;
-        s.rulesetVersion = s.rulesetVersion || DATA.RULESET_VERSION || "3.3.0-legendary";
+        s.rulesetVersion = s.rulesetVersion || DATA.RULESET_VERSION || "3.3.1-legendary";
         s.contentSet = s.contentSet || "complete";
         s.playMode = s.playMode || (s.solo ? "solo" : "standard");
         if (!s.weather) s.weather = { frost: null, fog: null, rain: null, storm: null };
@@ -578,7 +598,7 @@
         schemaVersion: DATA.SCHEMA_VERSION || 3,
         playMode: modeKey,
         contentSet: state.contentSet || "complete",
-        rulesetVersion: state.rulesetVersion || DATA.RULESET_VERSION || "3.3.0-legendary",
+        rulesetVersion: state.rulesetVersion || DATA.RULESET_VERSION || "3.3.1-legendary",
         savedAt: Date.now(),
         state: copy
       };
@@ -917,6 +937,18 @@
     document.querySelectorAll(".tb-game-only, .tool-game-only").forEach(el => el.classList.remove("hidden"));
     if ($("mobile-setup-cta")) $("mobile-setup-cta").classList.add("hidden");
     updateBgmMood();
+    if (window.GwentImage && state && state.players) {
+      const ids = [];
+      for (const sKey of ["player", "ai"]) {
+        const pl = state.players[sKey];
+        if (!pl) continue;
+        if (pl.leaderId != null) ids.push(pl.leaderId);
+        (pl.hand || []).forEach(c => ids.push(c.cardId));
+        (pl.deck || []).forEach(c => ids.push(c.cardId));
+        (pl.grave || []).forEach(c => ids.push(c.cardId));
+      }
+      window.GwentImage.preloadDeck(ids, { size: "thumb" });
+    }
   }
 
   function returnToSetup() {
@@ -1200,7 +1232,7 @@
         const isAct = Number(setupPlayerLeaderId) === Number(ld.id);
         return `
           <button type="button" class="ce-leader-chip ${isAct ? "active" : ""}" data-setup-leader="${ld.id}" role="radio" aria-checked="${isAct ? "true" : "false"}">
-            <img src="${resolveAsset(DATA.getCardThumb(ld))}" alt="${escapeHtml(ld.nameZh)}" loading="lazy" width="38" height="52">
+            <img ${cardImgAttrs(ld, { size: "thumb", priority: "eager", surface: "home-leader" })} alt="${escapeHtml(ld.nameZh)}" width="38" height="52">
             <div class="lc-meta">
               <span class="lc-name">${escapeHtml(ld.nameZh)}</span>
               <span class="lc-tag">${ld.isPassive ? "被動" : "主動"}・${escapeHtml(DATA.getExpansionLabelZh(ld.expansion))}</span>
@@ -1412,7 +1444,7 @@
     box.innerHTML = `
       <div class="leader-detail-inner">
         <button type="button" class="leader-detail-art-btn" id="btn-inspect-selected-leader" title="點擊檢視領袖大圖">
-          <img src="${resolveAsset(DATA.getCardThumb(ld))}" alt="${escapeHtml(ld.nameZh)}" width="56" height="78" decoding="async">
+          <img ${cardImgAttrs(ld, { size: "thumb", priority: "eager", surface: "home-leader-detail" })} alt="${escapeHtml(ld.nameZh)}" width="56" height="78">
         </button>
         <div class="leader-detail-text">
           <div class="leader-detail-head">
@@ -2185,7 +2217,7 @@
     const topCard = graveArr.length > 0 ? graveArr[graveArr.length - 1] : null;
     const topDef = topCard ? DATA.getCardDef(topCard.cardId) : null;
     box.innerHTML = topDef
-      ? `<img src="${DATA.getCardThumb(topDef)}" alt="${escapeHtml(topDef.nameZh)}" width="120" height="172" decoding="async"><span class="pile-count-badge" id="${countId}">${graveArr.length}</span>`
+      ? `<img ${cardImgAttrs(topDef, { size: "thumb", priority: "eager", surface: "graveyard-pile" })} alt="${escapeHtml(topDef.nameZh)}" width="120" height="172"><span class="pile-count-badge" id="${countId}">${graveArr.length}</span>`
       : `<span class="grave-empty-glyph">墓</span><span class="pile-count-badge" id="${countId}">0</span>`;
   }
 
@@ -2395,7 +2427,7 @@
     }
 
     // --- Mobile HUD ---
-    $("ai-shield").src = resolveAsset(aFac.shield);
+    setImgSrc($("ai-shield"), aFac.shield, { surface: "hud-shield", faction: a.faction, name: aFac.nameZh });
     $("ai-faction-name").textContent = aFac.nameZh;
     $("ai-diff-tag").textContent = diffZh;
     $("ai-hand-count").textContent = isSolo ? a.deck.length : a.hand.length;
@@ -2411,17 +2443,22 @@
     // Mask unrevealed Solo opponent leader behind faction cardback (zero spoiler!)
     const soloLeaderRevealed = isSolo && state.solo.revealedLeaderThisRound != null;
     const aLeaderDef = DATA.getCardDef(a.leaderId);
-    const aiLeaderImgSrc = isSolo && !soloLeaderRevealed
-      ? resolveAsset(aFac.cardBack)
+    const aiLeaderRawPath = isSolo && !soloLeaderRevealed
+      ? aFac.cardBack
       : DATA.getCardThumb(aLeaderDef);
     const aiLeaderTagText = isSolo
       ? (soloLeaderRevealed ? "已翻開" : (state.solo.leaderVariant ? `牌堆×${(state.solo.opponentLeaderDeck || []).length}` : "單人"))
       : (a.leaderUsed ? "已用" : "領袖");
-    $("ai-leader-img").src = aiLeaderImgSrc;
+    setImgSrc($("ai-leader-img"), aiLeaderRawPath, {
+      surface: "hud-ai-leader",
+      cardId: aLeaderDef ? aLeaderDef.id : null,
+      faction: a.faction,
+      name: aLeaderDef ? aLeaderDef.nameZh : aFac.nameZh
+    });
     $("btn-ai-leader").classList.toggle("used", isSolo ? !soloLeaderRevealed : a.leaderUsed);
     $("ai-leader-tag").textContent = aiLeaderTagText;
 
-    $("player-shield").src = resolveAsset(pFac.shield);
+    setImgSrc($("player-shield"), pFac.shield, { surface: "hud-shield", faction: p.faction, name: pFac.nameZh });
     $("player-faction-name").textContent = pFac.nameZh;
     $("player-hand-count").textContent = p.hand.length;
     $("player-deck-count").textContent = p.deck.length;
@@ -2437,13 +2474,18 @@
     const canAct = turnUI.canAct;
     const leaderReadyNow = turnUI.leaderReadyNow;
 
-    $("player-leader-img").src = DATA.getCardThumb(pLeaderDef);
+    setImgSrc($("player-leader-img"), DATA.getCardThumb(pLeaderDef), {
+      surface: "hud-player-leader",
+      cardId: pLeaderDef ? pLeaderDef.id : null,
+      faction: p.faction,
+      name: pLeaderDef ? pLeaderDef.nameZh : pFac.nameZh
+    });
     $("btn-player-leader").classList.toggle("used", p.leaderUsed);
     $("btn-player-leader").classList.toggle("ready-glow", leaderReadyNow);
     $("player-leader-tag").textContent = p.leaderUsed ? "已用" : (leaderReadyNow ? "可發動" : "領袖");
 
     // --- Desktop Left Column (~12%) ---
-    $("desktop-ai-shield").src = resolveAsset(aFac.shield);
+    setImgSrc($("desktop-ai-shield"), aFac.shield, { surface: "desktop-shield", faction: a.faction, name: aFac.nameZh });
     $("desktop-ai-faction").textContent = aFac.nameZh;
     $("desktop-ai-diff").textContent = diffZh;
     $("desktop-ai-passed").classList.toggle("hidden", !a.passed);
@@ -2451,7 +2493,12 @@
     renderGems($("desktop-ai-gems"), a.gems);
     $("desktop-ai-score").textContent = aTotal;
     $("desktop-ai-score").classList.toggle("leading", aTotal > pTotal);
-    $("desktop-ai-leader-img").src = aiLeaderImgSrc;
+    setImgSrc($("desktop-ai-leader-img"), aiLeaderRawPath, {
+      surface: "desktop-ai-leader",
+      cardId: aLeaderDef ? aLeaderDef.id : null,
+      faction: a.faction,
+      name: aLeaderDef ? aLeaderDef.nameZh : aFac.nameZh
+    });
     $("desktop-btn-ai-leader").classList.toggle("used", isSolo ? !soloLeaderRevealed : a.leaderUsed);
     $("desktop-ai-leader-tag").textContent = aiLeaderTagText;
     $("desktop-ai-hand").textContent = isSolo ? a.deck.length : a.hand.length;
@@ -2462,7 +2509,7 @@
       diffVal > 0 ? `領先 +${diffVal}` : diffVal < 0 ? `落後 ${diffVal}` : "戰力平手";
     $("desktop-left-diff-pill").style.color = diffVal > 0 ? "#9ED1A6" : diffVal < 0 ? "#E8968E" : "#E4D4AF";
 
-    $("desktop-player-shield").src = resolveAsset(pFac.shield);
+    setImgSrc($("desktop-player-shield"), pFac.shield, { surface: "desktop-shield", faction: p.faction, name: pFac.nameZh });
     $("desktop-player-faction").textContent = pFac.nameZh;
     $("desktop-player-perk-mini").textContent = pFac.perkTitleZh;
     $("desktop-player-passed").classList.toggle("hidden", !p.passed);
@@ -2470,7 +2517,12 @@
     renderGems($("desktop-player-gems"), p.gems);
     $("desktop-player-score").textContent = pTotal;
     $("desktop-player-score").classList.toggle("leading", pTotal > aTotal);
-    $("desktop-player-leader-img").src = DATA.getCardThumb(pLeaderDef);
+    setImgSrc($("desktop-player-leader-img"), DATA.getCardThumb(pLeaderDef), {
+      surface: "desktop-player-leader",
+      cardId: pLeaderDef ? pLeaderDef.id : null,
+      faction: p.faction,
+      name: pLeaderDef ? pLeaderDef.nameZh : pFac.nameZh
+    });
     $("desktop-btn-player-leader").classList.toggle("used", p.leaderUsed);
     $("desktop-btn-player-leader").classList.toggle("ready-glow", leaderReadyNow);
     $("desktop-player-leader-tag").textContent = p.leaderUsed ? "已用" : (leaderReadyNow ? "可發動" : "領袖");
@@ -2488,11 +2540,11 @@
     $("desktop-btn-pass").disabled = !canAct;
 
     // --- Desktop Right Column (~8%: Decks & Graveyards) ---
-    $("right-ai-deck-img").src = resolveAsset(aFac.cardBack);
+    setImgSrc($("right-ai-deck-img"), aFac.cardBack, { surface: "deck-back", faction: a.faction, name: aFac.nameZh });
     $("desktop-ai-deck").textContent = a.deck.length;
     renderGravePileVisual("right-ai-grave-visual", "desktop-ai-grave", a.grave);
 
-    $("right-player-deck-img").src = resolveAsset(pFac.cardBack);
+    setImgSrc($("right-player-deck-img"), pFac.cardBack, { surface: "deck-back", faction: p.faction, name: pFac.nameZh });
     $("desktop-player-deck").textContent = p.deck.length;
     renderGravePileVisual("right-player-grave-visual", "desktop-player-grave", p.grave);
 
@@ -2540,7 +2592,7 @@
         const wDef = DATA.getCardDef(w.card.cardId);
         return `
           <button type="button" class="desktop-weather-card" data-dweather-idx="${idx}" title="${escapeHtml(wDef.nameZh)}">
-            <img src="${DATA.getCardThumb(wDef)}" alt="${escapeHtml(wDef.nameZh)}" width="120" height="172" decoding="async">
+            <img ${cardImgAttrs(wDef, { size: "thumb", priority: "eager", surface: "weather-slot" })} alt="${escapeHtml(wDef.nameZh)}" width="120" height="172">
           </button>
         `;
       }).join("");
@@ -2610,7 +2662,7 @@
         if (hornCardDef || hornActive) {
           hornEl.innerHTML = renderBoardAbility(DATA.ABILITIES.horn);
           if (hornCardDef && isDesktop()) {
-            hornEl.innerHTML += `<img class="horn-card-art" src="${DATA.getCardThumb(hornCardDef)}" alt="指揮官號角" width="120" height="172" decoding="async">`;
+            hornEl.innerHTML += `<img class="horn-card-art" ${cardImgAttrs(hornCardDef, { size: "thumb", priority: "eager", surface: "horn-slot" })} alt="${escapeHtml(hornCardDef.nameZh || "指揮官號角")}" width="120" height="172">`;
           }
         } else {
           hornEl.innerHTML = "";
@@ -2704,7 +2756,7 @@
               data-board-idx="${idx}"
               aria-label="${escapeHtml(accessibleName)}"
               title="${escapeHtml(accessibleName)}">
-              <img class="board-card-img" src="${DATA.getCardThumb(def)}" alt="" width="180" height="259" loading="lazy" decoding="async">
+              <img class="board-card-img" ${cardImgAttrs(def, { size: "thumb", priority: "high", surface: "battlefield" })} alt="" width="180" height="259">
               <span class="card-str-pill ${pillClass}"><span>${effective}</span>${direction ? `<small>${direction}${Math.abs(delta)}</small>` : ""}${mixed ? '<small class="board-mixed">↑↓</small>' : ""}</span>
               ${heroMark}
               ${labels.length ? `<span class="board-abilities">${labels.map(ab => renderBoardAbility(ab)).join("")}</span>` : ""}
@@ -2910,7 +2962,7 @@
           title="${escapeHtml(def.nameZh)}"
           aria-label="${escapeHtml(`${def.nameZh}${def.type === "unit" ? `，戰力 ${def.strength}` : ""}`)}"
           draggable="${isPlayerTurn && playCheck.ok ? "true" : "false"}">
-          <img class="hand-card-img" src="${DATA.getCardThumb(def)}" alt="${escapeHtml(def.nameZh)}" width="180" height="259" loading="lazy" decoding="async">
+          <img class="hand-card-img" ${cardImgAttrs(def, { size: "thumb", priority: "high", surface: "hand" })} alt="${escapeHtml(def.nameZh)}" width="180" height="259">
           ${strHtml}
           ${rowInfo ? `<img class="hand-card-row" src="${resolveAsset(rowInfo.icon)}" alt="${rowInfo.shortZh}" width="18" height="18" decoding="async">` : ""}
           ${abIcon ? `<img class="hand-card-ab" src="${resolveAsset(abIcon)}" alt="" width="18" height="18" decoding="async">` : ""}
@@ -3177,7 +3229,7 @@
       } else {
         const def = DATA.getCardDef(aiAct.cardId);
         rightSlot.classList.remove("hidden");
-        rightSlot.innerHTML = `<img src="${DATA.getCardThumb(def)}" alt="${escapeHtml(def.nameZh)}" width="46" height="66" decoding="async"><span>AI：${escapeHtml(def.nameZh)}</span>`;
+        rightSlot.innerHTML = `<img ${cardImgAttrs(def, { size: "thumb", priority: "eager", surface: "ai-latest-rail" })} alt="${escapeHtml(def.nameZh)}" width="46" height="66"><span>AI：${escapeHtml(def.nameZh)}</span>`;
         const openBig = () => openInspector([{ def }], 0, "AI 已打出卡牌");
         rightSlot.onmouseenter = () => {
           if (isDesktop() && QI) QI.show(rightSlot, { def, state, onInspect: openBig }, { pin: false });
@@ -3210,7 +3262,7 @@
         if (!def) { box.classList.add("hidden"); return; }
         const meta = DATA.getCanonicalCardMeta(def);
         box.innerHTML = `
-          <img class="ai-latest-thumb" src="${DATA.getCardThumb(def)}" alt="">
+          <img class="ai-latest-thumb" ${cardImgAttrs(def, { size: "thumb", priority: "eager", surface: "ai-latest-banner" })} alt="">
           <div class="ai-latest-text">
             <strong>AI 最新打出（點擊檢視）</strong>
             ${escapeHtml(def.nameZh)}${def.type === "unit" ? `（戰力 ${def.strength}）` : ""}${meta.shortMetaLine ? `・${escapeHtml(meta.shortMetaLine)}` : ""}

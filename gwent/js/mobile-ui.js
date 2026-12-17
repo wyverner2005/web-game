@@ -51,6 +51,7 @@
 
   function resolveAsset(path) {
     if (!path) return "";
+    if (window.GwentImage) return window.GwentImage.resolve(path);
     return (window.GWENT_ASSETS && window.GWENT_ASSETS[path]) || path;
   }
 
@@ -236,7 +237,7 @@
     return `
       <div class="ms-card-row">
         <div class="ms-thumb-wrap ${def.hero ? "is-hero" : ""}">
-          <img src="${DATA.getCardThumb(def)}" alt="${escapeHtml(def.nameZh)}" width="180" height="259" decoding="async">
+          <img ${window.GwentImage ? window.GwentImage.cardImgAttrs(def, { size: "thumb", priority: "high", surface: "mobile-sheet" }) : `src="${resolveAsset(DATA.getCardThumb(def))}" loading="eager" decoding="async"`} alt="${escapeHtml(def.nameZh)}" width="180" height="259">
           ${strPill}
         </div>
         <div class="ms-info-col">
